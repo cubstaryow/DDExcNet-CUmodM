@@ -1,6 +1,6 @@
 ﻿# DS Tool Extension 变更记录
 
-## v1.3.7.1 · 2026-11-28
+## v1.3.8 · 2026-11-28
 
 - 白名单改为 Harmony Prefix 直接接管 Container.CanHoldItem（同 DDEN.LoongNova 的 BatteriesOnly），返回 false 跳过原方法，避免被其它模组的容器补丁覆盖；
 - 自动装填间隔 2 秒改为 4 秒。
@@ -138,6 +138,7 @@
 - 循环音效 `drillLoop`（重型钻机同款，手持且攻击时播放）；
 - 中英文本走 `zh-CN.json` / `EN.json`；
 - DDEN L1 接入：实验性标记 + `DdenLocalize` 双语。
+
 
 
 
