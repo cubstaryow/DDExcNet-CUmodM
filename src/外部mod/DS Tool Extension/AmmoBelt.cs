@@ -22,6 +22,21 @@ namespace DsToolExtension
         }
     }
 
+    internal static class ContainerItemCache
+    {
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Container, Item> Cache =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<Container, Item>();
+
+        internal static Item Get(Container container)
+        {
+            if (container == null) return null;
+            if (Cache.TryGetValue(container, out Item item)) return item;
+            item = container.GetComponent<Item>();
+            if (item != null) Cache.Add(container, item);
+            return item;
+        }
+    }
+
     [HarmonyPatch(typeof(Container), nameof(Container.CanHoldItem))]
     internal static class AmmoBeltCanHoldPatch
     {
@@ -30,7 +45,7 @@ namespace DsToolExtension
         private static bool AmmoBeltOnly(Container __instance, Item item, ref bool __result)
         {
             if (__instance == null) return true;
-            Item containerItem = __instance.GetComponent<Item>();
+            Item containerItem = ContainerItemCache.Get(__instance);
             if (containerItem == null || containerItem.id != Plugin.AutoBeltItemId) return true;
             bool allowed = item != null && AmmoBeltRules.IsAllowed(item);
             bool fits = allowed
@@ -59,7 +74,7 @@ namespace DsToolExtension
         private static bool OnlyAllowed(Container __instance, Item item)
         {
             if (__instance == null) return true;
-            Item containerItem = __instance.GetComponent<Item>();
+            Item containerItem = ContainerItemCache.Get(__instance);
             if (containerItem == null || containerItem.id != Plugin.AutoBeltItemId) return true;
             bool allowed = item != null && AmmoBeltRules.IsAllowed(item);
             bool fits = allowed
@@ -116,10 +131,13 @@ namespace DsToolExtension
 
         private Container _container;
         private Item _item;
+        private int _lastScanCount = -1;
+        private bool _lastAllFull;
         private float _nextReload;
         private float _nextTransfer;
 
         // 复用列表，避免每轮转移重新分配。
+        private static readonly List<AmmoBeltAutoReload> All = new List<AmmoBeltAutoReload>();
         private static readonly List<Item> Items = new List<Item>();
         private static readonly HashSet<int> Seen = new HashSet<int>();
 
@@ -131,8 +149,14 @@ namespace DsToolExtension
         {
             _container = GetComponent<Container>();
             _item = GetComponent<Item>();
+            All.Add(this);
             _nextReload = Time.unscaledTime + ReloadInterval;
             _nextTransfer = Time.unscaledTime + TransferInterval;
+        }
+
+        private void OnDestroy()
+        {
+            All.Remove(this);
         }
 
         private bool IsWorn()
@@ -196,6 +220,11 @@ namespace DsToolExtension
             try
             {
                 Transform root = _container.transform;
+                int count = root.childCount;
+                // 上次扫描时弹夹全满且容器内容没变 → 无需重扫（增删物品会改 childCount，自动解除跳过）。
+                if (count == _lastScanCount && _lastAllFull) return;
+                _lastScanCount = count;
+
                 var mags = new List<AmmoScript>();
                 var rounds = new List<AmmoScript>();
                 for (int i = 0; i < root.childCount; i++)
@@ -215,6 +244,7 @@ namespace DsToolExtension
                         rounds.Add(ammo);
                     }
                 }
+                _lastAllFull = mags.Count == 0;
                 if (mags.Count == 0 || rounds.Count == 0) return;
 
                 int loaded = 0;
@@ -245,9 +275,11 @@ namespace DsToolExtension
             try
             {
                 // 遍历所有穿戴中的子弹带，按各自的主人处理其容器。
-                for (int b = 0; b < Item.allItems.Count; b++)
+                for (int b = All.Count - 1; b >= 0; b--)
                 {
-                    Item candidate = Item.allItems[b];
+                    AmmoBeltAutoReload comp = All[b];
+                    if (comp == null) { All.RemoveAt(b); continue; }
+                    Item candidate = comp.GetComponent<Item>();
                     if (candidate == null || candidate.id != Plugin.AutoBeltItemId) continue;
                     Container belt = candidate.GetComponent<Container>();
                     if (belt == null) continue;

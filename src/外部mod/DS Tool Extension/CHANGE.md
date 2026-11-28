@@ -1,5 +1,10 @@
 ﻿# DS Tool Extension 变更记录
 
+## v1.3.14 · 2026-11-29
+
+- 性能：转移不再遍历 Item.allItems，子弹带组件注册静态列表按需遍历；
+- 性能：CanHoldItem/LoadItem 用 WeakTable 缓存 Container→Item 引用；
+- 性能：装填在上次扫描弹夹全满且 childCount 未变时跳过（增删物品自动恢复）。
 ## v1.3.13 · 2026-11-28
 
 - 修复补丁未生效：Harmony PatchAll 改为扫描整个程序集（此前只扫描 Plugin 类，独立补丁类全部未挂上）；
@@ -154,6 +159,7 @@
 - 循环音效 `drillLoop`（重型钻机同款，手持且攻击时播放）；
 - 中英文本走 `zh-CN.json` / `EN.json`；
 - DDEN L1 接入：实验性标记 + `DdenLocalize` 双语。
+
 
 
 
