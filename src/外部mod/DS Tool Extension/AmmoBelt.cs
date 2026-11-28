@@ -32,10 +32,21 @@ namespace DsToolExtension
             if (__instance == null) return true;
             Item containerItem = __instance.GetComponent<Item>();
             if (containerItem == null || containerItem.id != Plugin.AutoBeltItemId) return true;
-            __result = item != null
-                && AmmoBeltRules.IsAllowed(item)
+            bool allowed = item != null && AmmoBeltRules.IsAllowed(item);
+            bool fits = allowed
                 && item.totalWeight <= __instance.maxWeightPerItem
                 && __instance.GetHoldingWeight() + item.totalWeight <= __instance.maxWeight + 0.05f;
+            __result = fits;
+            if (Plugin.DebugLog != null && Plugin.DebugLog.Value)
+                Plugin.LogInfo("[DS Tool Extension] CanHold check: item=" + (item != null ? item.id : "null")
+                    + " fits=" + fits + " total=" + (item != null ? item.totalWeight : 0f)
+                    + " holding=" + __instance.GetHoldingWeight() + " max=" + __instance.maxWeight
+                    + " perItem=" + __instance.maxWeightPerItem);
+            if (!fits && Plugin.DebugLog != null && Plugin.DebugLog.Value)
+                Plugin.LogInfo("[DS Tool Extension] CanHold reject: item=" + (item != null ? item.id : "null")
+                    + " allowed=" + allowed + " total=" + (item != null ? item.totalWeight : 0f)
+                    + " holding=" + __instance.GetHoldingWeight() + " max=" + __instance.maxWeight
+                    + " perItem=" + __instance.maxWeightPerItem);
             return false;
         }
     }
@@ -50,10 +61,21 @@ namespace DsToolExtension
             if (__instance == null) return true;
             Item containerItem = __instance.GetComponent<Item>();
             if (containerItem == null || containerItem.id != Plugin.AutoBeltItemId) return true;
-            if (item == null || !AmmoBeltRules.IsAllowed(item)) return false;
-            if (item.totalWeight > __instance.maxWeightPerItem) return false;
-            if (__instance.GetHoldingWeight() + item.totalWeight > __instance.maxWeight + 0.05f) return false;
-            return true;
+            bool allowed = item != null && AmmoBeltRules.IsAllowed(item);
+            bool fits = allowed
+                && item.totalWeight <= __instance.maxWeightPerItem
+                && __instance.GetHoldingWeight() + item.totalWeight <= __instance.maxWeight + 0.05f;
+            if (Plugin.DebugLog != null && Plugin.DebugLog.Value)
+                Plugin.LogInfo("[DS Tool Extension] LoadItem check: item=" + (item != null ? item.id : "null")
+                    + " fits=" + fits + " total=" + (item != null ? item.totalWeight : 0f)
+                    + " holding=" + __instance.GetHoldingWeight() + " max=" + __instance.maxWeight
+                    + " perItem=" + __instance.maxWeightPerItem);
+            if (!fits && Plugin.DebugLog != null && Plugin.DebugLog.Value)
+                Plugin.LogInfo("[DS Tool Extension] LoadItem reject: item=" + (item != null ? item.id : "null")
+                    + " allowed=" + allowed + " total=" + (item != null ? item.totalWeight : 0f)
+                    + " holding=" + __instance.GetHoldingWeight() + " max=" + __instance.maxWeight
+                    + " perItem=" + __instance.maxWeightPerItem);
+            return fits;
         }
     }
     /// <summary>电池减重：有电池且有电时 0，否则 0.4。</summary>
@@ -91,13 +113,11 @@ namespace DsToolExtension
         private const float ReloadInterval = 4f;
         private const float TransferInterval = 10f;
         private const int MaxUnloadPerPass = 30;
-        private const float CleanInterval = 2f;
 
         private Container _container;
         private Item _item;
         private float _nextReload;
         private float _nextTransfer;
-        private float _nextClean;
 
         // 复用列表，避免每轮转移重新分配。
         private static readonly List<Item> Items = new List<Item>();
@@ -113,7 +133,6 @@ namespace DsToolExtension
             _item = GetComponent<Item>();
             _nextReload = Time.unscaledTime + ReloadInterval;
             _nextTransfer = Time.unscaledTime + TransferInterval;
-            _nextClean = Time.unscaledTime + CleanInterval;
         }
 
         private bool IsWorn()
@@ -169,30 +188,8 @@ namespace DsToolExtension
                 _nextTransfer = now + TransferInterval;
                 TryTransfer();
             }
-            if (now >= _nextClean)
-            {
-                _nextClean = now + CleanInterval;
-                CleanForeignItems();
-            }
         }
 
-        /// <summary>兜底：把误放进的非白名单物品弹出容器（不依赖任何补丁路径）。</summary>
-        private void CleanForeignItems()
-        {
-            if (_container == null) return;
-            Transform root = _container.transform;
-            for (int i = root.childCount - 1; i >= 0; i--)
-            {
-                Transform child = root.GetChild(i);
-                if (child == null) continue;
-                Item item = child.GetComponent<Item>();
-                if (item == null) continue;
-                if (AmmoBeltRules.IsAllowed(item)) continue;
-                _container.UnloadItem(item);
-                if (Plugin.DebugLog != null && Plugin.DebugLog.Value)
-                    Plugin.LogInfo("[DS Tool Extension] ejected foreign item: " + item.id);
-            }
-        }
         private void TryReload()
         {
             if (_container == null || !IsWorn() || IsRemoteClient()) return;
@@ -258,7 +255,7 @@ namespace DsToolExtension
                     if (body == null) continue;   // 未穿戴
 
                     Container[] containers = body.GetComponentsInChildren<Container>(true);
-                    FillItems(body, containers);
+                    FillItems(body, containers, belt);
 
                     // 1) 拆开任意位置的 12 号霰弹盒
                     int unloaded = 0;
@@ -322,7 +319,7 @@ namespace DsToolExtension
             return 1;
         }
 
-        private static void FillItems(Body body, Container[] containers)
+        private static void FillItems(Body body, Container[] containers, Container skip)
         {
             Items.Clear();
             Seen.Clear();
@@ -343,7 +340,7 @@ namespace DsToolExtension
             for (int c = 0; c < containers.Length; c++)
             {
                 Container cont = containers[c];
-                if (cont == null) continue;
+                if (cont == null || cont == skip) continue;
                 for (int i = 0; i < cont.transform.childCount; i++)
                 {
                     Transform child = cont.transform.GetChild(i);
