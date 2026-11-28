@@ -270,7 +270,7 @@ namespace DsToolExtension
                         if (box == null || box.rounds <= 0) continue;
                         while (box.rounds > 0 && unloaded < MaxUnloadPerPass)
                         {
-                            box.UnloadRound();
+                            if (UnloadRoundInto(belt, box) <= 0) break;
                             unloaded++;
                         }
                     }
@@ -292,6 +292,24 @@ namespace DsToolExtension
             {
                 Plugin.LogWarning("[DS Tool Extension] ammo transfer failed: " + ex.Message);
             }
+        }
+
+        /// <summary>拆一颗霰弹出盒并直接装入子弹带（不走 AutoPickUpItem，避免落到执行端玩家/地上）。</summary>
+        private static int UnloadRoundInto(Container belt, AmmoScript box)
+        {
+            if (belt == null || box == null || box.rounds <= 0) return 0;
+            string id = AmmoScript.AmmoTypeToItem(box.ammoType);
+            GameObject prefab = Resources.Load<GameObject>(id);
+            if (prefab == null) return 0;
+            GameObject go = UnityEngine.Object.Instantiate(prefab);
+            Item item = go.GetComponent<Item>();
+            if (item == null) { UnityEngine.Object.Destroy(go); return 0; }
+            item.transform.position = belt.transform.position;
+            item.condition = 1f;
+            if (!belt.CanHoldItem(item)) { UnityEngine.Object.Destroy(go); return 0; }
+            belt.LoadItem(item);
+            box.rounds--;
+            return 1;
         }
 
         private static int MoveToBelt(Container belt, Item item)
