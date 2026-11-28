@@ -35,7 +35,7 @@ namespace DsToolExtension
             __result = item != null
                 && AmmoBeltRules.IsAllowed(item)
                 && item.totalWeight <= __instance.maxWeightPerItem
-                && __instance.GetHoldingWeight() + item.totalWeight <= __instance.maxWeight + 0.001f;
+                && __instance.GetHoldingWeight() + item.totalWeight <= __instance.maxWeight + 0.005f;
             return false;
         }
     }
@@ -52,7 +52,7 @@ namespace DsToolExtension
             if (containerItem == null || containerItem.id != Plugin.AutoBeltItemId) return true;
             if (item == null || !AmmoBeltRules.IsAllowed(item)) return false;
             if (item.totalWeight > __instance.maxWeightPerItem) return false;
-            if (__instance.GetHoldingWeight() + item.totalWeight > __instance.maxWeight + 0.001f) return false;
+            if (__instance.GetHoldingWeight() + item.totalWeight > __instance.maxWeight + 0.005f) return false;
             return true;
         }
     }
