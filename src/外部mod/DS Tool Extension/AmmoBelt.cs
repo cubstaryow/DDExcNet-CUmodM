@@ -22,16 +22,21 @@ namespace DsToolExtension
         }
     }
 
-    [HarmonyPatch(typeof(Container), "CanHoldItem")]
+    [HarmonyPatch(typeof(Container), nameof(Container.CanHoldItem))]
     internal static class AmmoBeltCanHoldPatch
     {
-        // 直接锁容器物品 id，不依赖组件是否存在（组件可能未随模板添加）。
-        private static void Postfix(Container __instance, Item item, ref bool __result)
+        // 与 DDEN.LoongNova 一致：Prefix 直接接管 CanHoldItem，返回 false 跳过原方法。
+        [HarmonyPrefix]
+        private static bool AmmoBeltOnly(Container __instance, Item item, ref bool __result)
         {
-            if (__instance == null || __result == false) return;
+            if (__instance == null) return true;
             Item containerItem = __instance.GetComponent<Item>();
-            if (containerItem == null || containerItem.id != Plugin.AutoBeltItemId) return;
-            __result = AmmoBeltRules.IsAllowed(item);
+            if (containerItem == null || containerItem.id != Plugin.AutoBeltItemId) return true;
+            __result = item != null
+                && AmmoBeltRules.IsAllowed(item)
+                && item.totalWeight <= __instance.maxWeightPerItem
+                && __instance.GetHoldingWeight() + item.totalWeight <= __instance.maxWeight;
+            return false;
         }
     }
 
@@ -291,6 +296,7 @@ namespace DsToolExtension
         }
     }
 }
+
 
 
 
