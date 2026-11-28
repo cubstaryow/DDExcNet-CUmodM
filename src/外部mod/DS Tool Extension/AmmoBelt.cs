@@ -25,16 +25,16 @@ namespace DsToolExtension
     [HarmonyPatch(typeof(Container), "CanHoldItem")]
     internal static class AmmoBeltCanHoldPatch
     {
-        // 每个容器只检查一次“是不是子弹带”，之后走弱表缓存，避免 CanHoldItem 高频调用时反复 GetComponent。
-        private static readonly ConditionalWeakTable<Container, StrongBox<bool>> Cache =
-            new ConditionalWeakTable<Container, StrongBox<bool>>();
+        // 只缓存“命中”的子弹带容器；否定结果不缓存——CanHoldItem 可能在组件添加前被调用，缓存 false 会让白名单永久失效。
+        private static readonly ConditionalWeakTable<Container, AmmoBeltRules> Cache =
+            new ConditionalWeakTable<Container, AmmoBeltRules>();
 
         private static bool IsBelt(Container container)
         {
-            if (Cache.TryGetValue(container, out StrongBox<bool> box)) return box.Value;
-            bool isBelt = container.TryGetComponent<AmmoBeltRules>(out _);
-            Cache.Add(container, new StrongBox<bool>(isBelt));
-            return isBelt;
+            if (Cache.TryGetValue(container, out _)) return true;
+            if (!container.TryGetComponent<AmmoBeltRules>(out AmmoBeltRules rules)) return false;
+            Cache.Add(container, rules);
+            return true;
         }
 
         private static void Postfix(Container __instance, Item item, ref bool __result)
@@ -301,4 +301,5 @@ namespace DsToolExtension
         }
     }
 }
+
 
