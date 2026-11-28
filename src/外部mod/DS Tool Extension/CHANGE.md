@@ -1,5 +1,9 @@
 ﻿# DS Tool Extension 变更记录
 
+## v1.3.9 · 2026-11-28
+
+- 容器白名单改三层拦截：原生 TagRestriction（bullet/belttool）+ Container.LoadItem Prefix + 每 2 秒弹出误放的非白名单物品；
+- 不再单独依赖 CanHoldItem 补丁（此前被其它模组容器补丁绕过导致任意物品可放入）。
 ## v1.3.8 · 2026-11-28
 
 - 白名单改为 Harmony Prefix 直接接管 Container.CanHoldItem（同 DDEN.LoongNova 的 BatteriesOnly），返回 false 跳过原方法，避免被其它模组的容器补丁覆盖；
@@ -138,6 +142,7 @@
 - 循环音效 `drillLoop`（重型钻机同款，手持且攻击时播放）；
 - 中英文本走 `zh-CN.json` / `EN.json`；
 - DDEN L1 接入：实验性标记 + `DdenLocalize` 双语。
+
 
 
 

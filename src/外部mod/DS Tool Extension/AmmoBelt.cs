@@ -40,6 +40,22 @@ namespace DsToolExtension
         }
     }
 
+    [HarmonyPatch(typeof(Container), nameof(Container.LoadItem))]
+    internal static class AmmoBeltLoadPatch
+    {
+        // 拖拽放入的最终路径也拦一层：容器 id 不是子弹带时放行，否则只允许白名单与容量内物品。
+        [HarmonyPrefix]
+        private static bool OnlyAllowed(Container __instance, Item item)
+        {
+            if (__instance == null) return true;
+            Item containerItem = __instance.GetComponent<Item>();
+            if (containerItem == null || containerItem.id != Plugin.AutoBeltItemId) return true;
+            if (item == null || !AmmoBeltRules.IsAllowed(item)) return false;
+            if (item.totalWeight > __instance.maxWeightPerItem) return false;
+            if (__instance.GetHoldingWeight() + item.totalWeight > __instance.maxWeight) return false;
+            return true;
+        }
+    }
     /// <summary>电池减重：有电池且有电时 0，否则 0.4。</summary>
     public class AmmoBeltBattery : MonoBehaviour
     {
@@ -75,11 +91,13 @@ namespace DsToolExtension
         private const float ReloadInterval = 4f;
         private const float TransferInterval = 10f;
         private const int MaxUnloadPerPass = 30;
+        private const float CleanInterval = 2f;
 
         private Container _container;
         private Item _item;
         private float _nextReload;
         private float _nextTransfer;
+        private float _nextClean;
 
         // 复用列表，避免每轮转移重新分配。
         private static readonly List<Item> Items = new List<Item>();
@@ -95,6 +113,7 @@ namespace DsToolExtension
             _item = GetComponent<Item>();
             _nextReload = Time.unscaledTime + ReloadInterval;
             _nextTransfer = Time.unscaledTime + TransferInterval;
+            _nextClean = Time.unscaledTime + CleanInterval;
         }
 
         private bool IsWorn()
@@ -150,8 +169,30 @@ namespace DsToolExtension
                 _nextTransfer = now + TransferInterval;
                 TryTransfer();
             }
+            if (now >= _nextClean)
+            {
+                _nextClean = now + CleanInterval;
+                CleanForeignItems();
+            }
         }
 
+        /// <summary>兜底：把误放进的非白名单物品弹出容器（不依赖任何补丁路径）。</summary>
+        private void CleanForeignItems()
+        {
+            if (_container == null) return;
+            Transform root = _container.transform;
+            for (int i = root.childCount - 1; i >= 0; i--)
+            {
+                Transform child = root.GetChild(i);
+                if (child == null) continue;
+                Item item = child.GetComponent<Item>();
+                if (item == null) continue;
+                if (AmmoBeltRules.IsAllowed(item)) continue;
+                _container.UnloadItem(item);
+                if (Plugin.DebugLog != null && Plugin.DebugLog.Value)
+                    Plugin.LogInfo("[DS Tool Extension] ejected foreign item: " + item.id);
+            }
+        }
         private void TryReload()
         {
             if (_container == null || !IsWorn() || IsRemoteClient()) return;
@@ -296,6 +337,8 @@ namespace DsToolExtension
         }
     }
 }
+
+
 
 
 
