@@ -25,22 +25,12 @@ namespace DsToolExtension
     [HarmonyPatch(typeof(Container), "CanHoldItem")]
     internal static class AmmoBeltCanHoldPatch
     {
-        // 只缓存“命中”的子弹带容器；否定结果不缓存——CanHoldItem 可能在组件添加前被调用，缓存 false 会让白名单永久失效。
-        private static readonly ConditionalWeakTable<Container, AmmoBeltRules> Cache =
-            new ConditionalWeakTable<Container, AmmoBeltRules>();
-
-        private static bool IsBelt(Container container)
-        {
-            if (Cache.TryGetValue(container, out _)) return true;
-            if (!container.TryGetComponent<AmmoBeltRules>(out AmmoBeltRules rules)) return false;
-            Cache.Add(container, rules);
-            return true;
-        }
-
+        // 直接锁容器物品 id，不依赖组件是否存在（组件可能未随模板添加）。
         private static void Postfix(Container __instance, Item item, ref bool __result)
         {
             if (__instance == null || __result == false) return;
-            if (!IsBelt(__instance)) return;
+            Item containerItem = __instance.GetComponent<Item>();
+            if (containerItem == null || containerItem.id != Plugin.AutoBeltItemId) return;
             __result = AmmoBeltRules.IsAllowed(item);
         }
     }
@@ -77,7 +67,7 @@ namespace DsToolExtension
     /// </summary>
     public class AmmoBeltAutoReload : MonoBehaviour
     {
-        private const float ReloadInterval = 2f;
+        private const float ReloadInterval = 4f;
         private const float TransferInterval = 10f;
         private const int MaxUnloadPerPass = 30;
 
@@ -301,5 +291,6 @@ namespace DsToolExtension
         }
     }
 }
+
 
 
