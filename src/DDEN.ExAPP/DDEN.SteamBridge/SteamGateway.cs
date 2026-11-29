@@ -51,7 +51,8 @@ namespace DDEN.SteamBridge
             }
             if (now >= _nextMetadata)
             {
-                _snapshot = BridgeProtocol.ReadSnapshot(_owner.Folder, _owner.Port); _nextMetadata = now + 2;
+                _nextMetadata = now + 2;
+                _snapshot = BridgeProtocol.RefreshSnapshot(_owner.Folder, _owner.Port, _snapshot);
                 _personas.Gateway(_owner.Folder, DateTime.UtcNow, ReadPersonas, _owner.Note, SteamUser.GetSteamID().m_SteamID);
                 if (LobbyReady) Publish();
             }
@@ -67,6 +68,8 @@ namespace DDEN.SteamBridge
                 if (LobbyReady && !IsMember(link.SteamId)) { Close(link, "Left lobby"); continue; }
                 link.Manager?.PollEvents();
                 if (link.Closed) continue;
+                try { link.Outgoing.Drain(now, bytes => TrySendSteam(link, bytes, true)); }
+                catch (Exception e) { Close(link, "Steam backlog: " + e.Message); continue; }
                 if (remainingMessages <= 0 || remainingBytes <= 0) continue;
                 int take = Math.Min(32, Math.Min(remainingMessages, Math.Max(1, remainingBytes / BridgeProtocol.MaxPacket)));
                 IntPtr[] messages = _receiveBuffers.ForCount(take);
@@ -182,7 +185,7 @@ namespace DDEN.SteamBridge
                 listener.NetworkReceiveEvent += (peer, reader, channel, method) =>
                 {
                     try { if (!link.Closed) SendSteam(link, reader.GetRemainingBytes(), method); }
-                    catch { Close(link, "Bridge reply processing failed"); }
+                    catch (Exception e) { Close(link, "Bridge reply processing failed: " + e.Message); }
                     finally { reader.Recycle(); }
                 };
                 listener.PeerDisconnectedEvent += (peer, info) =>
@@ -217,13 +220,24 @@ namespace DDEN.SteamBridge
         {
             if (bytes.Length > BridgeProtocol.MaxPacket) { Close(link, "Message too large"); return; }
             bool reliable = method == DeliveryMethod.ReliableOrdered || method == DeliveryMethod.ReliableUnordered || method == DeliveryMethod.ReliableSequenced;
+            if (reliable)
+            {
+                link.Outgoing.Enqueue(bytes, Time.realtimeSinceStartupAsDouble);
+                return;
+            }
+            TrySendSteam(link, bytes, false);
+        }
+        private bool TrySendSteam(Link link, byte[] bytes, bool reliable)
+        {
             var handle = GCHandle.Alloc(bytes, GCHandleType.Pinned);
             EResult result;
             try { result = SteamNetworkingSockets.SendMessageToConnection(link.Connection, handle.AddrOfPinnedObject(), (uint)bytes.Length,
                 reliable ? Constants.k_nSteamNetworkingSend_Reliable : Constants.k_nSteamNetworkingSend_UnreliableNoNagle, out long _); }
             finally { handle.Free(); }
             if (result == EResult.k_EResultOK) _sentBytes += bytes.Length;
-            if (result != EResult.k_EResultOK && (reliable || result != EResult.k_EResultLimitExceeded)) Close(link, "Steam send failed: " + result);
+            if (result == EResult.k_EResultLimitExceeded) return false;
+            if (result != EResult.k_EResultOK) throw new InvalidOperationException("Steam send failed: " + result);
+            return true;
         }
         private void Close(Link link, string reason)
         {
@@ -231,6 +245,7 @@ namespace DDEN.SteamBridge
             _owner.Note("Relay disconnected: " + link.SteamId + "; " + reason);
             Cleanup(() => SteamNetworkingSockets.CloseConnection(link.Connection, 0, reason, false));
             Cleanup(() => link.Manager?.Stop()); link.Pending.Clear(); link.PendingBytes = 0;
+            link.Outgoing.Clear();
         }
         public void Dispose()
         {
@@ -252,6 +267,7 @@ namespace DDEN.SteamBridge
             internal bool Closed;
             internal int PendingBytes;
             internal readonly Queue<Packet> Pending = new Queue<Packet>();
+            internal readonly ReliableBacklog Outgoing = new ReliableBacklog();
         }
         private sealed class Packet { internal byte[] Bytes; internal DeliveryMethod Delivery; }
     }

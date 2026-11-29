@@ -16,6 +16,7 @@ internal sealed class Session
     {
         Game = Path.GetFullPath(game).TrimEnd(Path.DirectorySeparatorChar);
         Root = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar);
+        ServerFiles.CheckServerPath(Path.Combine(Root, "server"));
         if (Within(Game, Root) || Within(Root, Game)) throw new IOException("测试目录必须与原游戏目录分开，不能互相包含。");
         if (port < 1024 || port > 65535) throw new ArgumentOutOfRangeException(nameof(port));
         Port = port; _patcher = Path.GetFullPath(patcher);

@@ -65,8 +65,8 @@ internal static class LootRateChecks
         int awarded = 0;
         for (int i = 0; i < 100000; i++)
             if (ArsenalLootPool.TryPick(8, "tool", (i + 0.5) / 100000, 0.9) != null) awarded++;
-        check(awarded == 40000 && ArsenalLootPool.TryPick(8, "tool", 0.4, 0) == null,
-            "A CCL bonus-entry hit must award an item exactly 40 percent of the time");
+        check(awarded == 100000 && ArsenalLootPool.TryPick(8, "tool", 1, 0) != null,
+            "A CCL bonus-entry hit must award an item exactly 100 percent of the time");
         foreach (int source in new[] { 0, 1, 4, 511 })
         foreach (string category in new[] { "tool", "utility", "medical", "ammo", "battery", "food", "custom", "", null! })
             check(ArsenalLootPool.TryPick(source, category, 0, 0) == null,

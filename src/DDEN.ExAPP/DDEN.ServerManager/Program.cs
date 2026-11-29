@@ -36,16 +36,35 @@ internal sealed class Launcher : Form
         layout.RowStyles.Add(new RowStyle(SizeType.Percent,100)); layout.RowStyles.Add(new RowStyle(SizeType.Absolute,36)); Controls.Add(layout);
         var header = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false };
         var title = Label("DDEN   /   专服文件管理", Ink); title.Font = new Font(Font.FontFamily,17,FontStyle.Bold);
-        header.Controls.Add(title); header.Controls.Add(Label("SERVER FILES    ·    0.3.6-alpha    ·    本机独立专服", Muted)); layout.Controls.Add(header,0,0);
+        header.Controls.Add(title); header.Controls.Add(Label("SERVER FILES    ·    1.0-beta    ·    本机独立专服", Muted)); layout.Controls.Add(header,0,0);
         var paths = Card("01   文件位置", "从游玩客户端读取游戏与模组，服务器使用独立目录。",3);
         var table = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 2 };
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,104)); table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100)); table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,74));
         AddPath(table,0,"客户端目录",_game); AddPath(table,1,"专服工作目录",_root); paths.Controls.Add(table,0,2); layout.Controls.Add(paths,0,1);
-        var actions = Card("02   专服文件与启动", "同步保留配置和存档。启动后请等待专服加载；关闭此工具不会结束游戏。",3);
+        var actions = Card("02   专服文件与启动", "严格对齐游戏／模组文件，多余与旧版文件移入历史；保留配置和存档。",3);
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
         var create = Button("建立专服文件",true); var sync = Button("同步客户端更新",false); var open = Button("打开服务器目录",false);
         var start = Button("启动服务器", true);
-        buttons.Controls.AddRange(new Control[] {create,sync,start,open}); actions.Controls.Add(buttons,0,2); layout.Controls.Add(actions,0,2);
+        var kill = Button("强制结束专服", false);
+        kill.ForeColor = Color.FromArgb(242,152,135);
+        buttons.Controls.AddRange(new Control[] {create,sync,start,open,kill}); actions.Controls.Add(buttons,0,2); layout.Controls.Add(actions,0,2);
+        _inputs.Add(kill);
+        kill.Click += async (_,_) =>
+        {
+            if (_busy || string.IsNullOrWhiteSpace(_root.Text)) return;
+            string root = _root.Text;
+            if (MessageBox.Show(this,"强制结束不会保存当前进度，所有玩家会断开。\n目标：" + Path.Combine(root,"server") + "\n确定强制结束？",
+                "强制结束专服",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            try
+            {
+                _busy=true; foreach(var c in _inputs)c.Enabled=false;
+                int count=await Task.Run(()=>BridgeSetup.KillServer(root));
+                Log(count==0 ? "未找到该目录的专服进程。" : "已强制结束专服进程："+count);
+                _status.Text=count==0 ? "未找到运行中的专服" : "专服已强制结束";
+            }
+            catch(Exception e){Log(e.Message);}
+            finally{_busy=false;foreach(var c in _inputs)c.Enabled=true;}
+        };
         _inputs.Add(start);
         start.Click += (_,_) =>
         {

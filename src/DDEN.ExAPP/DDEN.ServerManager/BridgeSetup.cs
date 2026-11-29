@@ -11,6 +11,7 @@ internal static class BridgeSetup
         game = Path.GetFullPath(game); root = Path.GetFullPath(root);
         ServerFiles.CheckAncestors(game); ServerFiles.CheckAncestors(root);
         string server = Path.Combine(root, "server");
+        ServerFiles.CheckServerPath(server);
         if (!File.Exists(Path.Combine(root, "prepared.txt")) || !File.ReadAllText(Path.Combine(root, "dden-dualprocess.txt")).Equals(game, StringComparison.OrdinalIgnoreCase))
             throw new IOException("请先建立专服文件，或选择对应的旧专服目录。");
         foreach (string dll in new[] { "DDEN.SteamBridge.dll", "DDEN.Shared.dll", "DDEN.ServerManager.Support.dll" })
@@ -67,5 +68,31 @@ internal static class BridgeSetup
                 if (path.Equals(exe, StringComparison.OrdinalIgnoreCase)) throw new IOException("请先退出需要配置的游戏进程：" + folder);
             }
         }
+    }
+    internal static int KillServer(string root)
+    {
+        if (string.IsNullOrWhiteSpace(root)) throw new IOException("请先选择专服工作目录。");
+        string server = Path.GetFullPath(Path.Combine(root, "server"));
+        ServerFiles.CheckAncestors(server);
+        string marker = Path.Combine(server, "dden-instance.txt");
+        if (!File.Exists(marker) || File.ReadAllText(marker).Trim() != "server")
+            throw new IOException("目录不是已标记的专服副本，拒绝结束进程。");
+        string exe = Path.Combine(server, "CasualtiesUnknown.exe"); int count = 0;
+        foreach (var process in Process.GetProcessesByName("CasualtiesUnknown"))
+        {
+            using (process)
+            {
+                try
+                {
+                    if (process.HasExited) continue;
+                    if (!string.Equals(process.MainModule?.FileName, exe, StringComparison.OrdinalIgnoreCase)) continue;
+                    process.Kill();
+                    if (!process.WaitForExit(5000)) throw new IOException("专服尚未结束，请稍后核对进程状态。");
+                    count++;
+                }
+                catch (InvalidOperationException) { }
+            }
+        }
+        return count;
     }
 }

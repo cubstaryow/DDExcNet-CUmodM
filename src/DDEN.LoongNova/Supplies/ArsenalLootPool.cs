@@ -5,10 +5,10 @@ namespace DDEN.LoongNova
 {
     internal static class ArsenalLootPool
     {
-        internal const double AwardChance = 0.40;
+        internal const double AwardChance = 1.0;
         internal static string TryPick(int source, string category, double awardRoll, double weightRoll)
         {
-            if (double.IsNaN(awardRoll) || awardRoll < 0 || awardRoll >= AwardChance) return null;
+            if (double.IsNaN(awardRoll) || awardRoll < 0 || awardRoll > 1 || (AwardChance < 1 && awardRoll >= AwardChance)) return null;
             return Pick(source, category, weightRoll);
         }
         internal readonly struct Entry

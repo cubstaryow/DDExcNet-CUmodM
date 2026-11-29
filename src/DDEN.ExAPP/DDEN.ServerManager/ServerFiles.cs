@@ -40,6 +40,13 @@ internal sealed class ServerFiles
             if (d.Exists && (d.Attributes & FileAttributes.ReparsePoint) != 0) throw new IOException("不处理链接目录：" + d.FullName);
         if (File.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) throw new IOException("不处理链接文件：" + path);
     }
+    internal static void CheckServerPath(string path)
+    {
+        string full = Path.GetFullPath(path);
+        if (full.Any(c => c >= '\u2e80' && c <= '\ua4cf' || c >= '\uf900' && c <= '\ufaff' || char.IsSurrogate(c)))
+            throw new IOException("专服完整路径含中文或不兼容字符，可能导致 BepInEx 无法启动：" + full
+                + "\n请选择纯英文／数字路径，例如 E:\\DDEN\\Server。不会自动移动已有文件，请保留存档与独立配置。");
+    }
     private static string Safe(string root, string relative)
     {
         string path = Path.GetFullPath(Path.Combine(root, relative));
@@ -47,21 +54,22 @@ internal sealed class ServerFiles
             throw new IOException("文件清单包含越界路径。");
         CheckAncestors(path); return path;
     }
-    private Dictionary<string, string> SourceFiles()
+    private Dictionary<string, string> SourceFiles(string? source = null)
     {
+        source ??= _session.Game;
         var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         void Visit(string folder)
         {
             CheckAncestors(folder);
             foreach (string file in Directory.EnumerateFiles(folder))
             {
-                string relative = Path.GetRelativePath(_session.Game, file);
+                string relative = Path.GetRelativePath(source, file);
                 if (Managed(relative)) { CheckAncestors(file); result.Add(relative, Hash(file)); }
             }
             foreach (string dir in Directory.EnumerateDirectories(folder))
-                if (Managed(Path.GetRelativePath(_session.Game, dir) + "/")) Visit(dir);
+                if (Managed(Path.GetRelativePath(source, dir) + "/")) Visit(dir);
         }
-        Visit(_session.Game); return result;
+        Visit(source); return result;
     }
     private static string Hash(string path) { using var f = File.OpenRead(path); return Convert.ToHexString(SHA256.HashData(f)); }
     public void Sync(Action<string> report)
@@ -84,15 +92,13 @@ internal sealed class ServerFiles
             // Legacy copies have no authoritative deletion history. Adopt only names still present in the source.
             var baseline = current.Keys.Where(p => File.Exists(Safe(Server, p))).ToDictionary(p => p, p => Hash(Safe(Server, p)), StringComparer.OrdinalIgnoreCase);
             File.WriteAllText(Manifest, JsonSerializer.Serialize(baseline));
-            report("已接管旧双进程目录，仅更新 server。首次无法辨认客户端过去删除的模组，未列入清单的旧文件将保留，请核对。");
+            report("已接管旧专服目录，将严格核对受管理的游戏与模组文件。");
         }
         var old = new Dictionary<string, string>(JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Manifest)) ?? throw new IOException("同步清单无效。"), StringComparer.OrdinalIgnoreCase);
         foreach (var p in old.Keys) { Safe(Server, p); if (!Managed(p)) throw new IOException("清单包含受保护配置。"); }
         var changed = current.Keys.Where(p => !File.Exists(Safe(Server, p)) || Hash(Safe(Server, p)) != current[p]).OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToArray();
-        var removed = old.Keys.Where(p => !current.ContainsKey(p) && File.Exists(Safe(Server, p))).ToArray();
-        foreach (string p in changed.Concat(removed))
-            if (File.Exists(Safe(Server, p)) && (!old.TryGetValue(p, out string? expected) || Hash(Safe(Server, p)) != expected))
-                throw new IOException("服务器文件已自行修改，同步已停止以保留它：" + p);
+        var serverFiles = SourceFiles(Server);
+        var removed = serverFiles.Keys.Where(p => !current.ContainsKey(p)).ToArray();
         if (changed.Length == 0 && removed.Length == 0)
         {
             string nextManifest = Safe(Root, "server-files.next.json");
@@ -129,6 +135,12 @@ internal sealed class ServerFiles
                     File.Move(Safe(transaction, "new/" + p), destination);
                 }
             }
+            var verified = SourceFiles(Server);
+            var sourceNow = SourceFiles();
+            if (verified.Count != current.Count || sourceNow.Count != current.Count
+                || current.Any(p => !verified.TryGetValue(p.Key, out var hash) || hash != p.Value
+                    || !sourceNow.TryGetValue(p.Key, out var sourceHash) || sourceHash != p.Value))
+                throw new IOException("同步期间文件发生变化，已回滚；请停止客户端更新后重试。");
             File.Move(next, Manifest, true);
         }
         catch

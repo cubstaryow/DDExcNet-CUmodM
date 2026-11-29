@@ -6,8 +6,13 @@ using Mono.Cecil.Cil;
 int checks = 0;
 void Check(bool value, string name) { if (!value) throw new Exception(name); checks++; }
 void Refuses(Action action, string name) { try { action(); } catch { checks++; return; } throw new Exception(name); }
+ServerFiles.CheckServerPath(@"E:\DDEN Server\server"); Check(true,"ASCII server path accepts spaces");
+Refuses(()=>ServerFiles.CheckServerPath(@"E:\游戏\DDEN\server"),"Chinese ancestor rejected");
+Refuses(()=>ServerFiles.CheckServerPath(@"E:\DDEN\服务器"),"Chinese server folder rejected");
 string root = Path.Combine(Path.GetTempPath(), "dden-dual-test-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(root);
+Refuses(()=>BridgeSetup.KillServer(root),"kill refuses unmarked folder before process lookup");
+Refuses(()=>BridgeSetup.KillServer(""),"kill refuses empty target");
 string a = Path.Combine(root, "a"), b = Path.Combine(root, "b");
 Directory.CreateDirectory(a); Directory.CreateDirectory(b);
 ProfileRuntime.Initialize(a);
@@ -111,9 +116,11 @@ using (var held = new FileStream(Path.Combine(server, "DDEN-Profile/instance.loc
     Refuses(() => manager.Sync(_ => { }), "running server refused");
 File.WriteAllText(Path.Combine(server, "new-mod.dll"), "server customization");
 File.WriteAllText(Path.Combine(fake, "new-mod.dll"), "client new version");
-Refuses(() => manager.Sync(_ => { }), "modified server conflict");
-Check(File.ReadAllText(Path.Combine(server, "new-mod.dll")) == "server customization", "conflict retained");
-File.WriteAllText(Path.Combine(server, "new-mod.dll"), "new mod"); manager.Sync(_ => { });
+File.WriteAllText(Path.Combine(server,"untracked-extra.dll"),"stale mod");
+manager.Sync(_ => { });
+Check(File.ReadAllText(Path.Combine(server, "new-mod.dll")) == "client new version", "modified server aligned to client hash");
+Check(!File.Exists(Path.Combine(server,"untracked-extra.dll")),"untracked extra removed from server");
+Check(Directory.GetFiles(Path.Combine(managedRoot,"sync-history"),"untracked-extra.dll",SearchOption.AllDirectories).Length==1,"untracked extra retained in history");
 File.WriteAllText(Path.Combine(fake, "a-added.dll"), "new file before failing move");
 File.WriteAllText(Path.Combine(fake, "new-mod.dll"), "another update");
 using (var held = new FileStream(Path.Combine(server, "new-mod.dll"), FileMode.Open, FileAccess.Read, FileShare.Read))

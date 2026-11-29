@@ -6,6 +6,14 @@ using Newtonsoft.Json;
 int count = 0;
 void Check(bool ok, string name) { if (!ok) throw new Exception(name); count++; }
 void Reject(Action a, string name) { try { a(); } catch { count++; return; } throw new Exception(name); }
+var backlog = new ReliableBacklog();
+backlog.Enqueue(new byte[] {1}, 0); backlog.Enqueue(new byte[] {2}, 0);
+backlog.Drain(1, _ => false); Check(backlog.Count == 2, "congestion preserves reliable messages");
+var sent = new List<byte>(); backlog.Drain(2, b => { sent.Add(b[0]); return true; });
+Check(sent.SequenceEqual(new byte[] {1,2}) && backlog.Count == 0, "retry preserves order without duplicates");
+backlog.Enqueue(new byte[] {3}, 0); Reject(() => backlog.Drain(16, _ => true), "stalled reliable queue expires");
+backlog.Clear(); backlog.Enqueue(new byte[8 * 1024 * 1024], 0);
+Reject(() => backlog.Enqueue(new byte[1], 0), "reliable memory bound"); backlog.Clear();
 // Exercise the actual adapter against owned transport fixtures, without creating a socket/game.
 var adapter = (MpAdapter)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(MpAdapter));
 typeof(MpAdapter).GetField("Assembly", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(adapter, typeof(Together.Net).Assembly);
@@ -95,6 +103,18 @@ File.WriteAllText(replyFile, "malformed reply"); ServerTick(43); GatewayTick(44,
 Check(knownNames[77] == "恢复中文", "malformed reply recovers through new request");
 Check(errors.Count == 0, "persona exchange completed without errors");
 Check(BridgeProtocol.ReadSnapshot(dir, 7790).Limit == 8, "fresh server snapshot");
+var cachedSnapshot = BridgeProtocol.ReadSnapshot(dir, 7790);
+using (var lockedSnapshot = new FileStream(Path.Combine(dir,"server.json"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+{
+    Check(ReferenceEquals(BridgeProtocol.RefreshSnapshot(dir,7790,cachedSnapshot), cachedSnapshot), "sharing violation retains fresh snapshot");
+    cachedSnapshot.UtcTicks = DateTime.UtcNow.AddSeconds(-16).Ticks;
+    Reject(() => BridgeProtocol.RefreshSnapshot(dir,7790,cachedSnapshot), "expired cache does not hide server loss");
+}
+using (var readerLease = new FileStream(Path.Combine(dir,"server.json"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+{
+    BridgeProtocol.SaveSnapshot(dir,new Snapshot { Port=7790, UtcTicks=DateTime.UtcNow.Ticks, Limit=8, Data=new() { ["COOP_MOD_VERSION"]="fixture" } });
+    Check(BridgeProtocol.ReadSnapshot(dir,7790).Limit==8,"snapshot replacement works with shared reader");
+}
 Reject(() => BridgeProtocol.ReadSnapshot(dir, 7791), "wrong server port");
 BridgeProtocol.SaveSnapshot(dir, new Snapshot { Port = 7790, UtcTicks = DateTime.UtcNow.AddMinutes(-1).Ticks, Data = new() { ["COOP_MOD_VERSION"] = "fixture" } });
 Reject(() => BridgeProtocol.ReadSnapshot(dir, 7790), "stale server snapshot");
