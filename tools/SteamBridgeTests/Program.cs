@@ -1,0 +1,104 @@
+using DDEN.SteamBridge;
+using LiteNetLib;
+using LiteNetLib.Utils;
+using Mono.Cecil;
+using Newtonsoft.Json;
+int count = 0;
+void Check(bool ok, string name) { if (!ok) throw new Exception(name); count++; }
+void Reject(Action a, string name) { try { a(); } catch { count++; return; } throw new Exception(name); }
+string dir = Path.Combine(Path.GetTempPath(), "dden-bridge-" + Guid.NewGuid().ToString("N"));
+var receiveBuffers = new SteamReceiveBuffer();
+for (int n = 1; n <= 32; n++) Check(receiveBuffers.ForCount(n).Length == n, "Steam exact receive count " + n);
+Check(ReferenceEquals(receiveBuffers.ForCount(8), receiveBuffers.ForCount(8)), "receive buffer reused");
+Check(receiveBuffers.ForCount(1).Length == 1 && receiveBuffers.ForCount(32).Length == 32 && receiveBuffers.ForCount(8).Length == 8, "changing receive budgets");
+Reject(() => receiveBuffers.ForCount(0), "zero receive rejected");
+Reject(() => receiveBuffers.ForCount(33), "oversized receive rejected");
+// Inspect the installed wrapper rather than invoking it: its availability check calls native Steam first.
+using (var sdk = AssemblyDefinition.ReadAssembly(Path.Combine(args[0], "CasualtiesUnknown_Data/Managed/com.rlabrecque.steamworks.net.dll")))
+{
+    var receive = sdk.MainModule.Types.Single(t => t.FullName == "Steamworks.SteamNetworkingSockets").Methods.Single(m => m.Name == "ReceiveMessagesOnConnection");
+    Check(receive.Body.Instructions.Any(i => i.Operand is string s && s.Contains("ppOutMessages must be the same size as nMaxMessages")), "installed SDK exact-length guard");
+}
+byte[] token = BridgeProtocol.LoadToken(dir);
+Check(token.SequenceEqual(BridgeProtocol.LoadToken(dir)), "stable pairing");
+byte[] payload = Enumerable.Range(0, 4096).Select(i => (byte)i).ToArray();
+byte[] frame = BridgeProtocol.Wrap(token, 76561190000000001, payload);
+Check(BridgeProtocol.Unwrap(token, frame, out ulong id).SequenceEqual(payload) && id == 76561190000000001, "identity and exact bytes");
+byte[] badToken = (byte[])token.Clone(); badToken[0] ^= 1;
+Reject(() => BridgeProtocol.Unwrap(badToken, frame, out _), "wrong token");
+Reject(() => BridgeProtocol.Unwrap(token, frame.Concat(new byte[1]).ToArray(), out _), "trailing injection");
+Reject(() => BridgeProtocol.Unwrap(token, frame.Take(47).ToArray(), out _), "truncated header");
+Reject(() => BridgeProtocol.Wrap(token, 0, payload), "zero identity");
+Reject(() => BridgeProtocol.Wrap(token, 1, new byte[BridgeProtocol.MaxHello + 1]), "oversized hello");
+for (int i = 0; i < 48; i++)
+{
+    byte[] mutation = (byte[])frame.Clone(); mutation[i] ^= 0x80;
+    if (i >= 36 && i < 44) continue; // Identity is supplied by the trusted authenticated gateway, not an HMAC field.
+    Reject(() => BridgeProtocol.Unwrap(token, mutation, out _), "header corruption " + i);
+}
+BridgeProtocol.SaveSnapshot(dir, new Snapshot { Port = 7790, UtcTicks = DateTime.UtcNow.Ticks, Limit = 8, Data = new() { ["COOP_MOD_VERSION"] = "fixture" } });
+Check(BridgeProtocol.ReadSnapshot(dir, 7790).Limit == 8, "fresh server snapshot");
+Reject(() => BridgeProtocol.ReadSnapshot(dir, 7791), "wrong server port");
+BridgeProtocol.SaveSnapshot(dir, new Snapshot { Port = 7790, UtcTicks = DateTime.UtcNow.AddMinutes(-1).Ticks, Data = new() { ["COOP_MOD_VERSION"] = "fixture" } });
+Reject(() => BridgeProtocol.ReadSnapshot(dir, 7790), "stale server snapshot");
+if (!args.Contains("--skip-loopback"))
+{
+// Real installed LiteNetLib loopback: distinct remote players, fragmented payloads, reply routing and disconnect.
+var serverEvents = new EventBasedNetListener(); var server = new NetManager(serverEvents) { AutoRecycle = true };
+var identities = new Dictionary<int, ulong>(); var received = new Dictionary<ulong, List<byte[]>>();
+serverEvents.ConnectionRequestEvent += request =>
+{
+    try { var intro = BridgeProtocol.Unwrap(token, request.Data.GetRemainingBytes(), out ulong steam); var peer = request.Accept(); identities[peer.Id] = steam; received[steam] = new(); }
+    catch (Exception error) { Console.WriteLine("Handshake error: " + error); request.Reject(); }
+};
+serverEvents.NetworkReceiveEvent += (peer, reader, channel, delivery) =>
+{
+    byte[] data = reader.GetRemainingBytes(); received[identities[peer.Id]].Add(data); peer.Send(data, DeliveryMethod.ReliableOrdered);
+};
+var replies = new[] { new List<byte[]>(), new List<byte[]>() }; var clients = new List<NetManager>(); var peers = new List<NetPeer>();
+Check(server.Start(System.Net.IPAddress.Loopback, System.Net.IPAddress.IPv6Loopback, 0), "loopback bind");
+Console.WriteLine("Loopback test port: " + server.LocalPort);
+serverEvents.NetworkErrorEvent += (endpoint,error) => Console.WriteLine("server network error " + error);
+try
+{
+    for (int i = 0; i < 2; i++)
+    {
+        int slot = i; var events = new EventBasedNetListener(); var client = new NetManager(events) { AutoRecycle = true };
+        events.NetworkReceiveEvent += (peer, reader, channel, delivery) => replies[slot].Add(reader.GetRemainingBytes());
+        events.PeerDisconnectedEvent += (peer,info) => Console.WriteLine("local test disconnect " + info.Reason);
+        Check(client.Start(), "client bind"); clients.Add(client);
+        var writer = new NetDataWriter(); byte[] intro = BridgeProtocol.Wrap(token, (ulong)(100 + i), payload); writer.Put(intro, 0, intro.Length);
+        peers.Add(client.Connect("127.0.0.1", server.LocalPort, writer));
+    }
+    void Pump(Func<bool> done)
+    {
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        while (!done() && timer.ElapsedMilliseconds < 5000) { server.PollEvents(); foreach (var c in clients) c.PollEvents(); Thread.Sleep(2); }
+        Check(done(), "bounded loopback completion");
+    }
+    Pump(() => peers.All(p => p.ConnectionState == ConnectionState.Connected));
+    for (int n = 0; n < 4; n++) for (int i = 0; i < 2; i++)
+    { byte[] bytes = Enumerable.Repeat((byte)(10 * i + n), 32000 + n).ToArray(); peers[i].Send(bytes, DeliveryMethod.ReliableOrdered); }
+    Pump(() => replies.All(r => r.Count == 4));
+    for (int i = 0; i < 2; i++) for (int n = 0; n < 4; n++)
+    { Check(replies[i][n].Length == 32000 + n && replies[i][n].All(b => b == 10 * i + n), "separate ordered fragmented reply"); }
+    Check(received[100].Count == 4 && received[101].Count == 4, "separate identities");
+    peers[0].Disconnect(); Pump(() => server.ConnectedPeersCount == 1); Check(peers[1].ConnectionState == ConnectionState.Connected, "one disconnect preserves other");
+}
+finally { foreach (var client in clients) client.Stop(); server.Stop(); }
+}
+string game = args[0];
+using var mp = AssemblyDefinition.ReadAssembly(Path.Combine(game, "BepInEx/plugins/Together/CasualtiesMP.dll"));
+Check(mp.MainModule.Mvid.ToString("D") == "b3b58466-cc0d-42b6-910c-d744dd135db2", "audited build");
+TypeDefinition T(string name) => mp.MainModule.Types.Single(t => t.FullName == "Together." + name);
+foreach (var pair in new[] { ("BasePlayer","ServerCreatePlayer"), ("Net","ValidateNewClientHandshake"), ("Multiplayer","GetClientConnectIntroductionPacket"), ("Multiplayer","GetModGUIDs"), ("KSteam","CheckSteam"), ("KSteam","Server_UpdateLobbyData"), ("TransportLiteNetLib","OnWantToConnect"), ("TransportSteamworks","OnWantToHostLobby"), ("TransportSteamworks","OnWantToJoinLobby") })
+    Check(T(pair.Item1).Methods.Count(m => m.Name == pair.Item2) == 1, "unique integration entry " + pair.Item2);
+foreach (string name in new[] { "OnLobbyEnter", "OnLobbyDataUpdate", "OnLobbyChatUpdate", "OnLobbyChatMsg", "OnLobbyKicked", "OnLobbyGameCreated", "UpdateRichPresence", "OnGameLobbyJoinRequested", "OnGameRichPresenceJoinRequested" })
+    Check(T("KSteam").Methods.Count(m => m.Name == name) == 1, "callback guard " + name);
+Check(T("TransportLiteNetLib").Methods.Single(m => m.Name.EndsWith(".OnConnectionRequest")).Parameters.Single().ParameterType.FullName == "LiteNetLib.ConnectionRequest", "handshake hook shape");
+Check(T("BasePlayer").Methods.Single(m => m.Name == "ServerCreatePlayer").Parameters[1].ParameterType.FullName == "System.UInt64", "Steam identity argument");
+Check(T("Multiplayer").Methods.Single(m => m.Name == "GetModGUIDs").ReturnType.FullName == "System.String[]", "mod-list filter shape");
+Check(T("Multiplayer").Methods.Single(m => m.Name == "GetClientConnectIntroductionPacket").ReturnType.FullName == "LiteNetLib.Utils.NetDataWriter", "introduction shape");
+using var plugin = AssemblyDefinition.ReadAssembly(Path.GetFullPath("src/DDEN.SteamBridge/bin/Release/DDEN.SteamBridge.dll"));
+Check(!plugin.MainModule.AssemblyReferences.Any(a => a.Name == "CasualtiesMP"), "no MP hard reference");
+Console.WriteLine($"PASS {count} bridge checks; loopback {(args.Contains("--skip-loopback") ? "SKIPPED (environment blocks UDP)" : "exercised")}; no Steam API/game started.");

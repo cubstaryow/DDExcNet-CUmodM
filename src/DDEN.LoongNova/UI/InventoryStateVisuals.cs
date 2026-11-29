@@ -6,6 +6,15 @@ namespace DDEN.LoongNova
     [HarmonyPatch(typeof(InvButton), nameof(InvButton.UpdateGraphic))]
     internal static class InventoryStateVisuals
     {
+        [HarmonyPrefix]
+        internal static void BeforeRefresh(InvButton __instance)
+        {
+            if (__instance == null) return;
+            var item = __instance.GetItem();
+            if (item == null || item.id != SpatialCatalog.CrateId) return;
+            var device = MicroSpaceCrate.For(item);
+            device.Settle(); device.Refresh();
+        }
         [HarmonyPostfix, HarmonyPriority(Priority.Last)]
         internal static void Refresh(InvButton __instance)
         {
@@ -14,14 +23,7 @@ namespace DDEN.LoongNova
             if (item == null) return;
             if (item.id == SpatialCatalog.CrateId)
             {
-                var box = MicroSpaceCrate.For(item); box.Settle();
-                // Reuse the native indicator: no second wear/capacity bar or extra UI object.
-                if (__instance.itemCond != null)
-                {
-                    float charge = box.State.Cell.Loaded ? Mathf.Clamp01((float)(box.State.Energy / EnergyState.Capacity)) : 0;
-                    __instance.itemCond.fillAmount = charge;
-                    __instance.itemCond.color = PlayerCamera.ConditionToColor(charge);
-                }
+                // Keep the native container capacity bar. Charge is shown through condition.
                 return;
             }
             if (Registration.IsGun(item.id)) DragonGun.For(item).RefreshSprite();

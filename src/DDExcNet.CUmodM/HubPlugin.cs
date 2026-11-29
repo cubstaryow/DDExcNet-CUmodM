@@ -16,7 +16,7 @@ namespace DDExcNet.CUmodM
     /// ① 一个窗口管全部功能界面与配置界面；② 兼容性总控（互斥检测、快捷键抢键、补丁栈、旧文件残留）；
     /// ③ 各模块功能页统一由管理器打开。
     /// </summary>
-    [BepInPlugin(Guid, "DDExcNet CUmod Manager", "2.1.0")]
+    [BepInPlugin(Guid, "DDExcNet CUmod Manager", "2.1.1")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("org.bepinex.plugins.qol_unknown", BepInDependency.DependencyFlags.SoftDependency)]
@@ -54,7 +54,9 @@ namespace DDExcNet.CUmodM
         private string _page = "overview";
         private bool _visible;
         private bool _modalActive;
-        private float _lastToggleAt = -1f;
+        private readonly ManagerHotkeyInput _hotkeyInput = new ManagerHotkeyInput();
+        private static readonly Func<KeyCode, bool> HotkeyHeld = key => UnityInput.Current.GetKey(key);
+        private int _hotkeyCaptureFrame = -1;
         private KeyCode _effectiveKey = KeyCode.F11;
 
         private const int WindowId = 0x4444454E; // 'DDEN'
@@ -136,7 +138,7 @@ namespace DDExcNet.CUmodM
         private void Start()
         {
             _effectiveKey = Compat.ResolveManagerHotkey(CfgToggleKey, Guid, CfgAutoFixHotkeys.Value);
-            CfgToggleKey.SettingChanged += (_, __) => _effectiveKey = CfgToggleKey.Value.MainKey;
+            CfgToggleKey.SettingChanged += (_, __) => { _effectiveKey = CfgToggleKey.Value.MainKey; _hotkeyInput.Release(); };
             // 等所有插件 Awake 完再补扫：此时别的模组的配置/补丁都已就位
             try { DdenExternal.Scan(); }
             catch (Exception ex) { Log.Exception(ex, "扫描外部配置接入"); }
@@ -287,12 +289,17 @@ namespace DDExcNet.CUmodM
         {
             try
             {
+                bool capturing = KeyCapture.Active;
                 KeyCapture.Tick();
-                float now = Time.unscaledTime;
-                if (_effectiveKey != KeyCode.None && CfgToggleKey.Value.IsDown() && now - _lastToggleAt > 0.25f)
+                if (capturing || KeyCapture.Active) _hotkeyCaptureFrame = Time.frameCount;
+                bool focused = Application.isFocused;
+                _hotkeyInput.ObserveHeld(focused && _effectiveKey != KeyCode.None && HotkeyHeld(_effectiveKey), focused);
+                if (focused && _effectiveKey != KeyCode.None && UnityInput.Current.GetKeyDown(_effectiveKey)
+                    && _hotkeyInput.TryTrigger(CfgToggleKey.Value, _effectiveKey, HotkeyHeld,
+                        _hotkeyCaptureFrame == Time.frameCount, Time.frameCount, Time.realtimeSinceStartupAsDouble, freshPress: true))
                 {
-                    _lastToggleAt = now;
                     Toggle();
+                    Log.Info("[Hotkey] polling: " + _effectiveKey + "; visible=" + _visible);
                 }
                 if (_visible && Input.GetKeyDown(KeyCode.Escape)) _visible = false;
                 UpdateBlocker();
@@ -320,6 +327,7 @@ namespace DDExcNet.CUmodM
 
         private void OnGUI()
         {
+            HandleHotkeyEvent();
             // 主界面醒目提示（2026-11 用户口径）：版本没核对上又没被忽略时，面板关着也要一直提醒。
             DrawEnvWarning();
             DrawModuleVersionWarning();
@@ -349,6 +357,26 @@ namespace DDExcNet.CUmodM
                 _visible = false;
             }
             finally { GUI.skin = oldSkin; GUI.matrix = old; GUI.depth = oldDepth; }
+        }
+
+        private void HandleHotkeyEvent()
+        {
+            try
+            {
+                Event current = Event.current;
+                if (!Application.isFocused || current == null || _effectiveKey == KeyCode.None || current.keyCode != _effectiveKey) return;
+                if (current.rawType == EventType.KeyUp) { _hotkeyInput.Release(); return; }
+                if (current.type != EventType.KeyDown) return;
+                bool triggered = _hotkeyInput.TryTrigger(CfgToggleKey.Value, current.keyCode, HotkeyHeld,
+                    KeyCapture.Active || _hotkeyCaptureFrame == Time.frameCount, Time.frameCount, Time.realtimeSinceStartupAsDouble);
+                if (triggered)
+                {
+                    Toggle(); UpdateBlocker();
+                    Log.Info("[Hotkey] GUI event fallback: " + _effectiveKey + "; visible=" + _visible);
+                }
+                if (_hotkeyInput.HandledPress) current.Use();
+            }
+            catch (Exception ex) { Log.Exception(ex, "Hotkey event"); }
         }
 
         /// <summary>

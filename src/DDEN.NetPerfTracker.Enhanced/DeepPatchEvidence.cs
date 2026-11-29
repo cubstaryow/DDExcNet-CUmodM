@@ -25,9 +25,15 @@ namespace DDEN.NetPerfTracker.Enhanced
                 {
                     var assembly = Reflect.FindAssembly(target.Assembly);
                     var type = assembly?.GetType(target.Type, false);
-                    var candidates = type?.GetMethods(BindingFlags.DeclaredOnly | BindingFlags.Public | BindingFlags.NonPublic
-                        | (target.Instance ? BindingFlags.Instance : BindingFlags.Static)).Where(method => method.Name == target.Method
-                            && (target.Group == "evidence" || method.GetParameters().Select(parameter => parameter.ParameterType).SequenceEqual(target.Parameters))).Take(4).ToArray();
+                    MethodInfo[] candidates;
+                    if (target.Group == "evidence")
+                        candidates = type?.GetMethods(BindingFlags.DeclaredOnly | BindingFlags.Public | BindingFlags.NonPublic
+                            | (target.Instance ? BindingFlags.Instance : BindingFlags.Static)).Where(method => method.Name == target.Method).Take(4).ToArray();
+                    else
+                    {
+                        var method = target.Resolve(type);
+                        candidates = method == null ? Array.Empty<MethodInfo>() : new[] { method };
+                    }
                     if (candidates == null || candidates.Length == 0)
                     { methods.Add(new { Name = target.Name, Available = false }); continue; }
                     foreach (var method in candidates)
@@ -48,7 +54,7 @@ namespace DDEN.NetPerfTracker.Enhanced
                 catch { methods.Add(new { Name = target.Name, Available = false }); }
             }
             return JsonConvert.SerializeObject(new { Schema = 1, CapturedUtc = DateTime.UtcNow.ToString("O"),
-                Scope = "current patches at export; not proof of causation or historical ownership", Targets = methods });
+                Scope = "current patches at export, including optional targets whether enabled or not; not proof of causation or historical ownership", Targets = methods });
         }
         private static object[] Owners(IEnumerable<Patch> patches) => patches?.Take(16)
             .Select(patch => (object)new { Owner = patch.owner, Priority = patch.priority }).ToArray() ?? Array.Empty<object>();

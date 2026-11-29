@@ -39,13 +39,13 @@ internal static class SpatialChecks
         var iconState=MicroSpaceCrate.For(iconItem).State;
         foreach(float energy in new[]{1000f,123.375f,0f})
         {
-            iconState.Load(energy,true);indicator.itemCond.fillAmount=0.8f;
+            iconState.Load(energy,true);indicator.itemCond.fillAmount=0.8f;indicator.itemCond.color=0.3f;
             InventoryStateVisuals.Refresh(indicator);
-            check(Math.Abs(indicator.itemCond.fillAmount-energy/1000)<0.000001f
-                &&indicator.itemCond.color==indicator.itemCond.fillAmount,"The existing microspace-crate bar shows only precise charge, not condition or container fullness");
+            check(indicator.itemCond.fillAmount==0.8f&&indicator.itemCond.color==0.3f,
+                "Microspace charge never overwrites the native container capacity indicator");
         }
         iconState.Clear();InventoryStateVisuals.Refresh(indicator);
-        check(indicator.itemCond.fillAmount==0&&!iconState.Powered,"No card means empty energy indicator and no stasis");
+        check(indicator.itemCond.fillAmount==0.8f&&!iconState.Powered,"Unpowered crates retain the native capacity indicator and provide no stasis");
         indicator.Item=new Item{id=SupplyCrateRules.OpenId};indicator.itemCond.fillAmount=0.42f;
         InventoryStateVisuals.Refresh(indicator);
         check(indicator.itemCond.fillAmount==0.42f,"Ordinary supply containers keep their original indicator");
@@ -89,8 +89,10 @@ internal static class SpatialChecks
         var device = types.Single(t => t.Name == "MicroSpaceCrate");
         check(device.Methods.Single(m => m.Name == "Settle").Body.Instructions.Any(i => i.Operand is MethodReference m && m.DeclaringType.Name == "SpatialChargeRules" && m.Name == "Charge"),
             "The real device settling path executes the tested charge formula");
-        check(device.Methods.Single(m => m.Name == "Refresh").Body.Instructions.Any(i => i.Operand as string == SpatialCatalog.CrateId),
-            "Only microspace crates migrate old wear; installed energy remains in its separate state");
+        var display = device.Methods.Single(m => m.Name == "Refresh").Body.Instructions;
+        check(display.Any(i => i.Operand as string == SpatialCatalog.CrateId)
+            && display.Any(i => i.Operand is MethodReference m && m.Name == "get_Energy"),
+            "Spatial containers derive native charge display from the separately persisted exact source energy");
         var patches = types.Single(t => t.Name == "SpatialPatches");
         check(patches.Methods.Single(m => m.Name == "Decay").CustomAttributes.Any(a => a.AttributeType.Name == "HarmonyPriority")
             && patches.Methods.Single(m => m.Name == "Decay").Body.Instructions.Any(i => i.Operand is MethodReference m && m.Name == "Frozen"),

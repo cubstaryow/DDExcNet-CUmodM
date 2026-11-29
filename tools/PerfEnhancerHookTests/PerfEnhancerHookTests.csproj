@@ -3,6 +3,7 @@
     <OutputType>Exe</OutputType><TargetFramework>netstandard2.1</TargetFramework>
     <GenerateRuntimeConfigurationFiles>false</GenerateRuntimeConfigurationFiles>
     <UseAppHost>false</UseAppHost>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <Reference Remove="@(Reference)" />

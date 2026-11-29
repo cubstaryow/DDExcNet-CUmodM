@@ -32,7 +32,7 @@ namespace DDEN.LoongNova
             float textHeight = DdenUI.Wrap.CalcHeight(new GUIContent(detail), Mathf.Max(1, width - 32));
             float gridHeight = ItemCardLayout.GridHeight(width, Cards.Length);
             float detailHeight = textHeight + 86;
-            float total = 82 + gridHeight + detailHeight + 14;
+            float total = gridHeight + detailHeight + 20;
             _scroll = DdenUI.BeginScrollView(area, _scroll, new Rect(0, 0, width, Mathf.Max(area.height, total)));
             try { DrawContent(width, gridHeight, detailHeight, detail); }
             finally { DdenUI.EndScrollView(); }
@@ -40,8 +40,7 @@ namespace DDEN.LoongNova
 
         private void DrawContent(float width, float gridHeight, float detailHeight, string detail)
         {
-            DrawStatus(new Rect(0, 0, width, 64));
-            float y = 76;
+            float y = 0;
             int columns = ItemCardLayout.Columns(width);
             float cardWidth = ItemCardLayout.CardWidth(width);
             for (int i = 0; i < Cards.Length; i++)
@@ -99,29 +98,5 @@ namespace DDEN.LoongNova
             return null;
         }
 
-        private void DrawStatus(Rect box)
-        {
-            DdenUI.Fill(box, DdenUI.Panel);
-            var body = PlayerCamera.main != null ? PlayerCamera.main.body : null;
-            var held = body != null ? body.GetItem(body.handSlot) : null;
-            string gunText = Registration.Text("notEquipped");
-            if (held != null && Registration.IsGun(held.id))
-            {
-                var gun = DragonGun.For(held);
-                gunText = string.Format(Registration.Text(gun.IsChargeGun ? "chargeLive" : "gunLive"), gun.CellHint(), held.condition * 100);
-                if (gun.Status.Length > 0) gunText += " · " + gun.Status;
-            }
-            DdenUI.Label(new Rect(box.x + 12, box.y + 4, box.width - 24, 22),
-                DdenUI.ElideToWidth(gunText, box.width - 24, DdenUI.Row), DdenUI.Row);
-            var belt = GravityBelt.Worn(body);
-            string beltText = belt == null ? Registration.Text("beltNotEquipped") : belt.Status.Length > 0 ? belt.Status
-                : belt.State.Cell.Loaded ? string.Format(Registration.Text("beltSocketLoaded"), belt.State.Remaining, belt.State.ChargeFraction * 100)
-                : Registration.Text("beltSocketEmpty");
-            float buttonWidth = belt != null ? Mathf.Min(120, box.width * 0.35f) : 0;
-            DdenUI.Label(new Rect(box.x + 12, box.y + 34, box.width - 30 - buttonWidth, 24),
-                DdenUI.ElideToWidth(beltText, box.width - 30 - buttonWidth, DdenUI.Sub), DdenUI.Sub);
-            if (belt != null && DdenUI.Button(new Rect(box.xMax - buttonWidth - 12, box.y + 34, buttonWidth, 24), Registration.Text("ejectShort")))
-                belt.Request("eject", body);
-        }
     }
 }

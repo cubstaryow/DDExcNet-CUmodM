@@ -14,17 +14,25 @@ internal static class Program
     private static void Check(bool value, string message) { if (!value) throw new Exception(message); _checks++; }
     private static void Main()
     {
-        Check(TimingTargets.All.Length == 53 && TimingTargets.All[44].Name == "Together.SyncInfoGameObjectTracker.FlushFrameSamples"
+        Check(TimingTargets.All.Length == 63 && TimingTargets.All[44].Name == "Together.SyncInfoGameObjectTracker.FlushFrameSamples"
             && TimingTargets.All[49].Name == "Together.SyncInfoGameObjectTracker.UpdateDistanceChecks"
             && TimingTargets.All[50].Name == "Together.NetObjectRegistry.Update"
             && TimingTargets.All[51].Name == "Together.NetObjectRegistry._ObjectSyncUpdateLoopUniversal"
-            && TimingTargets.All[52].Name == "Together.LayerBuildingStream.HostRegister", "registry diagnostics append three slots without moving prior frame evidence indexes");
-        Check(TimingTargets.All.Where(spec => spec.Parameters.Length > 0).Single().Name == TimingTargets.All[51].Name
+            && TimingTargets.All[52].Name == "Together.LayerBuildingStream.HostRegister", "peer diagnostics append ten slots without moving any original frame evidence index");
+        Check(TimingTargets.All.Take(53).Where(spec => spec.Parameters.Length > 0).Single().Name == TimingTargets.All[51].Name
             && TimingTargets.All[51].Parameters.SequenceEqual(new[] { typeof(bool) })
-            && TimingTargets.All.Skip(50).All(spec => spec.Inclusive), "only the explicitly allowlisted bool signature is added and all new totals include children");
+            && TimingTargets.All.Skip(50).All(spec => spec.Inclusive), "existing bool signature is unchanged and all appended totals include children");
+        string[] added = { "Together.SharedMain.Update", "KrokV5Optimization.FixSimRange.Rebuild", "Together.ScavPlayer.Update",
+            "Together.ScavPlayer.FixedUpdate", "Together.NetBody.Update", "Together.NetBody.FixedUpdate",
+            "LiteEntitySystem.Internal.StateSerializer.MakeDiff", "K4os.Compression.LZ4.LZ4Codec.Encode",
+            "Together.LESKrokNetServerPeer.SendReliableOrdered", "Together.LESKrokNetServerPeer.SendUnreliable" };
+        Check(TimingTargets.All.Skip(53).Select(spec => spec.Name).SequenceEqual(added)
+            && TimingTargets.All.Take(53).All(spec => !spec.PeerTiming) && TimingTargets.All.Skip(53).All(spec => spec.PeerTiming),
+            "optional peer targets have the reviewed stable order and separate opt-in classification");
         var ledger = new TimingLedger(1000);
         ledger.SetAvailable(0, true, ""); ledger.SetAvailable(11, true, "");
         ledger.Start(10);
+        Check(ledger.Drain(10).Expected == 53, "default ledger expects only the original timing set");
         var parent = ledger.Begin(11, 100); var child = ledger.Begin(0, 110);
         ledger.End(child, 130, false); ledger.End(parent, 150, false);
         var beforeCommit = ledger.Drain(10.01);
@@ -63,8 +71,11 @@ internal static class Program
         using var enhanced = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.NetPerfTracker.Enhanced/bin/Release/DDEN.NetPerfTracker.Enhanced.dll"));
         var hooks = enhanced.MainModule.Types.Single(type => type.Name == "DeepHooks");
         var plugin = enhanced.MainModule.Types.Single(type => type.Name == "EnhancedPlugin");
-        Check((string)plugin.CustomAttributes.Single(attribute => attribute.AttributeType.Name == "BepInPlugin").ConstructorArguments[2].Value == "0.2.1"
-            && plugin.Methods.Single(method => method.Name == "get_Version").Body.Instructions.Any(instruction => instruction.Operand is string value && value == "0.2.1-alpha"), "enhancement keeps a numeric loader version and explicit alpha release metadata");
+        Check((string)plugin.CustomAttributes.Single(attribute => attribute.AttributeType.Name == "BepInPlugin").ConstructorArguments[2].Value == "0.2.2"
+            && plugin.Methods.Single(method => method.Name == "get_Version").Body.Instructions.Any(instruction => instruction.Operand is string value && value == "0.2.2-alpha"), "enhancement keeps a numeric loader version and explicit alpha release metadata");
+        var awake = plugin.Methods.Single(method => method.Name == "Awake");
+        Check(awake.Body.Instructions.Any(instruction => instruction.Operand is string text && text == "启用客机负担计时"
+            && instruction.Next.OpCode == Mono.Cecil.Cil.OpCodes.Ldc_I4_0), "additional peer timing defaults off independently");
         var translations = JsonConvert.DeserializeObject<Dictionary<string,string>>(Encoding.UTF8.GetString(enhanced.MainModule.Resources.OfType<EmbeddedResource>()
             .Single(resource => resource.Name.EndsWith("localization.en.json", StringComparison.Ordinal)).GetResourceData()));
         foreach (var type in Types(enhanced.MainModule.Types))
@@ -79,7 +90,10 @@ internal static class Program
         Check(after.ReturnType.MetadataType == MetadataType.Void && after.Parameters.All(parameter => !parameter.ParameterType.IsByReference)
             && after.Parameters.Any(parameter => parameter.Name == "__exception"), "void finalizer cannot replace or suppress the original exception");
         Check(!before.Parameters.Concat(after.Parameters).Any(parameter => parameter.Name == "__result" || parameter.Name == "__runOriginal"), "diagnostic callbacks have no result or original-execution control");
-        Check(!enhanced.MainModule.AssemblyReferences.Any(reference => reference.Name is "CasualtiesMP" or "LiteEntitySystem" or "LiteNetLib" or "DDEN.NetPerfTracker"), "enhancement remains optional and never hard-references Together or the tracker");
+        Check(before.Parameters.Select(parameter => parameter.Name).SequenceEqual(new[] { "__originalMethod", "__state" })
+            && after.Parameters.Select(parameter => parameter.Name).SequenceEqual(new[] { "__state", "__exception" }),
+            "pointer and Span timing callbacks receive no business arguments, boxed argument arrays, receiver or return value");
+        Check(!enhanced.MainModule.AssemblyReferences.Any(reference => reference.Name is "CasualtiesMP" or "LiteEntitySystem" or "LiteNetLib" or "K4os.Compression.LZ4" or "DDEN.NetPerfTracker"), "enhancement remains optional and never hard-references Together, LES, LZ4 or the tracker");
         foreach (var type in Types(enhanced.MainModule.Types))
         foreach (var method in type.Methods.Where(method => method.HasBody))
             Check(!method.Body.Instructions.Any(instruction => instruction.Operand is MethodReference called
@@ -103,8 +117,10 @@ internal static class Program
             using var targetAssembly = AssemblyDefinition.ReadAssembly(file);
             var method = targetAssembly.MainModule.Types.Single(type => type.FullName == spec.Type).Methods
                 .Single(method => Matches(method, spec));
-            Check(method.ReturnType.MetadataType == MetadataType.Void && !method.HasGenericParameters, "installed Together method signature matches: " + spec.Name);
+            Check(method.ReturnType.FullName == spec.ReturnTypeName && !method.HasGenericParameters && method.HasBody && !method.IsAbstract && !method.IsPInvokeImpl,
+                "installed managed method and exact return signature match: " + spec.Name);
         }
+        VerifyPeerTargets(game);
         VerifyPublishedRegistryTargets(root);
         Check(TimingTargets.All.Count(spec => spec.Group == "chunks") == 3 && TimingTargets.All.Count(spec => spec.Group == "fixed") == 2
             && TimingTargets.All.Count(spec => spec.Group == "opt" && !spec.Inclusive) == 6, "all requested group children have a diagnostic slot");
@@ -113,7 +129,43 @@ internal static class Program
     private static IEnumerable<TypeDefinition> Types(IEnumerable<TypeDefinition> types)
     { foreach (var type in types) { yield return type; foreach (var child in Types(type.NestedTypes)) yield return child; } }
     private static bool Matches(MethodDefinition method, TargetSpec spec) => method.Name == spec.Method && method.IsStatic != spec.Instance
-        && method.Parameters.Select(parameter => parameter.ParameterType.FullName).SequenceEqual(spec.Parameters.Select(parameter => parameter.FullName));
+        && method.ReturnType.FullName == spec.ReturnTypeName
+        && method.Parameters.Select(parameter => parameter.ParameterType.FullName).SequenceEqual(spec.ParameterTypeNames ?? spec.Parameters.Select(parameter => parameter.FullName));
+    private static void VerifyPeerTargets(string game)
+    {
+        var identities = new Dictionary<string, string>
+        {
+            ["CasualtiesMP"] = "b3b58466-cc0d-42b6-910c-d744dd135db2",
+            ["LiteEntitySystem"] = "d5de1b72-d541-47cc-a4b5-f80346b7413a",
+            ["K4os.Compression.LZ4"] = "1fa51266-35e0-4e92-91ae-ac398f1686fa"
+        };
+        int[] sizes = { 159, 258, 153, 314, 451, 294, 591, 43, 18, 18 };
+        foreach (var pair in TimingTargets.All.Skip(53).Select((spec, index) => (spec, index)))
+        {
+            using var module = ModuleDefinition.ReadModule(Path.Combine(game, "BepInEx/plugins/Together", pair.spec.Assembly + ".dll"));
+            Check(module.Mvid.ToString() == identities[pair.spec.Assembly], "peer signature evidence uses the reviewed installed build: " + pair.spec.Name);
+            var type = module.Types.Single(candidate => candidate.FullName == pair.spec.Type);
+            var method = type.Methods.Single(candidate => Matches(candidate, pair.spec));
+            Check(method.Body.CodeSize == sizes[pair.index] && !method.HasGenericParameters && !method.IsPInvokeImpl
+                && method.Parameters.All(parameter => !parameter.IsOut), "reviewed managed IL body and ref-direction: " + pair.spec.Name);
+            if (pair.index == 6)
+                Check(type.IsValueType && method.Parameters[2].ParameterType.IsPointer && method.Parameters[3].ParameterType.IsByReference,
+                    "actual MakeDiff has a value-type receiver plus byte pointer and ref int");
+            if (pair.index >= 8)
+                Check(method.IsVirtual && method.Parameters[0].ParameterType is GenericInstanceType span
+                    && span.ElementType.FullName == "System.ReadOnlySpan`1" && span.GenericArguments[0].FullName == "System.Byte",
+                    "actual concrete peer override uses ReadOnlySpan<byte>: " + pair.spec.Name);
+        }
+        using var les = ModuleDefinition.ReadModule(Path.Combine(game, "BepInEx/plugins/Together/LiteEntitySystem.dll"));
+        var tick = les.Types.Single(type => type.FullName == "LiteEntitySystem.ServerEntityManager").Methods.Single(method => method.Name == "OnLogicTick");
+        Check(tick.Body.Instructions.Count(instruction => instruction.Operand is MethodReference method && method.Name == "MakeDiff"
+            && method.DeclaringType.FullName == "LiteEntitySystem.Internal.StateSerializer") == 2,
+            "actual MakeDiff is shared by baseline and ordinary diffs, not an exclusively incremental phase");
+        Check(tick.Body.Instructions.Any(instruction => instruction.Operand is MethodReference method && method.Name == "Encode"
+            && method.DeclaringType.FullName == "K4os.Compression.LZ4.LZ4Codec" && method.Parameters.Count == 5
+            && method.Parameters[0].ParameterType.IsPointer && method.Parameters[2].ParameterType.IsPointer),
+            "actual baseline compression calls the specific pointer Encode overload");
+    }
     private static void VerifyPublishedRegistryTargets(string root)
     {
         string directory = Environment.GetEnvironmentVariable("CUMOD_TOGETHER_COMPARE_DIR") ?? Path.Combine(root, "artifacts/together-version-compare");
@@ -124,7 +176,7 @@ internal static class Program
             using var assembly = AssemblyDefinition.ReadAssembly(path);
             Check(assembly.Name.Name == "CasualtiesMP" && assembly.Name.Version == new Version(version + ".0"),
                 "version metadata check uses a published Together assembly rather than the version-zero mock: " + version);
-            foreach (var spec in TimingTargets.All.Skip(50))
+            foreach (var spec in TimingTargets.All.Skip(50).Take(3))
             {
                 var method = assembly.MainModule.Types.SingleOrDefault(type => type.FullName == spec.Type)?.Methods.SingleOrDefault(candidate => Matches(candidate, spec));
                 bool expected = version != "5.5.3" || spec.Method != "HostRegister";

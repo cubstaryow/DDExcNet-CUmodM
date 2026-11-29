@@ -1,0 +1,68 @@
+using System.Diagnostics;
+using System.Text;
+
+namespace DdenDualProcess;
+
+internal static class BridgeSetup
+{
+    internal const string Guid = "com.dden.steambridge";
+    internal static void Install(string game, string root, string binaries, bool includeGateway)
+    {
+        game = Path.GetFullPath(game); root = Path.GetFullPath(root);
+        ServerFiles.CheckAncestors(game); ServerFiles.CheckAncestors(root);
+        string server = Path.Combine(root, "server");
+        if (!File.Exists(Path.Combine(root, "prepared.txt")) || !File.ReadAllText(Path.Combine(root, "dden-dualprocess.txt")).Equals(game, StringComparison.OrdinalIgnoreCase))
+            throw new IOException("请先建立专服文件，或选择对应的旧专服目录。");
+        foreach (string dll in new[] { "DDEN.SteamBridge.dll", "DDEN.Shared.dll" })
+            if (!File.Exists(Path.Combine(binaries, dll))) throw new IOException("工具目录缺少 " + dll);
+        EnsureStopped(server); if (includeGateway) EnsureStopped(game);
+        ServerFiles.CheckAncestors(Path.Combine(server, "DDEN-Profile"));
+        using var lease = new FileStream(Path.Combine(server, "DDEN-Profile/instance.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        string shared = Path.Combine(root, "steam-bridge"); ServerFiles.CheckAncestors(shared);
+        Directory.CreateDirectory(shared);
+        Setup(server, "Server", shared, binaries);
+        if (includeGateway) Setup(game, "Gateway", shared, binaries);
+        string script = Path.Combine(root, "StartDedicatedServer.cmd"); ServerFiles.CheckAncestors(script);
+        File.WriteAllText(script, "@echo off\r\npushd \"%~dp0server\"\r\nset DDEN_DUAL_PROCESS=1\r\nstart \"\" \"CasualtiesUnknown.exe\" --mp-nosteam --mp-startserver --mp-ip-port 127.0.0.1:7790 --mp-setrule AutoMinPlrsToStart 1 --mp-setrule AllowJoinWhileInGame 1 -screen-fullscreen 0 -screen-width 640 -screen-height 360 -logFile \"Player.log\"\r\npopd\r\n", Encoding.ASCII);
+    }
+    private static void Setup(string game, string role, string shared, string binaries)
+    {
+        string plugins = Path.Combine(game, "BepInEx/plugins/DDEN"); ServerFiles.CheckAncestors(plugins); Directory.CreateDirectory(plugins);
+        foreach (string dll in new[] { "DDEN.SteamBridge.dll", "DDEN.Shared.dll" })
+        {
+            string destination = Path.Combine(plugins, dll); ServerFiles.CheckAncestors(destination);
+            // Existing Shared belongs to the installed DDEN set; don't downgrade or replace it.
+            if (dll == "DDEN.Shared.dll" && File.Exists(destination)) continue;
+            File.Copy(Path.Combine(binaries, dll), destination, true);
+        }
+        string config = Path.Combine(game, "BepInEx/config", Guid + ".cfg"); ServerFiles.CheckAncestors(config);
+        Directory.CreateDirectory(Path.GetDirectoryName(config)!);
+        string text = File.Exists(config) ? File.ReadAllText(config) : "[Bridge]\n";
+        // Only our four owned keys change; unrelated mod configurations stay untouched.
+        var output = text.Replace("\r\n", "\n").Split('\n').ToList();
+        int section = output.FindIndex(line => line.Trim() == "[Bridge]");
+        if (section < 0) { section = output.Count; output.Add("[Bridge]"); }
+        int end = output.FindIndex(section + 1, line => line.TrimStart().StartsWith("[")); if (end < 0) end = output.Count;
+        foreach (var pair in new Dictionary<string,string> { ["Enabled"] = role == "Server" ? "true" : "false", ["Role"] = role, ["Directory"] = shared.Replace('\\', '/'), ["Port"] = "7790" })
+        {
+            int existing = output.FindIndex(section + 1, end - section - 1, line => line.Split('=')[0].Trim() == pair.Key);
+            if (existing >= 0) output[existing] = pair.Key + " = " + pair.Value;
+            else { output.Insert(end, pair.Key + " = " + pair.Value); end++; }
+        }
+        File.WriteAllText(config, string.Join(Environment.NewLine, output));
+    }
+    private static void EnsureStopped(string folder)
+    {
+        string exe = Path.Combine(folder, "CasualtiesUnknown.exe");
+        foreach (var process in Process.GetProcessesByName("CasualtiesUnknown"))
+        {
+            using (process)
+            {
+                string path;
+                try { if (process.HasExited) continue; path = process.MainModule?.FileName ?? throw new IOException("无法检查游戏进程路径。"); }
+                catch (InvalidOperationException) { continue; }
+                if (path.Equals(exe, StringComparison.OrdinalIgnoreCase)) throw new IOException("请先退出需要配置的游戏进程：" + folder);
+            }
+        }
+    }
+}

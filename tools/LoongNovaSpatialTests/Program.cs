@@ -37,6 +37,17 @@ internal static class Program
         Item.Registry[Registration.CellId]=new BatteryInfo{maxCharge=1000};Item.Registry["smallbattery"]=new BatteryInfo{maxCharge=50};
         Item.Registry[SpatialCatalog.CrateId]=new ItemInfo{rotSpeed=0};
         var body=new Body();PlayerCamera.main=new PlayerCamera{body=body};
+        foreach(string deviceId in new[]{SpatialCatalog.CrateId})
+        {
+            var display=Device(deviceId);
+            foreach(float energy in new[]{1000f,123.375f,0f})
+            {
+                display.State.Load(energy,true);display.Item.condition=0.75f;display.Refresh();
+                Check(Math.Abs(display.Item.condition-energy/1000f)<1e-7,"Spatial containers mirror full, fractional and exhausted source charge into native condition");
+                Check(display.State.Energy==energy,"Updating the native charge display never changes exact stored energy");
+            }
+            display.State.Clear();display.Refresh();Check(display.Item.condition==0,"An empty spatial socket displays zero charge");
+        }
         var appearance=Device(SpatialCatalog.ChargerId);var renderer=appearance.gameObject.AddComponent<SpriteRenderer>();
         appearance.RefreshSprite();Check(renderer.sprite==Registration.RechargerInactiveSprite,"New rechargers display the inactive artwork");
         appearance.Execute("load",Cell(199),body);appearance.RefreshSprite();
@@ -57,7 +68,7 @@ internal static class Program
         PlayerCamera.main.dragItem=stored;PlayerCamera.main.TryPerformInventoryAction(new RaycastResult{gameObject=button.gameObject},new List<RaycastResult>());
         Check(stored.transform.parent==charger.transform&&charger.State.Energy==800,"A second Dragonbreath cell enters storage rather than paying another activation fee");
         Time.timeAsDouble=10;charger.Settle();
-        Check(Math.Abs(charger.State.Energy-810)<1e-8&&Math.Abs(stored.condition-0.054f)<1e-6&&charger.Item.condition==0.75f,"Source recovers 1/s, contents gain 5.4/s, and device durability is independent");
+        Check(Math.Abs(charger.State.Energy-810)<1e-8&&Math.Abs(stored.condition-0.054f)<1e-6&&charger.Item.condition==0.75f,"Source recovers 1/s, contents gain 5.4/s, and recharger durability remains independent");
         Check(charger.Item.GetComponent<Container>().GetEncumberance()==0,"Recharger contents are weightless");
         Check(!charger.Item.GetComponent<Container>().CanHoldItem(new Item{id="scrap"}),"Non-batteries cannot enter the recharger");
         Check(charger.Execute("eject",null,body).Value<bool>("ok"),"Central-use ejection succeeds");
@@ -86,10 +97,10 @@ internal static class Program
         food.condition-=0.25f;food.HandleDecay();
         Check(food.condition==0.75f,"Skipping passive decay never reverses explicit item damage or usage wear");
         food.condition=1;
-        box.Item.HandleDecay();Check(box.Item.condition==1,"Old worn microspace crates migrate to a wear-free state and do not decay");
+        box.Item.HandleDecay();Check(box.Item.condition==1,"A full installed card displays full charge and passive decay does not wear the crate");
         Time.timeAsDouble=10020;box.Settle();Check(box.State.Energy==0&&box.State.Multiplier==0.9f,"A full space-crate cell drains in exactly 10000 occupied seconds");
-        food.HandleDecay();Check(food.condition<1&&food.TimeUntilDecayed().TotalSeconds>0&&box.Item.condition==1,"Exhausting the card resumes stored-item decay but leaves the crate intact");
-        box.Execute("eject",null,body);food.condition=1;food.HandleDecay();
+        food.HandleDecay();Check(food.condition<1&&food.TimeUntilDecayed().TotalSeconds>0&&box.Item.condition==0&&box.Item!=null,"Exhausting the card displays zero charge and resumes stored-item decay without destroying the crate");
+        box.Execute("eject",null,body);Check(box.Item.condition==0,"Removing the crate's source immediately displays zero charge");food.condition=1;food.HandleDecay();
         Check(food.condition<1&&!box.State.Cell.Loaded,"Removing the card also leaves stored items on normal decay");
         Mp.IsRunning=true;int unpoweredDecayCalls=_decayCalls;food.condition=1;food.HandleDecay();
         Check(food.condition<1&&_decayCalls==unpoweredDecayCalls+1,"An unpowered crate also resumes native MP decay while the item remains inside");

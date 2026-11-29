@@ -10,38 +10,51 @@ using UnityEngine;
 
 namespace DDEN.MPreducer
 {
-    [BepInPlugin(Guid, "DDEN MPreducer", "0.2.2")]
+    [BepInPlugin(Guid, "DDEN MPreducer", "0.3.2")]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
-    public sealed class MPreducerPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion, IDdenModuleGate, IDdenModuleActivity, IDdenModuleHealth
+    public sealed partial class MPreducerPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion, IDdenModuleGate, IDdenModuleActivity, IDdenModuleHealth
     {
         public const string Guid = "com.dden.morethreadonmp";
         private static readonly DdenTextCatalog Text = new DdenTextCatalog(typeof(MPreducerPlugin).Assembly, "DDEN.MPreducer.Resources.localization.en.json");
         private ConfigEntry<bool> _enabled, _observe, _suppress, _checkpointWorker, _extendCheckpointInterval;
+        private ConfigEntry<bool> _unsortedSearch, _measureScan;
+        private ConfigEntry<bool> _coordinate;
+        private ConfigEntry<float> _coordinationBudget;
         private ConfigEntry<int> _radius, _checkpointSeconds;
         private ConfigEntry<float> _sampleInterval;
         private RegressionValidationHooks _validation;
         private CheckpointHooks _checkpoint;
         private CheckpointIntervalHooks _checkpointInterval;
+        private BuildingScanHooks _buildingScan;
+        private CoordinationService _coordinator;
+        private CoordinatorSnapshot _coordinationSnapshot;
+        private double _nextCoordinationSample;
+        private double _nextCoordinationReport;
+        private (bool Module, bool Requested, bool Effective, float Budget)? _reportedCoordinationMode;
         private ThreadSampler _sampler;
         private LogChannel _log;
         private string _failure;
-        private string _checkpointFailure, _intervalFailure;
+        private string _checkpointFailure, _intervalFailure, _buildingFailure, _coordinationFailure;
+        private (bool Optimize, bool Measure)? _requestedBuildingMode;
+        private (bool Optimize, bool EffectiveOptimize, bool Measure, bool EffectiveMeasure, bool Host)? _reportedBuildingMode;
         private (bool Worker, bool EffectiveWorker, bool Extend, int Seconds, int Effective, bool Host)? _reportedCheckpointMode;
         private (int Radius, int Effective, bool Suppress, bool EffectiveSuppress, bool Observer, bool Host)? _reportedMode;
         private bool _wasEnabled, _showAllThreads, _cachedShowAll;
         private int _mainId;
         private double _nextReport;
         private double _nextCheckpointReport;
+        private double _nextBuildingReport;
         private ThreadSnapshot _heatSnapshot;
         private ThreadLoad[] _heatRows = Array.Empty<ThreadLoad>();
         private static readonly float[] SampleChoices = { 0.5f, 1f, 3f };
         private static readonly int[] RadiusChoices = { 4, 2, 1 };
         private static readonly int[] CheckpointChoices = { 30, 60, 120, 300 };
+        private static readonly float[] CoordinationChoices = { .2f, .4f, .8f, 1.6f };
         private GUIStyle _heatBadge;
         private Vector2 _cardsScroll;
         public string Id => "morethreadonmp";
         public string DisplayName => "MPreducer";
-        public string Version => "0.2.2-alpha";
+        public string Version => "0.3.2-alpha";
         public string MinimumManagerVersion => "2.0.0";
         public string TestedManagerVersion => "2.1.0";
         public string MinimumSharedVersion => "2.0.1";
@@ -52,14 +65,23 @@ namespace DDEN.MPreducer
         public string MasterKey => "实验线程/Enabled";
         public bool IsRunning => ModuleEnabled && (_sampler != null || (_validation != null && Mp.IsRunning && Mp.IsServer
             && ((_radius.Value != 4 && _validation.RadiusProblem == null) || (_suppress.Value && _validation.DiagnosticProblem == null)))
-            || (_checkpoint?.Enabled == true && _checkpoint.Problem == null && Mp.IsRunning && Mp.IsServer) || _checkpointInterval?.Active == true);
+            || (_checkpoint?.Enabled == true && _checkpoint.Problem == null && Mp.IsRunning && Mp.IsServer) || _checkpointInterval?.Active == true
+            || _buildingScan?.OptimizationActive == true || _buildingScan?.MeasurementActive == true
+            || (_coordinator?.Enabled == true && (_coordinationSnapshot?.RegisteredTasks ?? 0) > 0) || _interception?.Observe == true);
         public DdenHealth Health => !ModuleEnabled ? DdenHealth.Ok : _failure != null || _validation?.Problem != null || _validation?.SampleProblem != null
-            || _checkpointFailure != null || _intervalFailure != null || _checkpoint?.Problem != null || _checkpointInterval?.Problem != null || _sampler?.Snapshot.Error != null ? DdenHealth.Warn : DdenHealth.Ok;
+            || _checkpointFailure != null || _intervalFailure != null || _buildingFailure != null || _buildingScan?.Problem != null
+            || _coordinationFailure != null || (_coordinationSnapshot?.Failures ?? 0) > 0 || _interceptionProblem != null
+            || _checkpoint?.Problem != null || _checkpointInterval?.Problem != null || _sampler?.Snapshot.Error != null ? DdenHealth.Warn : DdenHealth.Ok;
         public string HealthNote => Health == DdenHealth.Ok ? "" : (_failure ?? _validation?.Problem ?? _validation?.SampleProblem
-            ?? _checkpointFailure ?? _checkpoint?.Problem ?? _intervalFailure ?? _checkpointInterval?.Problem ?? _sampler?.Snapshot.Error ?? "");
+            ?? _checkpointFailure ?? _checkpoint?.Problem ?? _intervalFailure ?? _checkpointInterval?.Problem
+            ?? _buildingFailure ?? _buildingScan?.Problem ?? _coordinationFailure ?? InterceptionProblemText(_interceptionProblem)
+            ?? ((_coordinationSnapshot?.Failures ?? 0) > 0 ? L("只读任务曾执行失败，请查看日志。") : null) ?? _sampler?.Snapshot.Error ?? "");
         public string Summary => !ModuleEnabled ? L("验证关闭") : Health != DdenHealth.Ok ? L("部分验证不可用，保留原逻辑")
-            : !Mp.IsRunning || !Mp.IsServer ? L("等待主机开服") : _radius.Value == 4 && !_suppress.Value
-                && !_checkpointWorker.Value && !_extendCheckpointInterval.Value ? L("原版基线") : L("对照条件已启用");
+            : _interception?.Observe == true ? L("模组中间层观察中")
+            : !Mp.IsRunning || !Mp.IsServer ? (_coordinator?.Enabled == true
+                ? L((_coordinationSnapshot?.RegisteredTasks ?? 0) > 0 ? "只读清点协调中" : "等待只读任务接入") : L("等待主机开服")) : _radius.Value == 4 && !_suppress.Value
+                && !_checkpointWorker.Value && !_extendCheckpointInterval.Value && !_unsortedSearch.Value && !_coordinate.Value
+                ? (_observe.Value || _measureScan.Value ? L("原版逻辑 · 观察中") : L("原版基线")) : L("对照条件已启用");
         public IEnumerable<ConfigEntryBase> ConfigEntries => Config.Entries();
         private static string L(string text) => Text.Text(text);
         private void Awake()
@@ -71,6 +93,11 @@ namespace DDEN.MPreducer
             _radius = Config.Bind("回归验证", "HostSimulationRadius", 4,
                 new ConfigDescription("主机模拟半径：4为原版9×9，2为5×5，1为旧版3×3。默认保留原版。", new AcceptableValueList<int>(4, 2, 1)));
             _suppress = Config.Bind("回归验证", "SuppressDiagnosticScans", false, "跳过MP主机的周期诊断扫描；不停止同步注册。默认关闭。");
+            _unsortedSearch = Config.Bind("建筑注册", "UnsortedSearch", false, "建筑注册查找不再排序，保留未激活对象及原注册流程。默认关闭。");
+            _measureScan = Config.Bind("建筑注册", "MeasureScan", false, "分别记录建筑查找和注册其余流程的耗时。可独立观察原版，默认关闭。");
+            _coordinate = Config.Bind("协调调度", "Enabled", false, "按历史耗时协调已接入的只读清点任务，默认关闭；不会自动接管其他模组。");
+            _coordinationBudget = Config.Bind("协调调度", "FrameBudgetMs", .4f,
+                new ConfigDescription("所有已接入任务共用的每帧软预算，单位毫秒。首次原生扫描可能超出预算。", new AcceptableValueRange<float>(.05f, 2f)));
             _checkpointWorker = Config.Bind("实验线程", "CheckpointSaveWorker", false, "合并定时检查点的重复压缩与写入，将纯数据压缩和临时文件写入放到后台。默认关闭。");
             _extendCheckpointInterval = Config.Bind("检查点保存", "ExtendIntervalEnabled", false, "延长MP定时检查点间隔。独立于后台保存，关闭时恢复原版约30秒。默认关闭。");
             _checkpointSeconds = Config.Bind("检查点保存", "IntervalSeconds", 60,
@@ -86,6 +113,14 @@ namespace DDEN.MPreducer
                 "暂停周期诊断扫描与其腐坏计数，清空旧诊断历史；物品腐坏、存档、收发与同步注册保持原版。", true, DdenPerformanceImpact.Medium);
             DdenDocs.AddStructured("实验线程", "CheckpointSaveWorker", "合并重复保存处理并在后台压缩纯数据。", "尝试降低定时检查点的主线程尖峰。",
                 "角色采集、模组回调和最终文件核验仍在主线程。关闭或读取存档前完成在途任务；不兼容时保留原保存。仅定时检查点生效。", true, DdenPerformanceImpact.Medium);
+            DdenDocs.AddStructured("建筑注册", "UnsortedSearch", "省去建筑全场查找的结果排序。", "尝试减轻周期注册扫描的卡顿。",
+                "仅主机生效，不跳过对象或注册步骤。不兼容时恢复原查询；注册顺序变化仍需多人验证。", true, DdenPerformanceImpact.Medium);
+            DdenDocs.AddStructured("建筑注册", "MeasureScan", "查看最近一次建筑扫描的分项耗时。", "区分全场查找与注册其余流程的成本。",
+                "可在原查询和优化查询下分别观察。切换模式清空旧样本，空闲时保留最近一次读数；计时本身有少量开销。", false, DdenPerformanceImpact.Low);
+            DdenDocs.AddStructured("协调调度", "Enabled", "自适应分配只读清点任务的执行时机与预算。", "减少多个清点任务集中在同一帧的负担。",
+                "当前仅接入性能跟踪器的物品与场景清点。任务仍在主线程运行，延后由调用方重试；关闭恢复原调度，不改变联机业务。", true, DdenPerformanceImpact.Low);
+            DdenDocs.AddStructured("协调调度", "FrameBudgetMs", "设置只读任务共用的每帧软预算。", "在清点速度与每帧负担之间取舍。",
+                "根据近期实际耗时调整分片，不会中断已经开始的原生查询；首次扫描或单步处理仍可能超预算。学习仅保留在本次运行中。", true, DdenPerformanceImpact.Low);
             DdenDocs.AddStructured("检查点保存", "ExtendIntervalEnabled", "降低定时检查点保存频率。", "减少周期保存触发次数，可单独验证。",
                 "只改变定时轮转间隔，手动、换层与离场保存沿用原流程。关闭恢复约30秒，已累积时间不会清零。", true, DdenPerformanceImpact.Medium);
             DdenDocs.AddStructured("检查点保存", "IntervalSeconds", "设置每次轮转保存的等待秒数。", "测试60秒或更长的保存间隔。",
@@ -94,13 +129,23 @@ namespace DDEN.MPreducer
                 "只读本进程线程时间，不修改CPU亲和性；线程采样本身有开销。", false, DdenPerformanceImpact.Low);
             DdenDocs.AddStructured("实验线程", "ThreadSampleSeconds", "调整线程负载显示的采样间隔。", "按需要平衡显示更新速度与采样开销。",
                 "只调整负载显示，不改变网络收发、游戏更新和消息处理频率。", false, DdenPerformanceImpact.Low);
+            try { _coordinator = new CoordinationService(); _coordinationSnapshot = _coordinator.Snapshot; }
+            catch (Exception error) { _coordinationFailure = error.Message; _log.Exception(error, "Coordination service unavailable"); }
+            InitInterception();
             DdenHub.Register(this);
         }
         private void Update()
         {
-            if (ModuleEnabled && !_wasEnabled) { _failure = _checkpointFailure = _intervalFailure = null; _reportedMode = null; _reportedCheckpointMode = null; }
+            if (ModuleEnabled && !_wasEnabled)
+            {
+                _failure = _checkpointFailure = _intervalFailure = _buildingFailure = null;
+                _reportedMode = null; _reportedCheckpointMode = null; _reportedBuildingMode = null; _requestedBuildingMode = null;
+            }
             _wasEnabled = ModuleEnabled;
-            if (!ModuleEnabled) { StopCheckpoint(); StopCheckpointInterval(); StopValidation(); StopSampler(); return; }
+            UpdateCoordination();
+            UpdateInterception();
+            if (!ModuleEnabled) { StopBuildingScan(); StopCheckpoint(); StopCheckpointInterval(); StopValidation(); StopSampler(); return; }
+            UpdateBuildingScan();
             UpdateCheckpoints();
             try
             {
@@ -139,6 +184,116 @@ namespace DDEN.MPreducer
             }
             catch (Exception error)
             { _failure = error.GetType().Name + ": " + error.Message; _log.Exception(error, "Regression validation disabled"); StopValidation(); }
+        }
+        private void UpdateCoordination()
+        {
+            if (_coordinator == null) return;
+            try
+            {
+                _coordinator.Configure(ModuleEnabled && _coordinate.Value, _coordinationBudget.Value);
+                // Health and UI reuse a bounded snapshot, rather than allocating task
+                // rows whenever the manager queries a status property.
+                if (_coordinator.Enabled && Time.realtimeSinceStartupAsDouble >= _nextCoordinationSample)
+                {
+                    _nextCoordinationSample = Time.realtimeSinceStartupAsDouble + 1;
+                    _coordinationSnapshot = _coordinator.Snapshot;
+                }
+                ReportCoordination();
+            }
+            catch (Exception error)
+            {
+                if (_coordinationFailure != error.Message) _log.Exception(error, "Coordination configuration failed");
+                _coordinationFailure = error.Message;
+            }
+        }
+        private void DisableCoordination()
+        {
+            try { _coordinator?.Configure(false, _coordinationBudget?.Value ?? .4f); ReportCoordination(); }
+            catch (Exception error) { _coordinationFailure = error.Message; _log.Exception(error, "Coordination shutdown failed"); }
+        }
+        private void ReportCoordination()
+        {
+            if (_coordinator == null) return;
+            var mode = (Module: ModuleEnabled, Requested: _coordinate.Value, Effective: _coordinator.Enabled, Budget: _coordinationBudget.Value);
+            bool changed = mode != _reportedCoordinationMode;
+            if (!changed && (!mode.Effective || Time.realtimeSinceStartupAsDouble < _nextCoordinationReport)) return;
+            _reportedCoordinationMode = mode; _nextCoordinationReport = Time.realtimeSinceStartupAsDouble + 30;
+            _coordinationSnapshot = _coordinator.Snapshot;
+            _log.Info("Adaptive coordination: module=" + mode.Module + "; requested=" + mode.Requested + "; effective=" + mode.Effective
+                + "; budgetMs=" + mode.Budget.ToString("0.###", CultureInfo.InvariantCulture)
+                + "; engineTime=" + Time.realtimeSinceStartupAsDouble.ToString("0.000", CultureInfo.InvariantCulture)
+                + "; frame=" + Time.frameCount + CoordinationStats(_coordinationSnapshot));
+        }
+        private static string CoordinationStats(CoordinatorSnapshot snapshot)
+        {
+            if (snapshot == null) return "; tasks=0";
+            string text = "; tasks=" + snapshot.RegisteredTasks + "; runs=" + snapshot.Runs + "; deferrals=" + snapshot.Deferrals
+                + "; overruns=" + snapshot.Overruns + "; failures=" + snapshot.Failures
+                + "; peakSliceMs=" + snapshot.PeakSliceMs.ToString("0.000", CultureInfo.InvariantCulture);
+            foreach (var task in snapshot.Tasks)
+                text += "; " + task.Key + ".avgMs=" + task.AverageMs.ToString("0.000", CultureInfo.InvariantCulture)
+                    + "; " + task.Key + ".ratio=" + task.CostRatio.ToString("0.###", CultureInfo.InvariantCulture);
+            return text;
+        }
+        private void UpdateBuildingScan()
+        {
+            var requested = (Optimize: _unsortedSearch.Value, Measure: _measureScan.Value);
+            if (requested != _requestedBuildingMode)
+            {
+                StopBuildingScan(); _buildingFailure = null;
+                _requestedBuildingMode = requested; _reportedBuildingMode = null;
+            }
+            if (!Ready || (!requested.Optimize && !requested.Measure)) StopBuildingScan();
+            else if (_buildingFailure == null)
+            {
+                try
+                {
+                    if (_buildingScan == null)
+                    {
+                        // Keep the instance before installation so any partial installation
+                        // is disposed by the same failure path.
+                        _buildingScan = new BuildingScanHooks(report: message => _log.Warn(message));
+                        _buildingScan.Install();
+                    }
+                    _buildingScan.Configure(requested.Optimize, requested.Measure);
+                    _buildingScan.Tick();
+                }
+                catch (Exception error)
+                {
+                    _buildingFailure = error.Message;
+                    _log.Exception(error, "Building scan adapter disabled; native search retained");
+                    StopBuildingScan();
+                }
+            }
+            var mode = (Optimize: requested.Optimize, EffectiveOptimize: _buildingScan?.OptimizationActive == true,
+                Measure: requested.Measure, EffectiveMeasure: _buildingScan?.MeasurementActive == true, Host: Mp.IsRunning && Mp.IsServer);
+            bool changed = mode != _reportedBuildingMode;
+            if (!changed && (!mode.Host || (!mode.Optimize && !mode.Measure) || Time.realtimeSinceStartupAsDouble < _nextBuildingReport)) return;
+            _reportedBuildingMode = mode; _nextBuildingReport = Time.realtimeSinceStartupAsDouble + 30;
+            _log.Info("Building scan: unsorted=" + mode.Optimize + "; effectiveUnsorted=" + mode.EffectiveOptimize
+                + "; measure=" + mode.Measure + "; effectiveMeasure=" + mode.EffectiveMeasure + "; host=" + mode.Host
+                + "; engineTime=" + Time.realtimeSinceStartupAsDouble.ToString("0.000", CultureInfo.InvariantCulture)
+                + "; frame=" + Time.frameCount + BuildingStats(_buildingScan?.Snapshot));
+        }
+        private static string BuildingStats(BuildingScanSnapshot snapshot)
+        {
+            if (snapshot == null) return "; samples=0; lastTotalMs=unavailable";
+            string text = "; samples=" + snapshot.Samples + "; failures=" + snapshot.Failures;
+            if (snapshot.Samples == 0) return text + "; lastTotalMs=unavailable";
+            text += "; lastTotalMs=" + snapshot.LastTotalMs.ToString("0.000", CultureInfo.InvariantCulture)
+                + "; lastFindMs=" + snapshot.LastFindMs.ToString("0.000", CultureInfo.InvariantCulture)
+                + "; lastOtherMs=" + snapshot.LastOtherMs.ToString("0.000", CultureInfo.InvariantCulture)
+                + "; peakTotalMs=" + snapshot.PeakTotalMs.ToString("0.000", CultureInfo.InvariantCulture);
+            foreach (BuildingScanPart part in snapshot.Parts)
+                text += "; " + part.Name + "Count=" + part.LastCount + "; " + part.Name + "Ms=" + part.LastMs.ToString("0.000", CultureInfo.InvariantCulture);
+            return text;
+        }
+        private void StopBuildingScan()
+        {
+            var scan = _buildingScan; _buildingScan = null;
+            if (scan == null) return;
+            try { scan.Dispose(); _log.Info("Building scan stopped; native search restored" + BuildingStats(scan.Snapshot)); }
+            catch (Exception error) { _buildingFailure = error.Message; _log.Exception(error, "Building scan cleanup failed"); }
         }
         private void UpdateCheckpoints()
         {
@@ -220,138 +375,17 @@ namespace DDEN.MPreducer
         }
         private void StopSampler()
         { var sampler = _sampler; _sampler = null; sampler?.Dispose(); }
-        public void DrawPage(Rect area)
-        {
-            GUI.Label(new Rect(area.x, area.y, area.width - 200, 27), DisplayName + " · " + Version, DdenUI.Title);
-            if (DdenUI.Button(new Rect(area.xMax - 178, area.y, 178, 27), ModuleEnabled ? L("总开关：已启用") : L("总开关：已关闭"), ModuleEnabled)) _enabled.Value = !ModuleEnabled;
-            GUI.Label(new Rect(area.x, area.y + 32, area.width - 140, 23), Summary, DdenUI.Wrap);
-            if (DdenUI.Button(new Rect(area.xMax - 130, area.y + 31, 130, 25), L("原版基线")))
-            { _radius.Value = 4; _suppress.Value = false; _observe.Value = false; _checkpointWorker.Value = false; _extendCheckpointInterval.Value = false; }
-            GUI.Label(new Rect(area.x, area.y + 59, area.width, 23), L("让超速的亿堆检测器减速"), DdenUI.Sub);
-            var observe = new Rect(area.x, area.y + 88, 170, 25);
-            if (DdenUI.Button(observe, L("线程观察") + ": " + (_observe.Value ? L("已启用") : L("已关闭")), _observe.Value)) _observe.Value = !_observe.Value;
-            for (int i = 0; i < SampleChoices.Length; i++)
-                if (DdenUI.Button(new Rect(area.x + 181 + i * 48, area.y + 88, 44, 25), SampleChoices[i].ToString("0.#") + "s", _sampleInterval.Value == SampleChoices[i])) _sampleInterval.Value = SampleChoices[i];
-            float top = area.y + 124;
-            if (_observe.Value) top += DrawThreads(new Rect(area.x, top, area.width, Mathf.Clamp(area.height * .26f, 110, 190))) + 12;
-            float height = 190, contentWidth = Mathf.Max(100, area.width - 12);
-            _cardsScroll = DdenUI.BeginScrollView(new Rect(area.x, top, area.width, Mathf.Max(40, area.yMax - top)), _cardsScroll, new Rect(0, 0, contentWidth, height * 2 + 384));
-            try
-            {
-                DrawRadiusCard(new Rect(0, 0, contentWidth, height));
-                DrawScanCard(new Rect(0, height + 12, contentWidth, height));
-                DrawCheckpointCard(new Rect(0, height * 2 + 24, contentWidth, 360));
-            }
-            finally { DdenUI.EndScrollView(); }
-        }
-        private void CardBase(Rect rect, string title, string problem)
-        {
-            DdenUI.Fill(rect, DdenUI.Panel);
-            DdenUI.Fill(new Rect(rect.x, rect.y, 5, rect.height), problem != null ? DdenUI.Warn : DdenUI.TextDim);
-            GUI.Label(new Rect(rect.x + 16, rect.y + 10, rect.width - 32, 25), title, DdenUI.Title);
-        }
-        private void DrawRadiusCard(Rect rect)
-        {
-            string problem = _failure ?? _validation?.RadiusProblem ?? _validation?.SampleProblem;
-            CardBase(rect, L("主机模拟范围对照"), problem);
-            float width = (rect.width - 44) / 3;
-            for (int i = 0; i < RadiusChoices.Length; i++)
-            {
-                int radius = RadiusChoices[i];
-                string label = radius == 4 ? L("原版9×9") : radius == 2 ? "5×5" : L("旧版3×3");
-                if (DdenUI.Button(new Rect(rect.x + 16 + i * (width + 6), rect.y + 43, width, 26), label, _radius.Value == radius)) _radius.Value = radius;
-            }
-            int effective = _validation?.EffectiveRadius ?? 4;
-            int chunks = _validation?.SimulatedChunks ?? -1;
-            string details = string.Format(L("实际窗口 {0}×{0} · 模拟表区块 {1}\n采样峰值 {2:0.00} ms"), effective * 2 + 1,
-                chunks < 0 ? L("不可用") : chunks.ToString(), _validation?.PeakSampleMs ?? 0)
-                + "\n" + L("仅主机生效。缩小范围会减少屏外模拟；每次只改变一个条件。")
-                + (problem == null ? "" : "\n" + problem);
-            GUI.Label(new Rect(rect.x + 16, rect.y + 79, rect.width - 32, rect.height - 83), details, DdenUI.Wrap);
-        }
-        private void DrawScanCard(Rect rect)
-        {
-            string problem = _failure ?? _validation?.DiagnosticProblem;
-            CardBase(rect, L("跳过MP周期诊断扫描"), problem);
-            if (DdenUI.Button(new Rect(rect.x + 16, rect.y + 43, 155, 26), _suppress.Value ? L("已启用") : L("保留原扫描"), _suppress.Value)) _suppress.Value = !_suppress.Value;
-            string details = string.Format(L("已跳过 {0} 次诊断入口"), _validation?.SkippedScans ?? 0) + "\n"
-                + L("仅主机生效；保留物体同步与业务注册。不会跳过整个服务器更新。")
-                + "\n" + L("先记录原版基线，再单独启用此项；切换开服状态前先导出性能记录。")
-                + (problem == null ? "" : "\n" + problem);
-            GUI.Label(new Rect(rect.x + 16, rect.y + 79, rect.width - 32, rect.height - 83), details, DdenUI.Wrap);
-        }
-        private void DrawCheckpointCard(Rect rect)
-        {
-            string problem = _checkpointFailure ?? _checkpoint?.Problem ?? _intervalFailure ?? _checkpointInterval?.Problem;
-            CardBase(rect, L("检查点保存"), problem);
-            float width = (rect.width - 38) / 2;
-            if (DdenUI.Button(new Rect(rect.x + 16, rect.y + 43, width, 26),
-                L("后台压缩写入") + ": " + (_checkpointWorker.Value ? L("已启用") : L("已关闭")), _checkpointWorker.Value))
-                _checkpointWorker.Value = !_checkpointWorker.Value;
-            if (DdenUI.Button(new Rect(rect.x + 22 + width, rect.y + 43, width, 26),
-                L("延长保存间隔") + ": " + (_extendCheckpointInterval.Value ? L("已启用") : L("已关闭")), _extendCheckpointInterval.Value))
-                _extendCheckpointInterval.Value = !_extendCheckpointInterval.Value;
-            float choiceWidth = (rect.width - 50) / CheckpointChoices.Length;
-            for (int i = 0; i < CheckpointChoices.Length; i++)
-                if (DdenUI.Button(new Rect(rect.x + 16 + i * (choiceWidth + 6), rect.y + 78, choiceWidth, 26),
-                    CheckpointChoices[i] + "s", _checkpointSeconds.Value == CheckpointChoices[i])) _checkpointSeconds.Value = CheckpointChoices[i];
-            string workerState = !ModuleEnabled || !_checkpointWorker.Value ? L("已关闭")
-                : _checkpointFailure != null || _checkpoint?.Problem != null ? L("已回退原保存")
-                : !Mp.IsRunning || !Mp.IsServer ? L("等待主机开服") : _checkpoint?.Enabled == true ? L("已启用") : L("等待启用");
-            string details = string.Format(L("实际定时轮转间隔：{0}秒 · 后台完成：{1}次"), _checkpointInterval?.EffectiveSeconds ?? 30, _checkpoint?.Completed ?? 0)
-                + "\n" + string.Format(L("后台状态：{0}"), workerState)
-                + "\n" + L("两个开关可独立测试；关闭后保留原保存流程。")
-                + "\n" + L("每次轮流保存一名玩家；间隔越长，异常退出可能丢失更多近期进度。手动、换层与离场保存沿用原流程。")
-                + "\n" + string.Format(L("采集／后台准备／提交峰值：{0:0.00}／{1:0.00}／{2:0.00} ms"),
-                    _checkpoint?.PeakCaptureMs ?? 0, _checkpoint?.PeakPrepareMs ?? 0, _checkpoint?.PeakCommitMs ?? 0)
-                + (problem == null ? "" : "\n" + problem);
-            GUI.Label(new Rect(rect.x + 16, rect.y + 116, rect.width - 32, rect.height - 122), details, DdenUI.Wrap);
-        }
-        private float DrawThreads(Rect rect)
-        {
-            var snapshot = _sampler?.Snapshot ?? new ThreadSnapshot();
-            if (DdenUI.Button(new Rect(rect.xMax - 104, rect.y, 104, 23), _showAllThreads ? L("仅显示重点") : L("显示全部"), _showAllThreads)) _showAllThreads = !_showAllThreads;
-            if (!ReferenceEquals(_heatSnapshot, snapshot) || _cachedShowAll != _showAllThreads)
-            {
-                _heatRows = ThreadHeatmap.Select(snapshot, _showAllThreads); _heatSnapshot = snapshot; _cachedShowAll = _showAllThreads;
-            }
-            GUI.Label(new Rect(rect.x, rect.y, rect.width - 116, 23), _sampler == null ? L("线程观察已关闭") : snapshot.Rows.Length == 0 ? L(snapshot.Error == null ? "正在采样线程负载…" : "线程负载采样不可用")
-                : string.Format(L("显示 {0}/{1} 线程 · 活跃 {2} · 工作线程 {3} · {4:0.#}s采样"), _heatRows.Length, snapshot.Rows.Length, snapshot.Active, snapshot.Workers, _sampleInterval.Value), DdenUI.Row);
-            if (snapshot.Error != null) { GUI.Label(new Rect(rect.x, rect.y + 27, rect.width, 40), snapshot.Error, DdenUI.Wrap); return 70; }
-            var grid = new ThreadGrid(_heatRows.Length, rect.width, rect.height - 52);
-            string hovered = null;
-            for (int i = 0; i < _heatRows.Length; i++)
-            {
-                var row = _heatRows[i];
-                var square = new Rect(rect.x + (i % grid.Columns) * (grid.Cell + grid.Gap), rect.y + 29 + (i / grid.Columns) * (grid.Cell + grid.Gap), grid.Cell, grid.Cell);
-                Color color = !row.Available ? DdenUI.TextDim : row.Load < 0.5 ? Color.Lerp(DdenUI.Good, Color.yellow, (float)row.Load * 2)
-                    : Color.Lerp(Color.yellow, DdenUI.Bad, (float)(row.Load - 0.5) * 2);
-                DdenUI.Fill(square, color);
-                if (grid.Cell >= 16 && ThreadHeatmap.IsCore(row.Role))
-                {
-                    if (_heatBadge == null) { _heatBadge = new GUIStyle(DdenUI.Tiny); _heatBadge.normal.textColor = new Color(.08f, .1f, .12f); }
-                    GUI.Label(square, Badge(row.Role), _heatBadge);
-                }
-                if (!square.Contains(Event.current.mousePosition)) continue;
-                string name = string.IsNullOrEmpty(row.Name) ? L("系统未提供线程名") : row.Name;
-                string load = row.Available ? (row.Load * 100).ToString("0.0") + "%" : L("采样不可用");
-                string info = "TID " + row.Id + " · " + Role(row.Role) + " · " + name + "\n"
-                    + string.Format(L("当前CPU：{0}\n近6秒采样峰值：{1:0.0}%\n百分比以一个逻辑核满载为100%。"), load, row.RecentLoad * 100);
-                DdenUI.Hover(square, info);
-                hovered = "TID " + row.Id + " · " + Role(row.Role) + " · " + name + " · CPU " + load;
-            }
-            var legend = new Rect(rect.x, rect.y + 33 + grid.Height, rect.width, 21);
-            string explanation = L("每格代表线程；默认显示主线程和近期CPU达到1%的其他线程。");
-            GUI.Label(legend, DdenUI.ElideToWidth(hovered ?? explanation, legend.width, DdenUI.Sub), DdenUI.Sub);
-            if (hovered == null) DdenUI.Hover(legend, explanation);
-            return grid.Height + 57;
-        }
-        private static string Badge(string role) => L("主");
-        private static string Role(string role) => role == "main" ? L("游戏主线程") : role == "monitor" ? L("负载采样线程") : L("游戏线程");
         public bool DrawSettings(Rect area) => false;
-        private void OnDisable() { StopCheckpoint(); StopCheckpointInterval(); StopValidation(); StopSampler(); }
-        private void OnApplicationQuit() { StopCheckpoint(); StopCheckpointInterval(); StopValidation(); StopSampler(); }
+        private void OnDisable() { StopInterception(); DisableCoordination(); StopBuildingScan(); StopCheckpoint(); StopCheckpointInterval(); StopValidation(); StopSampler(); }
+        private void OnApplicationQuit() { StopInterception(); DisableCoordination(); StopBuildingScan(); StopCheckpoint(); StopCheckpointInterval(); StopValidation(); StopSampler(); }
         private void OnDestroy()
-        { StopCheckpoint(); StopCheckpointInterval(); StopValidation(); StopSampler(); ThreadRoles.Remove(_mainId); DdenLocalization.Unregister(Config); }
+        {
+            StopInterception();
+            DisableCoordination();
+            try { _coordinator?.Dispose(); } catch (Exception error) { _log.Exception(error, "Coordination disposal failed"); }
+            _coordinator = null;
+            StopBuildingScan(); StopCheckpoint(); StopCheckpointInterval(); StopValidation(); StopSampler();
+            ThreadRoles.Remove(_mainId); DdenLocalization.Unregister(Config);
+        }
     }
 }

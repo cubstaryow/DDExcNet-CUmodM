@@ -2,8 +2,8 @@
   <PropertyGroup>
     <AssemblyName>DDEN.MPreducer</AssemblyName>
     <RootNamespace>DDEN.MPreducer</RootNamespace>
-    <Version>0.2.2-alpha</Version>
-    <AssemblyVersion>0.2.2.0</AssemblyVersion>
+    <Version>0.3.2-alpha</Version>
+    <AssemblyVersion>0.3.2.0</AssemblyVersion>
     <Description>让超速的亿堆检测器减速</Description>
   </PropertyGroup>
   <ItemGroup>

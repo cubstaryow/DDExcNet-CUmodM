@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework></PropertyGroup>
+  <ItemGroup>
+    <Reference Remove="@(Reference)" />
+    <Reference Include="Mono.Cecil"><HintPath>$(BepInExCoreDir)/Mono.Cecil.dll</HintPath><Private>true</Private></Reference>
+    <Compile Remove="RuntimeTests.cs;Fixture/**/*.cs" />
+    <Compile Include="../../src/DDEN.ModLoader/InterceptBudget.cs" Link="InterceptBudget.cs" />
+    <Compile Include="../../src/DDEN.ModLoader/CapabilityScanner.cs" Link="CapabilityScanner.cs" />
+    <Compile Include="../../src/DDEN.ModLoader/Bootstrap.cs" Link="Bootstrap.cs" />
+    <Compile Include="../../src/DDEN.ModLoader/EntryPointInjector.cs" Link="EntryPointInjector.cs" />
+    <Compile Include="../../src/DDEN.ModLoader/LoadingProgress.cs" Link="LoadingProgress.cs" />
+    <Compile Include="../../src/DDEN.ModLoader/LoadingLogListener.cs" Link="LoadingLogListener.cs" />
+  </ItemGroup>
+</Project>

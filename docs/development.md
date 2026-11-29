@@ -14,6 +14,7 @@ src/DDEN.MPfix/                    多人修复
 src/DDEN.SaveEditor/               存档编辑器
 src/DDEN.NetPerfTracker/           性能跟踪器
 src/DDEN.MPreducer/               联机性能对照与检查点保存（原MoreThreadOnMP）
+src/DDEN.ModLoader/     可选前置模组入口登记／观察／试验调度，不是普通插件
 src/外部mod/ET-Fix/      独立外部模组，含自身文档／检查／许可
 src/外部mod/JDI-DDEN/    独立工具撬石果模组，含自身文档／许可
 tools/                            跨模块及DDEN组件的离线检查
@@ -43,7 +44,9 @@ dotnet build DDExcNet.slnx -c Release -m:1 -nodeReuse:false -p:DeployOnBuild=fal
 
 独立MPreducer不加入上述六组件发布包；单独构建使用`dotnet build src/DDEN.MPreducer/DDEN.MPreducer.csproj -c Release -m:1 -nodeReuse:false -p:DeployOnBuild=false`，开发解决方案`CUmod.slnx`也已同步新项目路径。
 
-`DeployOnBuild`默认false；单纯构建不应写游戏目录。中文路径项目与嵌套检查项目已纳入解决方案／相对引用。DDEN组件均在各自csproj维护独立版本，不再使用DdenVersion统一属性：Shared 2.0.1（API v1）、管理器2.1.0、MPfix 1.8.0、性能跟踪器2.3.1、增强0.2.1-alpha、存档编辑器2.0.1-alpha、UnitListMgr 0.1.2-alpha、LoongNova 1.0.1。Alpha的加载器声明使用数字版2.0.0，发行元数据及模块显示保留alpha；外部模组版本不变。产品版本、两个适配最低要求和API代际见[版本契约](component-versions.md)。
+可选前置单独构建`src/DDEN.ModLoader/DDEN.ModLoader.csproj`，同样使用Release和`DeployOnBuild=false`。它只包含自有代码，交付DLL应放`BepInEx/patchers`；MPreducer与管理器仍放plugins。默认不自动部署或修改真实配置。0.1.1改用Cecil在已核对Unity核心的Application初始化中、BepInEx Initialize成功后注入入口；禁止在预加载Initialize／Finish触发RuntimeHooks或Harmony。加载器／Unity MVID或IL形状不符时跳过接管，保持原加载；实际Unity原生绑定与冷启动必须另行实机验收，托管Unity夹具不能证明此项。独立Win32加载提示不访问Unity，不修改游戏进程的DPI设置，batchmode／nographics不显示。
+
+`DeployOnBuild`默认false；单纯构建不应写游戏目录。中文路径项目与嵌套检查项目已纳入解决方案／相对引用。DDEN组件均在各自csproj维护独立版本，不再使用DdenVersion统一属性：Shared 2.0.1（API v1）、管理器2.1.1、MPfix 1.8.0、性能跟踪器2.3.2、增强0.2.2-alpha、存档编辑器2.0.1-alpha、UnitListMgr 0.1.2-alpha、LoongNova 1.0.1。Alpha的加载器声明使用数字版2.0.0，发行元数据及模块显示保留alpha；外部模组版本不变。产品版本、两个适配最低要求和API代际见[版本契约](component-versions.md)。
 
 ## 部署与改名迁移
 
@@ -80,6 +83,11 @@ dotnet run --no-build --project tools/DamageRepairTests/DamageRepairTests.csproj
 | `PerfEnhancerTests` | 完整帧计时账本、缺失方法、异常结束／嵌套计时、反射桥及本机Together入口；构建增强模块后运行 |
 | `PerfEnhancerHookTests` | 用Windows .NET Framework运行真实Harmony假方法检查：调用顺序、异常原对象传播、其他补丁跳过决定、仅撤下自身钩子；运行 `tools/PerfEnhancerHookTests/run-netfx.ps1`，不使用CoreCLR `dotnet run` |
 | `PerfTrackerTests` | 性能采样、分帧清点、告警与日志逻辑，切换语言保留事件和原始日志证据 |
+| `MoreThreadTests/run-building-netfx.ps1` | MPreducer建筑注册：真实DLL／Unity API契约、真实Harmony自有夹具中的原查询／无排序／独立计时、异常与未知补丁回退；不运行游戏 |
+| `MoreThreadTests` | 包含自适应协调纯核心：假时钟验证共享预算、学习、公平、去重、异常身份、重入与重置／停用边界 |
+| `CoordinationTests` | 链接协调核心／实际桥与跟踪器客户端，替换Unity时钟；检查缺失／错误桥回退、缓存、异常不重放、主线程限制及生命周期，不运行Unity |
+| `ModInterceptionTests` | 通用前置层：能力扫描与纯预算检查；`run-netfx.ps1`用真实Harmony及自有Unity／加载器夹具验证创建前登记、实例隔离、原生回调延期、异常／外来补丁回退，不运行游戏 |
+| `BootstrapClientTests` | 前置控制桥JSON边界及许可一次性恢复／拒绝／撤销，不重授运行时已撤销许可 |
 | `ManagerLocalizationTests` | 双语目录／格式参数、原配置身份及控件、规范化显示标记、旧L1反射签名、外部语言桥、导航与折叠高度；GUI边界模拟 |
 | `EditorTests` | 原始字段保留、物品附加属性、容量与保存边界 |
 | `src/外部mod/ET-Fix/tests/HeatingCageFixTests` | 腐坏／配方／保存／网络状态与实际L1扫描，Unity和传输边界模拟 |

@@ -9,7 +9,7 @@ using static DDEN.NetPerfTracker.Enhanced.ModuleText;
 
 namespace DDEN.NetPerfTracker.Enhanced
 {
-    [BepInPlugin(Guid, "DDEN NetPerfTracker Enhanced", "0.2.1")]
+    [BepInPlugin(Guid, "DDEN NetPerfTracker Enhanced", "0.2.2")]
     [BepInDependency("com.dden.perf", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class EnhancedPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion, IDdenModuleGate, IDdenModuleActivity, IDdenModuleHealth
@@ -18,8 +18,10 @@ namespace DDEN.NetPerfTracker.Enhanced
         internal static EnhancedPlugin Instance;
         internal readonly DeepHooks Hooks = new DeepHooks();
         internal ConfigEntry<bool> EnabledEntry;
+        internal ConfigEntry<bool> PeerTimingEntry;
         private Func<bool> _captureGate;
-        private bool _lastWanted;
+        private bool _lastWanted, _lastPeerTiming;
+        private Vector2 _pageScroll;
         private LogChannel _log;
         private float _nextResolve;
         private float _nextBoundaryCheck;
@@ -27,7 +29,7 @@ namespace DDEN.NetPerfTracker.Enhanced
         private string _frameStatus = "disabled";
         public string Id => "perfdeep";
         public string DisplayName => L("性能跟踪器增强");
-        public string Version => "0.2.1-alpha";
+        public string Version => "0.2.2-alpha";
         public string MinimumManagerVersion => "2.0.0";
         public string TestedManagerVersion => "2.1.0";
         public string MinimumSharedVersion => "2.0.1";
@@ -52,9 +54,14 @@ namespace DDEN.NetPerfTracker.Enhanced
             DdenLocalization.Register(Config, ModuleText.Catalog);
             EnabledEntry = Config.Bind("诊断", "启用深层计时", false,
                 "细分联机与物体更新耗时；需要启用性能采样和Together探针。默认关闭。");
+            PeerTimingEntry = Config.Bind("诊断", "启用客机负担计时", false,
+                "额外记录人数相关更新、状态构造、LZ4编码和Steam发送调用耗时。需要深层计时、性能采样与Together探针，默认关闭。");
             DdenDocs.AddStructured("诊断", "启用深层计时", "细分Together调用组耗时。", "定位主机人数相关开销与客机退场后的卡顿。",
                 "仅增加计时；保留原方法及异常。暂停采样、关闭Together探针或此开关时撤下本模块的钩子。", true,
                 DdenPerformanceImpact.Medium, performanceNote: "默认关闭；开启后有额外开销，切换后等待几秒再比较");
+            DdenDocs.AddStructured("诊断", "启用客机负担计时", "细分客机加入后的主线程负担。", "区分模拟范围、角色更新、状态构造、压缩与发送调用的耗时。",
+                "仅观察全部调用的合计，不按玩家分别计时，不改业务参数、返回值或异常。需要同时启用深层计时、性能采样与Together探针；切换会重新安装计时钩子。", true,
+                DdenPerformanceImpact.High, performanceNote: "高频入口插桩有额外开销；仅对照测试时启用，切换后等待几秒再比较");
             DdenHub.Register(this);
         }
         private void Update()
@@ -67,19 +74,30 @@ namespace DDEN.NetPerfTracker.Enhanced
                 if (getter != null && capacity is int maxRows && maxRows >= TimingTargets.All.Length) try { _captureGate = (Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>), getter); } catch { }
             }
             bool wanted = ModuleEnabled && Ready && _captureGate();
-            if (wanted != _lastWanted)
+            bool peerTiming = PeerTimingEntry.Value;
+            if (wanted != _lastWanted || wanted && peerTiming != _lastPeerTiming)
             {
-                _lastWanted = wanted;
                 try
                 {
+                    // A mode change must finish the old timing session before installing
+                    // a different target set; windows and frame traces cannot mix modes.
+                    StopCapture();
+                    _lastWanted = wanted; _lastPeerTiming = peerTiming;
                     if (wanted)
                     {
-                        Hooks.Start(Time.realtimeSinceStartupAsDouble);
-                        if (Hooks.Active) { _frameLoop = new RenderedFrameLoop(Hooks.Ledger); _frameLoop.Install(); _frameStatus = "active"; }
+                        if (_frameStatus != "boundary_cleanup_failed" && Hooks.Status != "unpatch_failed")
+                        {
+                            Hooks.Start(Time.realtimeSinceStartupAsDouble, peerTiming);
+                            if (Hooks.Active) { _frameLoop = new RenderedFrameLoop(Hooks.Ledger); _frameLoop.Install(); _frameStatus = "active"; }
+                        }
                     }
-                    else StopCapture();
                 }
-                catch (Exception error) { StopCapture(); _lastWanted = wanted; _frameStatus = "boundary_failed"; _log.Warn("Deep timing unavailable: " + error.GetType().Name); }
+                catch (Exception error)
+                {
+                    StopCapture(); _lastWanted = wanted; _lastPeerTiming = peerTiming;
+                    if (_frameStatus != "boundary_cleanup_failed") _frameStatus = "boundary_failed";
+                    _log.Warn("Deep timing unavailable: " + error.GetType().Name);
+                }
             }
             if (Hooks.Active && Time.realtimeSinceStartup >= _nextBoundaryCheck)
             {
@@ -90,11 +108,31 @@ namespace DDEN.NetPerfTracker.Enhanced
         }
         public void DrawPage(Rect area)
         {
-            GUI.Label(new Rect(area.x, area.y, area.width, 26), DisplayName + " · " + Version, DdenUI.Title);
-            if (DdenUI.Button(new Rect(area.x, area.y + 32, 245, 25), ModuleEnabled ? L("深层计时：开") : L("深层计时：关"), ModuleEnabled))
-                EnabledEntry.Value = !EnabledEntry.Value;
-            GUI.Label(new Rect(area.x, area.y + 65, area.width, 190), L("先启用性能采样和Together探针，再开启深层计时。数据在“告警与联机反馈”页查看。\n切换后等待几秒，再比较相同场景。各项耗时可能互相包含，请勿相加。")
-                + "\n" + Summary + "\n" + L("手动导出包含逐帧编号、GC计数、固定步数和任务耗时；保留最近256帧及128帧长帧上下文，前2秒预热不计入分位数。"), DdenUI.Wrap);
+            float width = Mathf.Max(1, area.width - 18);
+            bool sideBySide = width >= 520;
+            float buttonsHeight = sideBySide ? 28 : 62;
+            string summary = Summary;
+            string details = L("先启用性能采样和Together探针，再开启深层计时。数据在“告警与联机反馈”页查看。\n切换后等待几秒，再比较相同场景。各项耗时可能互相包含，请勿相加。")
+                + "\n\n" + L("客机负担计时额外观察人数相关路径。高频钩子有开销，仅在对照时开启；不会降低更新频率或改变同步。")
+                + "\n" + L("客机负担项为全部调用的合计，不按玩家分别计时。MakeDiff含初始与增量构造；LZ4仅统计编码入口；发送调用耗时不等于网络延迟。")
+                + "\n\n" + L("保持存档和优化设置一致，依次比较无客机、两客机同位置、两客机分散三个场景。")
+                + "\n" + L("手动导出包含逐帧编号、GC计数、固定步数和任务耗时；保留最近256帧及128帧长帧上下文，前2秒预热不计入分位数。");
+            float summaryHeight = DdenUI.Wrap.CalcHeight(new GUIContent(summary), width);
+            float detailsHeight = DdenUI.Wrap.CalcHeight(new GUIContent(details), width);
+            _pageScroll = DdenUI.BeginScrollView(area, _pageScroll, new Rect(0, 0, width, 62 + buttonsHeight + summaryHeight + detailsHeight));
+            try
+            {
+                GUI.Label(new Rect(0, 0, width, 26), DisplayName + " · " + Version, DdenUI.Title);
+                float buttonWidth = sideBySide ? (width - 8) / 2 : width;
+                if (DdenUI.Button(new Rect(0, 32, buttonWidth, 28), ModuleEnabled ? L("深层计时：开") : L("深层计时：关"), ModuleEnabled))
+                    EnabledEntry.Value = !EnabledEntry.Value;
+                if (DdenUI.Button(new Rect(sideBySide ? buttonWidth + 8 : 0, sideBySide ? 32 : 66, buttonWidth, 28),
+                    PeerTimingEntry.Value ? L("客机负担计时：开") : L("客机负担计时：关"), PeerTimingEntry.Value)) PeerTimingEntry.Value = !PeerTimingEntry.Value;
+                float y = 42 + buttonsHeight;
+                GUI.Label(new Rect(0, y, width, summaryHeight), summary, DdenUI.Wrap); y += summaryHeight + 10;
+                GUI.Label(new Rect(0, y, width, detailsHeight), details, DdenUI.Wrap);
+            }
+            finally { DdenUI.EndScrollView(); }
         }
         public bool DrawSettings(Rect area) => false;
 

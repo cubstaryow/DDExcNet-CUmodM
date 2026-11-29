@@ -158,6 +158,7 @@ namespace DDEN.LoongNova
         internal static MicroSpaceCrate For(Item item)
         {if(!Instances.TryGetValue(item,out var box))Instances[item]=box=new MicroSpaceCrate();return box;}
         internal void Settle(){}
+        internal void Refresh(){}
         internal void RefreshSprite(){}
     }
 }

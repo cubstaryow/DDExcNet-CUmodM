@@ -25,6 +25,7 @@ namespace DDEN.NetPerfTracker.Enhanced
         private long _offThread;
         private string _identity = "unavailable", _status = "disabled";
         private double _setupMs;
+        private bool _peerTiming;
         internal bool Active => Ledger.Active;
         internal string Status => _status;
         private sealed class CountReader
@@ -46,27 +47,37 @@ namespace DDEN.NetPerfTracker.Enhanced
                 return new DeepCount { Name = Name, Value = count };
             }
         }
-        internal void Start(double now)
+        internal void Start(double now, bool peerTiming = false)
         {
-            if (Active) return;
+            if (Active)
+            {
+                if (_peerTiming == peerTiming) return;
+                Stop(now);
+            }
             // An incomplete previous unpatch must be removed before installing a second copy.
             if (_installed.Count > 0) { Stop(now); if (_installed.Count > 0) return; }
             long started = Stopwatch.GetTimestamp();
+            _peerTiming = peerTiming;
             _current = this; _slots.Clear(); _counts.Clear(); _offThread = 0;
             var assembly = Reflect.FindAssembly("CasualtiesMP");
             _identity = assembly == null ? "unavailable" : assembly.GetName().Version + "/" + assembly.ManifestModule.ModuleVersionId;
             var prefix = new HarmonyMethod(typeof(DeepHooks).GetMethod(nameof(Before), Static)) { priority = Priority.First };
             var finalizer = new HarmonyMethod(typeof(DeepHooks).GetMethod(nameof(After), Static)) { priority = Priority.Last };
+            int expected = 0;
             for (int i = 0; i < TimingTargets.All.Length; i++)
             {
                 var target = TimingTargets.All[i];
+                bool wanted = !target.PeerTiming || peerTiming;
+                Ledger.SetExpected(i, wanted);
+                if (!wanted) { Ledger.SetAvailable(i, false, "peer_timing_disabled"); continue; }
+                expected++;
                 Ledger.SetAvailable(i, false, "missing method");
-                var targetAssembly = Reflect.FindAssembly(target.Assembly);
-                MethodInfo method = targetAssembly?.GetType(target.Type, false)?.GetMethod(target.Method,
-                    (target.Instance ? Instance : Static) | BindingFlags.DeclaredOnly, null, target.Parameters, null);
-                if (method == null || method.ReturnType != typeof(void) || method.ContainsGenericParameters || method.IsAbstract || method.GetMethodBody() == null) continue;
+                MethodInfo method = null;
                 try
                 {
+                    var targetAssembly = Reflect.FindAssembly(target.Assembly);
+                    method = target.Resolve(targetAssembly?.GetType(target.Type, false));
+                    if (method == null) continue;
                     _slots[method] = i;
                     _harmony.Patch(method, prefix: prefix, finalizer: finalizer);
                     _installed.Add(method); Ledger.SetAvailable(i, true, "");
@@ -74,9 +85,13 @@ namespace DDEN.NetPerfTracker.Enhanced
                 catch (Exception error)
                 {
                     // Patch may have registered metadata before detour generation failed. Remove only our owner.
-                    try { _harmony.Unpatch(method, HarmonyPatchType.All, Owner); }
-                    catch { if (!_installed.Contains(method)) _installed.Add(method); }
-                    _slots.Remove(method); Ledger.SetAvailable(i, false, error.GetType().Name);
+                    if (method != null)
+                    {
+                        try { _harmony.Unpatch(method, HarmonyPatchType.All, Owner); }
+                        catch { if (!_installed.Contains(method)) _installed.Add(method); }
+                        _slots.Remove(method);
+                    }
+                    Ledger.SetAvailable(i, false, error.GetType().Name);
                 }
             }
             AddCount(assembly, "Together.ChunkSleep", "Entries");
@@ -89,7 +104,7 @@ namespace DDEN.NetPerfTracker.Enhanced
             AddCount(assembly, "KrokV5Optimization.FixInvSync", "Exhausted");
             int patched = 0;
             foreach (var method in _installed) if (_slots.ContainsKey(method)) patched++;
-            _status = patched == TimingTargets.All.Length ? "active" : patched > 0 ? "partial" : "unavailable";
+            _status = patched == expected ? "active" : patched > 0 ? "partial" : "unavailable";
             if (patched > 0) Ledger.Start(now);
             _setupMs = (Stopwatch.GetTimestamp() - started) * 1000.0 / Stopwatch.Frequency;
         }
@@ -110,7 +125,8 @@ namespace DDEN.NetPerfTracker.Enhanced
             }
             _slots.Clear();
             _status = _installed.Count == 0 ? "disabled" : "unpatch_failed";
-            for (int i = 0; i < TimingTargets.All.Length; i++) Ledger.SetAvailable(i, false, _status);
+            for (int i = 0; i < TimingTargets.All.Length; i++)
+                Ledger.SetAvailable(i, false, TimingTargets.All[i].PeerTiming && !_peerTiming ? "peer_timing_disabled" : _status);
         }
         internal DeepWindow Capture(double now, bool enabled)
         {
@@ -121,7 +137,7 @@ namespace DDEN.NetPerfTracker.Enhanced
             for (int i = 0; i < window.Counts.Length; i++) window.Counts[i] = _counts[i].Read();
             return window;
         }
-        // Static/instance managed void methods only. No argument, result or exception rewriting.
+        // Exact allowlisted managed methods only. No argument, result or exception rewriting.
         private static void Before(MethodBase __originalMethod, out CallStamp __state)
         {
             __state = default;

@@ -18,11 +18,13 @@ internal static partial class Program
     private static void Main(string[] args)
     {
         Heatmap(); Observation(); CheckpointWriterTests.Run(Check);
+        AdaptiveCoordinatorTests.Run(Check);
         string game = args.Length > 0 ? args[0] : Environment.GetEnvironmentVariable("CUMOD_GAME_DIR")
             ?? @"L:\SteamLibrary\steamapps\common\Casualties Unknown";
         BinaryContract(FindRepository());
         RegressionContract(game);
         CheckpointBinaryContract.Verify(game, Check);
+        BuildingScanBinaryContract.Verify(game, Check);
         Console.WriteLine("PASS " + _checks + " offline checks; owned temporary-file saving, test-process thread sampling and read-only game metadata; no game execution or affinity changes");
     }
     private static string FindRepository()
@@ -170,6 +172,8 @@ internal static partial class Program
         Check(ConfigDefault(awake, "实验线程", "Enabled", 0), "master validation switch defaults off");
         Check(ConfigDefault(awake, "回归验证", "HostSimulationRadius", 4), "simulation radius defaults to original nine-by-nine behavior");
         Check(ConfigDefault(awake, "回归验证", "SuppressDiagnosticScans", 0), "diagnostic suppression defaults off");
+        Check(ConfigDefault(awake, "建筑注册", "UnsortedSearch", 0), "building search optimization defaults off independently");
+        Check(ConfigDefault(awake, "建筑注册", "MeasureScan", 0), "building scan timing defaults off independently");
         Check(ConfigDefault(awake, "线程观察", "Enabled", 0), "observer defaults off for an unchanged measurement baseline");
         Check(ConfigDefault(awake, "实验线程", "CheckpointSaveWorker", 0), "background checkpoint defaults off independently");
         Check(ConfigDefault(awake, "检查点保存", "ExtendIntervalEnabled", 0), "checkpoint frequency control defaults off independently");

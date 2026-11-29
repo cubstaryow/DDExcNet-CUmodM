@@ -95,9 +95,9 @@ foreach (string suffix in new[] { "manager.zh-CN.txt", "manager.en.txt", "about.
 string hubSource = File.ReadAllText(Path.Combine(root, "src/DDExcNet.CUmodM/HubPlugin.cs"));
 foreach (Match call in Regex.Matches(hubSource, "\\bT\\(\"([^\"]+)\""))
     Check(ManagerText.Has(call.Groups[1].Value), "manager UI text ID exists: " + call.Groups[1].Value);
-Check(manager.Name.Version == new Version(2,1,0,0), "manager assembly version is 2.1.0");
+Check(manager.Name.Version == new Version(2,1,1,0), "manager assembly version is 2.1.1");
 var plugin = manager.MainModule.Types.Single(t => t.Name == "HubPlugin");
-Check((string)plugin.CustomAttributes.Single(a => a.AttributeType.Name == "BepInPlugin").ConstructorArguments[2].Value == "2.1.0", "manager plugin metadata version matches assembly");
+Check((string)plugin.CustomAttributes.Single(a => a.AttributeType.Name == "BepInPlugin").ConstructorArguments[2].Value == "2.1.1", "manager plugin metadata version matches assembly");
 Check(shared.Name.Version == new Version(2,0,1,0), "Shared independent release is 2.0.1");
 var route = plugin.Methods.Single(m => m.Name == "DrawContent");
 foreach (var id in new[] { "overview", "compat", "config", "about", "config:", "ext:", "extconfig:" })
@@ -246,7 +246,7 @@ foreach (DdenReleaseStatus state in Enum.GetValues<DdenReleaseStatus>()) Check(M
 using (var mp = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.MPfix/bin/Release/DDEN.MPfix.dll")))
     Check(mp.Name.Version == new Version(1,8,5,0), "MPfix independent assembly version");
 using (var perf = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll")))
-    Check(perf.Name.Version == new Version(2,3,1,0), "tracker independent assembly version");
+    Check(perf.Name.Version == new Version(2,3,2,0), "tracker independent assembly version");
 using (var editor = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.SaveEditor/bin/Release/DDEN.SaveEditor.dll")))
 {
     Check(editor.Name.Version == new Version(2,0,1,0), "editor numeric assembly version");

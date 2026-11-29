@@ -11,7 +11,7 @@ namespace DDEN.Shared
     public static class Reflect
     { public static Assembly FindAssembly(string name) => AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == name); }
 }
-internal static class Program
+internal static partial class Program
 {
     private static int _checks, _otherCalls;
     private static void Check(bool value, string message) { if (!value) throw new Exception(message); _checks++; }
@@ -31,6 +31,7 @@ internal static class Program
         // Force the independent mock assembly to load; no game process, Unity runtime, world or save is used.
         _ = typeof(Together.ChunkSleep).Assembly;
         _ = typeof(LiteEntitySystem.EntityManager).Assembly; _ = typeof(Item).Assembly; _ = typeof(CpuOptimizationAdv.CullWorld).Assembly;
+        _ = typeof(K4os.Compression.LZ4.LZ4Codec).Assembly;
         var original = typeof(Together.ChunkSleep).GetMethod("Tick");
         var other = new Harmony("fixture.other");
         other.Patch(original, prefix: new HarmonyMethod(typeof(Program).GetMethod(nameof(OtherPrefix), BindingFlags.Static | BindingFlags.NonPublic)));
@@ -42,7 +43,11 @@ internal static class Program
             hooks.Start(0);
             var first = hooks.Capture(0, true);
             bool hasBuildings = typeof(Together.NetObjectRegistry).Assembly.GetType("Together.LayerBuildingStream") != null;
-            Check(first.Patched == TimingTargets.All.Length - (hasBuildings ? 0 : 1) && first.Active, "all available independent static/instance mock methods were actually detoured");
+            Check(first.Expected == 53 && first.Patched == 53 - (hasBuildings ? 0 : 1) && first.Active,
+                "default capture detours only the original 53 slots without requiring peer diagnostics");
+            Check(first.Rows.Length == 63 && first.Rows.Skip(53).All(row => !row.Available && row.Note == "peer_timing_disabled"),
+                "disabled optional peer targets remain explicitly unavailable and do not make a complete baseline partial");
+            Check(first.Status == (hasBuildings ? "active" : "partial"), "optional disabled slots do not reduce baseline health");
             if (!hasBuildings)
                 Check(!first.Rows[52].Available && first.Rows[52].PerFrameMs == -1 && first.Status == "partial", "older assembly missing building registration remains unavailable without blocking other hooks");
             Check(first.Counts.Length == 8 && first.Counts.All(count => count.Value == 0), "bounded count readers inspect all eight mock collections without traversing entries");
@@ -84,7 +89,7 @@ internal static class Program
             var patchInfo = Harmony.GetPatchInfo(original);
             Check(patchInfo.Prefixes.Any(patch => patch.owner == "fixture.other")
                 && !patchInfo.Prefixes.Concat(patchInfo.Finalizers).Any(patch => patch.owner == "com.dden.perfdeep"), "disable removes owned hooks while retaining other mods");
-            foreach (var spec in TimingTargets.All.Skip(50))
+            foreach (var spec in TimingTargets.All.Skip(50).Take(3))
             {
                 var method = typeof(Together.NetObjectRegistry).Assembly.GetType(spec.Type)?.GetMethod(spec.Method,
                     BindingFlags.Public | BindingFlags.NonPublic | (spec.Instance ? BindingFlags.Instance : BindingFlags.Static), null, spec.Parameters, null);
@@ -98,6 +103,7 @@ internal static class Program
         }
         finally { hooks.Stop(5); other.Unpatch(original, HarmonyPatchType.All, "fixture.other"); }
         FrameLoopGraph();
+        PeerTiming();
         Console.WriteLine("PASS " + _checks + " runtime Harmony checks on independent mock methods; no Unity/game execution");
     }
     private static void RegistryHooks(DeepHooks hooks, bool hasBuildings)
@@ -114,15 +120,15 @@ internal static class Program
         hooks.Ledger.CompleteRenderedFrame(new FrameMeta { Frame = 123, T = 1.75, LoopMs = 40 });
         var snapshot = hooks.Capture(1.75, true);
         Check(snapshot.Rows[50].Calls == 1 && snapshot.Rows[51].Calls == 3 && snapshot.Rows[51].Errors == 1
-            && snapshot.Rows.Skip(50).All(row => row.Inclusive), "only the exact bool overload is timed and all appended totals are inclusive");
+            && snapshot.Rows.Skip(50).Take(3).All(row => row.Inclusive), "only the exact bool overload is timed and all appended registry totals are inclusive");
         Check(hasBuildings ? snapshot.Rows[52].Calls == 1 : !snapshot.Rows[52].Available && snapshot.Rows[52].TotalMs == -1,
             "building registration records one child call or remains unavailable on an older assembly");
         var frame = hooks.Ledger.CaptureFrames("active").Recent.Single();
-        Check(frame.Frame == 123 && frame.Calls.Length == 53 && frame.Calls[50] == 1 && frame.Calls[51] == 3
+        Check(frame.Frame == 123 && frame.Calls.Length == 63 && frame.Calls[50] == 1 && frame.Calls[51] == 3
             && (hasBuildings ? frame.Calls[52] == 1 && frame.MethodMs[52] >= 0 : frame.MethodMs[52] == -1),
             "all appended slots reach the same complete-frame export with missing methods kept unknown");
         var evidence = Newtonsoft.Json.Linq.JObject.Parse(DeepPatchEvidence.Capture());
-        foreach (var spec in TimingTargets.All.Skip(50))
+        foreach (var spec in TimingTargets.All.Skip(50).Take(3))
         {
             var row = evidence["Targets"].Single(target => (string)target["Name"] == spec.Name);
             if (spec.Method == "HostRegister" && !hasBuildings)

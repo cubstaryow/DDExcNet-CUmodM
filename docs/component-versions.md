@@ -5,13 +5,16 @@
 | 组件 | 当前产品版本 | 说明 |
 | --- | --- | --- |
 | DDEN.Shared | 2.0.1 | 公共API代际为v1；`DdenApi.CurrentVersion`及程序集`DDEN.ApiVersion`元数据均为1 |
-| DDExcNet管理器 | 2.1.0 | 内置本次已知模块最新版本目录，支持API v1 |
+| SteamBridge | 0.1.1-alpha | 修正 Steam 接收数组与数量必须相等的接口约束，功能页采用卡片；Shared≥2.0.1、API v1；Together 5.5.5 固定构建校验。尚待修复后多人验收，不加入六组件包 |
+| ServerManager | 0.3.1-alpha | 独立 Windows 工具，建立/同步专服并配置本机转接两端；增加手动启动服务器按钮；.NET 10 Desktop Runtime；不自动创建房间 |
+| DDExcNet管理器 | 2.1.1 | 修正热键匹配并增加GUI事件兜底，支持API v1 |
 | MPfix | 1.8.5 | 声明管理器≥2.0.0、Shared≥2.0.1、API v1 |
-| 性能跟踪器 | 2.3.1 | 声明管理器≥2.0.0、Shared≥2.0.1、API v1 |
+| 性能跟踪器 | 2.3.2 | 增加可选协调桥与客机负担标签；声明管理器≥2.0.0、Shared≥2.0.1、API v1 |
 | 存档编辑器 | 2.0.1-alpha | 声明管理器≥2.0.0、Shared≥2.0.1、API v1 |
 | UnitListMgr | 0.1.2-alpha | 声明管理器≥2.0.0、Shared≥2.0.1、API v1 |
-| 性能跟踪器增强 | 0.2.1-alpha | 独立可选诊断组件，不加入六组件包；需要基础跟踪器2.3.1与Together，Shared≥2.0.1、API v1 |
-| MPreducer（原MoreThreadOnMP） | 0.2.2-alpha | 产物DDEN.MPreducer.dll；独立主机性能对照，新增可独立开启的检查点后台保存／间隔控制，默认原版；保留旧GUID／cfg，声明管理器≥2.0.0、Shared≥2.0.1、API v1，不加入六组件包 |
+| 性能跟踪器增强 | 0.2.2-alpha | 增加默认关闭的10个客机负担计时槽；需基础跟踪器≥2.3.1的64行能力声明，完整标签配2.3.2，Shared≥2.0.1、API v1；不加入六组件包 |
+| MPreducer（原MoreThreadOnMP） | 0.3.2-alpha | 目录按模组来源分组折叠、紧凑显示；区分目录覆盖限制与运行故障；旧GUID／cfg不变，管理器≥2.0.0、Shared≥2.0.1、API v1，不加入六组件包 |
+| ModLoader | 0.1.2-alpha | 单程序集入口上限128、总256，准确报告实际截断；保留延后安装与独立加载提示；固定核对本机5.4.23.6加载器与Unity核心MVID；安装在patchers，无Shared依赖，不加入六组件包；反射控制桥API v1 |
 | LoongNova | 1.1.0 | 龙域武库（龙化装备包：龙灼线束、龙翼腰带与龙化工具）；独立于六组件发布包，声明管理器≥2.0.0、Shared≥2.0.1、API v1 |
 
 版本由各组件自己的csproj和插件声明维护。程序集数字版本采用四段数字，例如`2.0.0.0`。当前BepInEx加载器不接受`2.0.0-alpha`作为BepInPlugin版本，其Version会为空；因此当前编辑器插件加载声明使用`2.0.1`，csproj发行版本、AssemblyInformationalVersion和IDdenModule.Version保留`2.0.1-alpha`。管理器总览及模块页展示含alpha的发行版本，不能仅根据加载器的数字版号称其为正式版。
@@ -40,7 +43,7 @@ public int RequiredSharedApiVersion => 1;
 
 ## 管理器如何显示
 
-管理器自身的`ModuleVersionCatalog`记录当前已知最新版本：mpfix=1.8.5、perf=2.3.1、perfdeep=0.2.1-alpha、saveeditor=2.0.1-alpha、unitlistmgr=0.1.2-alpha、loongnova=1.1.0，Shared记录版本为2.0.1。目录随管理器源码／发布更新，不联网查询，也不会把安装中的未知新版本反过来写成“已知最新”。
+管理器自身的`ModuleVersionCatalog`记录当前已知最新版本：mpfix=1.8.5、perf=2.3.2、perfdeep=0.2.2-alpha、saveeditor=2.0.1-alpha、unitlistmgr=0.1.2-alpha、loongnova=1.1.0，Shared记录版本为2.0.1。目录随管理器源码／发布更新，不联网查询，也不会把安装中的未知新版本反过来写成“已知最新”。
 
 | 结果 | 显示 |
 | --- | --- |
