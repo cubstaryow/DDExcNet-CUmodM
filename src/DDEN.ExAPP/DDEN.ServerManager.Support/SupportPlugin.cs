@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace DDEN.ServerManager.Support
 {
-    [BepInPlugin(Guid, "DDEN ServerManager Support", "0.1.1")]
+    [BepInPlugin(Guid, "DDEN ServerManager Support", "0.1.2")]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("org.bepinex.plugins.qol_unknown", BepInDependency.DependencyFlags.SoftDependency)]
     public sealed partial class SupportPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion
@@ -26,7 +26,7 @@ namespace DDEN.ServerManager.Support
         private string _status = "等待初始化";
         public string Id => "serversupport";
         public string DisplayName => "专服存档适配";
-        public string Version => "0.1.1-alpha";
+        public string Version => "0.1.2-alpha";
         public string Summary => _status;
         public bool Ready { get; private set; }
         public string MinimumManagerVersion => "2.0.0";

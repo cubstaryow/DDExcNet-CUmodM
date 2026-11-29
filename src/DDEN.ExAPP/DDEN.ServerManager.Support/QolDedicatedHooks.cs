@@ -29,6 +29,16 @@ namespace DDEN.ServerManager.Support
             Patch(Find(menu, "DoLoadCore"), nameof(Load));
             Patch(Find(bundle, "StageSingleplayerSlotAsHostBundle"), nameof(Import), nameof(Imported));
             Patch(Find(compat, "TryGetExpectedHostPersistentPlayerId"), nameof(ImportIdentity));
+            // A dedicated host's dummy body lives outside the map. QoL's delayed
+            // regroup must not teleport real players to that body after loading.
+            Patch(Find(compat, "TeleportClientsToHostAfterDelay"), nameof(Regroup));
+            Patch(Find(compat, "TryTeleportClientsToHost"), nameof(Regroup));
+        }
+        private static bool Regroup()
+        {
+            if (!Enabled) return true;
+            Report?.Invoke("已跳过 QoL 读档后传送到主机：专服无可游玩主机角色，保留 MP 玩家出生位置。");
+            return false;
         }
         private static bool Enabled => Active?.Invoke() == true;
         private static bool Save(string __0, out SaveScope __state)

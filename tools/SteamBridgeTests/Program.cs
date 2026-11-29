@@ -165,6 +165,10 @@ Check(!plugin.MainModule.AssemblyReferences.Any(a => a.Name == "CasualtiesMP"), 
 using (var qol = AssemblyDefinition.ReadAssembly(Path.Combine(game, "BepInEx/plugins/QoL Unknown 1.1.5 - 实验剪切版.dll")))
 {
     Check(qol.MainModule.Mvid.ToString("D") == "00541570-251e-48b6-bb5f-335d505c5a9a", "audited dedicated QoL build");
+    var compat = qol.MainModule.Types.Single(t => t.FullName == "QoL_Unknown.MultiplayerCompat");
+    Check(compat.Methods.Single(m => m.Name == "TeleportClientsToHostAfterDelay").Parameters.Single().ParameterType.FullName == "System.Single", "QoL delayed regroup scheduling signature");
+    var regroup = compat.Methods.Single(m => m.Name == "TryTeleportClientsToHost");
+    Check(regroup.IsStatic && regroup.IsPrivate && regroup.Parameters.Count == 0 && regroup.ReturnType.FullName == "System.Void", "QoL actual regroup signature");
     foreach (var item in new[] { ("SaveSaveMenuPatcher", "DoSaveCore"), ("SaveSaveMenuPatcher", "DoLoadCore"), ("SaveSaveMenuPatcher", "get_SaveFolder"), ("SaveSaveMenuPatcher", "RefreshSlots"), ("MultiplayerSaveBundle", "StageSingleplayerSlotAsHostBundle"), ("MultiplayerCompat", "TryGetExpectedHostPersistentPlayerId") })
         Check(qol.MainModule.Types.Single(t => t.FullName == "QoL_Unknown." + item.Item1).Methods.Count(m => m.Name == item.Item2) == 1, "QoL integration entry " + item.Item2);
     foreach (var item in new[] { ("MultiplayerCompat", "TryCaptureHostWorldgenState"), ("TimerMenuPatcher", "GetIGT"), ("TimerMenuPatcher", "GetRTA"), ("ModManagementSettings", "CaptureLoadedMods") })

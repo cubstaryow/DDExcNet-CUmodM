@@ -39,6 +39,9 @@ public static class QolBundle
 }
 public static class QolCompat
 {
+    public static int Scheduled, Teleported;
+    [MethodImpl(MethodImplOptions.NoInlining)] public static void TeleportClientsToHostAfterDelay(float seconds) { Scheduled++; }
+    [MethodImpl(MethodImplOptions.NoInlining)] public static void TryTeleportClientsToHost() { Teleported++; }
     [MethodImpl(MethodImplOptions.NoInlining)] public static string TryGetExpectedHostPersistentPlayerId()=>"NAME_server";
 }
 public static class Program
@@ -53,6 +56,8 @@ public static class Program
         QolDedicatedHooks.Active=()=>enabled;QolDedicatedHooks.SaveRoot=()=>root;QolDedicatedHooks.OwnerId=()=>owner;QolDedicatedHooks.WriteDedicatedSlot=QolMenu.WriteCheckpoint;
         QolDedicatedHooks.Report=Console.WriteLine;
         var harmony=new Harmony("dden.qol.fixture");QolDedicatedHooks.Install(harmony,typeof(QolMenu),typeof(QolBundle),typeof(QolCompat));
+        QolCompat.TeleportClientsToHostAfterDelay(1); QolCompat.TryTeleportClientsToHost();
+        Check(QolCompat.Scheduled==0 && QolCompat.Teleported==0,"dedicated mode blocks both scheduling and already queued host regroup");
         string slot=Path.Combine(root,"slot_1.sv");File.WriteAllText(slot,"previous");
         QolMenu.DoSaveCore("slot_1.sv",1);
         Check(QolMenu.OriginalSaves==0,"dedicated save skips local-player QoL path");
@@ -81,6 +86,8 @@ public static class Program
         string interrupted=Path.Combine(root,"dden-slot-history","interrupted");Directory.CreateDirectory(interrupted);File.WriteAllText(Path.Combine(interrupted,"pending.txt"),"slot_1.sv");
         Reject(()=>QolMenu.DoLoadCore("slot_1.sv",1),"interrupted commit blocks load");
         enabled=false;QolBundle.StageSingleplayerSlotAsHostBundle(root,"single.sv",null);Check(QolBundle.LastOwner=="NAME_server","disabled original identity retained");
+        QolCompat.TeleportClientsToHostAfterDelay(1); QolCompat.TryTeleportClientsToHost();
+        Check(QolCompat.Scheduled==1 && QolCompat.Teleported==1,"ordinary host or disabled adapter retains QoL regroup");
         QolMenu.DoSaveCore("disabled.sv",1);Check(QolMenu.OriginalSaves==1&&!File.Exists(Path.Combine(root,"disabled.sv")),"disabled saves retain original local-player check");
         RoleTests.Run(harmony,Check,Reject);
         harmony.UnpatchSelf();Check(QolMenu.SaveFolder==root,"unpatch restores originals");
