@@ -65,20 +65,8 @@ namespace DDEN.LoongNova
         }
         private static void RegisterSpatialRecipes()
         {
-            AddRecipe(SpatialCatalog.ChargerId, new List<RecipeItem>
-            {
-                Material(SpatialCatalog.ComponentId), Material(SpatialCatalog.ComponentId), Material(MatterId),
-                Material("titaniumsheet"), Material("titaniumsheet"), Material("handcrank"), Tool(DragonQuality)
-            });
             AddRecipe(SpatialCatalog.ComponentId, new List<RecipeItem>
             { Material(SpatialCatalog.MembraneId), Material(SpatialCatalog.MembraneId), Tool(DragonQuality), Material(MatterId) });
-            AddRecipe(SpatialCatalog.CrateId, new List<RecipeItem>
-            {
-                Material(SpatialCatalog.ComponentId), Material(SpatialCatalog.ComponentId), Material(SpatialCatalog.ComponentId),
-                Material(SupplyCrateRules.OpenId), new RecipeItem(DragonizationRules.Cost(200))
-                { quality = new CraftingQuality(DragonQuality, 200), destroyItem = false },
-                Material("bundleofwires"), Material("bundleofwires"), Material("titaniumsheet")
-            });
         }
     }
 }

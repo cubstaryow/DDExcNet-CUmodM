@@ -20,6 +20,8 @@ namespace DDEN.LoongNova
             ["regeneration"] = MedicalCatalog.RegenerationId, ["emptyAmpoule"] = MedicalCatalog.EmptyId,
             ["supplySealed"] = SupplyCrateRules.SealedId, ["supplyOpen"] = SupplyCrateRules.OpenId,
             ["recharger"] = SpatialCatalog.ChargerId, ["membrane"] = SpatialCatalog.MembraneId, ["spatialComponent"] = SpatialCatalog.ComponentId, ["spatialCrate"] = SpatialCatalog.CrateId,
+            ["computeChip"] = Registration.ComputeChipId, ["energyComponent"] = Registration.EnergyComponentId,
+            ["quantumRegister"] = Registration.QuantumRegisterId, ["electromagneticDrive"] = Registration.ElectromagneticDriveId,
             ["refitted"] = "dden.loongnova.dragon-claw-refitted-wrench"
         };
         private readonly struct Address

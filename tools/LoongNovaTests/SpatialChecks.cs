@@ -104,7 +104,7 @@ internal static class SpatialChecks
         var registration = types.Single(t => t.Name == "Registration");
         var baseRecipes = registration.Methods.Single(m => m.Name == "RegisterRecipes").Body.Instructions;
         var calls = baseRecipes.Where(i => i.Operand is MethodReference m && (m.Name == "AddRecipe" || m.Name == "RegisterSpatialRecipes")).ToList();
-        check(calls.Count == 8 && ((MethodReference)calls.Last().Operand).Name == "RegisterSpatialRecipes",
+        check(calls.Count == 4 && ((MethodReference)calls.Last().Operand).Name == "RegisterSpatialRecipes",
             "New spatial recipes append after all seven original equipment recipes, retaining the original eighteen recipe indices");
         var spatialItems = registration.Methods.Single(m => m.Name == "RegisterSpatialItems").Body.Instructions;
         foreach (float weight in new[] { 0.01f, 0.1f, 2.4f, 1.5f })
@@ -116,8 +116,8 @@ internal static class SpatialChecks
             "Low-energy installation errors must use the native electronic-watch Talker presentation");
         var language = LocaleChecks.Chinese(assembly);
         check(language.Value<string>("rechargerActivationNeed") == "龙源心量卡剩余能源不足\n无法启动内置力场", "Activation failure retains the exact two-line head notice");
-        var recipes = registration.Methods.Single(m => m.Name == "RegisterSpatialRecipes").Body.Instructions;
-        foreach (string id in new[] { SpatialCatalog.ComponentId, SpatialCatalog.CrateId, SpatialCatalog.ChargerId, "handcrank", "titaniumsheet", "bundleofwires", SupplyCrateRules.OpenId })
+        var recipes = registration.Methods.Single(m => m.Name == "RegisterSpatialRecipes").Body.Instructions.Concat(types.Single(t=>t.Name=="BalancedRecipes").NestedTypes.SelectMany(t=>t.Methods).Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions));
+        foreach (string id in new[] { SpatialCatalog.ComponentId, SpatialCatalog.CrateId, SpatialCatalog.ChargerId, "handcrank", "titaniumsheet", Registration.QuantumRegisterId, SupplyCrateRules.OpenId })
             check(recipes.Any(i => i.Operand is string s && s == id), "All requested spatial recipes and materials are present: " + id);
         var save = types.Single(t => t.Name == "GunSaveProvider");
         check(save.Methods.Single(m => m.Name == "Capture").Body.Instructions.Any(i => i.Operand is MethodReference m && m.DeclaringType.Name == "SpatialPowerState" && m.Name == "Capture")

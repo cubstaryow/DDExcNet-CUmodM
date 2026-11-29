@@ -40,7 +40,7 @@ namespace DDEN.LoongNova
             {
                 if (script == null || !script.gameObject.scene.IsValid() || !script.gameObject.scene.isLoaded) continue;
                 var cell = world.WorldToBlockPos(script.transform.position);
-                if (!UtilityGeometry.InSquare(cell.x, cell.y, center.x, center.y, size)) continue;
+                if (!UtilityGeometry.InRadius(cell.x, cell.y, center.x, center.y, size)) continue;
                 if (script.GetComponentInParent<Body>() != null || script.GetComponentInParent<Limb>() != null) continue;
                 var building = script.GetComponentInParent<BuildingEntity>();
                 if (building != null && building.animal && !BreachTargets.IsTarget(script.GetType().Name, building.id, true)) continue;
@@ -89,7 +89,7 @@ namespace DDEN.LoongNova
                 {
                     var cell = world.WorldToBlockPos(door.transform.position);
                     if (door.gameObject.scene.IsValid() && door.gameObject.scene.isLoaded
-                        && UtilityGeometry.InSquare(cell.x, cell.y, center.x, center.y, 25)) Open(door);
+                        && UtilityGeometry.InRadius(cell.x, cell.y, center.x, center.y, UtilityGeometry.BreachRadius)) Open(door);
                 }
             }
         }

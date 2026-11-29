@@ -37,6 +37,18 @@ internal static class Program
         Item.Registry[Registration.CellId]=new BatteryInfo{maxCharge=1000};Item.Registry["smallbattery"]=new BatteryInfo{maxCharge=50};
         Item.Registry[SpatialCatalog.CrateId]=new ItemInfo{rotSpeed=0};
         var body=new Body();PlayerCamera.main=new PlayerCamera{body=body};
+        var goggles=MicroSpaceCrate.For(new Item{id=Registration.TacticalGogglesId});
+        goggles.Item.transform.SetParent(body.transform);body.Eyes=goggles.Item;
+        Check(goggles.Execute("load",Cell(1000),body).Value<bool>("ok"),"Goggles use the shared installation path");
+        Time.timeAsDouble+=10;goggles.Settle();
+        Check(Math.Abs(goggles.State.Energy-990)<1e-6,"Worn goggles consume one energy per second");
+        body.Eyes=null;goggles.Settle();Time.timeAsDouble+=10;goggles.Settle();
+        Check(Math.Abs(goggles.State.Energy-990)<1e-6,"Removed goggles stop draining");
+        body.Eyes=goggles.Item;goggles.Settle();Time.timeAsDouble+=990;goggles.Settle();
+        Check(!goggles.State.Powered && goggles.State.Cell.Loaded && goggles.Item!=null,"Exhaustion keeps goggles and the empty card intact");
+        Check(goggles.Execute("eject",null,body).Value<bool>("ok")&&!goggles.State.Cell.Loaded,"Empty goggles card can be ejected");
+        body.Eyes=null; Time.timeAsDouble=0;
+
         foreach(string deviceId in new[]{SpatialCatalog.CrateId})
         {
             var display=Device(deviceId);
@@ -124,14 +136,14 @@ internal static class Program
         for(int i=0;i<4;i++)body.Inventory.Add(new Item{id=CannonAmmoState.CarrierId});
         var drillBuilding=Pod("drillpod",out var drillGo);var drill=drillGo.AddComponent<DrillPod>();
         int before=CustomInstantiate.Created.Count;DrillPodSource.Multiplayer(body,drill);
-        Check(drillGo==null&&Math.Abs(wrench.condition-0.96f)<1e-6&&CustomInstantiate.Created.Skip(before).Count(i=>i.id==CannonAmmoState.DrillId)==4,
+        Check(drillGo==null&&Math.Abs(wrench.condition-0.98f)<1e-6&&CustomInstantiate.Created.Skip(before).Count(i=>i.id==CannonAmmoState.DrillId)==4,
             "A successful authenticated drill exchange destroys the pod and yields exactly four rounds");
         Check(drillBuilding.health==100&&drillBuilding.itemsDropOnDestroy.Length==0&&drillBuilding.alwaysDrop.Length==0&&drillBuilding.guaranteedDropAmount==0,
             "Pod removal suppresses every native drop route without invoking building death");
         DrillPodSource.Multiplayer(body,drill);Check(CustomInstantiate.Created.Count==before+4,"Deferred/repeated interactions cannot redeem a consumed drill pod again");
         var capsule=Pod("dropcapsule",out var capsuleGo);capsuleGo.AddComponent<Openable>();
         var result=CapsuleMembraneSource.Execute(body,capsule);
-        Check(result.Value<bool>("ok")&&capsuleGo==null&&Math.Abs(wrench.condition-0.95f)<1e-6&&CustomInstantiate.Created.Last().id==SpatialCatalog.MembraneId,
+        Check(result.Value<bool>("ok")&&capsuleGo==null&&Math.Abs(wrench.condition-0.975f)<1e-6&&CustomInstantiate.Created.Last().id==SpatialCatalog.MembraneId,
             "A keypad drop capsule converts once into a membrane for exactly one-percent wrench wear");
         var other=Pod("safe",out var otherGo);otherGo.AddComponent<Openable>();
         Check(!CapsuleMembraneSource.Execute(body,other).Value<bool>("ok")&&otherGo!=null,"Other keypad buildings remain untouched");

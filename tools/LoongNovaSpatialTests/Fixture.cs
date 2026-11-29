@@ -83,8 +83,11 @@ public sealed class Item:UnityEngine.Component
     [MethodImpl(MethodImplOptions.NoInlining)] public TimeSpan TimeUntilDecayed()=>TimeSpan.FromHours(1);
     private void Start(){}
 }
+public sealed class Limb { public bool dismembered; }
 public sealed class Body:UnityEngine.Component
 {
+    public Item Eyes; public readonly Limb Head = new Limb();
+    public Limb LimbByName(string name)=>Head; public Item GetWearableBySlotID(string slot,Limb limb)=>Eyes;
     public bool conscious=true;public int handSlot;public Item Held;public int Notices;
     public readonly List<Item> Inventory=new List<Item>();
     public Item GetItem(int slot)=>Held;
@@ -161,7 +164,7 @@ namespace DDEN.Shared
 namespace DDEN.LoongNova
 {
     internal static class Registration
-    {internal const string CellId="dden.loongnova.dragon-breath-cell",WrenchId="dden.loongnova.dragon-claw-wrench";internal static UnityEngine.Sprite RechargerActiveSprite=new UnityEngine.Sprite(),RechargerInactiveSprite=new UnityEngine.Sprite();internal static string Text(string key)=>key;}
+    {internal const string TacticalGogglesId="dden.loongnova.tactical-goggles";internal const string CellId="dden.loongnova.dragon-breath-cell",WrenchId="dden.loongnova.dragon-claw-wrench";internal static UnityEngine.Sprite RechargerActiveSprite=new UnityEngine.Sprite(),RechargerInactiveSprite=new UnityEngine.Sprite();internal static string Text(string key)=>key;}
     internal static class CannonAmmoState{internal const string CarrierId="dden.loongnova.universal-ammo-carrier",DrillId="dden.loongnova.drill-round";}
     internal static class SupplyCrateRules{internal const string OpenId="dden.loongnova.supply-crate";}
     internal static class BeltPowerState{internal static bool Finite(float value)=>!float.IsNaN(value)&&!float.IsInfinity(value);}

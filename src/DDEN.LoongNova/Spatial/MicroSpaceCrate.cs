@@ -17,6 +17,17 @@ namespace DDEN.LoongNova
         private SpriteRenderer _renderer;
         private Sprite _visibleSprite;
         private bool IsCharger => Item != null && Item.id == SpatialCatalog.ChargerId;
+        private bool IsGoggles => Item != null && Item.id == Registration.TacticalGogglesId;
+        private bool OperatingGoggles
+        {
+            get
+            {
+                if (!IsGoggles) return false;
+                var body = Item.GetComponentInParent<Body>();
+                var head = body != null && body.conscious ? body.LimbByName("Head") : null;
+                return head != null && !head.dismembered && body.GetWearableBySlotID("eyes", head) == Item;
+            }
+        }
         private Container _container;
         private readonly PendingActions _requests = new PendingActions();
         private double _lastTime = -1;
@@ -40,7 +51,7 @@ namespace DDEN.LoongNova
             RefreshSprite();
             // Native powered containers use condition for the installed cell's percentage.
             // Exact energy remains authoritative in State; this is only its native display mirror.
-            if (Item != null && Item.id == SpatialCatalog.CrateId)
+            if (Item != null && (Item.id == SpatialCatalog.CrateId || IsGoggles))
                 Item.condition = State.Cell.Loaded ? Mathf.Clamp01((float)(State.Energy / EnergyState.Capacity)) : 0;
         }
         private void LateUpdate() => RefreshSprite();
@@ -63,7 +74,7 @@ namespace DDEN.LoongNova
             if (Item == null) return;
             if (Mp.IsRunning && !Mp.IsServer)
             {
-                if (Known && _remoteMode == 1) State.Advance(elapsed, true);
+                if (Known && _remoteMode == 1) State.Advance(elapsed, true, IsGoggles ? 1 : SpatialCatalog.DrainPerSecond);
                 else if (Known && _remoteMode == 2) State.SelfCharge(elapsed);
                 Refresh(); return;
             }
@@ -78,7 +89,7 @@ namespace DDEN.LoongNova
                             battery.condition = SpatialChargeRules.Charge(battery.condition, info.maxCharge, elapsed);
                 }
             }
-            else State.Advance(elapsed, _container != null && _container.itemCount > 0);
+            else State.Advance(elapsed, IsGoggles ? OperatingGoggles : _container != null && _container.itemCount > 0, IsGoggles ? 1 : SpatialCatalog.DrainPerSecond);
             Refresh();
         }
         internal static void Tick()
@@ -168,7 +179,7 @@ namespace DDEN.LoongNova
         }
         private int EnergyMode => !State.Cell.Loaded ? 0
             : IsCharger ? (State.Activated && State.Energy < EnergyState.Capacity ? 2 : 0)
-            : State.Energy > 0 && _container != null && _container.itemCount > 0 ? 1 : 0;
+            : State.Energy > 0 && (IsGoggles ? OperatingGoggles : _container != null && _container.itemCount > 0) ? 1 : 0;
         private JObject Reply(bool ok) { Refresh(); return new JObject { ["ok"] = ok, ["energyMode"] = EnergyMode, ["state"] = State.Capture() }; }
         private void PublishIfChanged()
         {

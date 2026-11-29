@@ -81,6 +81,7 @@ namespace DDEN.LoongNova
                 RegisterMedical();
                 RegisterSupplyCrates();
                 RegisterSpatialItems();
+                RegisterMaterials();
                 RegisterTacticalGoggles();
                 RegisterSmelter();
             }
@@ -123,7 +124,7 @@ namespace DDEN.LoongNova
             RegisterRound(CannonAmmoState.DrainId, "drain", LoadSprite("spatial-drain-round.png", "riflemagazine", pixelWidth: 12, worldPixelsPerUnit: 36, preserveFrame: true),
                 new CannonRound(0, 0, 1, 0, 1, effect: CannonEffect.Drain), value: 20);
             RegisterRound(CannonAmmoState.BreachId, "breach", LoadSprite("emp-breach-round.png", "riflemagazine", pixelWidth: 12, worldPixelsPerUnit: 36, preserveFrame: true),
-                new CannonRound(0, 0, 1, 0, 1, effect: CannonEffect.Breach, size: 25), value: 25);
+                new CannonRound(0, 0, 1, 0, 1, effect: CannonEffect.Breach, size: UtilityGeometry.BreachRadius), value: 25);
             RegisterRound(CannonAmmoState.RevivalId, "revival", LoadSprite("revival-round.png", "riflemagazine", pixelWidth: 12, worldPixelsPerUnit: 36, preserveFrame: true),
                 new CannonRound(0, 0, 1, 0, 1, effect: CannonEffect.Revive), value: 60, recognition: 25);
             // Twelve-pixel caliber at 36 PPU matches the unchanged 12x36 bio cartridge.
@@ -317,30 +318,9 @@ namespace DDEN.LoongNova
                 Material("flammablepowder"), Fluid(50), Material("titaniumsheet"),
                 Material("bundleofwires"), Tool(DragonQuality)
             }, 16);
-            AddRecipe(CellId, new List<RecipeItem>
-            {
-                Material(MatterId), Material(MatterId), Material("titaniumsheet"), Material("titaniumrod"),
-                Material("largebattery"), Fluid(100), Tool(DragonQuality)
-            });
-            AddRecipe(GunId, new List<RecipeItem>
-            {
-                Material(MatterId), Material(MatterId), Material(MatterId), Material(MatterId),
-                Material("titaniumsheet"), Material("titaniumsheet"), Material("titaniumrod"), Material("titaniumrod"),
-                Material("rifle"), Tool(DragonQuality)
-            });
             var depleted = Material(CellId);
             depleted.noMaxCondition = true;
             AddRecipe(CellId, new List<RecipeItem> { depleted, Fluid(160), Material("flammablepowder"), Tool(DragonQuality) }, isRepair: true);
-            AddRecipe(BeltId, new List<RecipeItem>
-            {
-                Material("belt"), Material("turbulentcrystalshard"), Material("gravbag"),
-                Material(MatterId), Material(MatterId), Material("canvas"), Material("canvas"),
-                Material("titaniumsheet"), Material("titaniumsheet"), Material("titaniumrod"), Tool(DragonQuality)
-            });
-            AddRecipe(PickaxeId, new List<RecipeItem>
-            {
-                Material(MatterId), Material(MatterId), Material("titaniumrod"), Material("titaniumrod"), Tool(DragonQuality)
-            });
             AddRecipe(WrenchId, new List<RecipeItem>
             {
                 Material("wrench"), Fluid(100), Material("bundleofwires"), Material("bundleofwires"), Material("bundleofwires"),
@@ -348,6 +328,7 @@ namespace DDEN.LoongNova
                 Material("scraptube"), Material("scraptube"), Material("scraptube"), Material("string"), Material("string"),
                 Material("canvas"), Material("canvas"), Material(DragonId), Tool("hammering"), Tool("cutting")
             }, 14);
+            foreach (var recipe in BalancedRecipes.Create()) RecipeRegistry.Register(recipe);
             RegisterSpatialRecipes();
             RegisterSmeltingRecipes();
         }

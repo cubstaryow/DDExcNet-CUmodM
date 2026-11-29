@@ -21,6 +21,7 @@
     <Compile Include="../../src/DDEN.LoongNova/Weapons/Charge/ChargeAudioLease.cs" Link="ChargeAudioLease.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Weapons/Ammo/CannonRoundRegistry.cs" Link="CannonRoundRegistry.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Progression/RecipeUnlockRules.cs" Link="RecipeUnlockRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Content/BalancedRecipes.cs" Link="BalancedRecipes.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Content/ArsenalRecipes.cs" Link="ArsenalRecipes.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Content/ContentResources.cs" Link="ContentResources.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Content/LoongTextCatalog.cs" Link="LoongTextCatalog.cs" />

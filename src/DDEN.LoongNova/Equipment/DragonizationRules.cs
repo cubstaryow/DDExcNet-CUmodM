@@ -5,7 +5,7 @@ namespace DDEN.LoongNova
     internal static class DragonizationRules
     {
         internal const float RequiredUnits = 100;
-        internal const float WearFraction = 0.01f;
+        internal const float WearFraction = 0.005f;
         internal static float Cost(float units) => WearFraction * (units / RequiredUnits);
 
         internal static bool TrySpend(float condition, float units, out float remaining)

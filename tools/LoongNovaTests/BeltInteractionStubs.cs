@@ -100,6 +100,10 @@ namespace DDEN.LoongNova
         internal const string WrenchId = "dden.loongnova.dragon-claw-wrench";
         internal const string BeltId = "dden.loongnova.gravity-belt";
         internal const string CellId = "dden.loongnova.dragon-breath-cell";
+        internal const string ComputeChipId = "dden.loongnova.compute-chip";
+        internal const string EnergyComponentId = "dden.loongnova.energy-component";
+        internal const string QuantumRegisterId = "dden.loongnova.quantum-data-register";
+        internal const string ElectromagneticDriveId = "dden.loongnova.electromagnetic-drive-component";
     }
     public sealed class GravityBelt
     {

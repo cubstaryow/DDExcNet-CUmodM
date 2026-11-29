@@ -47,7 +47,7 @@ namespace DDEN.LoongNova
             if (effectValue < 0 || effectValue > (int)CannonEffect.Revive || range < 1 || range > 200
                 || utility && (pellets != 1 || spread != 0 || blast != 0 || structure != 0 || creature != 0 || maximum != 1)
                 || effect == CannonEffect.Drill && (range != 150 || size != 4)
-                || effect == CannonEffect.Breach && size != 25
+                || effect == CannonEffect.Breach && size != UtilityGeometry.BreachRadius
                 || (effect == CannonEffect.None || effect == CannonEffect.Drain || effect == CannonEffect.Revive) && size != 0)
                 throw new ArgumentException("Invalid utility round metadata: " + id);
             if (!Finite(structure) || !Finite(creature) || structure < 0 || creature < 0 || !utility && structure + creature <= 0

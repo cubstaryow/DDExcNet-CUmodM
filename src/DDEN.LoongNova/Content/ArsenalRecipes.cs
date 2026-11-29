@@ -25,27 +25,6 @@ namespace DDEN.LoongNova
             {
                 Material(CannonAmmoState.CarrierId), Material("dynamite"), Material("scrappanel"), Dragonization(100)
             });
-            yield return Make(Registration.ChargeGunId, new List<RecipeItem>
-            {
-                Material(Registration.MatterId), Material(Registration.MatterId), Material("titaniumsheet"), Material("titaniumsheet"),
-                Material("bundleofwires"), Material("bundleofwires"), Material("bundleofwires"), Material(Registration.CellId),
-                Material("scraptube"), Material("flexiglass"), Material("flexiglass"), Material("rifle"), Dragonization(200)
-            });
-            yield return Make(CannonAmmoState.DrillId, new List<RecipeItem>
-            {
-                Material(Registration.PickaxeId), Material(CannonAmmoState.CarrierId), Dragonization(100)
-            });
-            yield return Make(CannonAmmoState.DrainId, new List<RecipeItem>
-            {
-                Material("spacedrain", consume: false), Material(CannonAmmoState.CarrierId), Material("flammablepowder"),
-                Material("flexiglass"), Material("titaniumsheet"), Dragonization(100)
-            });
-            yield return Make(CannonAmmoState.BreachId, new List<RecipeItem>
-            {
-                Material(CannonAmmoState.CarrierId), Material("smallbattery", BatteryMinimum), Material("smallbattery", BatteryMinimum),
-                Material("flexiglass"), Material("bundleofwires"), Material("bundleofwires"), Material("flammablepowder"),
-                Material("titaniumsheet"), Dragonization(100)
-            });
             yield return Make(MedicalCatalog.EmptyId, new List<RecipeItem>
             {
                 Liquid("biochem", 10), Material("flexiglass"), Material("flexiglass"), Material(Registration.MatterId), Dragonization(100)
@@ -55,11 +34,6 @@ namespace DDEN.LoongNova
                 Material(MedicalCatalog.EmptyId), Liquid("lrdserum", 20), Liquid("antivenom", 10), LiquidQuality("disinfectant", 10),
                 Liquid("painkillers", 10), Liquid("biochem", 10), Liquid("antirad", 10), Material("flammablepowder"),
                 Dragonization(100), LiquidQuality("opiate", 10), LiquidQuality("water", 20)
-            }, (Recipes.RecipeCategory)2);
-            yield return Make(MedicalCatalog.InjectorId, new List<RecipeItem>
-            {
-                Material("pistol"), Material(Registration.MatterId), Material("flexiglass"), Material("flexiglass"),
-                Material("lcdscreen"), Material("titaniumsheet"), Material("syringe"), Dragonization(200)
             }, (Recipes.RecipeCategory)2);
         }
         // Smallest float above 0.9f: the native >= matcher must reject exactly 90% charge.

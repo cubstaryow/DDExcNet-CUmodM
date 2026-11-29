@@ -10,7 +10,7 @@ internal static class UtilityAmmoChecks
         {
             (CannonAmmoState.DrillId, new CannonRound(0,0,1,0,1,effect:CannonEffect.Drill,range:150,size:4)),
             (CannonAmmoState.DrainId, new CannonRound(0,0,1,0,1,effect:CannonEffect.Drain)),
-            (CannonAmmoState.BreachId, new CannonRound(0,0,1,0,1,effect:CannonEffect.Breach,size:25))
+            (CannonAmmoState.BreachId, new CannonRound(0,0,1,0,1,effect:CannonEffect.Breach,size:24))
         };
         foreach (var (id, profile) in profiles)
         {
@@ -56,10 +56,8 @@ internal static class UtilityAmmoChecks
             check(diagonal.All(c=>c.X>=0&&c.Y>=0&&c.X<199&&c.Y<29&&grid[c.X,c.Y]!=14)
                 &&diagonal.Select(c=>(c.X,c.Y)).Distinct().Count()==diagonal.Length,"Drilling directions must terminate at map edges and never alias the native clamped edge cells");
         }
-        int square=0;
-        for(int x=-14;x<=14;x++)for(int y=-14;y<=14;y++)if(UtilityGeometry.InSquare(x,y,0,0,25))square++;
-        check(square==625&&UtilityGeometry.InSquare(-12,-12,0,0,25)&&UtilityGeometry.InSquare(12,12,0,0,25)
-            &&!UtilityGeometry.InSquare(13,0,0,0,25)&&!UtilityGeometry.InSquare(0,-13,0,0,25),"Breach must be a 25x25 square, not radius25 or a circle");
+        check(UtilityGeometry.InRadius(24,0,0,0,24) && UtilityGeometry.InRadius(0,-24,0,0,24)
+            && !UtilityGeometry.InRadius(25,0,0,0,24) && !UtilityGeometry.InRadius(24,24,0,0,24), "Breach uses a radius-24 circle");
         var fluid=new byte[20,20];fluid[4,4]=1;fluid[5,4]=3;fluid[5,5]=6;fluid[6,6]=7;fluid[12,12]=1;
         var flood=new ConnectedFluid(fluid,4,4);
         check(!flood.Step(1),"Connected-region discovery must support bounded per-frame work");

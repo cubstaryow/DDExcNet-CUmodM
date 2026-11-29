@@ -121,10 +121,11 @@ namespace DDEN.LoongNova
             if (flying) { _flying = true; ApplyFlight(body, paidSeconds); }
             else if (slowing)
             {
-                Clamp(body.rb, cap);
+                float horizontalDrag = body.conscious ? 0 : paidSeconds * 40;
+                Clamp(body.rb, cap, horizontalDrag);
                 if (!body.standing)
-                    foreach (var limb in body.limbs) if (limb != null && !limb.dismembered) Clamp(limb.rb, cap);
-                body.lastTimeStepVelocity = new Vector2(body.lastTimeStepVelocity.x, Mathf.Max(body.lastTimeStepVelocity.y, -cap));
+                    foreach (var limb in body.limbs) if (limb != null && !limb.dismembered) Clamp(limb.rb, cap, horizontalDrag);
+                body.lastTimeStepVelocity = new Vector2(Mathf.MoveTowards(body.lastTimeStepVelocity.x, 0, horizontalDrag), Mathf.Max(body.lastTimeStepVelocity.y, -cap));
                 _protectedUntil = Time.time + Time.fixedDeltaTime * 2;
             }
             RefreshEncumbrance();
@@ -139,9 +140,9 @@ namespace DDEN.LoongNova
                 target.MoveRotation(Mathf.LerpAngle(_wearLimb.transform.eulerAngles.z, 0, seconds * 15));
             target.AddForce((upward * 198000 + Vector2.right * (60000 * body.moveDir.x)) * seconds);
         }
-        private static void Clamp(Rigidbody2D rb, float cap)
+        private static void Clamp(Rigidbody2D rb, float cap, float horizontalDrag)
         {
-            if (rb != null && rb.velocity.y < -cap) rb.velocity = new Vector2(rb.velocity.x, -cap);
+            if (rb != null) rb.velocity = new Vector2(Mathf.MoveTowards(rb.velocity.x, 0, horizontalDrag), Mathf.Max(rb.velocity.y, -cap));
         }
 
         internal bool ProtectLanding(Body body, Collision2D collision)

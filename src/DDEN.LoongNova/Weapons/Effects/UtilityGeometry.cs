@@ -64,6 +64,13 @@ namespace DDEN.LoongNova
             }
         }
 
+        internal const int BreachRadius = 24;
+        internal static bool InRadius(int x, int y, int centerX, int centerY, int radius)
+        {
+            long dx = (long)x - centerX, dy = (long)y - centerY;
+            return dx * dx + dy * dy <= (long)radius * radius;
+        }
+
         internal static bool InSquare(int x, int y, int centerX, int centerY, int size)
         {
             int low = -(size / 2);

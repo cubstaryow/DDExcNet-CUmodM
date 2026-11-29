@@ -23,7 +23,10 @@ namespace DDEN.LoongNova
             _frame = Time.frameCount; _camera = camera;
             var head = camera.body.LimbByName("Head");
             var item = head != null && !head.dismembered ? camera.body.GetWearableBySlotID("eyes", head) : null;
-            return _active = item != null && item.id == Registration.TacticalGogglesId && item.condition > 0;
+            if (item == null || item.id != Registration.TacticalGogglesId) return _active = false;
+            var device = MicroSpaceCrate.For(item);
+            device.Settle();
+            return _active = device.State.Powered && (!DDEN.Shared.Mp.IsRunning || DDEN.Shared.Mp.IsServer || device.Known);
         }
         [HarmonyPatch(typeof(PlayerCamera), "HandleScreenShaders"), HarmonyPostfix, HarmonyPriority(Priority.Last)]
         private static void NightVision(PlayerCamera __instance)
