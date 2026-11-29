@@ -15,6 +15,17 @@ namespace DDEN.SteamBridge
         [ThreadStatic] private static ulong _steamId;
         [ThreadStatic] private static string _name;
         private struct IdentityState { internal ulong Id; internal string Name; }
+        private static readonly Dictionary<ulong, string> Personas = new Dictionary<ulong, string>();
+        private static PersonaExchange _personas = new PersonaExchange();
+        internal static void ClearPersonas() { Personas.Clear(); _personas = new PersonaExchange(); }
+        internal static void RefreshPersonas(string folder, Action<string> report)
+            => _personas.Server(folder, DateTime.UtcNow, RememberPersona, report);
+        private static void RememberPersona(ulong id, string name)
+        {
+            if (!PersonaExchange.ValidName(id, name)) { _personas.Needed = true; return; }
+            if (!Personas.ContainsKey(id) && Personas.Count >= 256) Personas.Clear();
+            Personas[id] = name;
+        }
         internal static Dictionary<string, string> Capture;
         internal static int Limit;
         internal static void Install(Harmony harmony, MpAdapter mp)
@@ -25,6 +36,10 @@ namespace DDEN.SteamBridge
             Patch(mp.Type("TransportLiteNetLib").GetMethods(MpAdapter.All).Single(m => m.Name.EndsWith(".OnConnectionRequest")), nameof(Request), finalizer: nameof(RequestDone));
             Patch(mp.Method("BasePlayer", "ServerCreatePlayer"), nameof(CreatePlayer));
             Patch(mp.Method("ScavPlayer", "GetPersistentId"), nameof(PersistentId));
+            harmony.Patch(mp.Method("ScavPlayer", "ApplyNameAndColor"),
+                prefix: new HarmonyMethod(typeof(BridgeHooks), nameof(RestorePersona)) { priority = Priority.First });
+            Patch(mp.Method("KSteam", "GetSteamUsername"), nameof(ServerPersona));
+            Patch(mp.Method("KSteam", "SessionName"), nameof(LocalSessionName));
             Patch(mp.Method("Net", "ValidateNewClientHandshake"), nameof(Validate));
             Patch(mp.Method("Multiplayer", "GetClientConnectIntroductionPacket"), postfix: nameof(Introduction));
             Patch(mp.Method("Multiplayer", "GetModGUIDs"), postfix: nameof(ModList));
@@ -73,7 +88,46 @@ namespace DDEN.SteamBridge
         }
         private static Exception RequestDone(Exception __exception, IdentityState __state) { _steamId = __state.Id; _name = __state.Name; return __exception; }
         private static void CreatePlayer(ref string __0, ref ulong __1)
-        { if (_steamId != 0) { __1 = _steamId; if (_name != null) __0 = _name; } }
+        {
+            if (_steamId == 0) return;
+            __1 = _steamId;
+            if (_name != null)
+            {
+                __0 = _name;
+                RememberPersona(_steamId, _name);
+            }
+        }
+        private static void RestorePersona(ulong ___SteamId, ref string __0)
+        {
+            // Run before display-only name repair captures the source. Never feed missing-glyph
+            // substitutions back into the authoritative name on later spawn/color refreshes.
+            if (___SteamId == 0) return;
+            if (Owner?.Gateway != null && ___SteamId == SteamUser.GetSteamID().m_SteamID)
+            {
+                __0 = LocalPersona(___SteamId); return;
+            }
+            if (Owner?.ServerActive != true) return;
+            if (Personas.TryGetValue(___SteamId, out string name)) __0 = name;
+            else _personas.Needed = true;
+        }
+        private static string LocalPersona(ulong id)
+        {
+            string name = BridgeProtocol.DisplayName(id, SteamFriends.GetPersonaName());
+            if (PersonaExchange.ValidName(id, name)) RememberPersona(id, name);
+            return Personas.TryGetValue(id, out string previous) ? previous : name;
+        }
+        private static bool LocalSessionName(ref string __result)
+        {
+            if (Owner?.Gateway == null) return true;
+            __result = LocalPersona(SteamUser.GetSteamID().m_SteamID); return false;
+        }
+        private static bool ServerPersona(ulong __0, bool __1, ref string __result)
+        {
+            if (Owner?.ServerActive != true || __0 == 0) return true;
+            if (__1) _personas.Needed = true;
+            if (!Personas.TryGetValue(__0, out string name)) { _personas.Needed = true; return true; }
+            __result = name; return false;
+        }
         private static bool PersistentId(ulong ___SteamId, ref string __result)
         {
             if (Owner?.Active != true || ___SteamId == 0) return true;

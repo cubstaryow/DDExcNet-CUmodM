@@ -28,12 +28,28 @@ namespace DDEN.SteamBridge
         }
         internal bool LocalConnected(int port)
         {
+            if (!OwnsLocalConnection(port)) return false;
+            object transport = Value("Net", "Transport");
+            var peer = (LiteNetLib.NetPeer)transport.GetType().GetProperty("CLIENT_PEER", All).GetValue(transport);
+            return peer?.ConnectionState == LiteNetLib.ConnectionState.Connected;
+        }
+        internal void DisconnectLocal(int port)
+        {
+            if (!OwnsLocalConnection(port)) return;
+            try { Call("Multiplayer", "ShutdownNetwork"); }
+            finally
+            {
+                // Also release a connecting peer if returning to the menu failed before reset.
+                if (OwnsLocalConnection(port)) Call("Net", "ShutdownReset");
+            }
+        }
+        private bool OwnsLocalConnection(int port)
+        {
             object transport = Value("Net", "Transport");
             if (transport == null || transport.GetType() != Type("TransportLiteNetLib")) return false;
             string ip = (string)transport.GetType().GetField("ip", All).GetValue(transport);
             int actual = Convert.ToInt32(transport.GetType().GetField("port", All).GetValue(transport));
-            var peer = (LiteNetLib.NetPeer)transport.GetType().GetProperty("CLIENT_PEER", All).GetValue(transport);
-            return Client && ip == "127.0.0.1" && actual == port && peer?.ConnectionState == LiteNetLib.ConnectionState.Connected;
+            return Client && ip == "127.0.0.1" && actual == port;
         }
         private sealed class IOExceptionProxy : Exception { internal IOExceptionProxy(string message) : base(message) { } }
     }

@@ -14,6 +14,7 @@ namespace DDEN.SteamBridge
         private readonly BridgePlugin _owner;
         private readonly Dictionary<uint, Link> _links = new Dictionary<uint, Link>();
         private readonly SteamReceiveBuffer _receiveBuffers = new SteamReceiveBuffer();
+        private readonly PersonaExchange _personas = new PersonaExchange();
         private Callback<SteamNetConnectionStatusChangedCallback_t> _connections;
         private CallResult<LobbyCreated_t> _created;
         private HSteamListenSocket _listen;
@@ -51,6 +52,7 @@ namespace DDEN.SteamBridge
             if (now >= _nextMetadata)
             {
                 _snapshot = BridgeProtocol.ReadSnapshot(_owner.Folder, _owner.Port); _nextMetadata = now + 2;
+                _personas.Gateway(_owner.Folder, DateTime.UtcNow, ReadPersonas, _owner.Note);
                 if (LobbyReady) Publish();
             }
             if (!_opening) Open();
@@ -106,6 +108,17 @@ namespace DDEN.SteamBridge
             });
             _appliedVisibility = _owner.Visibility;
             _created.Set(SteamMatchmaking.CreateLobby(LobbyType(_appliedVisibility), Math.Max(2, Math.Min(_snapshot.Limit, 16))));
+        }
+        private Dictionary<ulong, string> ReadPersonas()
+        {
+            var names = new Dictionary<ulong, string> { [SteamUser.GetSteamID().m_SteamID] = SteamFriends.GetPersonaName() };
+            foreach (var link in _links.Values)
+            {
+                var id = new CSteamID(link.SteamId);
+                SteamFriends.RequestUserInformation(id, true);
+                names[link.SteamId] = SteamFriends.GetFriendPersonaName(id);
+            }
+            return names;
         }
         internal string Error;
         private void Publish()

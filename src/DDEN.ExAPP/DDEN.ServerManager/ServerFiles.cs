@@ -74,6 +74,7 @@ internal sealed class ServerFiles
         CheckAncestors(Manifest);
         using var operation = new FileStream(Safe(Root, "manager.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         using var lease = new FileStream(Safe(Server, "DDEN-Profile/instance.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        _session.UpdateIsolation("server");
         // A running isolated server holds this same lease. Never stop the user's process.
         report("正在比较游戏与模组文件…");
         var current = SourceFiles();

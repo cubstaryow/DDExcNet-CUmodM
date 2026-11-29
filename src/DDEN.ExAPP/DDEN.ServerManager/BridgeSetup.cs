@@ -51,7 +51,7 @@ internal static class BridgeSetup
         }
         File.WriteAllText(config, string.Join(Environment.NewLine, output));
     }
-    private static void EnsureStopped(string folder)
+    internal static void EnsureStopped(string folder)
     {
         string exe = Path.Combine(folder, "CasualtiesUnknown.exe");
         foreach (var process in Process.GetProcessesByName("CasualtiesUnknown"))

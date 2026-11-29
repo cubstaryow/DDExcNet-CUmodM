@@ -1,3 +1,22 @@
+## 2026-11-29 · SteamBridge 0.1.4-alpha／ServerManager 0.3.5-alpha：本机名称及退出联机
+
+- 确认 MP ScavPlayer.Start 在本地 IP 角色分支重新读取 USERINPUT_NAME，覆盖专服下发名称。Gateway 自己的 ApplyNameAndColor 现在也在显示修复捕获前采用 Steam 名称，并覆盖转接期间的 KSteam.SessionName 返回值；不修改持久化的 IP 输入名称，不改其他玩家，停用恢复原逻辑。Steam 临时返回无效名称时保留缓存。
+- StopBridge 在销毁转发与撤销补丁前调用 MP ShutdownNetwork，让本机退出专服；仅处理端口匹配的127.0.0.1客户端传输，包括连接中状态。返回菜单失败但传输仍在时调用 ShutdownReset 释放连接，finally 保证转接清理。专服进程继续运行，面板说明同步。
+- Git Bash 工具 Release 构建零警告／错误；152项协议／适配器检查、43项真实HarmonyX夹具通过。新增实际 MpAdapter 对自有传输夹具的退出、重复关闭、无关地址／端口、专服角色保护、异常释放；本机名称覆盖及停用回退。没有运行游戏实测；交付 dist/ServerManager-v0.3.5-alpha/。
+
+## 2026-11-29 · SteamBridge 0.1.3-alpha／ServerManager 0.3.4-alpha：菜单排版与名称补发
+
+- 本机连接类型选择原先继承 MP Toolbar 样式却固定30高，截图中出现文字裁切。改用 DdenUI 按钮、固定32高、按文字测宽决定横排或纵排；内容区按实际选择区域扣除高度。日志另见 GUILayout Mismatched LayoutGroup；类型和运行状态引起的布局分支变化延后到 Layout 阶段采用，避免点击过程中改变控件树。
+- 核对 MP ApplyNameAndColor：先同步输入名称，再以游戏字体将缺字替换为问号并写回 playerName，后续刷新可能将替换后的值再次同步。桥保存可信握手中的 Steam 名称，专服名称刷新前优先恢复原名，并在专服 GetSteamUsername 查询中提供缓存，供现有 MPfix 显示修复使用；不改 MPfix、不加载系统字体、不改 SteamID 存档键。
+- 专服不登录或查询 Steam。使用既有本机配对目录新增 personas-request/reply.json 请求／回应；游玩端在主线程查询本机及已转接玩家的 Steam 信息后回传。缓存缺失或显式强制刷新触发请求，15秒周期核对，5秒限频重试；随机请求号关联、30秒时效、16人／16KB边界、原子替换。无效／过期／不匹配回应不采用，未知／空值／全问号不覆盖最后有效名；失败不停止转接，重复错误不刷屏。
+- Git Bash 工具 Release 构建零警告／错误，145项协议及接口检查、39项真实HarmonyX自有夹具通过；覆盖请求重试、更新／坏值保留、坏回应恢复、重复字体损坏恢复、重连改名、专服离线名称查询及关闭回退。网络回环仍跳过；未启动游戏，真实 Steam 信息补发、界面排版与持续名称显示仍待实测。产物 dist/ServerManager-v0.3.4-alpha/，需更新专服和游玩端桥插件，朋友端无需额外插件。
+
+## 2026-11-29 · ServerManager 0.3.3-alpha：现有副本隔离组件更新
+
+- 用户遇到“隔离组件版本不符，请准备新副本”。只读核对现有专服与工具 DLL 均为0.1.0.0，但哈希不同；旧启动逻辑按字节比较后拒绝，且普通同步排除了 patchers，导致同步无法修复。
+- 启动前／同步期间在专服退出且持有配置目录排他锁时，更新指定的自有隔离 DLL；缺失时补齐，内容相同时不重写。临时文件加原子替换，替换失败保留旧 DLL；成功校验后清除旧就绪标记，等待下一次启动重新生成。保留存档、配置与其他前置组件，不再要求重建副本。
+- Git Bash 单独工具 Release 构建零警告／错误，106项文件与隔离检查通过，新增旧版升级、文件占用失败保留、运行锁拒绝、缺失修复、临时文件清理、无游戏更新时同步隔离组件。产物 dist/ServerManager-v0.3.3-alpha/；未启动游戏、未修改真实专服。
+
 ## 2026-11-29 · 专服工程整理、Steam 权限与玩家身份（SteamBridge 0.1.2-alpha，ServerManager 0.3.2-alpha）
 
 - 专服工具、SteamBridge 与隔离前置统一移入 src/DDEN.ExAPP；更新解决方案和检查工具的引用。Git Bash 主脚本默认仅构建 DDEN.Build.slnf 的13个自有项目；外部模组保留在 CUmod.slnx，不修改其硬编码依赖路径。增加 --servermanager-only；构建自动将工具及三个自有依赖收集到独立 dist/ServerManager-v0.3.2-alpha/（7个文件）。--deploy 才部署五个核心组件，--no-saveeditor 只跳过而不删除旧文件。

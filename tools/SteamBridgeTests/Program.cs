@@ -6,6 +6,23 @@ using Newtonsoft.Json;
 int count = 0;
 void Check(bool ok, string name) { if (!ok) throw new Exception(name); count++; }
 void Reject(Action a, string name) { try { a(); } catch { count++; return; } throw new Exception(name); }
+// Exercise the actual adapter against owned transport fixtures, without creating a socket/game.
+var adapter = (MpAdapter)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(MpAdapter));
+typeof(MpAdapter).GetField("Assembly", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(adapter, typeof(Together.Net).Assembly);
+Together.Net.Transport = new Together.TransportLiteNetLib(); Together.Net.IsClient = true;
+adapter.DisconnectLocal(7790);
+Check(Together.Multiplayer.Disconnects == 1 && Together.Net.Transport == null, "closing relay disconnects even connecting local client");
+adapter.DisconnectLocal(7790); Check(Together.Multiplayer.Disconnects == 1, "already disconnected stop is idempotent");
+Together.Net.Transport = new Together.TransportLiteNetLib { port = 7791 }; adapter.DisconnectLocal(7790);
+Check(Together.Multiplayer.Disconnects == 1 && Together.Net.Transport != null, "unrelated port untouched");
+Together.Net.Transport = new Together.TransportLiteNetLib { ip = "192.0.2.1" }; adapter.DisconnectLocal(7790);
+Check(Together.Multiplayer.Disconnects == 1, "unrelated server untouched");
+Together.Net.Transport = new Together.TransportLiteNetLib(); Together.Net.IsClient = false; adapter.DisconnectLocal(7790);
+Check(Together.Multiplayer.Disconnects == 1, "dedicated server not shut down");
+Together.Net.IsClient = true; Together.Multiplayer.Throw = true;
+Reject(() => adapter.DisconnectLocal(7790), "menu return failure surfaced");
+Check(Together.Net.Transport == null && Together.Net.Resets == 2, "menu failure still releases network connection");
+Together.Multiplayer.Throw = false;
 string dir = Path.Combine(Path.GetTempPath(), "dden-bridge-" + Guid.NewGuid().ToString("N"));
 var receiveBuffers = new SteamReceiveBuffer();
 foreach (LobbyVisibility mode in Enum.GetValues<LobbyVisibility>())
@@ -55,6 +72,27 @@ for (int i = 0; i < 48; i++)
     Reject(() => BridgeProtocol.Unwrap(token, mutation, out _), "header corruption " + i);
 }
 BridgeProtocol.SaveSnapshot(dir, new Snapshot { Port = 7790, UtcTicks = DateTime.UtcNow.Ticks, Limit = 8, Data = new() { ["COOP_MOD_VERSION"] = "fixture" } });
+var personaServer = new PersonaExchange(); var personaGateway = new PersonaExchange();
+var knownNames = new Dictionary<ulong, string>(); var errors = new List<string>(); int lookups = 0;
+DateTime clock = DateTime.UtcNow;
+void ServerTick(int seconds) => personaServer.Server(dir, clock.AddSeconds(seconds), (key, value) => knownNames[key] = value, errors.Add);
+void GatewayTick(int seconds, string name) => personaGateway.Gateway(dir, clock.AddSeconds(seconds), () => { lookups++; return new() { [77] = name, [88] = "[unknown]" }; }, errors.Add);
+ServerTick(0); string requestFile = Path.Combine(dir, "personas-request.json"); string replyFile = Path.Combine(dir, "personas-reply.json");
+string firstRequest = File.ReadAllText(requestFile); ServerTick(1);
+Check(File.ReadAllText(requestFile) == firstRequest, "persona requests throttled");
+GatewayTick(2, "本机中文"); ServerTick(3);
+Check(knownNames[77] == "本机中文" && !knownNames.ContainsKey(88), "bridge supplies server personas and filters unknown");
+GatewayTick(4, "重复"); Check(lookups == 1, "request answered once");
+ServerTick(20); Check(File.ReadAllText(requestFile) != firstRequest, "expired information requests refresh");
+GatewayTick(21, "????"); ServerTick(22);
+Check(knownNames[77] == "本机中文", "bad Steam response retains last good name");
+personaServer.Needed = true; ServerTick(25); GatewayTick(26, "更新中文"); ServerTick(27);
+Check(knownNames[77] == "更新中文", "explicit invalidation requests and accepts replacement");
+personaServer.Needed = true; ServerTick(31); string pendingRequest = File.ReadAllText(requestFile); ServerTick(37);
+Check(File.ReadAllText(requestFile) != pendingRequest && knownNames[77] == "更新中文", "unanswered request retries without erasing name");
+File.WriteAllText(replyFile, "malformed reply"); ServerTick(43); GatewayTick(44, "恢复中文"); ServerTick(45);
+Check(knownNames[77] == "恢复中文", "malformed reply recovers through new request");
+Check(errors.Count == 0, "persona exchange completed without errors");
 Check(BridgeProtocol.ReadSnapshot(dir, 7790).Limit == 8, "fresh server snapshot");
 Reject(() => BridgeProtocol.ReadSnapshot(dir, 7791), "wrong server port");
 BridgeProtocol.SaveSnapshot(dir, new Snapshot { Port = 7790, UtcTicks = DateTime.UtcNow.AddMinutes(-1).Ticks, Data = new() { ["COOP_MOD_VERSION"] = "fixture" } });
@@ -124,3 +162,18 @@ Check(T("UIMainMenu").Methods.Single(m => m.Name == "_GUI__DirectConnect").Param
 using var plugin = AssemblyDefinition.ReadAssembly(Path.GetFullPath("src/DDEN.ExAPP/DDEN.SteamBridge/bin/Release/DDEN.SteamBridge.dll"));
 Check(!plugin.MainModule.AssemblyReferences.Any(a => a.Name == "CasualtiesMP"), "no MP hard reference");
 Console.WriteLine($"PASS {count} bridge checks; loopback {(args.Contains("--skip-loopback") ? "SKIPPED (environment blocks UDP)" : "exercised")}; no Steam API/game started.");
+
+namespace Together
+{
+    public sealed class TransportLiteNetLib { public string ip = "127.0.0.1"; public int port = 7790; public LiteNetLib.NetPeer CLIENT_PEER => null; }
+    public static class Net
+    {
+        public static object Transport; public static bool IsClient; public static int Resets;
+        public static void ShutdownReset() { Resets++; Transport = null; }
+    }
+    public static class Multiplayer
+    {
+        public static int Disconnects; public static bool Throw;
+        public static void ShutdownNetwork() { Disconnects++; if (Throw) throw new InvalidOperationException("fixture menu failure"); Net.ShutdownReset(); }
+    }
+}

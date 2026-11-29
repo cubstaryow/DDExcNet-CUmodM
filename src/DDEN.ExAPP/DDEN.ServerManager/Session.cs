@@ -134,15 +134,43 @@ internal sealed class Session
         if (!File.Exists(Path.Combine(Root, "prepared.txt"))) throw new IOException("请先准备两份副本。");
         if (File.ReadAllText(Path.Combine(Root, "dden-dualprocess.txt")) != Game) throw new IOException("副本来源与当前路径不符。");
     }
-    private void ValidateRole(string role)
+    internal void ValidateRole(string role)
     {
+        if (role != "server" && role != "client") throw new ArgumentException("Invalid role");
         string folder = Folder(role);
+        ServerFiles.CheckAncestors(Path.Combine(folder, "dden-instance.txt"));
         if (File.ReadAllText(Path.Combine(folder, "dden-instance.txt")).Trim() != role) throw new IOException("副本标记不符。");
-        RejectLink(new DirectoryInfo(folder)); RejectLink(new DirectoryInfo(Path.Combine(folder, "DDEN-Profile")));
-        using (new FileStream(Path.Combine(folder, "DDEN-Profile", "instance.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None)) { }
-        string ready = Path.Combine(folder, "DDEN-Profile", "isolation-ready.txt");
-        if (File.Exists(ready)) File.Delete(ready);
+        ServerFiles.CheckAncestors(Path.Combine(folder, "DDEN-Profile", "instance.lock"));
+        using var lease = new FileStream(Path.Combine(folder, "DDEN-Profile", "instance.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        UpdateIsolation(role);
+    }
+    // Caller holds the profile lease for the entire replacement, including sync operations.
+    internal void UpdateIsolation(string role)
+    {
+        if (role != "server" && role != "client") throw new ArgumentException("Invalid role");
+        string folder = Folder(role);
+        BridgeSetup.EnsureStopped(folder);
+        string marker = Path.Combine(folder, "dden-instance.txt");
+        ServerFiles.CheckAncestors(marker);
+        if (File.ReadAllText(marker).Trim() != role) throw new IOException("副本标记不符。");
+        ServerFiles.CheckAncestors(_patcher);
+        byte[] expected = File.ReadAllBytes(_patcher);
         string actual = Path.Combine(folder, "BepInEx/patchers/DDEN.DualProcess.Isolation.dll");
-        if (!File.ReadAllBytes(actual).SequenceEqual(File.ReadAllBytes(_patcher))) throw new IOException("隔离组件版本不符，请准备新副本。");
+        ServerFiles.CheckAncestors(actual);
+        string ready = Path.Combine(folder, "DDEN-Profile", "isolation-ready.txt");
+        ServerFiles.CheckAncestors(ready);
+        if (!File.Exists(actual) || !File.ReadAllBytes(actual).SequenceEqual(expected))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(actual)!);
+            string temporary = actual + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.WriteAllBytes(temporary, expected);
+                if (File.Exists(actual)) File.Replace(temporary, actual, null);
+                else File.Move(temporary, actual);
+            }
+            finally { if (File.Exists(temporary)) File.Delete(temporary); }
+        }
+        if (File.Exists(ready)) File.Delete(ready);
     }
 }

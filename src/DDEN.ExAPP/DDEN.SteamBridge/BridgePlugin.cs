@@ -10,7 +10,7 @@ using UnityEngine;
 
 namespace DDEN.SteamBridge
 {
-    [BepInPlugin(Guid, "DDEN Steam Bridge", "0.1.2")]
+    [BepInPlugin(Guid, "DDEN Steam Bridge", "0.1.4")]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.HardDependency)]
     public sealed partial class BridgePlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion, IDdenModuleActivity, IDdenModuleHealth
     {
@@ -35,7 +35,7 @@ namespace DDEN.SteamBridge
         internal string Folder => Path.GetFullPath(_directory.Value);
         public string Id => "steambridge";
         public string DisplayName => "Steam 转接";
-        public string Version => "0.1.2-alpha";
+        public string Version => "0.1.4-alpha";
         public string MinimumManagerVersion => "2.0.0";
         public string TestedManagerVersion => "2.1.0";
         public string MinimumSharedVersion => "2.0.1";
@@ -93,6 +93,7 @@ namespace DDEN.SteamBridge
                     if (Mp.Dedicated)
                     {
                         BridgeProtocol.SaveSnapshot(Folder, BridgeHooks.Export(Mp, Port));
+                        BridgeHooks.RefreshPersonas(Folder, Note);
                         _status = "专服桥接运行中 · 模拟在此进程"; _problem = null;
                     }
                 }
@@ -108,10 +109,14 @@ namespace DDEN.SteamBridge
         }
         private void StopBridge()
         {
-            try { Gateway?.Dispose(); }
+            try
+            {
+                try { if (Gateway != null) Mp?.DisconnectLocal(Port); }
+                finally { Gateway?.Dispose(); }
+            }
             finally
             {
-                Gateway = null; ServerActive = false;
+                Gateway = null; ServerActive = false; BridgeHooks.ClearPersonas();
                 try { _harmony?.UnpatchSelf(); }
                 finally { _harmony = null; _lease?.Dispose(); _lease = null; if (BridgeHooks.Owner == this) BridgeHooks.Owner = null; }
                 _status = "转接已关闭";

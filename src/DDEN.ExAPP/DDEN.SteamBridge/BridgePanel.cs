@@ -21,7 +21,7 @@ namespace DDEN.SteamBridge
             string role = (server ? "此进程：专用服务器" : "此进程：游玩与 Steam 转发") + "\n本机连接：127.0.0.1:" + Port;
             string operation = server ? "专服桥接由文件管理器配置后自动开启。模拟、开始游戏和过层均在此进程进行。"
                 : "先启动专服，再连接本机专服并开启转发。房间就绪后，可通过 Steam 邀请朋友。";
-            string stopHelp = server ? "停止桥接前，请先退出专服联机。" : "关闭转发会断开经此处连接的朋友；专服进程继续运行。";
+            string stopHelp = server ? "停止桥接前，请先退出专服联机。" : "关闭转发会让你退出专服，并断开转接的朋友；专服进程继续运行。";
             string help = server ? "朋友 → 本机游玩端的 Steam 房间 → 此专服\n配对设置由服务器管理器维护；规则与存档保留在专服。"
                 : "朋友继续使用原有 MP，通过 Steam 邀请加入。\n本机和朋友均按 SteamID 保存角色，显示 Steam 名称；旧 NAME_ 存档不自动迁移。\n开始、过层和规则配置仍在专服窗口操作。";
             float header = Mathf.Max(26, _panelTitle.CalcHeight(new GUIContent("Steam 转接 · " + Version), width)) + 12;

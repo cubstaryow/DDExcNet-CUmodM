@@ -61,7 +61,7 @@ dotnet build DDExcNet.slnx -c Release -m:1 -nodeReuse:false -p:DeployOnBuild=fal
 ./scripts/build.sh Release --deploy --no-saveeditor
 ```
 
-`scripts/build.sh` 使用 Git Bash，默认只构建 `DDEN.Build.slnf` 的13个自有项目，不部署。`CUmod.slnx` 仍保留独立外部模组；它们未纳入默认构建，避免外部项目硬编码依赖路径阻塞自有组件。`GAME_DIR` 环境变量可覆盖游戏依赖位置。`--servermanager-only` 只构建独立工具及三个依赖；工具自动输出 `dist/ServerManager-v0.3.2-alpha/`，包含 exe、工具 DLL、deps/runtimeconfig 和 SteamBridge、Shared、Isolation 三个自有 DLL，共7个文件，不包含第三方 DLL。
+`scripts/build.sh` 使用 Git Bash，默认只构建 `DDEN.Build.slnf` 的13个自有项目，不部署。`CUmod.slnx` 仍保留独立外部模组；它们未纳入默认构建，避免外部项目硬编码依赖路径阻塞自有组件。`GAME_DIR` 环境变量可覆盖游戏依赖位置。`--servermanager-only` 只构建独立工具及三个依赖；工具自动输出 `dist/ServerManager-v0.3.5-alpha/`，包含 exe、工具 DLL、deps/runtimeconfig 和 SteamBridge、Shared、Isolation 三个自有 DLL，共7个文件，不包含第三方 DLL。
 
 显式 `--deploy` 才部署 Shared、管理器、MPfix、性能跟踪器、存档编辑器五个核心产物；`--no-saveeditor` 跳过编辑器部署，保留已安装文件。独立工具与转接插件通过服务器管理器配置，不混入核心部署。**等待用户游戏退出后再部署，不为部署强制结束进程**。部署目录为 `BepInEx/plugins/DDEN/`，不删除旧文件，不操作其它作者插件。
 

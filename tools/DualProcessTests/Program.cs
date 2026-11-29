@@ -66,6 +66,20 @@ foreach (string role in new[] { "server", "client" })
 }
 Check(File.ReadAllText(Path.Combine(fake, "doorstop_config.ini")).Contains("enabled=false"), "original config untouched");
 Refuses(() => copy.Prepare(_ => { }), "existing copy refused");
+string installedIsolation = Path.Combine(copy.Folder("server"), "BepInEx/patchers/DDEN.DualProcess.Isolation.dll");
+string readyMarker = Path.Combine(copy.Folder("server"), "DDEN-Profile/isolation-ready.txt");
+File.WriteAllText(installedIsolation, "older build"); File.WriteAllText(readyMarker, "old readiness");
+using (var held = new FileStream(installedIsolation, FileMode.Open, FileAccess.Read, FileShare.Read))
+    Refuses(() => copy.ValidateRole("server"), "locked isolation replacement refused");
+Check(File.ReadAllText(installedIsolation) == "older build" && File.Exists(readyMarker), "failed isolation replacement preserves prior files");
+using (var held = new FileStream(Path.Combine(copy.Folder("server"), "DDEN-Profile/instance.lock"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+    Refuses(() => copy.ValidateRole("server"), "running profile cannot update isolation");
+copy.ValidateRole("server");
+Check(File.ReadAllBytes(installedIsolation).SequenceEqual(File.ReadAllBytes(typeof(ProfileRuntime).Assembly.Location)), "existing copy isolation upgraded");
+Check(!File.Exists(readyMarker), "readiness renewed on next launch");
+File.Delete(installedIsolation); copy.ValidateRole("server");
+Check(File.Exists(installedIsolation), "missing isolation repaired");
+Check(Directory.GetFiles(Path.GetDirectoryName(installedIsolation)!, "*.tmp").Length == 0, "isolation staging cleaned");
 string managedRoot = Path.Combine(root, "server-only");
 var manager = new ServerFiles(fake, managedRoot, typeof(ProfileRuntime).Assembly.Location);
 Directory.CreateDirectory(Path.Combine(fake, "BepInEx/config"));
@@ -90,7 +104,9 @@ Check(File.ReadAllText(Path.Combine(server, "BepInEx/config/test.cfg")) == "serv
 Check(File.ReadAllText(Path.Combine(server, "DDEN-Profile/world.save")) == "precious save", "server save preserved");
 Check(File.ReadAllText(Path.Combine(fake, "BepInEx/config/test.cfg")) == "client config", "client settings untouched");
 int histories = Directory.GetDirectories(Path.Combine(managedRoot, "sync-history")).Length;
+File.WriteAllText(Path.Combine(server, "BepInEx/patchers/DDEN.DualProcess.Isolation.dll"), "old sync build");
 manager.Sync(_ => { }); Check(Directory.GetDirectories(Path.Combine(managedRoot, "sync-history")).Length == histories, "idempotent sync");
+Check(File.ReadAllBytes(Path.Combine(server, "BepInEx/patchers/DDEN.DualProcess.Isolation.dll")).SequenceEqual(File.ReadAllBytes(typeof(ProfileRuntime).Assembly.Location)), "no-change sync updates isolation");
 using (var held = new FileStream(Path.Combine(server, "DDEN-Profile/instance.lock"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
     Refuses(() => manager.Sync(_ => { }), "running server refused");
 File.WriteAllText(Path.Combine(server, "new-mod.dll"), "server customization");

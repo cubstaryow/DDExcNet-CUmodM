@@ -11,18 +11,31 @@ using LiteNetLib.Utils;
 
 namespace UnityEngine
 {
-    public struct Rect { public float height; }
+    public enum EventType { Layout, Repaint }
+    public class Event { public static Event current=new Event(); public EventType type=EventType.Layout; }
+    public struct Rect { public float x,y,width,height; public Rect(float x,float y,float width,float height){this.x=x;this.y=y;this.width=width;this.height=height;} }
+    public class GUIContent { public GUIContent(string text){} }
     public static class GUI { public static bool enabled=true; }
     public static class Mathf { public static float Max(float a,float b)=>Math.Max(a,b); }
     public static class GUILayout
     {
         public static int Choice=-1;
-        public static void Label(string text){}
+        public static void Label(string text,object style,params object[] options){}
+        public static void Space(float height){}
         public static object Height(float height)=>null;
         public static object ExpandWidth(bool value)=>null;
         public static int Toolbar(int selected,string[] labels,params object[] options)=>GUI.enabled&&Choice>=0?Choice:selected;
     }
     public static class GUILayoutUtility { public static Rect GetRect(float width,float height,params object[] options)=>new Rect{height=height}; }
+}
+namespace DDEN.Shared
+{
+    public static class DdenUI
+    {
+        public sealed class Style { public UnityEngine.Rect CalcSize(UnityEngine.GUIContent content)=>new UnityEngine.Rect(100,0,0,0); }
+        public static readonly Style Row=new Style(),Center=new Style();
+        public static bool Button(UnityEngine.Rect rect,string text,bool highlight)=>UnityEngine.GUI.enabled&&Array.IndexOf(new[]{"IP 直连","Steam","Steam 转接专服"},text)==UnityEngine.GUILayout.Choice;
+    }
 }
 namespace LiteNetLib.Utils
 {
@@ -81,7 +94,12 @@ namespace Together
         [MethodImpl(MethodImplOptions.NoInlining)] public static bool OnWantToHostLobby()=>true;
         [MethodImpl(MethodImplOptions.NoInlining)] public static bool OnWantToJoinLobby()=>true;
     }
-    public class ScavPlayer { public ulong SteamId; [MethodImpl(MethodImplOptions.NoInlining)] public string GetPersistentId()=>"NAME_legacy"; }
+    public class ScavPlayer
+    {
+        public ulong SteamId;
+        [MethodImpl(MethodImplOptions.NoInlining)] public string GetPersistentId()=>"NAME_legacy";
+        [MethodImpl(MethodImplOptions.NoInlining)] public void ApplyNameAndColor(string name,object color){Test.RefreshedName=name;}
+    }
     public static class BasePlayer { [MethodImpl(MethodImplOptions.NoInlining)] public static void ServerCreatePlayer(string name,ulong id,object color,bool host){Test.LastId=id;Test.LastName=name;} }
     public static class Net { [MethodImpl(MethodImplOptions.NoInlining)] public static void ValidateNewClientHandshake(object reader,bool name,bool privileged){Test.Name=name;Test.Privileged=privileged;} }
     public static class BanList { public static bool IsBanned(ulong id)=>id==666; }
@@ -92,6 +110,8 @@ namespace Together
     }
     public static class KSteam
     {
+        [MethodImpl(MethodImplOptions.NoInlining)] public static string SessionName()=>"IP直连旧名";
+        [MethodImpl(MethodImplOptions.NoInlining)] public static string GetSteamUsername(ulong id,bool reload=false)=>id.ToString();
         [MethodImpl(MethodImplOptions.NoInlining)] public static void Server_UpdateLobbyData(){Steamworks.SteamMatchmaking.SetLobbyMemberLimit(default,8);Steamworks.SteamMatchmaking.SetLobbyData(default,"COOP_MOD_VERSION","fixture");}
         [MethodImpl(MethodImplOptions.NoInlining)] public static void OnLobbyEnter(){Test.Callbacks++;}
         public static void OnLobbyDataUpdate(){} public static void OnLobbyChatUpdate(){} public static void OnLobbyChatMsg(){} public static void OnLobbyKicked(){} public static void OnLobbyGameCreated(){} public static void UpdateRichPresence(){} public static void OnGameLobbyJoinRequested(){} public static void OnGameRichPresenceJoinRequested(){}
@@ -100,7 +120,7 @@ namespace Together
 public static class Test
 {
     public static int OriginalDraws,BridgeDraws;
-    public static string LastName; public static ulong LastId; public static bool Name,Privileged,Throw;public static int Callbacks;
+    public static string RefreshedName,LastName; public static ulong LastId; public static bool Name,Privileged,Throw;public static int Callbacks;
     private static int checks;
     static void Check(bool ok,string name){if(!ok)throw new Exception(name);checks++;}
     public static int Main()
@@ -118,7 +138,12 @@ public static class Test
         Together.BasePlayer.ServerCreatePlayer("plain",0,null,false);Check(LastId==0&&LastName=="plain","context restored");
         var named=Request(123); named.Data.Data=BridgeProtocol.Wrap(owner.Token,123,new byte[]{1,2,3},"Steam 名"); listener.OnConnectionRequest(named); Check(LastId==123&&LastName=="Steam 名","persona overrides packet name");
         var player=new Together.ScavPlayer{SteamId=123};Check(player.GetPersistentId()=="STEAM_123","IP save uses Steam ID");
+        player.ApplyNameAndColor("????",null);Check(RefreshedName=="Steam 名","refresh restores authenticated persona");
+        player.ApplyNameAndColor("Steam ?",null);Check(RefreshedName=="Steam 名","repeated glyph degradation cannot replace persona");
+        Check(Together.KSteam.GetSteamUsername(123)=="Steam 名","offline server persona available to name repair");
+        Check(Together.KSteam.GetSteamUsername(999)=="999","unrelated persona lookup unchanged");
         named.Data.Data=BridgeProtocol.Wrap(owner.Token,123,new byte[]{1,2,3},"改名");listener.OnConnectionRequest(named);Check(LastName=="改名"&&player.GetPersistentId()=="STEAM_123","rename preserves save identity");
+        player.ApplyNameAndColor("??",null);Check(RefreshedName=="改名","reconnect updates authoritative persona");
         Check(new Together.ScavPlayer{SteamId=124}.GetPersistentId()!=player.GetPersistentId(),"different IDs cannot merge");
         Check(new Together.ScavPlayer().GetPersistentId()=="NAME_legacy","zero identity fallback");
         Throw=true; named.Data.Data=BridgeProtocol.Wrap(owner.Token,321,new byte[]{1,2,3},"异常姓名");try{listener.OnConnectionRequest(named);}catch{}Throw=false;Together.BasePlayer.ServerCreatePlayer("plain",0,null,false);Check(LastId==0&&LastName=="plain","exception context restored");
@@ -128,6 +153,9 @@ public static class Test
         var snapshot=BridgeHooks.Export(owner.Mp,7790);Check(snapshot.Limit==8&&snapshot.Data["COOP_MOD_VERSION"]=="fixture","native metadata captured");Check(BridgeHooks.Capture==null,"capture scope reset");
         Check(Together.Multiplayer.GetModGUIDs().SequenceEqual(new[]{"normal"}),"only bridge excluded");
         owner.ServerActive=false;owner.Gateway=new object();
+        Check(Together.KSteam.SessionName()=="本机 Steam 名","gateway ignores explicit IP session name");
+        new Together.ScavPlayer{SteamId=77}.ApplyNameAndColor("IP直连旧名",null);Check(RefreshedName=="本机 Steam 名","local initialization name restored before display capture");
+        new Together.ScavPlayer{SteamId=99}.ApplyNameAndColor("其他玩家",null);Check(RefreshedName=="其他玩家","gateway does not rename another player");
         var intro=Together.Multiplayer.GetClientConnectIntroductionPacket();var inner=BridgeProtocol.Unwrap(owner.Token,intro.Data,out ulong own,out string ownName);Check(own==77&&inner.SequenceEqual(new byte[]{1,2,3}),"owner introduction authenticated");
         Check(ownName=="本机 Steam 名","owner persona included");
         owner.ServerActive=true;owner.Gateway=null;listener.OnConnectionRequest(new ConnectionRequest{Data=new Reader{Data=intro.Data}});Check(LastId==77&&LastName==ownName,"owner follows same server identity path");owner.ServerActive=false;owner.Gateway=new object();
@@ -136,14 +164,17 @@ public static class Test
         Check(Together.TransportLiteNetLib.OnWantToConnect("127.0.0.1:7790",Together.Mode.Client),"local client permitted");
         Check(!Together.TransportLiteNetLib.OnWantToConnect("127.0.0.1:7790",Together.Mode.Host),"gateway cannot become simulation host");
         owner.Gateway=null;Check(player.GetPersistentId()=="NAME_legacy","disabled save fallback");Check(Together.Multiplayer.GetModGUIDs().Length==2,"disabled original behavior");
-        owner.TestInstallMenu();var area=new UnityEngine.Rect{height=600};
-        Together.UIMainMenu._GUI__DirectConnect(area);Check(OriginalDraws==1&&BridgeDraws==0,"ordinary menu retained");
-        UnityEngine.GUILayout.Choice=2;Together.UIMainMenu._GUI__DirectConnect(area);Check(OriginalDraws==1&&BridgeDraws==1,"local relay type uses bridge panel");
-        UnityEngine.GUILayout.Choice=0;Together.UIMainMenu._GUI__DirectConnect(area);Check(OriginalDraws==2&&!Together.UIMainMenu._USE_STEAM_MENU,"IP type restores original branch");
-        UnityEngine.GUILayout.Choice=1;Together.UIMainMenu._GUI__DirectConnect(area);Check(OriginalDraws==3&&Together.UIMainMenu._USE_STEAM_MENU,"Steam type restores original branch");
-        owner.Gateway=new object();UnityEngine.GUILayout.Choice=0;Together.UIMainMenu._GUI__DirectConnect(area);Check(OriginalDraws==3&&BridgeDraws==2&&UnityEngine.GUI.enabled,"active gateway locks choice and restores GUI state");
-        owner.Gateway=null;owner.Mp.Running=true;Together.UIMainMenu._GUI__DirectConnect(area);Check(OriginalDraws==4,"unrelated active session unchanged");owner.Mp.Running=false;
-        owner.TestRemoveMenu();Together.UIMainMenu._GUI__DirectConnect(area);Check(OriginalDraws==5,"local menu unpatch restores original");
+        Check(Together.KSteam.SessionName()=="IP直连旧名","closing gateway restores original session name");
+        player.ApplyNameAndColor("native",null);Check(RefreshedName=="native"&&Together.KSteam.GetSteamUsername(123)=="123","disabled name hooks retain original behavior");
+        owner.TestInstallMenu();var area=new UnityEngine.Rect{height=600,width=500};
+        void DrawMenu(){int original=OriginalDraws,bridge=BridgeDraws;Together.UIMainMenu._GUI__DirectConnect(area);OriginalDraws=original;BridgeDraws=bridge;Together.UIMainMenu._GUI__DirectConnect(area);}
+        DrawMenu();Check(OriginalDraws==1&&BridgeDraws==0,"ordinary menu retained");
+        UnityEngine.GUILayout.Choice=2;DrawMenu();Check(OriginalDraws==1&&BridgeDraws==1,"local relay type uses bridge panel");
+        UnityEngine.GUILayout.Choice=0;DrawMenu();Check(OriginalDraws==2&&!Together.UIMainMenu._USE_STEAM_MENU,"IP type restores original branch");
+        UnityEngine.GUILayout.Choice=1;DrawMenu();Check(OriginalDraws==3&&Together.UIMainMenu._USE_STEAM_MENU,"Steam type restores original branch");
+        owner.Gateway=new object();UnityEngine.GUILayout.Choice=0;DrawMenu();Check(OriginalDraws==3&&BridgeDraws==2&&UnityEngine.GUI.enabled,"active gateway locks choice and restores GUI state");
+        owner.Gateway=null;owner.Mp.Running=true;DrawMenu();Check(OriginalDraws==4,"unrelated active session unchanged");owner.Mp.Running=false;
+        owner.TestRemoveMenu();DrawMenu();Check(OriginalDraws==5,"local menu unpatch restores original");
         h.UnpatchSelf();Together.KSteam.OnLobbyEnter();Check(Callbacks==1,"unpatch restores callback");
         Console.WriteLine("PASS "+checks+" real HarmonyX bridge fixture checks; no Steam or game invoked.");return 0;
     }

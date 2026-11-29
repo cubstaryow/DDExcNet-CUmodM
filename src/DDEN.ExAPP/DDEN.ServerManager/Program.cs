@@ -36,7 +36,7 @@ internal sealed class Launcher : Form
         layout.RowStyles.Add(new RowStyle(SizeType.Percent,100)); layout.RowStyles.Add(new RowStyle(SizeType.Absolute,36)); Controls.Add(layout);
         var header = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false };
         var title = Label("DDEN   /   专服文件管理", Ink); title.Font = new Font(Font.FontFamily,17,FontStyle.Bold);
-        header.Controls.Add(title); header.Controls.Add(Label("SERVER FILES    ·    0.3.2-alpha    ·    本机独立专服", Muted)); layout.Controls.Add(header,0,0);
+        header.Controls.Add(title); header.Controls.Add(Label("SERVER FILES    ·    0.3.5-alpha    ·    本机独立专服", Muted)); layout.Controls.Add(header,0,0);
         var paths = Card("01   文件位置", "从游玩客户端读取游戏与模组，服务器使用独立目录。",3);
         var table = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 2 };
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,104)); table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100)); table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,74));
