@@ -111,14 +111,21 @@ namespace DsToolExtension
             if (Plugin.Enabled != null && !Plugin.Enabled.Value) return;
             if (!DsLootRules.Eligible((int)source, fallbackCategory)) return;
 
+            // 直摇同样按类别分组：tool 位只出钻机/等离子，container 位只出腿包/子弹带。
             double roll = UnityEngine.Random.value;
-            if (roll < DsLootRules.DrillChance) { itemId = Plugin.DrillItemId; return; }
-            roll -= DsLootRules.DrillChance;
-            if (roll < DsLootRules.PlasmaChance) { itemId = Plugin.PlasmaItemId; return; }
-            roll -= DsLootRules.PlasmaChance;
-            if (roll < DsLootRules.LegPackChance) { itemId = Plugin.LegPackItemId; return; }
-            roll -= DsLootRules.LegPackChance;
-            if (roll < DsLootRules.AutoBeltChance) itemId = Plugin.AutoBeltItemId;
+            if (fallbackCategory == "tool")
+            {
+                if (roll < DsLootRules.DrillChance) { itemId = Plugin.DrillItemId; return; }
+                roll -= DsLootRules.DrillChance;
+                if (roll < DsLootRules.PlasmaChance) itemId = Plugin.PlasmaItemId;
+                return;
+            }
+            if (fallbackCategory == "container")
+            {
+                if (roll < DsLootRules.LegPackChance) { itemId = Plugin.LegPackItemId; return; }
+                roll -= DsLootRules.LegPackChance;
+                if (roll < DsLootRules.AutoBeltChance) itemId = Plugin.AutoBeltItemId;
+            }
         }
 
 
