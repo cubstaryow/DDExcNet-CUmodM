@@ -1,5 +1,8 @@
 ﻿# DS Tool Extension 变更记录
 
+## v1.3.16 · 2026-11-29
+
+- 直摇也按类别分组：tool 位只出钻机/等离子，container 位只出腿包/子弹带（此前直摇不分类，工具位可能直接出腿包）。
 ## v1.3.15 · 2026-11-29
 
 - 掉落判定与 DDEN.LoongNova 对齐：保底 Prefix（1/(N+1) 虚拟占位 + 25% 中奖）+ Postfix 直摇；
@@ -163,6 +166,7 @@
 - 循环音效 `drillLoop`（重型钻机同款，手持且攻击时播放）；
 - 中英文本走 `zh-CN.json` / `EN.json`；
 - DDEN L1 接入：实验性标记 + `DdenLocalize` 双语。
+
 
 
 
