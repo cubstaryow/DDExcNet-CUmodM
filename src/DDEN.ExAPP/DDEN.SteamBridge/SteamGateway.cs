@@ -23,14 +23,25 @@ namespace DDEN.SteamBridge
         private Snapshot _snapshot;
         private int _cursor;
         private long _receivedBytes, _sentBytes;
+        private LobbyVisibility _appliedVisibility;
+        private static ELobbyType LobbyType(LobbyVisibility mode) => mode == LobbyVisibility.FriendsOnly ? ELobbyType.k_ELobbyTypeFriendsOnly
+            : mode == LobbyVisibility.InviteOnly ? ELobbyType.k_ELobbyTypePrivate : mode == LobbyVisibility.Public ? ELobbyType.k_ELobbyTypePublic
+            : throw new ArgumentOutOfRangeException(nameof(mode));
+        internal void SetVisibility(LobbyVisibility mode)
+        {
+            if (!LobbyReady) return;
+            if (!SteamMatchmaking.SetLobbyType(_lobby, LobbyType(mode))) throw new InvalidOperationException("Steam 房间可见性设置失败，请稍后重试。");
+            _appliedVisibility = mode;
+        }
         internal bool LobbyReady => _lobby != CSteamID.Nil;
-        internal string Status => LobbyReady ? "Steam 好友房间已开启 · 转发连接 " + _links.Count + " · 收/发 " + (_receivedBytes / 1048576d).ToString("F1") + "/" + (_sentBytes / 1048576d).ToString("F1") + " MB" : "正在连接本机专服 / 建立 Steam 房间";
+        internal string Status => LobbyReady ? "Steam 房间已开启 · 转发连接 " + _links.Count + " · 收/发 " + (_receivedBytes / 1048576d).ToString("F1") + "/" + (_sentBytes / 1048576d).ToString("F1") + " MB" : "正在连接本机专服 / 建立 Steam 房间";
         internal SteamGateway(BridgePlugin owner) { _owner = owner; }
         internal void Invite() { if (LobbyReady) SteamFriends.ActivateGameOverlayInviteDialog(_lobby); }
         internal void Update()
         {
             if (_disposed) return;
             if (Error != null) throw new InvalidOperationException(Error);
+            if (LobbyReady && _appliedVisibility != _owner.Visibility) SetVisibility(_owner.Visibility);
             double now = Time.realtimeSinceStartupAsDouble;
             if (!_owner.Mp.LocalConnected(_owner.Port))
             {
@@ -93,7 +104,8 @@ namespace DDEN.SteamBridge
                 _owner.Note("Steam lobby created: " + _lobby + "; simulation remains on dedicated server");
                 try { Publish(); } catch (Exception e) { Error = e.Message; }
             });
-            _created.Set(SteamMatchmaking.CreateLobby(ELobbyType.k_ELobbyTypeFriendsOnly, Math.Max(2, Math.Min(_snapshot.Limit, 16))));
+            _appliedVisibility = _owner.Visibility;
+            _created.Set(SteamMatchmaking.CreateLobby(LobbyType(_appliedVisibility), Math.Max(2, Math.Min(_snapshot.Limit, 16))));
         }
         internal string Error;
         private void Publish()
@@ -126,10 +138,10 @@ namespace DDEN.SteamBridge
             if (change.m_info.m_eState == ESteamNetworkingConnectionState.k_ESteamNetworkingConnectionState_Connecting)
             {
                 ulong id = change.m_info.m_identityRemote.GetSteamID64();
-                bool allowed = IsMember(id) && id != SteamUser.GetSteamID().m_SteamID
-                    && SteamFriends.GetFriendRelationship(new CSteamID(id)) == EFriendRelationship.k_EFriendRelationshipFriend
+                bool allowed = LobbyPolicy.Allows(_appliedVisibility, IsMember(id),
+                    SteamFriends.GetFriendRelationship(new CSteamID(id)) == EFriendRelationship.k_EFriendRelationshipFriend, id == SteamUser.GetSteamID().m_SteamID)
                     && _links.Count < Math.Min(_snapshot.Limit - 1, 15) && !_links.Values.Any(p => p.SteamId == id);
-                if (!allowed) { SteamNetworkingSockets.CloseConnection(change.m_hConn, 0, "Friend/lobby admission required", false); return; }
+                if (!allowed) { SteamNetworkingSockets.CloseConnection(change.m_hConn, 0, "Lobby admission required", false); return; }
                 var link = new Link { SteamId = id, Connection = change.m_hConn, Started = Time.realtimeSinceStartupAsDouble };
                 _links.Add(change.m_hConn.m_HSteamNetConnection, link);
                 _owner.Note("Steam peer accepted for local relay: " + id);
@@ -170,7 +182,7 @@ namespace DDEN.SteamBridge
                 listener.NetworkErrorEvent += (endpoint, error) => Close(link, "Local network error");
                 link.Manager = new NetManager(listener) { AutoRecycle = false, DisconnectTimeout = 30000, MaxConnectAttempts = 10 };
                 if (!link.Manager.Start()) { Close(link, "Local socket unavailable"); return; }
-                byte[] intro = BridgeProtocol.Wrap(_owner.Token, link.SteamId, data);
+                byte[] intro = BridgeProtocol.Wrap(_owner.Token, link.SteamId, data, SteamFriends.GetFriendPersonaName(new CSteamID(link.SteamId)));
                 var writer = new NetDataWriter(); writer.Put(intro, 0, intro.Length);
                 link.Peer = link.Manager.Connect("127.0.0.1", _owner.Port, writer); return;
             }

@@ -15,21 +15,23 @@ namespace DDEN.SteamBridge
             _panelTitle ??= new GUIStyle(DdenUI.Title) { wordWrap = true };
             float width = Mathf.Max(1, area.width - 18), inner = Mathf.Max(1, width - 28);
             bool server = _role.Value == "Server", active = Active, lobby = Gateway?.LobbyReady == true;
-            string state = _problem != null ? "需要处理" : lobby ? "好友房间已开启" : ServerActive ? "专服桥接已开启" : active ? "连接中" : "尚未开启";
+            string state = _problem != null ? "需要处理" : lobby ? "Steam 房间已开启" : ServerActive ? "专服桥接已开启" : active ? "连接中" : "尚未开启";
             Color accent = _problem != null ? DdenUI.Warn : active ? DdenUI.Good : DdenUI.Accent;
             string summary = Summary;
             string role = (server ? "此进程：专用服务器" : "此进程：游玩与 Steam 转发") + "\n本机连接：127.0.0.1:" + Port;
             string operation = server ? "专服桥接由文件管理器配置后自动开启。模拟、开始游戏和过层均在此进程进行。"
-                : "先启动专服，再连接本机专服并开启转发。好友房间就绪后，可通过 Steam 邀请朋友。";
+                : "先启动专服，再连接本机专服并开启转发。房间就绪后，可通过 Steam 邀请朋友。";
             string stopHelp = server ? "停止桥接前，请先退出专服联机。" : "关闭转发会断开经此处连接的朋友；专服进程继续运行。";
             string help = server ? "朋友 → 本机游玩端的 Steam 房间 → 此专服\n配对设置由服务器管理器维护；规则与存档保留在专服。"
-                : "朋友继续使用原有 MP，通过 Steam 邀请加入。\n你的角色作为专服客户端游玩，服务器模拟交给独立进程。\n开始、过层和规则配置仍在专服窗口操作。";
+                : "朋友继续使用原有 MP，通过 Steam 邀请加入。\n本机和朋友均按 SteamID 保存角色，显示 Steam 名称；旧 NAME_ 存档不自动迁移。\n开始、过层和规则配置仍在专服窗口操作。";
             float header = Mathf.Max(26, _panelTitle.CalcHeight(new GUIContent("Steam 转接 · " + Version), width)) + 12;
             float summaryH = TextHeight(summary, inner), roleH = TextHeight(role, inner), operationH = TextHeight(operation, inner), stopH = TextHeight(stopHelp, inner), helpH = TextHeight(help, inner);
             float stateH = 28 + 28 + 8 + summaryH + 10 + roleH;
             bool stacked = inner < 440;
             float buttonsH = !server && stacked ? 72 : 32;
-            float actionH = 28 + 28 + operationH + 12 + buttonsH + 12 + 32 + 8 + stopH;
+            string visibilityNote = "房间权限：" + LobbyPolicy.Label(Visibility) + " · 切换影响后续加入，已连接玩家保留";
+            float visibilityH = server ? 0 : TextHeight(visibilityNote, inner) + 48;
+            float actionH = 28 + 28 + operationH + 12 + visibilityH + buttonsH + 12 + 32 + 8 + stopH;
             float helpCardH = 28 + 28 + helpH;
             int action = 0;
             _panelScroll = DdenUI.BeginScrollView(area, _panelScroll, new Rect(0, 0, width, header + stateH + actionH + helpCardH + 32));
@@ -44,6 +46,18 @@ namespace DDEN.SteamBridge
                 Card(new Rect(0, y, width, actionH), "连接与邀请", DdenUI.Accent);
                 GUI.Label(new Rect(14, y + 44, inner, operationH), operation, DdenUI.Wrap);
                 float by = y + 44 + operationH + 12;
+                if (!server)
+                {
+                    float noteH = visibilityH - 48;
+                    GUI.Label(new Rect(14, by, inner, noteH), visibilityNote, DdenUI.Wrap);
+                    float choiceWidth = (inner - 16) / 3;
+                    for (int i = 0; i < 3; i++)
+                    {
+                        var mode = (LobbyVisibility)i;
+                        if (PanelButton(new Rect(14 + i * (choiceWidth + 8), by + noteH + 6, choiceWidth, 32), LobbyPolicy.Label(mode), true, mode == Visibility)) action = 4 + i;
+                    }
+                    by += visibilityH;
+                }
                 float mainWidth = server || stacked ? inner : (inner - 10) * .58f;
                 string connectLabel = server ? active ? "专服桥接已开启" : "开启专服桥接" : active ? lobby ? "转发已开启" : "正在连接…" : "连接专服并开启转发";
                 if (PanelButton(new Rect(14, by, mainWidth, 32), connectLabel, !active && Ready, true)) action = 1;
@@ -64,6 +78,11 @@ namespace DDEN.SteamBridge
                 {
                     if (ServerActive && Mp.Running) _problem = "请先退出专服联机，再关闭专服桥接。";
                     else { StopBridge(); _problem = null; }
+                }
+                else if (action >= 4)
+                {
+                    var mode = (LobbyVisibility)(action - 4);
+                    Gateway?.SetVisibility(mode); _visibility.Value = mode;
                 }
             }
             catch (Exception error) { Fail(error); }

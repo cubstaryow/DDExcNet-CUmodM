@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
+using System.Text;
+using System.Globalization;
 using Newtonsoft.Json;
 
 namespace DDEN.SteamBridge
@@ -9,6 +11,29 @@ namespace DDEN.SteamBridge
     public static class BridgeProtocol
     {
         public const int MaxPacket = 512 * 1024, MaxHello = 60000;
+        public static string PersistentId(ulong steamId) => "STEAM_" + steamId.ToString(CultureInfo.InvariantCulture);
+        public static string DisplayName(ulong steamId, string name)
+        {
+            var result = new StringBuilder();
+            foreach (char c in name ?? "")
+            {
+                if (result.Length >= 64) break;
+                if (!char.IsControl(c)) result.Append(c == '<' ? '＜' : c == '>' ? '＞' : c);
+            }
+            if (result.Length > 0 && char.IsHighSurrogate(result[result.Length - 1])) result.Length--;
+            string value = result.ToString().Trim();
+            return value.Length == 0 ? steamId.ToString(CultureInfo.InvariantCulture) : value;
+        }
+        // Version 2 is confined to the authenticated local hop; ordinary MP packets are untouched.
+        public static byte[] Wrap(byte[] token, ulong steamId, byte[] hello, string name)
+        {
+            byte[] legacy = Wrap(token, steamId, hello);
+            byte[] display = Encoding.UTF8.GetBytes(DisplayName(steamId, name));
+            using var stream = new MemoryStream(); using var writer = new BinaryWriter(stream);
+            writer.Write(0x32424444); writer.Write(legacy, 4, 40);
+            writer.Write(display.Length); writer.Write(display); writer.Write(hello.Length); writer.Write(hello);
+            return stream.ToArray();
+        }
         public static byte[] Wrap(byte[] token, ulong steamId, byte[] hello)
         {
             if (token.Length != 32 || steamId == 0 || hello.Length == 0 || hello.Length > MaxHello) throw new InvalidDataException("Invalid bridge introduction");
@@ -16,15 +41,25 @@ namespace DDEN.SteamBridge
             writer.Write(0x31424444); writer.Write(token); writer.Write(steamId); writer.Write(hello.Length); writer.Write(hello); return stream.ToArray();
         }
         public static byte[] Unwrap(byte[] token, byte[] bytes, out ulong steamId)
+            => Unwrap(token, bytes, out steamId, out _);
+        public static byte[] Unwrap(byte[] token, byte[] bytes, out ulong steamId, out string name)
         {
-            steamId = 0;
-            if (token.Length != 32 || bytes.Length < 49 || bytes.Length > MaxHello + 48) throw new InvalidDataException("Bridge handshake required");
+            steamId = 0; name = null;
+            if (token.Length != 32 || bytes.Length < 49 || bytes.Length > MaxHello + 308) throw new InvalidDataException("Bridge handshake required");
             using var reader = new BinaryReader(new MemoryStream(bytes));
-            if (reader.ReadInt32() != 0x31424444) throw new InvalidDataException("Bridge handshake required");
+            int version = reader.ReadInt32();
+            if (version != 0x31424444 && version != 0x32424444) throw new InvalidDataException("Bridge handshake required");
             byte[] sent = reader.ReadBytes(32); int diff = 0; for (int i = 0; i < 32; i++) diff |= token[i] ^ sent[i];
             if (diff != 0) throw new InvalidDataException("Bridge pairing mismatch");
-            steamId = reader.ReadUInt64(); int length = reader.ReadInt32();
-            if (steamId == 0 || length <= 0 || length > MaxHello || bytes.Length != length + 48) throw new InvalidDataException("Invalid bridge frame");
+            steamId = reader.ReadUInt64();
+            if (version == 0x32424444)
+            {
+                int nameLength = reader.ReadInt32();
+                if (nameLength <= 0 || nameLength > 256 || reader.BaseStream.Length - reader.BaseStream.Position < nameLength + 5) throw new InvalidDataException("Invalid bridge name");
+                name = DisplayName(steamId, new UTF8Encoding(false, true).GetString(reader.ReadBytes(nameLength)));
+            }
+            int length = reader.ReadInt32();
+            if (steamId == 0 || length <= 0 || length > MaxHello || bytes.Length - reader.BaseStream.Position != length) throw new InvalidDataException("Invalid bridge frame");
             return reader.ReadBytes(length);
         }
         public static byte[] LoadToken(string folder)

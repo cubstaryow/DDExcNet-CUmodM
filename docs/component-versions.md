@@ -5,8 +5,8 @@
 | 组件 | 当前产品版本 | 说明 |
 | --- | --- | --- |
 | DDEN.Shared | 2.0.1 | 公共API代际为v1；`DdenApi.CurrentVersion`及程序集`DDEN.ApiVersion`元数据均为1 |
-| SteamBridge | 0.1.1-alpha | 修正 Steam 接收数组与数量必须相等的接口约束，功能页采用卡片；Shared≥2.0.1、API v1；Together 5.5.5 固定构建校验。尚待修复后多人验收，不加入六组件包 |
-| ServerManager | 0.3.1-alpha | 独立 Windows 工具，建立/同步专服并配置本机转接两端；增加手动启动服务器按钮；.NET 10 Desktop Runtime；不自动创建房间 |
+| SteamBridge | 0.1.2-alpha | 本机“Steam 转接专服”菜单入口；好友／邀请／公开房间；本机与转接玩家按 SteamID 存档、Steam 名称显示；旧名称档不自动迁移。Shared≥2.0.1、API v1；Together 5.5.5 固定构建校验，真实多人尚待验收，不加入六组件包 |
+| ServerManager | 0.3.2-alpha | 独立 Windows 工具，建立/同步专服、配置转接两端、手动启动服务器；源码归入 DDEN.ExAPP，构建自动输出独立目录；.NET 10 Desktop Runtime；不自动创建房间 |
 | DDExcNet管理器 | 2.1.1 | 修正热键匹配并增加GUI事件兜底，支持API v1 |
 | MPfix | 1.8.5 | 声明管理器≥2.0.0、Shared≥2.0.1、API v1 |
 | 性能跟踪器 | 2.3.2 | 增加可选协调桥与客机负担标签；声明管理器≥2.0.0、Shared≥2.0.1、API v1 |

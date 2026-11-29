@@ -1,3 +1,12 @@
+## 2026-11-29 · 专服工程整理、Steam 权限与玩家身份（SteamBridge 0.1.2-alpha，ServerManager 0.3.2-alpha）
+
+- 专服工具、SteamBridge 与隔离前置统一移入 src/DDEN.ExAPP；更新解决方案和检查工具的引用。Git Bash 主脚本默认仅构建 DDEN.Build.slnf 的13个自有项目；外部模组保留在 CUmod.slnx，不修改其硬编码依赖路径。增加 --servermanager-only；构建自动将工具及三个自有依赖收集到独立 dist/ServerManager-v0.3.2-alpha/（7个文件）。--deploy 才部署五个核心组件，--no-saveeditor 只跳过而不删除旧文件。
+- Steam 房间增加仅限好友、仅限邀请、公开，默认好友。房间类型与新连接准入同步；邀请／公开模式不再额外要求好友关系，但仍要求是房间成员。切换不主动踢出已连接玩家；创建房间期间修改权限在创建成功后补应用。
+- 本机 MP 连接菜单增加“Steam 转接专服”，复用转接卡片，连接并开房仍需点击按钮。只在 Gateway 所在进程显示，不增加 MP 网络枚举，不改变朋友端协议；切回 IP／Steam 保留原菜单。连接期间锁定切换，独立菜单补丁不会随关闭转发消失，销毁插件时撤下。
+- MP 5.5.5 的 ScavPlayer.GetPersistentId 按传输类型分支：IP 即便已有 SteamID 仍返回 NAME_ 键。本次在桥启用且 SteamID 非零时采用原 Steam 格式 STEAM_<SteamID>，读写／重连共用此入口。本机与朋友的配对握手均携带 Steam 提供的名称，创建玩家时分别写入身份和显示名；改名不改存档键，同名不同账号不合档。旧 NAME_ 存档未迁移、未删除；已有名称档需另行确认归属后迁移。
+- 本机握手 v2 限长携带名称，支持读取旧 v1；显示过滤控制字符和富文本尖括号、限制64字符，空名称回退 SteamID。朋友的原始 MP 握手与游戏数据包不改；SteamID／名称来自转发端的 Steam API，仍要求本机配对密钥和 SteamID 封禁检查。
+- Git Bash 完整／工具单独 Release 构建均零警告、零错误；136项协议／真实程序集契约检查、33项真实HarmonyX自有夹具（含本机身份、改名、异常清理、菜单选择／回退）、98项文件／配置检查通过。UDP回环因环境限制仍跳过；没有启动游戏或调用原生Steam进行实际房间／新菜单排版／跨版本存档验收，没有部署或改真实配置。已有运行中的旧管理器不关闭，新版本使用独立输出目录。
+
 ## 2026-11-29 · Steam 接收异常修复与专服启动／卡片面板（SteamBridge 0.1.1-alpha，ServerManager 0.3.1-alpha）
 
 - 真实游玩端日志确认：Steam 房间已创建、朋友连接已接受，随即 ReceiveMessagesOnConnection 抛出 `ppOutMessages must be the same size as nMaxMessages!`，导致 Gateway 停止、离开房间。原实现固定32格数组却按预算传8等接收数量，不满足当前 Steamworks.NET 的严格相等要求；这次“房主已离开”由转接异常主动退出直接解释，并非没有建立 Steam 连接。

@@ -9,6 +9,21 @@ using HarmonyLib;
 using LiteNetLib;
 using LiteNetLib.Utils;
 
+namespace UnityEngine
+{
+    public struct Rect { public float height; }
+    public static class GUI { public static bool enabled=true; }
+    public static class Mathf { public static float Max(float a,float b)=>Math.Max(a,b); }
+    public static class GUILayout
+    {
+        public static int Choice=-1;
+        public static void Label(string text){}
+        public static object Height(float height)=>null;
+        public static object ExpandWidth(bool value)=>null;
+        public static int Toolbar(int selected,string[] labels,params object[] options)=>GUI.enabled&&Choice>=0?Choice:selected;
+    }
+    public static class GUILayoutUtility { public static Rect GetRect(float width,float height,params object[] options)=>new Rect{height=height}; }
+}
 namespace LiteNetLib.Utils
 {
     public class NetDataWriter { public byte[] Data = new byte[0]; public int Length => Data.Length; public byte[] CopyData()=>Data.ToArray(); public void Put(byte[] data,int offset,int length){Data=data.Skip(offset).Take(length).ToArray();} public void Put(string value){Data=System.Text.Encoding.UTF8.GetBytes(value);} }
@@ -17,6 +32,7 @@ namespace LiteNetLib.Utils
 namespace LiteNetLib { public class ConnectionRequest { public IPEndPoint RemoteEndPoint = new IPEndPoint(IPAddress.Loopback,12345); public Reader Data=new Reader(); public bool Rejected; public void Reject(byte[] data,int offset,int length,bool force){Rejected=true;} } }
 namespace Steamworks
 {
+    public static class SteamFriends { public static string GetPersonaName()=>"本机 Steam 名"; }
     public struct CSteamID { public ulong m_SteamID; }
     public static class SteamUser { public static CSteamID GetSteamID()=>new CSteamID{m_SteamID=77}; }
     public static class SteamMatchmaking
@@ -27,11 +43,19 @@ namespace Steamworks
 }
 namespace DDEN.SteamBridge
 {
-    internal class BridgePlugin { public const string Guid="com.dden.steambridge"; internal object Gateway; internal bool ServerActive; internal bool Active=>ServerActive||Gateway!=null; internal int Port=7790; internal byte[] Token; internal MpAdapter Mp=new MpAdapter(); }
+    public sealed partial class BridgePlugin
+    {
+        public const string Guid="com.dden.steambridge"; internal object Gateway; internal bool ServerActive; internal bool Active=>ServerActive||Gateway!=null; internal int Port=7790; internal byte[] Token; internal MpAdapter Mp=new MpAdapter();
+        private readonly Role _role=new Role(); private class Role{public string Value="Gateway";}
+        public void DrawPage(UnityEngine.Rect area){Test.BridgeDraws++;}
+        internal void TestInstallMenu()=>InstallLocalMenu();
+        internal void TestRemoveMenu(){_menuHarmony.UnpatchSelf();_menuOwner=null;}
+    }
     internal class MpAdapter
     {
         internal const BindingFlags All=BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Static|BindingFlags.Instance;
         internal bool Dedicated=true;
+        internal bool Running;
         internal Type Type(string name)=>typeof(MpAdapter).Assembly.GetType("Together."+name,true);
         internal MethodInfo Method(string type,string name)=>Type(type).GetMethods(All).Single(m=>m.Name==name);
         internal object Call(string type,string name,params object[] args)=>Method(type,name).Invoke(null,args);
@@ -39,6 +63,11 @@ namespace DDEN.SteamBridge
 }
 namespace Together
 {
+    public static class UIMainMenu
+    {
+        internal static bool _USE_STEAM_MENU=true;
+        [MethodImpl(MethodImplOptions.NoInlining)] public static void _GUI__DirectConnect(UnityEngine.Rect area){Test.OriginalDraws++;}
+    }
     public interface IListener { void OnConnectionRequest(ConnectionRequest request); }
     public class TransportLiteNetLib:IListener
     {
@@ -52,7 +81,8 @@ namespace Together
         [MethodImpl(MethodImplOptions.NoInlining)] public static bool OnWantToHostLobby()=>true;
         [MethodImpl(MethodImplOptions.NoInlining)] public static bool OnWantToJoinLobby()=>true;
     }
-    public static class BasePlayer { [MethodImpl(MethodImplOptions.NoInlining)] public static void ServerCreatePlayer(string name,ulong id,object color,bool host){Test.LastId=id;} }
+    public class ScavPlayer { public ulong SteamId; [MethodImpl(MethodImplOptions.NoInlining)] public string GetPersistentId()=>"NAME_legacy"; }
+    public static class BasePlayer { [MethodImpl(MethodImplOptions.NoInlining)] public static void ServerCreatePlayer(string name,ulong id,object color,bool host){Test.LastId=id;Test.LastName=name;} }
     public static class Net { [MethodImpl(MethodImplOptions.NoInlining)] public static void ValidateNewClientHandshake(object reader,bool name,bool privileged){Test.Name=name;Test.Privileged=privileged;} }
     public static class BanList { public static bool IsBanned(ulong id)=>id==666; }
     public static class Multiplayer
@@ -69,7 +99,8 @@ namespace Together
 }
 public static class Test
 {
-    public static ulong LastId; public static bool Name,Privileged,Throw;public static int Callbacks;
+    public static int OriginalDraws,BridgeDraws;
+    public static string LastName; public static ulong LastId; public static bool Name,Privileged,Throw;public static int Callbacks;
     private static int checks;
     static void Check(bool ok,string name){if(!ok)throw new Exception(name);checks++;}
     public static int Main()
@@ -84,20 +115,35 @@ public static class Test
         var listener=(Together.IListener)new Together.TransportLiteNetLib();
         ConnectionRequest Request(ulong id)=>new ConnectionRequest{Data=new Reader{Data=BridgeProtocol.Wrap(owner.Token,id,new byte[]{1,2,3})}};
         var request=Request(123);listener.OnConnectionRequest(request);Check(LastId==123,"Steam ID reaches creation");Check(!Name&&!Privileged,"Steam validation without privilege bypass");Check(request.Data.Data.SequenceEqual(new byte[]{1,2,3}),"envelope removed");
-        Together.BasePlayer.ServerCreatePlayer("plain",0,null,false);Check(LastId==0,"context restored");
-        Throw=true;try{listener.OnConnectionRequest(Request(321));}catch{}Throw=false;Together.BasePlayer.ServerCreatePlayer("plain",0,null,false);Check(LastId==0,"exception context restored");
+        Together.BasePlayer.ServerCreatePlayer("plain",0,null,false);Check(LastId==0&&LastName=="plain","context restored");
+        var named=Request(123); named.Data.Data=BridgeProtocol.Wrap(owner.Token,123,new byte[]{1,2,3},"Steam 名"); listener.OnConnectionRequest(named); Check(LastId==123&&LastName=="Steam 名","persona overrides packet name");
+        var player=new Together.ScavPlayer{SteamId=123};Check(player.GetPersistentId()=="STEAM_123","IP save uses Steam ID");
+        named.Data.Data=BridgeProtocol.Wrap(owner.Token,123,new byte[]{1,2,3},"改名");listener.OnConnectionRequest(named);Check(LastName=="改名"&&player.GetPersistentId()=="STEAM_123","rename preserves save identity");
+        Check(new Together.ScavPlayer{SteamId=124}.GetPersistentId()!=player.GetPersistentId(),"different IDs cannot merge");
+        Check(new Together.ScavPlayer().GetPersistentId()=="NAME_legacy","zero identity fallback");
+        Throw=true; named.Data.Data=BridgeProtocol.Wrap(owner.Token,321,new byte[]{1,2,3},"异常姓名");try{listener.OnConnectionRequest(named);}catch{}Throw=false;Together.BasePlayer.ServerCreatePlayer("plain",0,null,false);Check(LastId==0&&LastName=="plain","exception context restored");
         var banned=Request(666);listener.OnConnectionRequest(banned);Check(banned.Rejected,"Steam ban enforced");
         var outside=Request(123);outside.RemoteEndPoint=new IPEndPoint(IPAddress.Parse("192.0.2.1"),1);listener.OnConnectionRequest(outside);Check(outside.Rejected,"nonlocal rejected");
         var wrong=Request(123);wrong.Data.Data[8]^=1;listener.OnConnectionRequest(wrong);Check(wrong.Rejected,"pairing rejected");
         var snapshot=BridgeHooks.Export(owner.Mp,7790);Check(snapshot.Limit==8&&snapshot.Data["COOP_MOD_VERSION"]=="fixture","native metadata captured");Check(BridgeHooks.Capture==null,"capture scope reset");
         Check(Together.Multiplayer.GetModGUIDs().SequenceEqual(new[]{"normal"}),"only bridge excluded");
         owner.ServerActive=false;owner.Gateway=new object();
-        var intro=Together.Multiplayer.GetClientConnectIntroductionPacket();var inner=BridgeProtocol.Unwrap(owner.Token,intro.Data,out ulong own);Check(own==77&&inner.SequenceEqual(new byte[]{1,2,3}),"owner introduction authenticated");
+        var intro=Together.Multiplayer.GetClientConnectIntroductionPacket();var inner=BridgeProtocol.Unwrap(owner.Token,intro.Data,out ulong own,out string ownName);Check(own==77&&inner.SequenceEqual(new byte[]{1,2,3}),"owner introduction authenticated");
+        Check(ownName=="本机 Steam 名","owner persona included");
+        owner.ServerActive=true;owner.Gateway=null;listener.OnConnectionRequest(new ConnectionRequest{Data=new Reader{Data=intro.Data}});Check(LastId==77&&LastName==ownName,"owner follows same server identity path");owner.ServerActive=false;owner.Gateway=new object();
         Together.KSteam.OnLobbyEnter();Check(Callbacks==0,"ordinary lobby callback suppressed");
         Check(!Together.TransportSteamworks.OnWantToHostLobby()&&!Together.TransportSteamworks.OnWantToJoinLobby(),"ordinary Steam transport cannot replace gateway");
         Check(Together.TransportLiteNetLib.OnWantToConnect("127.0.0.1:7790",Together.Mode.Client),"local client permitted");
         Check(!Together.TransportLiteNetLib.OnWantToConnect("127.0.0.1:7790",Together.Mode.Host),"gateway cannot become simulation host");
-        owner.Gateway=null;Check(Together.Multiplayer.GetModGUIDs().Length==2,"disabled original behavior");
+        owner.Gateway=null;Check(player.GetPersistentId()=="NAME_legacy","disabled save fallback");Check(Together.Multiplayer.GetModGUIDs().Length==2,"disabled original behavior");
+        owner.TestInstallMenu();var area=new UnityEngine.Rect{height=600};
+        Together.UIMainMenu._GUI__DirectConnect(area);Check(OriginalDraws==1&&BridgeDraws==0,"ordinary menu retained");
+        UnityEngine.GUILayout.Choice=2;Together.UIMainMenu._GUI__DirectConnect(area);Check(OriginalDraws==1&&BridgeDraws==1,"local relay type uses bridge panel");
+        UnityEngine.GUILayout.Choice=0;Together.UIMainMenu._GUI__DirectConnect(area);Check(OriginalDraws==2&&!Together.UIMainMenu._USE_STEAM_MENU,"IP type restores original branch");
+        UnityEngine.GUILayout.Choice=1;Together.UIMainMenu._GUI__DirectConnect(area);Check(OriginalDraws==3&&Together.UIMainMenu._USE_STEAM_MENU,"Steam type restores original branch");
+        owner.Gateway=new object();UnityEngine.GUILayout.Choice=0;Together.UIMainMenu._GUI__DirectConnect(area);Check(OriginalDraws==3&&BridgeDraws==2&&UnityEngine.GUI.enabled,"active gateway locks choice and restores GUI state");
+        owner.Gateway=null;owner.Mp.Running=true;Together.UIMainMenu._GUI__DirectConnect(area);Check(OriginalDraws==4,"unrelated active session unchanged");owner.Mp.Running=false;
+        owner.TestRemoveMenu();Together.UIMainMenu._GUI__DirectConnect(area);Check(OriginalDraws==5,"local menu unpatch restores original");
         h.UnpatchSelf();Together.KSteam.OnLobbyEnter();Check(Callbacks==1,"unpatch restores callback");
         Console.WriteLine("PASS "+checks+" real HarmonyX bridge fixture checks; no Steam or game invoked.");return 0;
     }

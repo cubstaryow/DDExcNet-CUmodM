@@ -5,7 +5,9 @@
 | 目录 | 职责 |
 | --- | --- |
 | `DDEN.Shared` | 模块契约、配置绘制、兼容、反射／联机桥、存档编解码与日志 |
-| `DDEN.SteamBridge` | 实验性同机 Steam 转接；Gateway 保持 MP 客户端，通过每位远端独立的本机连接转发到专服；Server 验证配对握手并保留 SteamID。朋友端不改协议；仅核对的 Together 5.5.5 MVID，真实 Steam 多人尚待验收 |
+| `DDEN.ExAPP/DDEN.SteamBridge` | 实验性同机 Steam 转接；本机菜单入口、房间权限与 SteamID 存档适配。Gateway 保持 MP 客户端，各远端独立转发到专服；朋友端不改协议；仅核对的 Together 5.5.5 MVID，真实 Steam 多人尚待验收 |
+| `DDEN.ExAPP/DDEN.ServerManager` | 独立 Windows 专服文件管理器；建立／同步、配置桥插件与手动启动；构建输出独立 dist/ServerManager-v版本目录 |
+| `DDEN.ExAPP/DDEN.DualProcess.Isolation` | 专服副本的独立配置／存档路径隔离前置组件 |
 | `DDExcNet.CUmodM` | 管理器窗口、路由、输入隔离 |
 | `DDEN.LoongNova` | 龙域武库（LoongNova，龙化装备包）：龙灼线束、龙源心量卡、重力腰带、龙化工具／配方与CCL联机适配 |
 | `DDEN.MPfix` | 多人修复、可选主机配置与娱乐分支 |
@@ -19,6 +21,8 @@
 | `外部mod/DS Tool Extension` | 独立工具扩展（CCL 物品），专属文档在其目录内 |
 
 DDEN内部模块引用Shared，实现IDdenModule并在DdenHub登记；所有功能页交给管理器，不再提供独立窗口或独立面板按键。物品生成轮盘是操作入口，保留快捷键。详细日志开关只在管理器绑定；有性能跟踪器时统一使用跟踪器日志通道。统一DdenUI控件、图标比例、输入隔离与日志通道，生命周期／绘制异常留痕。跨Together／QoL与其它DDEN模块用反射或契约，不硬引用其程序集。
+
+SteamBridge 按用户要求另在本机 MP 连接菜单嵌入“Steam 转接专服”入口，复用同一 DdenUI 卡片页，不新增窗口／快捷键，不改变朋友端服务器类型或协议。
 
 前置Bootstrap是用户要求的加载阶段例外，不引用Shared或登记普通模块；通过版本化反射桥交由MPreducer绘制。默认只建有限目录，观察才安装纯计时，调度另需总开关与逐入口许可。FixedUpdate、识别到的物理／网络／输入／时间依赖及未知外来Harmony补丁只观察；不排队重放回调，不修改加载顺序或后台调用Unity。未知能力不代表延期安全，不能宣称已统一优化全部模组。
 

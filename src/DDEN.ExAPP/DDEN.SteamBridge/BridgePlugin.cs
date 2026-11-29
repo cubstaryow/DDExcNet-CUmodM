@@ -10,7 +10,7 @@ using UnityEngine;
 
 namespace DDEN.SteamBridge
 {
-    [BepInPlugin(Guid, "DDEN Steam Bridge", "0.1.1")]
+    [BepInPlugin(Guid, "DDEN Steam Bridge", "0.1.2")]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.HardDependency)]
     public sealed partial class BridgePlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion, IDdenModuleActivity, IDdenModuleHealth
     {
@@ -18,6 +18,8 @@ namespace DDEN.SteamBridge
         private ConfigEntry<bool> _enabled;
         private ConfigEntry<string> _role, _directory;
         private ConfigEntry<int> _port;
+        private ConfigEntry<LobbyVisibility> _visibility;
+        internal LobbyVisibility Visibility => _visibility.Value;
         private Harmony _harmony;
         private FileStream _lease;
         private LogChannel _log;
@@ -33,7 +35,7 @@ namespace DDEN.SteamBridge
         internal string Folder => Path.GetFullPath(_directory.Value);
         public string Id => "steambridge";
         public string DisplayName => "Steam 转接";
-        public string Version => "0.1.1-alpha";
+        public string Version => "0.1.2-alpha";
         public string MinimumManagerVersion => "2.0.0";
         public string TestedManagerVersion => "2.1.0";
         public string MinimumSharedVersion => "2.0.1";
@@ -52,8 +54,9 @@ namespace DDEN.SteamBridge
             _role = Config.Bind("Bridge", "Role", "Gateway", "Server 为专服端；Gateway 为本机游玩及 Steam 转发端。");
             _directory = Config.Bind("Bridge", "Directory", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DDEN", "SteamBridge"), "由服务器管理器为两端设置相同的本机配对目录，不发给朋友。");
             _port = Config.Bind("Bridge", "Port", 7790, new ConfigDescription("本机专服 UDP 端口。", new AcceptableValueRange<int>(1024, 65535)));
+            _visibility = Config.Bind("Steam", "Visibility", LobbyVisibility.FriendsOnly, "FriendsOnly=仅限好友；InviteOnly=仅限邀请；Public=公开。运行中切换对后续加入生效，已连接玩家保留。");
             DdenHub.Register(this);
-            try { Mp = new MpAdapter(); if (_enabled.Value) StartBridge(); }
+            try { Mp = new MpAdapter(); InstallLocalMenu(); if (_enabled.Value) StartBridge(); }
             catch (Exception e) { Fail(e); }
         }
         private void StartBridge()
@@ -73,7 +76,7 @@ namespace DDEN.SteamBridge
                     BridgeProtocol.ReadSnapshot(Folder, Port);
                     if (!(bool)Mp.Call("KSteam", "CheckSteam")) throw new InvalidOperationException("Steam 未就绪；转发端不能使用 --mp-nosteam 启动。");
                     Gateway = new SteamGateway(this);
-                    Mp.Join(Port); _status = "正在连接本机专服，连接成功后创建 Steam 好友房间";
+                    Mp.Join(Port); _status = "正在连接本机专服，连接成功后创建 Steam 房间";
                 }
                 Application.runInBackground = true; _problem = null;
                 _log.Info("Bridge started: " + _role.Value + "; local port=" + Port);
@@ -114,7 +117,11 @@ namespace DDEN.SteamBridge
                 _status = "转接已关闭";
             }
         }
-        private void OnDestroy() { StopBridge(); }
+        private void OnDestroy()
+        {
+            try { StopBridge(); }
+            finally { _menuHarmony?.UnpatchSelf(); _menuHarmony = null; if (_menuOwner == this) _menuOwner = null; }
+        }
         public bool DrawSettings(Rect area) => false;
     }
 }

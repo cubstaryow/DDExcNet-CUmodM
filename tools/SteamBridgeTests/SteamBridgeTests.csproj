@@ -5,7 +5,8 @@
     <Reference Include="Mono.Cecil"><HintPath>$(BepInExCoreDir)/Mono.Cecil.dll</HintPath></Reference>
     <Reference Include="Newtonsoft.Json"><HintPath>$(ManagedDir)/Newtonsoft.Json.dll</HintPath></Reference>
     <Reference Include="LiteNetLib"><HintPath>$(BepInExPluginsDir)/Together/LiteNetLib.dll</HintPath></Reference>
-    <Compile Include="../../src/DDEN.SteamBridge/BridgeProtocol.cs" Link="BridgeProtocol.cs" />
-    <Compile Include="../../src/DDEN.SteamBridge/SteamReceiveBuffer.cs" Link="SteamReceiveBuffer.cs" />
+    <Compile Include="../../src/DDEN.ExAPP/DDEN.SteamBridge/BridgeProtocol.cs" Link="BridgeProtocol.cs" />
+    <Compile Include="../../src/DDEN.ExAPP/DDEN.SteamBridge/SteamReceiveBuffer.cs" Link="SteamReceiveBuffer.cs" />
+    <Compile Include="../../src/DDEN.ExAPP/DDEN.SteamBridge/LobbyPolicy.cs" Link="LobbyPolicy.cs" />
   </ItemGroup>
 </Project>

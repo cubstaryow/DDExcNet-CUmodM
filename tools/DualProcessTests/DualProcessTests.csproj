@@ -3,9 +3,9 @@
   <ItemGroup>
     <Reference Remove="@(Reference)" />
     <Reference Include="Mono.Cecil"><HintPath>$(BepInExCoreDir)/Mono.Cecil.dll</HintPath></Reference>
-    <ProjectReference Include="../../src/DDEN.DualProcess.Isolation/DDEN.DualProcess.Isolation.csproj" />
-    <Compile Include="../DualProcessLauncher/Session.cs" Link="Session.cs" />
-    <Compile Include="../DualProcessLauncher/ServerFiles.cs" Link="ServerFiles.cs" />
-    <Compile Include="../DualProcessLauncher/BridgeSetup.cs" Link="BridgeSetup.cs" />
+    <ProjectReference Include="../../src/DDEN.ExAPP/DDEN.DualProcess.Isolation/DDEN.DualProcess.Isolation.csproj" />
+    <Compile Include="../../src/DDEN.ExAPP/DDEN.ServerManager/Session.cs" Link="Session.cs" />
+    <Compile Include="../../src/DDEN.ExAPP/DDEN.ServerManager/ServerFiles.cs" Link="ServerFiles.cs" />
+    <Compile Include="../../src/DDEN.ExAPP/DDEN.ServerManager/BridgeSetup.cs" Link="BridgeSetup.cs" />
   </ItemGroup>
 </Project>

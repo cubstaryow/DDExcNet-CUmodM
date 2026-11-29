@@ -8,6 +8,14 @@ void Check(bool ok, string name) { if (!ok) throw new Exception(name); count++; 
 void Reject(Action a, string name) { try { a(); } catch { count++; return; } throw new Exception(name); }
 string dir = Path.Combine(Path.GetTempPath(), "dden-bridge-" + Guid.NewGuid().ToString("N"));
 var receiveBuffers = new SteamReceiveBuffer();
+foreach (LobbyVisibility mode in Enum.GetValues<LobbyVisibility>())
+{
+    Check(!LobbyPolicy.Allows(mode, false, true, false), "non-member refused " + mode);
+    Check(!LobbyPolicy.Allows(mode, true, true, true), "self refused " + mode);
+    Check(LobbyPolicy.Allows(mode, true, true, false), "friend member accepted " + mode);
+    Check(LobbyPolicy.Allows(mode, true, false, false) == (mode != LobbyVisibility.FriendsOnly), "nonfriend membership policy " + mode);
+}
+Check(!LobbyPolicy.Allows((LobbyVisibility)99, true, true, false), "unknown visibility refused");
 for (int n = 1; n <= 32; n++) Check(receiveBuffers.ForCount(n).Length == n, "Steam exact receive count " + n);
 Check(ReferenceEquals(receiveBuffers.ForCount(8), receiveBuffers.ForCount(8)), "receive buffer reused");
 Check(receiveBuffers.ForCount(1).Length == 1 && receiveBuffers.ForCount(32).Length == 32 && receiveBuffers.ForCount(8).Length == 8, "changing receive budgets");
@@ -24,6 +32,16 @@ Check(token.SequenceEqual(BridgeProtocol.LoadToken(dir)), "stable pairing");
 byte[] payload = Enumerable.Range(0, 4096).Select(i => (byte)i).ToArray();
 byte[] frame = BridgeProtocol.Wrap(token, 76561190000000001, payload);
 Check(BridgeProtocol.Unwrap(token, frame, out ulong id).SequenceEqual(payload) && id == 76561190000000001, "identity and exact bytes");
+byte[] namedFrame = BridgeProtocol.Wrap(token, id, payload, "玩家<color=red>\n名");
+Check(BridgeProtocol.Unwrap(token, namedFrame, out ulong namedId, out string persona).SequenceEqual(payload) && namedId == id && persona == "玩家＜color=red＞名", "persona and exact payload");
+Check(BridgeProtocol.DisplayName(id, " \n") == id.ToString(), "empty persona fallback");
+Check(BridgeProtocol.DisplayName(id, new string('a', 63) + "😀").Length == 63, "surrogate truncation safe");
+Check(BridgeProtocol.DisplayName(id, new string('中', 300)).Length == 64, "bounded persona");
+Reject(() => BridgeProtocol.Unwrap(token, namedFrame.Take(50).ToArray(), out _), "truncated persona");
+Reject(() => BridgeProtocol.Unwrap(token, namedFrame.Concat(new byte[1]).ToArray(), out _), "v2 trailing bytes");
+byte[] invalidName = (byte[])namedFrame.Clone(); invalidName[48] = 255;
+Reject(() => BridgeProtocol.Unwrap(token, invalidName, out _), "invalid UTF8");
+Check(BridgeProtocol.PersistentId(id) == "STEAM_76561190000000001", "canonical MP Steam save key");
 byte[] badToken = (byte[])token.Clone(); badToken[0] ^= 1;
 Reject(() => BridgeProtocol.Unwrap(badToken, frame, out _), "wrong token");
 Reject(() => BridgeProtocol.Unwrap(token, frame.Concat(new byte[1]).ToArray(), out _), "trailing injection");
@@ -99,6 +117,10 @@ Check(T("TransportLiteNetLib").Methods.Single(m => m.Name.EndsWith(".OnConnectio
 Check(T("BasePlayer").Methods.Single(m => m.Name == "ServerCreatePlayer").Parameters[1].ParameterType.FullName == "System.UInt64", "Steam identity argument");
 Check(T("Multiplayer").Methods.Single(m => m.Name == "GetModGUIDs").ReturnType.FullName == "System.String[]", "mod-list filter shape");
 Check(T("Multiplayer").Methods.Single(m => m.Name == "GetClientConnectIntroductionPacket").ReturnType.FullName == "LiteNetLib.Utils.NetDataWriter", "introduction shape");
-using var plugin = AssemblyDefinition.ReadAssembly(Path.GetFullPath("src/DDEN.SteamBridge/bin/Release/DDEN.SteamBridge.dll"));
+Check(T("ScavPlayer").Methods.Count(m => m.Name == "GetPersistentId") == 1, "unique save identity hook");
+Check(T("ScavPlayer").Fields.Single(f => f.Name == "SteamId").FieldType.FullName == "System.UInt64", "save identity field");
+Check(T("UIMainMenu").Fields.Single(f => f.Name == "_USE_STEAM_MENU").FieldType.FullName == "System.Boolean", "local menu toggle contract");
+Check(T("UIMainMenu").Methods.Single(m => m.Name == "_GUI__DirectConnect").Parameters.Single().ParameterType.FullName == "UnityEngine.Rect", "local menu drawing contract");
+using var plugin = AssemblyDefinition.ReadAssembly(Path.GetFullPath("src/DDEN.ExAPP/DDEN.SteamBridge/bin/Release/DDEN.SteamBridge.dll"));
 Check(!plugin.MainModule.AssemblyReferences.Any(a => a.Name == "CasualtiesMP"), "no MP hard reference");
 Console.WriteLine($"PASS {count} bridge checks; loopback {(args.Contains("--skip-loopback") ? "SKIPPED (environment blocks UDP)" : "exercised")}; no Steam API/game started.");

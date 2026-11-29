@@ -9,6 +9,9 @@ agent.md                          多协作者公共协作说明
 AGENTS.md                         工具发现入口与简短索引
 agent/agent-<协作者标识>.md         不同协作者的agent工作说明
 src/DDEN.Shared/                  DDEN公共层
+src/DDEN.ExAPP/DDEN.ServerManager/ 独立专服文件管理器
+src/DDEN.ExAPP/DDEN.SteamBridge/   Steam 转接插件及本机菜单入口
+src/DDEN.ExAPP/DDEN.DualProcess.Isolation/ 专服配置／存档隔离前置
 src/DDExcNet.CUmodM/               管理器
 src/DDEN.MPfix/                    多人修复
 src/DDEN.SaveEditor/               存档编辑器
@@ -54,12 +57,15 @@ dotnet build DDExcNet.slnx -c Release -m:1 -nodeReuse:false -p:DeployOnBuild=fal
 
 ```bash
 ./scripts/build.sh Release
-./scripts/build.sh Release --no-saveeditor
+./scripts/build.sh Release --servermanager-only
+./scripts/build.sh Release --deploy --no-saveeditor
 ```
 
-`scripts/build.sh` 默认部署五个DDEN产物以及 ET-Fix、JDI-DDEN 和 DS Tool Extension。UnitListMgr 随发布包提供；`--no-saveeditor`只撤下已知的自有编辑器文件。**等待用户游戏退出后再部署，不为部署强制结束进程**，不造插件备份，不操作其它作者插件。部署目录为 `BepInEx/plugins/DDEN/`，只准按自有准确文件名处理。
+`scripts/build.sh` 使用 Git Bash，默认只构建 `DDEN.Build.slnf` 的13个自有项目，不部署。`CUmod.slnx` 仍保留独立外部模组；它们未纳入默认构建，避免外部项目硬编码依赖路径阻塞自有组件。`GAME_DIR` 环境变量可覆盖游戏依赖位置。`--servermanager-only` 只构建独立工具及三个依赖；工具自动输出 `dist/ServerManager-v0.3.2-alpha/`，包含 exe、工具 DLL、deps/runtimeconfig 和 SteamBridge、Shared、Isolation 三个自有 DLL，共7个文件，不包含第三方 DLL。
 
-CageFix现名 `ET-Fix.dll`。原GUID `com.dden.heatingcagefix`、cfg、存档键与网络频道保留。部署脚本在DDEN目录移除已知旧名 `CageFix.dll`；若曾在plugins其它位置独立安装，用户需关闭游戏后移除那里那份旧文件。不全场扫描后删除未知DLL。
+显式 `--deploy` 才部署 Shared、管理器、MPfix、性能跟踪器、存档编辑器五个核心产物；`--no-saveeditor` 跳过编辑器部署，保留已安装文件。独立工具与转接插件通过服务器管理器配置，不混入核心部署。**等待用户游戏退出后再部署，不为部署强制结束进程**。部署目录为 `BepInEx/plugins/DDEN/`，不删除旧文件，不操作其它作者插件。
+
+CageFix现名 `ET-Fix.dll`。原GUID `com.dden.heatingcagefix`、cfg、存档键与网络频道保留。当前构建脚本不部署或清理外部模组；旧名迁移由用户退出游戏后单独处理。
 
 DDExcNet发布包仅包含六个DDEN产物和四份说明／许可；ET-Fix与JDI-DDEN不随包发布。普通包README取自独立安装说明，避免包内出现不存在的仓库文档链接。配置、存档、第三方依赖和游戏文件不打包；详情见 [工作流程](workflow.md)。
 
