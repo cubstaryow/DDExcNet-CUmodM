@@ -20,7 +20,7 @@ namespace DsToolExtension
     /// 第二件：实验性等离子束发射器（Experimentalplasmaemitter）——等离子切割器升级版。
     /// CCL 前置、多人兼容、DDEN L1 软接入（实验性 + 中英双语）。
     /// </summary>
-    [BepInPlugin(Guid, "DS Tool Extension", "1.3.16")]
+    [BepInPlugin(Guid, "DS Tool Extension", "1.3.17")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("com.a4kk.enhancedtools", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
@@ -92,7 +92,7 @@ namespace DsToolExtension
         {
             // 兜底：物品 Parent 变化未触发时，每 1 秒重新检查不在槽位里的钻机音效组件。
             if (UnityEngine.Time.unscaledTime < _nextSweep) return;
-            _nextSweep = UnityEngine.Time.unscaledTime + 1f;
+            _nextSweep = UnityEngine.Time.unscaledTime + 3f;
             DrillLoopSound.SweepAll();
         }
 
@@ -199,12 +199,12 @@ namespace DsToolExtension
                 {
                     if (item.condition > 0f && body.Attack(new AttackInfo
                     {
-                        damage = 30f,
+                        damage = 40f,
                         structuralDamage = 30f,
                         attackCooldownMult = 0.4f,
                         distance = 6.5f,
                         knockBack = 0f,
-                        cooldown = 0.07f,
+                        cooldown = 0.1f,
                         attackAnim = Resources.Load<GameObject>("LaserAnim"),
                         staminaUse = 0f,
                         piercing = false,
@@ -668,6 +668,7 @@ namespace DsToolExtension
         }
     }
 }
+
 
 
 

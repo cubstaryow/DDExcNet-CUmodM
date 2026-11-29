@@ -141,7 +141,7 @@ namespace DsToolExtension
                 nextLog = now + 5f;
                 bool held = slot != null && slot.body != null && slot.body.GetItem(slot.body.handSlot) == item;
                 float dist = (local != null && slot != null && slot.body != null)
-                    ? Vector2.Distance(slot.body.transform.position, local.transform.position) : -1f;
+                    ? (slot.body.transform.position - local.transform.position).magnitude : -1f;
                 Plugin.LogInfo($"[DS Tool Extension] DrillLoopSound: on={on} held={held} playing={source.isPlaying} vol={source.volume:0.00} dist={dist:0.0}");
             }
         }
@@ -159,7 +159,7 @@ namespace DsToolExtension
                 on = true;
                 targetVolume = 1f;
             }
-            else if (Vector2.Distance(owner.transform.position, local.transform.position) <= OtherPlayerRange)
+            else if ((owner.transform.position - local.transform.position).sqrMagnitude <= OtherPlayerRange * OtherPlayerRange)
             {
                 on = true;
                 targetVolume = OtherPlayerVolume;

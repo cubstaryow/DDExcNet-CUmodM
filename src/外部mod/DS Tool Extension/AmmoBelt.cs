@@ -140,6 +140,12 @@ namespace DsToolExtension
         private static readonly List<AmmoBeltAutoReload> All = new List<AmmoBeltAutoReload>();
         private static readonly List<Item> Items = new List<Item>();
         private static readonly HashSet<int> Seen = new HashSet<int>();
+        private static readonly List<Container> Containers = new List<Container>();
+        private static readonly List<AmmoScript> Mags = new List<AmmoScript>();
+        private static readonly List<AmmoScript> Rounds = new List<AmmoScript>();
+        private static readonly Dictionary<string, GameObject> PrefabCache = new Dictionary<string, GameObject>();
+        private static bool _netValue;
+        private static float _netNext;
 
         private static Type _netType;
         private static PropertyInfo _isRunning;
@@ -177,6 +183,8 @@ namespace DsToolExtension
 
         private static bool IsRemoteClient()
         {
+            if (Time.unscaledTime < _netNext) return _netValue;
+            _netNext = Time.unscaledTime + 5f;
             try
             {
                 if (_netType == null)
@@ -193,10 +201,10 @@ namespace DsToolExtension
                         _isClient = _netType.GetProperty("IsClient", BindingFlags.Public | BindingFlags.Static);
                     }
                 }
-                if (_netType == null || _isRunning == null || _isClient == null) return false;
-                return (bool)_isRunning.GetValue(null) && (bool)_isClient.GetValue(null);
+                if (_netType == null || _isRunning == null || _isClient == null) return _netValue = false;
+                return _netValue = (bool)_isRunning.GetValue(null) && (bool)_isClient.GetValue(null);
             }
-            catch { return false; }
+            catch { return _netValue = false; }
         }
 
         private void Update()
@@ -225,8 +233,10 @@ namespace DsToolExtension
                 if (count == _lastScanCount && _lastAllFull) return;
                 _lastScanCount = count;
 
-                var mags = new List<AmmoScript>();
-                var rounds = new List<AmmoScript>();
+                var mags = Mags;
+                var rounds = Rounds;
+                mags.Clear();
+                rounds.Clear();
                 for (int i = 0; i < root.childCount; i++)
                 {
                     Transform child = root.GetChild(i);
@@ -279,15 +289,16 @@ namespace DsToolExtension
                 {
                     AmmoBeltAutoReload comp = All[b];
                     if (comp == null) { All.RemoveAt(b); continue; }
-                    Item candidate = comp.GetComponent<Item>();
+                    Item candidate = comp._item;
                     if (candidate == null || candidate.id != Plugin.AutoBeltItemId) continue;
-                    Container belt = candidate.GetComponent<Container>();
+                    Container belt = comp._container;
                     if (belt == null) continue;
                     Body body = candidate.GetComponentInParent<Body>();
                     if (body == null) continue;   // 未穿戴
 
-                    Container[] containers = body.GetComponentsInChildren<Container>(true);
-                    FillItems(body, containers, belt);
+                    Containers.Clear();
+                    body.GetComponentsInChildren<Container>(true, Containers);
+                    FillItems(body, belt);
 
                     // 1) 拆开任意位置的 12 号霰弹盒
                     int unloaded = 0;
@@ -328,8 +339,12 @@ namespace DsToolExtension
         {
             if (belt == null || box == null || box.rounds <= 0) return 0;
             string id = AmmoScript.AmmoTypeToItem(box.ammoType);
-            GameObject prefab = Resources.Load<GameObject>(id);
-            if (prefab == null) return 0;
+            if (!PrefabCache.TryGetValue(id, out GameObject prefab) || prefab == null)
+            {
+                prefab = Resources.Load<GameObject>(id);
+                if (prefab == null) return 0;
+                PrefabCache[id] = prefab;
+            }
             GameObject go = UnityEngine.Object.Instantiate(prefab);
             Item item = go.GetComponent<Item>();
             if (item == null) { UnityEngine.Object.Destroy(go); return 0; }
@@ -351,7 +366,7 @@ namespace DsToolExtension
             return 1;
         }
 
-        private static void FillItems(Body body, Container[] containers, Container skip)
+        private static void FillItems(Body body, Container skip)
         {
             Items.Clear();
             Seen.Clear();
@@ -369,9 +384,9 @@ namespace DsToolExtension
                     if (item != null && Seen.Add(item.GetInstanceID())) Items.Add(item);
                 }
             }
-            for (int c = 0; c < containers.Length; c++)
+            for (int c = 0; c < Containers.Count; c++)
             {
-                Container cont = containers[c];
+                Container cont = Containers[c];
                 if (cont == null || cont == skip) continue;
                 for (int i = 0; i < cont.transform.childCount; i++)
                 {

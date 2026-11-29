@@ -1,5 +1,10 @@
 ﻿# DS Tool Extension 变更记录
 
+## v1.3.17 · 2026-11-29
+
+- 等离子束发射器数值：damage 30 → 40，cooldown 0.07 → 0.1；
+- 性能：IsRemoteClient 反射结果缓存 5 秒；TryTransfer 复用组件已缓存的 Item/Container；容器数组与弹夹/子弹列表改为静态复用；子弹 prefab 缓存；
+- 性能：钻机音效距离判断改用 sqrMagnitude；SweepAll 间隔 1 秒 → 3 秒；电池减重检查 0.5 秒 → 1 秒。
 ## v1.3.16 · 2026-11-29
 
 - 直摇也按类别分组：tool 位只出钻机/等离子，container 位只出腿包/子弹带（此前直摇不分类，工具位可能直接出腿包）。
@@ -166,6 +171,7 @@
 - 循环音效 `drillLoop`（重型钻机同款，手持且攻击时播放）；
 - 中英文本走 `zh-CN.json` / `EN.json`；
 - DDEN L1 接入：实验性标记 + `DdenLocalize` 双语。
+
 
 
 
