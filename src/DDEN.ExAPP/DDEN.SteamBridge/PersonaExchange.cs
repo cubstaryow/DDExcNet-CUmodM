@@ -14,10 +14,12 @@ namespace DDEN.SteamBridge
             public string Request;
             public long UtcTicks;
             public Dictionary<ulong, string> Names;
+            public ulong OwnerSteamId;
         }
         private string _request, _answered, _error;
         private long _retryAt, _refreshAt;
         internal bool Needed = true;
+        internal ulong OwnerSteamId { get; private set; }
         internal static bool ValidName(ulong id, string name)
             => id != 0 && !string.IsNullOrWhiteSpace(name) && name.Length <= 64
             && name != id.ToString() && !name.Equals("[unknown]", StringComparison.OrdinalIgnoreCase)
@@ -30,6 +32,7 @@ namespace DDEN.SteamBridge
                 var reply = Read(folder, "personas-reply.json", now);
                 if (_request != null && reply?.Request == _request && reply.Names != null)
                 {
+                    if (reply.OwnerSteamId != 0) OwnerSteamId = reply.OwnerSteamId;
                     foreach (var pair in reply.Names)
                         if (ValidName(pair.Key, pair.Value)) accept(pair.Key, BridgeProtocol.DisplayName(pair.Key, pair.Value));
                     _request = null; Needed = false; _refreshAt = now.AddSeconds(15).Ticks;
@@ -41,7 +44,7 @@ namespace DDEN.SteamBridge
                 _request = request.Request; _retryAt = now.AddSeconds(5).Ticks;
             }, report);
         }
-        internal void Gateway(string folder, DateTime now, Func<Dictionary<ulong, string>> lookup, Action<string> report)
+        internal void Gateway(string folder, DateTime now, Func<Dictionary<ulong, string>> lookup, Action<string> report, ulong ownerSteamId = 0)
         {
             Run(() =>
             {
@@ -55,7 +58,7 @@ namespace DDEN.SteamBridge
                     string name = BridgeProtocol.DisplayName(pair.Key, pair.Value);
                     if (ValidName(pair.Key, name)) valid[pair.Key] = name;
                 }
-                Write(folder, "personas-reply.json", new Message { Request = request.Request, UtcTicks = now.Ticks, Names = valid });
+                Write(folder, "personas-reply.json", new Message { Request = request.Request, UtcTicks = now.Ticks, Names = valid, OwnerSteamId = ownerSteamId });
                 _answered = request.Request;
             }, report);
         }

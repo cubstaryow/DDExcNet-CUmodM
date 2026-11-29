@@ -22,6 +22,7 @@ internal sealed class ServerFiles
     {
         string p = path.Replace('\\', '/');
         return !(p.StartsWith("DDEN-Profile/", StringComparison.OrdinalIgnoreCase)
+            || p.StartsWith("BepInEx/plugins/DDENServerManager/", StringComparison.OrdinalIgnoreCase)
             || p.Equals("BepInEx/plugins/DDEN/DDEN.SteamBridge.dll", StringComparison.OrdinalIgnoreCase)
             || p.StartsWith("BepInEx/config/", StringComparison.OrdinalIgnoreCase)
             || p.StartsWith("BepInEx/patchers/", StringComparison.OrdinalIgnoreCase)

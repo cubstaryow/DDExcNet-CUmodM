@@ -13,6 +13,7 @@
   </Folder>
   <Folder Name="/src/DDEN.ExAPP/">
     <Project Path="src/DDEN.ExAPP/DDEN.ServerManager/DDEN.ServerManager.csproj" />
+    <Project Path="src/DDEN.ExAPP/DDEN.ServerManager.Support/DDEN.ServerManager.Support.csproj" />
     <Project Path="src/DDEN.ExAPP/DDEN.SteamBridge/DDEN.SteamBridge.csproj" />
     <Project Path="src/DDEN.ExAPP/DDEN.DualProcess.Isolation/DDEN.DualProcess.Isolation.csproj" />
   </Folder>

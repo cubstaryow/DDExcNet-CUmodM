@@ -15,7 +15,7 @@ WITH_SAVEEDITOR=1
 usage() {
   cat <<'HELP'
 Usage: ./scripts/build.sh [Debug|Release] [options]
-  --servermanager-only  Build ServerManager and its three DDEN dependencies only
+  --servermanager-only  Build ServerManager and its four DDEN dependencies only
   --deploy              Explicitly deploy the five core DDEN DLLs after a full build
   --no-saveeditor       Skip SaveEditor deployment; leave installed files untouched
   --with-saveeditor     Include SaveEditor deployment (default)

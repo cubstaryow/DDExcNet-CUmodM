@@ -137,6 +137,7 @@ Check(File.ReadAllText(Path.Combine(copy.Folder("client"), "CasualtiesUnknown.ex
 string binaries = Path.Combine(root, "binaries"); Directory.CreateDirectory(binaries);
 File.WriteAllText(Path.Combine(binaries, "DDEN.SteamBridge.dll"), "owned bridge fixture");
 File.WriteAllText(Path.Combine(binaries, "DDEN.Shared.dll"), "shared fixture");
+File.WriteAllText(Path.Combine(binaries, "DDEN.ServerManager.Support.dll"), "server support fixture");
 BridgeSetup.Install(fake, Path.Combine(root, "prepared"), binaries, true);
 string cfgName = "BepInEx/config/com.dden.steambridge.cfg";
 Check(File.ReadAllText(Path.Combine(copy.Folder("server"), cfgName)).Contains("Role = Server"), "server role provisioned");
@@ -144,6 +145,9 @@ Check(File.ReadAllText(Path.Combine(copy.Folder("server"), cfgName)).Contains("E
 Check(File.ReadAllText(Path.Combine(fake, cfgName)).Contains("Role = Gateway"), "gateway role provisioned");
 Check(File.ReadAllText(Path.Combine(fake, cfgName)).Contains("Enabled = false"), "gateway manual button start");
 Check(File.Exists(Path.Combine(copy.Folder("server"), "BepInEx/plugins/DDEN/DDEN.SteamBridge.dll")), "owned plugin installed");
+Check(File.ReadAllText(Path.Combine(copy.Folder("server"), "BepInEx/plugins/DDENServerManager/DDEN.ServerManager.Support.dll")) == "server support fixture", "dedicated fixes installed in requested folder");
+Check(!Directory.Exists(Path.Combine(fake, "BepInEx/plugins/DDENServerManager")), "dedicated fixes not installed on playing client");
+Check(!ServerFiles.Managed("BepInEx/plugins/DDENServerManager/DDEN.ServerManager.Support.dll"), "client synchronization preserves dedicated fixes");
 File.WriteAllText(Path.Combine(fake, "BepInEx/plugins/DDEN/DDEN.Shared.dll"), "existing newer shared");
 BridgeSetup.Install(fake, Path.Combine(root, "prepared"), binaries, true);
 Check(File.ReadAllText(Path.Combine(fake, "BepInEx/plugins/DDEN/DDEN.Shared.dll")) == "existing newer shared", "shared not downgraded");

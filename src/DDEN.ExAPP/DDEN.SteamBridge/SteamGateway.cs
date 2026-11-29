@@ -52,7 +52,7 @@ namespace DDEN.SteamBridge
             if (now >= _nextMetadata)
             {
                 _snapshot = BridgeProtocol.ReadSnapshot(_owner.Folder, _owner.Port); _nextMetadata = now + 2;
-                _personas.Gateway(_owner.Folder, DateTime.UtcNow, ReadPersonas, _owner.Note);
+                _personas.Gateway(_owner.Folder, DateTime.UtcNow, ReadPersonas, _owner.Note, SteamUser.GetSteamID().m_SteamID);
                 if (LobbyReady) Publish();
             }
             if (!_opening) Open();

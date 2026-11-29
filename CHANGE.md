@@ -1,3 +1,18 @@
+## 2026-11-29 · 专服独立保存模式（ServerManager.Support 0.1.1-alpha／工具 0.3.7-alpha）
+
+- 按用户实测反馈与新要求，替换上一版借用游玩角色执行 QoL DoSaveCore 的实现。仅专服启用时跳过该本地角色／存活／站立检测入口，逐玩家调用 MP 原生检查点，采集规则与 QoL 兼容元数据；不要求指定 Steam 账号在线。无角色、世界未就绪、练习／调试状态、检查点未实际更新时拒绝保存。多人槽位格式、暂存验证、旧档备份和失败回滚继续保留；关闭开关恢复原逻辑。
+- 专服根档仅作为世界信息载体，不向占位角色加载人物；MP 逐玩家强制加载仍执行。每次读档（含嵌套／异常）恢复相机原角色引用；专服 FixedUpdate 前若相机指向非本地玩家，清除该关联，防止原占位角色逻辑对玩家丢物、移至远处和关闭重力。该上游路径能解释禁用现象，但尚无运行时引用记录证明用户此次触发点；不自动改写已有档或强制复活角色。
+- 专服插件仍由工具安装到 plugins/DDENServerManager。Git Bash 工具及依赖 Release 构建通过；33项真实 HarmonyX 自有夹具／槽位事务检查和176项协议／实际程序集接口检查通过。UDP回环跳过；未启动游戏、未写真实存档。仍需验证真实保存／读取／过层／重连，检查点不承诺完整保留层内所有地形变化。
+
+## 2026-11-29 · 专服 QoL 多槽位适配（ServerManager.Support 0.1.0-alpha，保存路径已由上条替换）
+
+- 新增独立 DDEN.ServerManager.Support.dll，随 ServerManager 0.3.6-alpha 构建／交付；建立、同步后的专服配置及手动配置操作将它安装到 server/BepInEx/plugins/DDENServerManager，不安装到游玩端。同步排除此专服目录，保留独立组件。工具输出增至8个文件，主构建筛选增至14个自有项目。
+- 核对已安装 QoL 1.1.5 MVID 00541570-251e-48b6-bb5f-335d505c5a9a 和 MP 5.5.5 固定构建。仅标记为 server 的副本注册组件，仅 DedicatedServer 状态采用适配；QoL 缺失／构建不符保留原逻辑并显示原因，不修改第三方 DLL。
+- QoL DoSaveCore 的本地角色前提改为在同步保存调用期间借用指定游玩账号的远端 Body，结束／异常立即恢复 PlayerCamera.body；已核对 MP Util.GetLocalBody 读取该字段。仍要求角色在线、存活、站立，调用原 QoL／MP 保存世界及各玩家；不创建本地角色，不新增自动保存。QoL 本次槽位输出重定向临时目录，验证 .sv/.meta/.mp 完整匹配后提交，失败回滚，旧槽位保留在 DDEN-Profile/dden-slot-history；中断记录未处理时拒绝后续保存／加载。
+- 原 QoL 主机槽位加载继续走其入口；缺失多人目录、客机背包快照及未知类型拒绝作为专服世界加载。单机槽位导入仅在 QoL 原允许的大厅状态进行，导入范围内将角色归属改为 STEAM_<游玩SteamID>。SteamBridge 0.1.5-alpha 的本机信息回应新增明确的游玩账号ID并提供只读公共属性，避免从玩家列表猜房主。未连接桥时可在专服修复 QoL/OwnerSteamId 指定账号；身份未知时拒绝导入，不生成 NAME_server 角色。
+- 原存档格式／QoL 元数据保持不变；未自动复制本机存档。手动导入应在专服退出时将完整槽位组复制到 server/DDEN-Profile：单机 .sv 和已有 .meta，多人另需同名 .mp 目录。旧 NAME_ 多人角色不自动迁移，不把客机库存当完整世界。
+- Git Bash 全部14项目 Release 构建零警告／错误；22项实际HarmonyX+自有QoL夹具／文件事务、43项桥HarmonyX、109项管理器文件配置、162项协议／真实程序集契约检查通过。确认仅专服安装指定目录、游玩端不新增插件，坏存档／失败保存不覆盖旧槽位。UDP回环仍跳过；未启动游戏或写真实存档，真正的QoL保存加载、过层、玩家重连及专服界面仍需实测。
+
 ## 2026-11-29 · SteamBridge 0.1.4-alpha／ServerManager 0.3.5-alpha：本机名称及退出联机
 
 - 确认 MP ScavPlayer.Start 在本地 IP 角色分支重新读取 USERINPUT_NAME，覆盖专服下发名称。Gateway 自己的 ApplyNameAndColor 现在也在显示修复捕获前采用 Steam 名称，并覆盖转接期间的 KSteam.SessionName 返回值；不修改持久化的 IP 输入名称，不改其他玩家，停用恢复原逻辑。Steam 临时返回无效名称时保留缓存。

@@ -17,6 +17,7 @@ namespace DDEN.SteamBridge
         private struct IdentityState { internal ulong Id; internal string Name; }
         private static readonly Dictionary<ulong, string> Personas = new Dictionary<ulong, string>();
         private static PersonaExchange _personas = new PersonaExchange();
+        internal static ulong GatewaySteamId => _personas.OwnerSteamId;
         internal static void ClearPersonas() { Personas.Clear(); _personas = new PersonaExchange(); }
         internal static void RefreshPersonas(string folder, Action<string> report)
             => _personas.Server(folder, DateTime.UtcNow, RememberPersona, report);

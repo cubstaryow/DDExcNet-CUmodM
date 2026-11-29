@@ -76,12 +76,13 @@ var personaServer = new PersonaExchange(); var personaGateway = new PersonaExcha
 var knownNames = new Dictionary<ulong, string>(); var errors = new List<string>(); int lookups = 0;
 DateTime clock = DateTime.UtcNow;
 void ServerTick(int seconds) => personaServer.Server(dir, clock.AddSeconds(seconds), (key, value) => knownNames[key] = value, errors.Add);
-void GatewayTick(int seconds, string name) => personaGateway.Gateway(dir, clock.AddSeconds(seconds), () => { lookups++; return new() { [77] = name, [88] = "[unknown]" }; }, errors.Add);
+void GatewayTick(int seconds, string name) => personaGateway.Gateway(dir, clock.AddSeconds(seconds), () => { lookups++; return new() { [77] = name, [88] = "[unknown]" }; }, errors.Add, 77);
 ServerTick(0); string requestFile = Path.Combine(dir, "personas-request.json"); string replyFile = Path.Combine(dir, "personas-reply.json");
 string firstRequest = File.ReadAllText(requestFile); ServerTick(1);
 Check(File.ReadAllText(requestFile) == firstRequest, "persona requests throttled");
 GatewayTick(2, "本机中文"); ServerTick(3);
 Check(knownNames[77] == "本机中文" && !knownNames.ContainsKey(88), "bridge supplies server personas and filters unknown");
+Check(personaServer.OwnerSteamId == 77, "dedicated save owner supplied by playing Steam process");
 GatewayTick(4, "重复"); Check(lookups == 1, "request answered once");
 ServerTick(20); Check(File.ReadAllText(requestFile) != firstRequest, "expired information requests refresh");
 GatewayTick(21, "????"); ServerTick(22);
@@ -161,6 +162,28 @@ Check(T("UIMainMenu").Fields.Single(f => f.Name == "_USE_STEAM_MENU").FieldType.
 Check(T("UIMainMenu").Methods.Single(m => m.Name == "_GUI__DirectConnect").Parameters.Single().ParameterType.FullName == "UnityEngine.Rect", "local menu drawing contract");
 using var plugin = AssemblyDefinition.ReadAssembly(Path.GetFullPath("src/DDEN.ExAPP/DDEN.SteamBridge/bin/Release/DDEN.SteamBridge.dll"));
 Check(!plugin.MainModule.AssemblyReferences.Any(a => a.Name == "CasualtiesMP"), "no MP hard reference");
+using (var qol = AssemblyDefinition.ReadAssembly(Path.Combine(game, "BepInEx/plugins/QoL Unknown 1.1.5 - 实验剪切版.dll")))
+{
+    Check(qol.MainModule.Mvid.ToString("D") == "00541570-251e-48b6-bb5f-335d505c5a9a", "audited dedicated QoL build");
+    foreach (var item in new[] { ("SaveSaveMenuPatcher", "DoSaveCore"), ("SaveSaveMenuPatcher", "DoLoadCore"), ("SaveSaveMenuPatcher", "get_SaveFolder"), ("SaveSaveMenuPatcher", "RefreshSlots"), ("MultiplayerSaveBundle", "StageSingleplayerSlotAsHostBundle"), ("MultiplayerCompat", "TryGetExpectedHostPersistentPlayerId") })
+        Check(qol.MainModule.Types.Single(t => t.FullName == "QoL_Unknown." + item.Item1).Methods.Count(m => m.Name == item.Item2) == 1, "QoL integration entry " + item.Item2);
+    foreach (var item in new[] { ("MultiplayerCompat", "TryCaptureHostWorldgenState"), ("TimerMenuPatcher", "GetIGT"), ("TimerMenuPatcher", "GetRTA"), ("ModManagementSettings", "CaptureLoadedMods") })
+        Check(qol.MainModule.Types.Single(t => t.FullName == "QoL_Unknown." + item.Item1).Methods.Count(m => m.Name == item.Item2 && m.IsStatic) == 1, "dedicated metadata entry " + item.Item2);
+    foreach (var item in new[] { ("SeedManager", "InputString"), ("SeedManager", "CurrentSeed"), ("SeedManager", "SeedFormatVersion"), ("SaveSystemPatcher", "LoadedFromMenu") })
+    {
+        var type = qol.MainModule.Types.Single(t => t.FullName == "QoL_Unknown." + item.Item1);
+        Check(type.Fields.Any(f => f.Name == item.Item2 && f.IsStatic) || type.Properties.Any(p => p.Name == item.Item2 && p.GetMethod.IsStatic), "dedicated metadata value " + item.Item2);
+    }
+}
+Check(T("ScavPlayer").Properties.Any(p => p.Name == "IsLocal"), "dedicated remote-role property");
+Check(T("PlayerCheckpoint").Methods.Single(m => m.Name == "WriteOne").Parameters.Select(p => p.ParameterType.FullName).SequenceEqual(new[] { "Together.ScavPlayer", "System.Boolean" }), "per-player checkpoint signature");
+Check(T("PlayerCheckpoint").Methods.Single(m => m.Name == "WriteRules").Parameters.Single().ParameterType.FullName == "System.Boolean", "rules checkpoint signature");
+Check(T("SaveSystem_LoadGame_MultiplayerPatch").Fields.Any(f => f.Name == "force" && f.IsStatic), "forced character load flag");
+Check(T("SaveSystem_LoadGame_MultiplayerPatch").Methods.Single(m => m.Name == "Prefix").Parameters.Single().ParameterType.FullName == "System.Boolean&", "root load state signature");
+Check(T("ServerMain").Methods.Count(m => m.Name == "FixedUpdate") == 1, "dedicated dummy cleanup entry");
+Check(T("ScavPlayer").Fields.Any(f => f.Name == "body") && T("ScavPlayer").Fields.Any(f => f.Name == "ClientIdToPlayerDict"), "dedicated save body lookup contract");
+using (var support = AssemblyDefinition.ReadAssembly(Path.GetFullPath("src/DDEN.ExAPP/DDEN.ServerManager.Support/bin/Release/DDEN.ServerManager.Support.dll")))
+    Check(!support.MainModule.AssemblyReferences.Any(a => a.Name == "CasualtiesMP" || a.Name.Contains("QoL")), "dedicated adapter has no MP or QoL hard reference");
 Console.WriteLine($"PASS {count} bridge checks; loopback {(args.Contains("--skip-loopback") ? "SKIPPED (environment blocks UDP)" : "exercised")}; no Steam API/game started.");
 
 namespace Together

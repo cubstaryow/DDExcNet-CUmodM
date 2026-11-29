@@ -13,7 +13,7 @@ internal static class BridgeSetup
         string server = Path.Combine(root, "server");
         if (!File.Exists(Path.Combine(root, "prepared.txt")) || !File.ReadAllText(Path.Combine(root, "dden-dualprocess.txt")).Equals(game, StringComparison.OrdinalIgnoreCase))
             throw new IOException("请先建立专服文件，或选择对应的旧专服目录。");
-        foreach (string dll in new[] { "DDEN.SteamBridge.dll", "DDEN.Shared.dll" })
+        foreach (string dll in new[] { "DDEN.SteamBridge.dll", "DDEN.Shared.dll", "DDEN.ServerManager.Support.dll" })
             if (!File.Exists(Path.Combine(binaries, dll))) throw new IOException("工具目录缺少 " + dll);
         EnsureStopped(server); if (includeGateway) EnsureStopped(game);
         ServerFiles.CheckAncestors(Path.Combine(server, "DDEN-Profile"));
@@ -21,6 +21,9 @@ internal static class BridgeSetup
         string shared = Path.Combine(root, "steam-bridge"); ServerFiles.CheckAncestors(shared);
         Directory.CreateDirectory(shared);
         Setup(server, "Server", shared, binaries);
+        string support = Path.Combine(server, "BepInEx/plugins/DDENServerManager/DDEN.ServerManager.Support.dll");
+        ServerFiles.CheckAncestors(support); Directory.CreateDirectory(Path.GetDirectoryName(support)!);
+        File.Copy(Path.Combine(binaries, "DDEN.ServerManager.Support.dll"), support, true);
         if (includeGateway) Setup(game, "Gateway", shared, binaries);
         string script = Path.Combine(root, "StartDedicatedServer.cmd"); ServerFiles.CheckAncestors(script);
         File.WriteAllText(script, "@echo off\r\npushd \"%~dp0server\"\r\nset DDEN_DUAL_PROCESS=1\r\nstart \"\" \"CasualtiesUnknown.exe\" --mp-nosteam --mp-startserver --mp-ip-port 127.0.0.1:7790 --mp-setrule AutoMinPlrsToStart 1 --mp-setrule AllowJoinWhileInGame 1 -screen-fullscreen 0 -screen-width 640 -screen-height 360 -logFile \"Player.log\"\r\npopd\r\n", Encoding.ASCII);

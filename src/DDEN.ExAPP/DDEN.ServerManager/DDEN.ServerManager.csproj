@@ -1,8 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWindowsForms>true</UseWindowsForms><AssemblyName>DDEN.ServerManager</AssemblyName><Version>0.3.5-alpha</Version><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWindowsForms>true</UseWindowsForms><AssemblyName>DDEN.ServerManager</AssemblyName><Version>0.3.7-alpha</Version><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
   <ItemGroup><Reference Remove="@(Reference)" /></ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../DDEN.SteamBridge/DDEN.SteamBridge.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="../DDEN.ServerManager.Support/DDEN.ServerManager.Support.csproj" ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="../DDEN.DualProcess.Isolation/DDEN.DualProcess.Isolation.csproj" ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="../../DDEN.Shared/DDEN.Shared.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>

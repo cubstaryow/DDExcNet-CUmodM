@@ -13,6 +13,7 @@
       "src/DDEN.UnitListMgr/DDEN.UnitListMgr.csproj",
       "src/DDEN.LoongNova/DDEN.LoongNova.csproj",
       "src/DDEN.ExAPP/DDEN.ServerManager/DDEN.ServerManager.csproj",
+      "src/DDEN.ExAPP/DDEN.ServerManager.Support/DDEN.ServerManager.Support.csproj",
       "src/DDEN.ExAPP/DDEN.SteamBridge/DDEN.SteamBridge.csproj",
       "src/DDEN.ExAPP/DDEN.DualProcess.Isolation/DDEN.DualProcess.Isolation.csproj"
     ]
