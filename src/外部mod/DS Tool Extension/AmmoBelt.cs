@@ -22,29 +22,77 @@ namespace DsToolExtension
         }
     }
 
-    [HarmonyPatch(typeof(Container), "CanHoldItem")]
-    internal static class AmmoBeltCanHoldPatch
+    internal static class ContainerItemCache
     {
-        // 每个容器只检查一次“是不是子弹带”，之后走弱表缓存，避免 CanHoldItem 高频调用时反复 GetComponent。
-        private static readonly ConditionalWeakTable<Container, StrongBox<bool>> Cache =
-            new ConditionalWeakTable<Container, StrongBox<bool>>();
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Container, Item> Cache =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<Container, Item>();
 
-        private static bool IsBelt(Container container)
+        internal static Item Get(Container container)
         {
-            if (Cache.TryGetValue(container, out StrongBox<bool> box)) return box.Value;
-            bool isBelt = container.TryGetComponent<AmmoBeltRules>(out _);
-            Cache.Add(container, new StrongBox<bool>(isBelt));
-            return isBelt;
-        }
-
-        private static void Postfix(Container __instance, Item item, ref bool __result)
-        {
-            if (__instance == null || __result == false) return;
-            if (!IsBelt(__instance)) return;
-            __result = AmmoBeltRules.IsAllowed(item);
+            if (container == null) return null;
+            if (Cache.TryGetValue(container, out Item item)) return item;
+            item = container.GetComponent<Item>();
+            if (item != null) Cache.Add(container, item);
+            return item;
         }
     }
 
+    [HarmonyPatch(typeof(Container), nameof(Container.CanHoldItem))]
+    internal static class AmmoBeltCanHoldPatch
+    {
+        // 与 DDEN.LoongNova 一致：Prefix 直接接管 CanHoldItem，返回 false 跳过原方法。
+        [HarmonyPrefix]
+        private static bool AmmoBeltOnly(Container __instance, Item item, ref bool __result)
+        {
+            if (__instance == null) return true;
+            Item containerItem = ContainerItemCache.Get(__instance);
+            if (containerItem == null || containerItem.id != Plugin.AutoBeltItemId) return true;
+            bool allowed = item != null && AmmoBeltRules.IsAllowed(item);
+            bool fits = allowed
+                && item.totalWeight <= __instance.maxWeightPerItem
+                && __instance.GetHoldingWeight() + item.totalWeight <= __instance.maxWeight + 0.05f;
+            __result = fits;
+            if (Plugin.DebugLog != null && Plugin.DebugLog.Value)
+                Plugin.LogInfo("[DS Tool Extension] CanHold check: item=" + (item != null ? item.id : "null")
+                    + " fits=" + fits + " total=" + (item != null ? item.totalWeight : 0f)
+                    + " holding=" + __instance.GetHoldingWeight() + " max=" + __instance.maxWeight
+                    + " perItem=" + __instance.maxWeightPerItem);
+            if (!fits && Plugin.DebugLog != null && Plugin.DebugLog.Value)
+                Plugin.LogInfo("[DS Tool Extension] CanHold reject: item=" + (item != null ? item.id : "null")
+                    + " allowed=" + allowed + " total=" + (item != null ? item.totalWeight : 0f)
+                    + " holding=" + __instance.GetHoldingWeight() + " max=" + __instance.maxWeight
+                    + " perItem=" + __instance.maxWeightPerItem);
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(Container), nameof(Container.LoadItem))]
+    internal static class AmmoBeltLoadPatch
+    {
+        // 拖拽放入的最终路径也拦一层：容器 id 不是子弹带时放行，否则只允许白名单与容量内物品。
+        [HarmonyPrefix]
+        private static bool OnlyAllowed(Container __instance, Item item)
+        {
+            if (__instance == null) return true;
+            Item containerItem = ContainerItemCache.Get(__instance);
+            if (containerItem == null || containerItem.id != Plugin.AutoBeltItemId) return true;
+            bool allowed = item != null && AmmoBeltRules.IsAllowed(item);
+            bool fits = allowed
+                && item.totalWeight <= __instance.maxWeightPerItem
+                && __instance.GetHoldingWeight() + item.totalWeight <= __instance.maxWeight + 0.05f;
+            if (Plugin.DebugLog != null && Plugin.DebugLog.Value)
+                Plugin.LogInfo("[DS Tool Extension] LoadItem check: item=" + (item != null ? item.id : "null")
+                    + " fits=" + fits + " total=" + (item != null ? item.totalWeight : 0f)
+                    + " holding=" + __instance.GetHoldingWeight() + " max=" + __instance.maxWeight
+                    + " perItem=" + __instance.maxWeightPerItem);
+            if (!fits && Plugin.DebugLog != null && Plugin.DebugLog.Value)
+                Plugin.LogInfo("[DS Tool Extension] LoadItem reject: item=" + (item != null ? item.id : "null")
+                    + " allowed=" + allowed + " total=" + (item != null ? item.totalWeight : 0f)
+                    + " holding=" + __instance.GetHoldingWeight() + " max=" + __instance.maxWeight
+                    + " perItem=" + __instance.maxWeightPerItem);
+            return fits;
+        }
+    }
     /// <summary>电池减重：有电池且有电时 0，否则 0.4。</summary>
     public class AmmoBeltBattery : MonoBehaviour
     {
@@ -77,16 +125,19 @@ namespace DsToolExtension
     /// </summary>
     public class AmmoBeltAutoReload : MonoBehaviour
     {
-        private const float ReloadInterval = 2f;
+        private const float ReloadInterval = 4f;
         private const float TransferInterval = 10f;
         private const int MaxUnloadPerPass = 30;
 
         private Container _container;
         private Item _item;
+        private int _lastScanCount = -1;
+        private bool _lastAllFull;
         private float _nextReload;
         private float _nextTransfer;
 
         // 复用列表，避免每轮转移重新分配。
+        private static readonly List<AmmoBeltAutoReload> All = new List<AmmoBeltAutoReload>();
         private static readonly List<Item> Items = new List<Item>();
         private static readonly HashSet<int> Seen = new HashSet<int>();
 
@@ -98,8 +149,14 @@ namespace DsToolExtension
         {
             _container = GetComponent<Container>();
             _item = GetComponent<Item>();
+            All.Add(this);
             _nextReload = Time.unscaledTime + ReloadInterval;
             _nextTransfer = Time.unscaledTime + TransferInterval;
+        }
+
+        private void OnDestroy()
+        {
+            All.Remove(this);
         }
 
         private bool IsWorn()
@@ -163,6 +220,11 @@ namespace DsToolExtension
             try
             {
                 Transform root = _container.transform;
+                int count = root.childCount;
+                // 上次扫描时弹夹全满且容器内容没变 → 无需重扫（增删物品会改 childCount，自动解除跳过）。
+                if (count == _lastScanCount && _lastAllFull) return;
+                _lastScanCount = count;
+
                 var mags = new List<AmmoScript>();
                 var rounds = new List<AmmoScript>();
                 for (int i = 0; i < root.childCount; i++)
@@ -182,6 +244,7 @@ namespace DsToolExtension
                         rounds.Add(ammo);
                     }
                 }
+                _lastAllFull = mags.Count == 0;
                 if (mags.Count == 0 || rounds.Count == 0) return;
 
                 int loaded = 0;
@@ -208,57 +271,74 @@ namespace DsToolExtension
 
         private void TryTransfer()
         {
-            if (!IsWorn() || IsRemoteClient()) return;
+            if (IsRemoteClient()) return;   // 主机/单机统一处理所有玩家（含客机的同步副本）
             try
             {
-                Body body = PlayerCamera.main != null ? PlayerCamera.main.body : null;
-                if (body == null) return;
-
-                Container[] containers = body.GetComponentsInChildren<Container>(true);
-                Container belt = null;
-                for (int i = 0; i < containers.Length; i++)
+                // 遍历所有穿戴中的子弹带，按各自的主人处理其容器。
+                for (int b = All.Count - 1; b >= 0; b--)
                 {
-                    Container cont = containers[i];
-                    if (cont == null) continue;
-                    Item it = cont.GetComponent<Item>();
-                    if (it != null && it.id == Plugin.AutoBeltItemId) { belt = cont; break; }
-                }
-                if (belt == null) return;
-                Item beltItem = belt.GetComponent<Item>();
+                    AmmoBeltAutoReload comp = All[b];
+                    if (comp == null) { All.RemoveAt(b); continue; }
+                    Item candidate = comp.GetComponent<Item>();
+                    if (candidate == null || candidate.id != Plugin.AutoBeltItemId) continue;
+                    Container belt = candidate.GetComponent<Container>();
+                    if (belt == null) continue;
+                    Body body = candidate.GetComponentInParent<Body>();
+                    if (body == null) continue;   // 未穿戴
 
-                FillItems(body, containers);
+                    Container[] containers = body.GetComponentsInChildren<Container>(true);
+                    FillItems(body, containers, belt);
 
-                // 1) 拆开任意位置的 12 号霰弹盒（boxof12gauge 的 rounds 就是里面的霰弹）
-                int unloaded = 0;
-                for (int i = 0; i < Items.Count && unloaded < MaxUnloadPerPass; i++)
-                {
-                    Item owner = Items[i];
-                    if (owner == null || owner.id != "boxof12gauge") continue;
-                    AmmoScript box = owner.GetComponent<AmmoScript>();
-                    if (box == null || box.rounds <= 0) continue;
-                    while (box.rounds > 0 && unloaded < MaxUnloadPerPass)
+                    // 1) 拆开任意位置的 12 号霰弹盒
+                    int unloaded = 0;
+                    for (int i = 0; i < Items.Count && unloaded < MaxUnloadPerPass; i++)
                     {
-                        box.UnloadRound();
-                        unloaded++;
+                        Item owner = Items[i];
+                        if (owner == null || owner.id != "boxof12gauge") continue;
+                        AmmoScript box = owner.GetComponent<AmmoScript>();
+                        if (box == null || box.rounds <= 0) continue;
+                        while (box.rounds > 0 && unloaded < MaxUnloadPerPass)
+                        {
+                            if (UnloadRoundInto(belt, box) <= 0) break;
+                            unloaded++;
+                        }
                     }
-                }
 
-                // 2) 槽位/穿戴/容器内的子弹与弹夹
-                int moved = 0;
-                for (int i = 0; i < Items.Count; i++)
-                {
-                    Item item = Items[i];
-                    if (item == null || item == beltItem) continue;
-                    if (AmmoBeltRules.IsAllowed(item)) moved += MoveToBelt(belt, item);
-                }
+                    // 2) 该玩家槽位/穿戴/容器内的子弹与弹夹
+                    int moved = 0;
+                    for (int i = 0; i < Items.Count; i++)
+                    {
+                        Item item = Items[i];
+                        if (item == null || item == candidate) continue;
+                        if (AmmoBeltRules.IsAllowed(item)) moved += MoveToBelt(belt, item);
+                    }
 
-                if ((moved > 0 || unloaded > 0) && Plugin.DebugLog != null && Plugin.DebugLog.Value)
-                    Plugin.LogInfo("[DS Tool Extension] ammo transfer: moved " + moved + ", unloaded " + unloaded + ".");
+                    if ((moved > 0 || unloaded > 0) && Plugin.DebugLog != null && Plugin.DebugLog.Value)
+                        Plugin.LogInfo("[DS Tool Extension] ammo transfer: moved " + moved + ", unloaded " + unloaded + ".");
+                }
             }
             catch (Exception ex)
             {
                 Plugin.LogWarning("[DS Tool Extension] ammo transfer failed: " + ex.Message);
             }
+        }
+
+        /// <summary>拆一颗霰弹出盒并直接装入子弹带（不走 AutoPickUpItem，避免落到执行端玩家/地上）。</summary>
+        private static int UnloadRoundInto(Container belt, AmmoScript box)
+        {
+            if (belt == null || box == null || box.rounds <= 0) return 0;
+            string id = AmmoScript.AmmoTypeToItem(box.ammoType);
+            GameObject prefab = Resources.Load<GameObject>(id);
+            if (prefab == null) return 0;
+            GameObject go = UnityEngine.Object.Instantiate(prefab);
+            Item item = go.GetComponent<Item>();
+            if (item == null) { UnityEngine.Object.Destroy(go); return 0; }
+            item.transform.position = belt.transform.position;
+            item.condition = 1f;
+            if (!belt.CanHoldItem(item)) { UnityEngine.Object.Destroy(go); return 0; }
+            belt.LoadItem(item);
+            box.rounds--;
+            return 1;
         }
 
         private static int MoveToBelt(Container belt, Item item)
@@ -271,7 +351,7 @@ namespace DsToolExtension
             return 1;
         }
 
-        private static void FillItems(Body body, Container[] containers)
+        private static void FillItems(Body body, Container[] containers, Container skip)
         {
             Items.Clear();
             Seen.Clear();
@@ -292,7 +372,7 @@ namespace DsToolExtension
             for (int c = 0; c < containers.Length; c++)
             {
                 Container cont = containers[c];
-                if (cont == null) continue;
+                if (cont == null || cont == skip) continue;
                 for (int i = 0; i < cont.transform.childCount; i++)
                 {
                     Transform child = cont.transform.GetChild(i);
@@ -304,3 +384,9 @@ namespace DsToolExtension
         }
     }
 }
+
+
+
+
+
+

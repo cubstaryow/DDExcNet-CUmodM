@@ -20,7 +20,7 @@ namespace DsToolExtension
     /// 第二件：实验性等离子束发射器（Experimentalplasmaemitter）——等离子切割器升级版。
     /// CCL 前置、多人兼容、DDEN L1 软接入（实验性 + 中英双语）。
     /// </summary>
-    [BepInPlugin(Guid, "DS Tool Extension", "1.3.5")]
+    [BepInPlugin(Guid, "DS Tool Extension", "1.3.14")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("com.a4kk.enhancedtools", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
@@ -75,7 +75,10 @@ namespace DsToolExtension
                     RegisterLegPackRecipe(hasET);
                     RegisterAutoBeltRecipe(hasET);
                 }
-                new Harmony(Guid).PatchAll(typeof(Plugin));
+                var harmony = new Harmony(Guid);
+                harmony.PatchAll(typeof(Plugin).Assembly);   // 扫描整个程序集，含独立的补丁类
+                foreach (var m in harmony.GetPatchedMethods())
+                    Logger.LogInfo("[DS Tool Extension] patched: " + (m.DeclaringType != null ? m.DeclaringType.Name : "?") + "." + m.Name);
                 DdenBridge.DdenDocs();
                 Logger.LogInfo($"[DS Tool Extension] 已加载：钻机 + 等离子束发射器（钻机配方={(hasET ? "ET 版" : "普通版")}）。");
             }
@@ -665,6 +668,16 @@ namespace DsToolExtension
         }
     }
 }
+
+
+
+
+
+
+
+
+
+
 
 
 

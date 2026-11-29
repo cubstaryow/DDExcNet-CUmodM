@@ -1,5 +1,36 @@
 ﻿# DS Tool Extension 变更记录
 
+## v1.3.14 · 2026-11-29
+
+- 性能：转移不再遍历 Item.allItems，子弹带组件注册静态列表按需遍历；
+- 性能：CanHoldItem/LoadItem 用 WeakTable 缓存 Container→Item 引用；
+- 性能：装填在上次扫描弹夹全满且 childCount 未变时跳过（增删物品自动恢复）。
+## v1.3.13 · 2026-11-28
+
+- 修复补丁未生效：Harmony PatchAll 改为扫描整个程序集（此前只扫描 Plugin 类，独立补丁类全部未挂上）；
+- 白名单只保留 id 锁：移除 TagRestriction 与每 2 秒定期清理；
+- 转移扫描跳过子弹带自身容器，装满 180 颗后不再重复遍历带内子弹；
+- 容器容量判定容差 0.05u，容量仍显示 9u。
+## v1.3.12 · 2026-11-28
+
+- 子弹带容量保持 9.0（界面显示 9u），容量判定加 0.005u 容差，解决“显示剩 0.05u 却放不进最后一颗鹿弹”的浮点问题。
+## v1.3.10 · 2026-11-28
+
+- 拆 12 号霰弹盒改为直接生成子弹并装入子弹带（不再走 UnloadRound/AutoPickUpItem），避免子弹掉一地或被拾取到主机身上。
+## v1.3.9 · 2026-11-28
+
+- 容器白名单改三层拦截：原生 TagRestriction（bullet/belttool）+ Container.LoadItem Prefix + 每 2 秒弹出误放的非白名单物品；
+- 不再单独依赖 CanHoldItem 补丁（此前被其它模组容器补丁绕过导致任意物品可放入）。
+## v1.3.8 · 2026-11-28
+
+- 白名单改为 Harmony Prefix 直接接管 Container.CanHoldItem（同 DDEN.LoongNova 的 BatteriesOnly），返回 false 跳过原方法，避免被其它模组的容器补丁覆盖；
+- 自动装填间隔 2 秒改为 4 秒。
+## v1.3.7 · 2026-11-28
+
+- 修复白名单失效：弱表缓存只缓存“命中”的子弹带容器，不再缓存否定结果（CanHoldItem 早于组件添加时误判，导致任意物品都能放入）。
+## v1.3.6 · 2026-11-28
+
+- 修复客机自动收纳失效：转移改为遍历所有穿戴中的子弹带，按各自主人的容器处理（主机/单机执行），客机子弹/弹夹也能被收进子弹带。
 ## v1.3.5 · 2026-11-28
 
 - 性能：AmmoBeltCanHoldPatch 用弱表缓存“容器是否子弹带”，CanHoldItem 高频调用不再反复 GetComponent；
@@ -128,6 +159,16 @@
 - 循环音效 `drillLoop`（重型钻机同款，手持且攻击时播放）；
 - 中英文本走 `zh-CN.json` / `EN.json`；
 - DDEN L1 接入：实验性标记 + `DdenLocalize` 双语。
+
+
+
+
+
+
+
+
+
+
 
 
 
