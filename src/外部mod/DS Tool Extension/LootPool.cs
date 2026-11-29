@@ -10,10 +10,10 @@ namespace DsToolExtension
 {
     internal static class DsLootRules
     {
-        internal const double DrillChance = 0.20;
-        internal const double PlasmaChance = 0.20;
-        internal const double LegPackChance = 0.15;
-        internal const double AutoBeltChance = 0.15;
+        internal const double DrillChance = 0.02;
+        internal const double PlasmaChance = 0.02;
+        internal const double LegPackChance = 0.015;
+        internal const double AutoBeltChance = 0.015;
         internal const double AwardChance = 0.25;
 
         internal static bool IsTrader(int source) => source == 16 || source == 32 || source == 64 || source == 112;
@@ -120,5 +120,7 @@ namespace DsToolExtension
             roll -= DsLootRules.LegPackChance;
             if (roll < DsLootRules.AutoBeltChance) itemId = Plugin.AutoBeltItemId;
         }
+
+
     }
 }
