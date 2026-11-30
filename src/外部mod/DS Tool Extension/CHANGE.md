@@ -1,5 +1,12 @@
 ﻿# DS Tool Extension 变更记录
 
+## v1.4.0 · 2026-11-30
+
+- 新增第五件装备：改装防爆头盔（Modifiedblasthelmet）
+  - category custom、重量 1、价值 60、识别度 12、不可交易；
+  - 穿戴 Head / hat，护甲 3、受击不损耐久（wearableHitDurabilityLossMultiplier = 0）、耐久归零不销毁；
+  - Large 电池（300）自带，顶部头灯：克隆原版 headlamp 的 Light 子物体（保留 prefab 位置与旋转），由 LightItem 按电量开关，左右朝向随身体镜像；
+  - 图标 images/Modified blast helmet.png，中英文本已补齐。
 ## v1.3.17 · 2026-11-29
 
 - 等离子束发射器数值：damage 30 → 40，cooldown 0.07 → 0.1；
@@ -171,6 +178,7 @@
 - 循环音效 `drillLoop`（重型钻机同款，手持且攻击时播放）；
 - 中英文本走 `zh-CN.json` / `EN.json`；
 - DDEN L1 接入：实验性标记 + `DdenLocalize` 双语。
+
 
 
 

@@ -20,7 +20,7 @@ namespace DsToolExtension
     /// 第二件：实验性等离子束发射器（Experimentalplasmaemitter）——等离子切割器升级版。
     /// CCL 前置、多人兼容、DDEN L1 软接入（实验性 + 中英双语）。
     /// </summary>
-    [BepInPlugin(Guid, "DS Tool Extension", "1.3.17")]
+    [BepInPlugin(Guid, "DS Tool Extension", "1.4.0")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("com.a4kk.enhancedtools", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
@@ -30,6 +30,7 @@ namespace DsToolExtension
         public const string PlasmaItemId = "Experimentalplasmaemitter";
         public const string LegPackItemId = "Experimentalspeciallegpack";
         public const string AutoBeltItemId = "Autoreloadingammobelt";
+        public const string BlastHelmetItemId = "Modifiedblasthelmet";
 
         internal const string DrillFallbackName = "实验性钛合金钻机";
         internal const string DrillFallbackDescription = "重型钻机的钛合金升级版本，钻头自加热，效率更高";
@@ -38,7 +39,9 @@ namespace DsToolExtension
         internal const string LegPackFallbackName = "实验性特种腿包";
         internal const string LegPackFallbackDescription = "对特种腿包进行扩展升级，并且在此基础上加入了实验性电子组件，能在关键时刻提供保护";
         internal const string AutoBeltFallbackName = "自动装填子弹带";
+        internal const string BlastHelmetFallbackName = "改装防爆头盔";
         internal const string AutoBeltFallbackDescription = "一款先进的实验性子弹带，容量经过扩展变得更大，且可以自动装填里面的弹夹";
+        internal const string BlastHelmetFallbackDescription = "在防暴头盔的基础上改造而来，防御更好的同时还加强了耐用性，顶部额外安装了一盏头灯";
 
         internal static Plugin Instance;
         internal static ManualLogSource Log;
@@ -70,6 +73,7 @@ namespace DsToolExtension
                     RegisterPlasmaEmitter();
                     RegisterLegPack();
                     RegisterAutoBelt();
+                    RegisterBlastHelmet();
                     RegisterDrillRecipe(hasET);
                     RegisterPlasmaRecipe(hasET);
                     RegisterLegPackRecipe(hasET);
@@ -329,6 +333,48 @@ namespace DsToolExtension
             info.AddSpawnComponent<AmmoBeltAutoReload>();
             ItemRegistry.Register(AutoBeltItemId, info, sprite);
         }
+
+        /// <summary>改装防爆头盔：防暴头盔改造版，护甲 3、受击不损耐久、顶部头灯（Large 电池，有电才亮）。</summary>
+        private void RegisterBlastHelmet()
+        {
+            Sprite sprite = AssetLoader.LoadSpriteFromPluginFolder(this, "images/Modified blast helmet.png", 8f);
+            if (sprite == null)
+                Logger.LogWarning("[DS Tool Extension] 未找到图标 'images/Modified blast helmet.png'（应与 DLL 同目录）。");
+
+            var info = new CustomItemInfo
+            {
+                fullName = BlastHelmetFallbackName,
+                description = BlastHelmetFallbackDescription,
+                category = "custom",
+                tags = "battery",
+                rec = new Recognition(12),
+                weight = 1f,
+                value = 60,
+                untradeable = true,
+                usable = false,
+                usableOnLimb = false,
+                wearable = true,
+                desiredWearLimb = "Head",
+                wearSlotId = "hat",
+                wearableArmor = 3f,
+                wearableHitDurabilityLossMultiplier = 0f,
+                wearableIsolation = 0.2f,
+                wearableVisualOffset = 8,
+                destroyAtZeroCondition = false,
+                Battery = new BatteryProperties
+                {
+                    Preset = BatteryItem.BatteryPreset.Large,
+                    MaxCharge = 300f,
+                    SpawnWithBattery = true
+                },
+                SpriteScale = 1f,
+                DropPool = DropPool.None
+            };
+
+            info.AddSpawnComponent<BlastHelmetLight>();
+            ItemRegistry.Register(BlastHelmetItemId, info, sprite);
+        }
+
         /// <summary>
         /// 自动装填子弹带双配方（INT 14）：
         /// ET 版：工程化 1 / 可改造 4 / 可切割 2；普通版：可切割 2 / 可捶打 2。
