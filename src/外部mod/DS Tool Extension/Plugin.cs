@@ -20,7 +20,7 @@ namespace DsToolExtension
     /// 第二件：实验性等离子束发射器（Experimentalplasmaemitter）——等离子切割器升级版。
     /// CCL 前置、多人兼容、DDEN L1 软接入（实验性 + 中英双语）。
     /// </summary>
-    [BepInPlugin(Guid, "DS Tool Extension", "1.4.0")]
+    [BepInPlugin(Guid, "DS Tool Extension", "1.4.1")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("com.a4kk.enhancedtools", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
@@ -78,6 +78,7 @@ namespace DsToolExtension
                     RegisterPlasmaRecipe(hasET);
                     RegisterLegPackRecipe(hasET);
                     RegisterAutoBeltRecipe(hasET);
+                    RegisterBlastHelmetRecipe(hasET);
                 }
                 var harmony = new Harmony(Guid);
                 harmony.PatchAll(typeof(Plugin).Assembly);   // 扫描整个程序集，含独立的补丁类
@@ -373,6 +374,55 @@ namespace DsToolExtension
 
             info.AddSpawnComponent<BlastHelmetLight>();
             ItemRegistry.Register(BlastHelmetItemId, info, sprite);
+        }
+
+        /// <summary>
+        /// 改装防爆头盔双配方（INT 15）：
+        /// ET 版：可改造 4 / 可切割 2；普通版：可切割 2 / 可捶打 2。
+        /// 材料：防暴头盔、头灯、厚钛板、加工铜、电路板（≥80%）、一捆导线、柔性玻璃、生化流体。
+        /// </summary>
+        private static void RegisterBlastHelmetRecipe(bool hasET)
+        {
+            var items = new List<RecipeItem>
+            {
+                new RecipeItem(0f) { specific = true, specificId = "riothelmet" },
+                new RecipeItem(0f) { specific = true, specificId = "headlamp" },
+                new RecipeItem(0f) { specific = true, specificId = "titaniumslab" },
+                new RecipeItem(0f) { specific = true, specificId = "processedcopper" },
+                new RecipeItem(0.8f) { specific = true, specificId = "circuitboard" }
+            };
+            if (!hasET) items.Add(new RecipeItem(0.8f) { specific = true, specificId = "circuitboard" });
+            items.Add(new RecipeItem(0f) { specific = true, specificId = "bundleofwires" });
+            items.Add(new RecipeItem(0f) { specific = true, specificId = "bundleofwires" });
+            if (!hasET) items.Add(new RecipeItem(0f) { specific = true, specificId = "bundleofwires" });
+            items.Add(new RecipeItem(0f) { specific = true, specificId = "flexiglass" });
+            items.Add(new RecipeItem(0f) { specific = true, specificId = "flexiglass" });
+            if (!hasET) items.Add(new RecipeItem(0f) { specific = true, specificId = "flexiglass" });
+            items.Add(new RecipeItem(hasET ? 40f : 50f) { specific = true, specificId = "biochem", isLiquid = true });
+            if (hasET)
+            {
+                items.Add(new RecipeItem(0f) { quality = new CraftingQuality("modification", 4f), destroyItem = false });
+                items.Add(new RecipeItem(0f) { quality = new CraftingQuality("cutting", 2f), destroyItem = false });
+            }
+            else
+            {
+                items.Add(new RecipeItem(0f) { quality = new CraftingQuality("cutting", 2f), destroyItem = false });
+                items.Add(new RecipeItem(0f) { quality = new CraftingQuality("hammering", 2f), destroyItem = false });
+            }
+
+            RecipeRegistry.Register(new Recipe
+            {
+                INT = 15,
+                category = (Recipes.RecipeCategory)1,
+                result = new RecipeResult
+                {
+                    id = BlastHelmetItemId,
+                    amount = 1,
+                    isLiquid = false,
+                    resultCondition = 1f
+                },
+                items = items
+            });
         }
 
         /// <summary>
