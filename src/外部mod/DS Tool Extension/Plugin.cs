@@ -412,7 +412,7 @@ namespace DsToolExtension
 
             RecipeRegistry.Register(new Recipe
             {
-                INT = 15,
+                INT = 18,
                 category = (Recipes.RecipeCategory)1,
                 result = new RecipeResult
                 {
