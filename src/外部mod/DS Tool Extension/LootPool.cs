@@ -171,28 +171,5 @@ namespace DsToolExtension
             return false;
         }
 
-        /// <summary>兜底直摇：入口未命中时仍按固定概率替换（不受池大小稀释）。</summary>
-        private static void Postfix(DropPool source, string fallbackCategory, ref string itemId, ref bool __result, bool __state)
-        {
-            if (__state || !__result || string.IsNullOrWhiteSpace(itemId)) return;
-            if (Plugin.Enabled != null && !Plugin.Enabled.Value) return;
-            if (DsLootRules.IsRemoteClient()) return;
-            if (!DsLootRules.Eligible((int)source, fallbackCategory)) return;
-
-            double roll = UnityEngine.Random.value;
-            if (fallbackCategory == "tool")
-            {
-                if (roll < DsLootRules.DrillChance) { itemId = Plugin.DrillItemId; return; }
-                roll -= DsLootRules.DrillChance;
-                if (roll < DsLootRules.PlasmaChance) itemId = Plugin.PlasmaItemId;
-                return;
-            }
-            if (fallbackCategory == "container")
-            {
-                if (roll < DsLootRules.LegPackChance) { itemId = Plugin.LegPackItemId; return; }
-                roll -= DsLootRules.LegPackChance;
-                if (roll < DsLootRules.AutoBeltChance) itemId = Plugin.AutoBeltItemId;
-            }
-        }
     }
 }
