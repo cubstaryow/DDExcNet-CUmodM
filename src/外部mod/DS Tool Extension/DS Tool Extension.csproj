@@ -28,18 +28,19 @@
     <Reference Include="CUCoreLib"><HintPath>E:\Steam\steamapps\common\Casualties Unknown\BepInEx\plugins\CUCoreLib.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\images\*.png">
+    <None Include="images\*.png">
       <Link>images\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <None Include="..\zh-CN.json" Link="zh-CN.json">
+    <None Include="zh-CN.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <None Include="..\EN.json" Link="EN.json">
+    <None Include="EN.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
 </Project>
+
 
 
 
