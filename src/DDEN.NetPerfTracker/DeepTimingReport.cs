@@ -57,6 +57,19 @@ namespace DDEN.NetPerfTracker
                 case "Together.SyncInfo.DestroyTrackedGameObject": return L("同步对象销毁");
                 case "Wearable.Awake": return L("装备唤醒");
                 case "Together.SyncInfoGameObjectTracker.FlushFrameSamples": return L("物体同步每帧汇总");
+                case "Together.NetObjectRegistry.Update": return L("网络对象注册更新");
+                case "Together.NetObjectRegistry._ObjectSyncUpdateLoopUniversal": return L("网络对象注册扫描");
+                case "Together.LayerBuildingStream.HostRegister": return L("主机建筑注册扫描");
+                case "Together.SharedMain.Update": return L("共享联机更新");
+                case "KrokV5Optimization.FixSimRange.Rebuild": return L("模拟范围重建");
+                case "Together.ScavPlayer.Update": return L("联机角色更新总计");
+                case "Together.ScavPlayer.FixedUpdate": return L("联机角色物理更新总计");
+                case "Together.NetBody.Update": return L("联机身体更新总计");
+                case "Together.NetBody.FixedUpdate": return L("联机身体物理更新总计");
+                case "LiteEntitySystem.Internal.StateSerializer.MakeDiff": return L("同步状态构造总计（含初始与增量）");
+                case "K4os.Compression.LZ4.LZ4Codec.Encode": return L("LZ4编码入口总计");
+                case "Together.LESKrokNetServerPeer.SendReliableOrdered": return L("Steam可靠有序发送调用");
+                case "Together.LESKrokNetServerPeer.SendUnreliable": return L("Steam不可靠发送调用");
                 case "Together.ChunkSleep.Entries": return L("区块休眠记录数");
                 case "Together.BagSleep.Rows": return L("背包休眠记录数");
                 case "KrokV5Optimization.SlowStamp.Jobs": return L("延迟任务数");
@@ -76,15 +89,39 @@ namespace DDEN.NetPerfTracker
             string state = data.Status == "unpatch_failed" ? L("计时未能完全停止，请重启游戏")
                 : data.Status == "partial" ? L("部分方法可用")
                 : data.Active ? L("正在细分计时") : L("深层计时未运行");
-            return LF($"深层计时 · {state} · 方法 {data.Patched}/{data.Expected} · 完整帧 {data.Frames} · 非主线程略过 {data.OffThread}")
+            string header = LF($"深层计时 · {state} · 方法 {data.Patched}/{data.Expected} · 完整帧 {data.Frames} · 非主线程略过 {data.OffThread}")
                 + "\n" + LF($"窗口为引擎时间 {data.Started:0.000}～{data.Ended:0.000}s；安装耗时 {data.SetupMs:0.##}ms。首次启用后先等待几秒再比较。")
                 + "\n" + L("耗时包含等待，部分项目互相包含，请勿相加。启用深层计时会增加额外开销。");
+            if (HasPeerTimings(data)) header += "\n" + L("客机负担项为全部调用的合计，不按玩家分别计时。MakeDiff含初始与增量构造；LZ4仅统计编码入口；发送调用耗时不等于网络延迟。");
+            return header;
+        }
+        private static bool HasPeerTimings(DeepWindow data)
+        {
+            if (data.Rows == null) return false;
+            foreach (DeepRow row in data.Rows)
+            {
+                if (row == null || !row.Available) continue;
+                switch (row.Name)
+                {
+                    case "Together.SharedMain.Update":
+                    case "KrokV5Optimization.FixSimRange.Rebuild":
+                    case "Together.ScavPlayer.Update":
+                    case "Together.ScavPlayer.FixedUpdate":
+                    case "Together.NetBody.Update":
+                    case "Together.NetBody.FixedUpdate":
+                    case "LiteEntitySystem.Internal.StateSerializer.MakeDiff":
+                    case "K4os.Compression.LZ4.LZ4Codec.Encode":
+                    case "Together.LESKrokNetServerPeer.SendReliableOrdered":
+                    case "Together.LESKrokNetServerPeer.SendUnreliable": return true;
+                }
+            }
+            return false;
         }
         internal static string Row(DeepRow row)
         {
             if (row == null) return L("不可用");
             string name = DisplayName(row.Name);
-            if (!row.Available) return name + " · " + L("未启用或不可用");
+            if (!row.Available) return name + " · " + L(row.Note == "peer_timing_disabled" ? "客机计时关闭" : "未启用或不可用");
             return name + (row.Inclusive ? " · " + L("含子项") : "") + "\n"
                 + LF($"均值/帧 {N(row.PerFrameMs)}ms，峰值/帧 {N(row.PeakFrameMs)}ms；调用 {row.Calls} 次，异常结束 {row.Errors} 次；均值/次 {N(row.MeanCallMs)}ms，峰值/次 {N(row.PeakCallMs)}ms");
         }

@@ -10,7 +10,7 @@ internal static class UtilityAmmoChecks
         {
             (CannonAmmoState.DrillId, new CannonRound(0,0,1,0,1,effect:CannonEffect.Drill,range:150,size:4)),
             (CannonAmmoState.DrainId, new CannonRound(0,0,1,0,1,effect:CannonEffect.Drain)),
-            (CannonAmmoState.BreachId, new CannonRound(0,0,1,0,1,effect:CannonEffect.Breach,size:25))
+            (CannonAmmoState.BreachId, new CannonRound(0,0,1,0,1,effect:CannonEffect.Breach,size:24))
         };
         foreach (var (id, profile) in profiles)
         {
@@ -56,10 +56,8 @@ internal static class UtilityAmmoChecks
             check(diagonal.All(c=>c.X>=0&&c.Y>=0&&c.X<199&&c.Y<29&&grid[c.X,c.Y]!=14)
                 &&diagonal.Select(c=>(c.X,c.Y)).Distinct().Count()==diagonal.Length,"Drilling directions must terminate at map edges and never alias the native clamped edge cells");
         }
-        int square=0;
-        for(int x=-14;x<=14;x++)for(int y=-14;y<=14;y++)if(UtilityGeometry.InSquare(x,y,0,0,25))square++;
-        check(square==625&&UtilityGeometry.InSquare(-12,-12,0,0,25)&&UtilityGeometry.InSquare(12,12,0,0,25)
-            &&!UtilityGeometry.InSquare(13,0,0,0,25)&&!UtilityGeometry.InSquare(0,-13,0,0,25),"Breach must be a 25x25 square, not radius25 or a circle");
+        check(UtilityGeometry.InRadius(24,0,0,0,24) && UtilityGeometry.InRadius(0,-24,0,0,24)
+            && !UtilityGeometry.InRadius(25,0,0,0,24) && !UtilityGeometry.InRadius(24,24,0,0,24), "Breach uses a radius-24 circle");
         var fluid=new byte[20,20];fluid[4,4]=1;fluid[5,4]=3;fluid[5,5]=6;fluid[6,6]=7;fluid[12,12]=1;
         var flood=new ConnectedFluid(fluid,4,4);
         check(!flood.Step(1),"Connected-region discovery must support bounded per-frame work");
@@ -78,7 +76,8 @@ internal static class UtilityAmmoChecks
         foreach(int index in Enumerable.Range(0,LootRules.RoundCount))
         {
             var id=LootRules.BonusRound(index);
-            check(CannonAmmoState.IsRound(id)&&LootRules.Select(16,"ammo",(index+0.5)*LootRules.AmmoChance)==id,
+            double roll=index==6?0.0365:(index+0.5)*0.006;
+            check(CannonAmmoState.IsRound(id)&&LootRules.Select(16,"ammo",roll)==id,
                 "All seven rounds must be available through random spawn bonuses and rare merchant ammo slots");
         }
     }
@@ -105,8 +104,7 @@ internal static class UtilityAmmoChecks
         var native=types.Single(t=>t.Name=="UtilityNativeSync");
         check(native.Methods.Single(m=>m.Name=="Tick").Body.Instructions.Any(i=>i.Operand as string=="Server_SendFluidChunk"),
             "Drain commits must enqueue original reliable fluid chunks rather than client-side flood fills");
-        using var contentStream=((EmbeddedResource)assembly.MainModule.Resources.Single(r=>r.Name.EndsWith("Content.json"))).GetResourceStream();
-        using var reader=new StreamReader(contentStream);var content=JObject.Parse(reader.ReadToEnd());
+        var content=LocaleChecks.Chinese(assembly);
         check(content.Value<string>("gunName")=="龙域武库-龙灼线束"&&content.Value<string>("beltName")=="龙域武库-龙翼腰带",
             "Equipment renames must be embedded with the requested arsenal names");
         foreach(var name in new[]{"drill-round.png","spatial-drain-round.png","emp-breach-round.png"})

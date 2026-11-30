@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWindowsForms>true</UseWindowsForms><AssemblyName>DDEN.ServerManager</AssemblyName><Version>1.0.0-beta</Version><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup><Reference Remove="@(Reference)" /></ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../DDEN.SteamBridge/DDEN.SteamBridge.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="../DDEN.ServerManager.Support/DDEN.ServerManager.Support.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="../DDEN.DualProcess.Isolation/DDEN.DualProcess.Isolation.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="../../DDEN.Shared/DDEN.Shared.csproj" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+  <PropertyGroup>
+    <ServerManagerDistDir Condition="'$(ServerManagerDistDir)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../dist/ServerManager-v$(Version)'))</ServerManagerDistDir>
+  </PropertyGroup>
+  <Target Name="CollectServerManager" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
+    <MSBuild Projects="@(ProjectReference)" Targets="GetTargetPath" BuildInParallel="false" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_ServerManagerDependencies" />
+    </MSBuild>
+    <ItemGroup>
+      <_ServerManagerFiles Include="$(TargetPath);$(TargetDir)$(AssemblyName).exe;$(TargetDir)$(AssemblyName).deps.json;$(TargetDir)$(AssemblyName).runtimeconfig.json;@(_ServerManagerDependencies)" />
+    </ItemGroup>
+    <MakeDir Directories="$(ServerManagerDistDir)" />
+    <Copy SourceFiles="@(_ServerManagerFiles)" DestinationFolder="$(ServerManagerDistDir)" SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="ServerManager standalone folder: $(ServerManagerDistDir)" />
+  </Target>
+</Project>

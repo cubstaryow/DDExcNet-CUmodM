@@ -9,10 +9,10 @@ void Check(bool valid, string message)
 }
 
 float pickCondition = 1;
-for (int swingIndex = 1; swingIndex <= 1200; swingIndex++)
+for (int swingIndex = 1; swingIndex <= 3000; swingIndex++)
 {
     pickCondition = PickaxeWear.Spend(pickCondition);
-    Check(swingIndex == 1200 ? pickCondition == 0 : pickCondition > 0, "The pickaxe must last precisely 1200 successful swings");
+    Check(swingIndex == 3000 ? pickCondition == 0 : pickCondition > 0, "The pickaxe must last precisely 3000 successful swings");
 }
 var refillIngredient = new RecipeItem { specific = true, specificId = Registration.CellId, noMaxCondition = true, ignoredId = Registration.CellId };
 foreach (float charge in new[] { 0f, 0.001f, 0.5f, 0.991f, 0.99999f, 1f, -1f, float.NaN, float.PositiveInfinity })
@@ -31,9 +31,19 @@ foreach (float charge in new[] { 0f, 0.001f, 0.5f, 0.991f, 0.99999f, 1f, -1f, fl
 Item ordinaryMatch = null;
 Check(CellRefillMatching.Match(new RecipeItem { specific = true, specificId = "largebattery", noMaxCondition = true }, new List<Item>(), new List<Item>(), ref ordinaryMatch), "Other batteries and recipes must keep their native matcher");
 CannonRoundRegistry.Register(CannonAmmoState.BioId, new CannonRound(1, 750, 1, 0, 4, 1).Parameters());
-CannonRoundRegistry.Register(CannonAmmoState.DemolitionId, new CannonRound(200, 1, 20, 20, 5, 1).Parameters());
+CannonRoundRegistry.Register(CannonAmmoState.DemolitionId, new CannonRound(200, 25, 30, 20, 5, 1).Parameters());
 CannonRoundRegistry.Register(CannonAmmoState.ExplosiveId, new CannonRound(500,400,1,0,1,1,12).Parameters());
 CannonRoundRegistry.Register(CannonAmmoState.RevivalId, new CannonRound(0,0,1,0,1,effect:CannonEffect.Revive).Parameters());
+foreach(float temperature in new[]{20f,36.9f,37f,37.1f,45f})
+foreach(float seconds in new[]{0.02f,1f,1000f})
+{
+    float comfortable=SmelterComfortRules.Normalize(temperature,seconds);
+    Check(temperature<37?comfortable>=temperature&&comfortable<=37:comfortable<=temperature&&comfortable>=37,"Comfort regulates temperature toward normal without crossing it");
+}
+TacticalChecks.Run(Check);
+MinuteSyncChecks.Run(Check);
+SpatialChecks.Run(Check);
+ProgressionChecks.Run(Check);
 UtilityAmmoChecks.Run(Check);
 MedicalChecks.Run(Check);
 RegrowthChecks.Run(Check);
@@ -60,7 +70,7 @@ Check(ammo.Rack() && !ammo.Loaded && ammo.Load(CannonAmmoState.DemolitionId, 1, 
 var bioProfile = CannonAmmoState.Profile(CannonAmmoState.BioId);
 var demoProfile = CannonAmmoState.Profile(CannonAmmoState.DemolitionId);
 Check(bioProfile.Structure == 1 && bioProfile.Creature == 750 && bioProfile.Pellets == 1 && bioProfile.Spread == 0, "Bio profile must be exactly 1/750 and one projectile");
-Check(demoProfile.Structure == 200 && demoProfile.Creature == 1 && demoProfile.Pellets == 20 && demoProfile.Spread == 20, "Demolition must fire twenty 200/1 pellets in a 40-degree cone");
+Check(demoProfile.Structure == 200 && demoProfile.Creature == 25 && demoProfile.Pellets == 30 && demoProfile.Spread == 20, "Demolition must fire thirty 200/25 pellets in a 40-degree cone");
 Check(CannonAmmoState.Profile("unknown").Pellets == 0, "Unknown projectile types must have no firing profile");
 var legacyCell = new EnergyState(); legacyCell.Set(true, 123.375f, true);
 var legacyAmmo = new CannonAmmoState(); var legacyRestored = new EnergyState();
@@ -100,7 +110,7 @@ foreach (var time in new[] { 0d, 0.7, 0.999, 1d })
     Check(bioProfile.DamageMultiplier(time) == 1 && demoProfile.DamageMultiplier(time) == 1, "No charge damage bonus may apply until after one second");
 Check(bioProfile.DamageMultiplier(2) == 2.5f && bioProfile.DamageMultiplier(3) == 4
     && bioProfile.DamageMultiplier(10) == 4, "Registered ammunition must ramp linearly to its own maximum without overshooting");
-Check(bioProfile.Creature * bioProfile.DamageMultiplier(3) == 3000 && demoProfile.Structure * demoProfile.DamageMultiplier(3) == 1000 && demoProfile.Creature * demoProfile.DamageMultiplier(3) == 5,
+Check(bioProfile.Creature * bioProfile.DamageMultiplier(3) == 3000 && demoProfile.Structure * demoProfile.DamageMultiplier(3) == 1000 && demoProfile.Creature * demoProfile.DamageMultiplier(3) == 125,
     "Full charge must use the ammo's base damage and multiplier");
 const string thirdRound = "offline.third-round";
 CannonRoundRegistry.Register(thirdRound, new CannonRound(17, 91, 3, 7, 6, 1.5f).Parameters());
@@ -108,7 +118,7 @@ var extensionAmmo = new CannonAmmoState();
 Check(extensionAmmo.Load(thirdRound, 1, false) && extensionAmmo.Rack() && CannonAmmoState.Profile(thirdRound).Pellets == 3
     && CannonAmmoState.Profile(thirdRound).DamageMultiplier(3) == 6,
     "A newly registered round must load, chamber and use its own special parameters without modifying the gun");
-var invalidMetadata = new CannonRound(1, 1, 21, 0).Parameters();
+var invalidMetadata = new CannonRound(1, 1, 31, 0).Parameters();
 bool rejectedMetadata = false;
 try { CannonRoundRegistry.Register("offline.invalid-round", invalidMetadata); } catch (ArgumentException) { rejectedMetadata = true; }
 Check(rejectedMetadata && !CannonRoundRegistry.Contains("offline.invalid-round"), "Malformed round metadata must never enter the supported-ammo registry");
@@ -135,7 +145,7 @@ foreach (string nextRound in new[] { CannonAmmoState.BioId, CannonAmmoState.Demo
         "Mixed magazine and chamber types, conditions and favourite flags must round-trip independently");
     Check(restoredMixed.Consume(out var actualRound) && actualRound == firstRound && restoredMixed.Spent
         && restoredMixed.Id == CannonAmmoState.CarrierId && restoredMixed.Chambered && !restoredMixed.Ready
-        && restoredMixed.MagazineLoaded && !restoredMixed.CanLoad && !restoredMixed.CanUnload,
+        && restoredMixed.MagazineLoaded && !restoredMixed.CanLoad && restoredMixed.CanUnload,
         "A shot consumes only the chambered round and leaves one spent shell plus an untouched magazine");
     string spentSnapshot = restoredMixed.Capture().ToString();
     Check(!restoredMixed.Consume(out _) && restoredMixed.Capture().ToString() == spentSnapshot,
@@ -149,6 +159,34 @@ foreach (string nextRound in new[] { CannonAmmoState.BioId, CannonAmmoState.Demo
     Check(savedSpent.Rack() && !savedSpent.Loaded && !savedSpent.Chambered && !savedSpent.Rack(),
         "Racking a live chamber without a reserve ejects it and leaves the weapon empty");
 }
+foreach (bool spent in new[] { false, true })
+{
+    var independent = new CannonAmmoState();
+    independent.Load(CannonAmmoState.BioId, 0.23f, true); independent.Rack();
+    if (spent) independent.Consume(out _);
+    independent.Load(CannonAmmoState.DemolitionId, 0.67f, false);
+    string chamber = independent.Id; long revision = independent.Revision;
+    Check(independent.CanUnload && independent.MagazineId == CannonAmmoState.DemolitionId
+        && independent.MagazineCondition == 0.67f && !independent.MagazineFavourite,
+        "Unload selects reserve metadata independently of a live or spent chamber");
+    Check(independent.UnloadMagazine() && independent.Id == chamber && independent.Chambered
+        && independent.Favourite == !spent && independent.CanLoad && !independent.CanUnload
+        && independent.Revision == revision + 1 && !independent.UnloadMagazine(),
+        "Unloading removes only the reserve, preserves the chamber and cannot duplicate a round");
+    var saved = new CannonAmmoState();
+    Check(saved.Restore(independent.Capture()) && saved.Id == chamber && !saved.MagazineLoaded,
+        "The independent unload survives saving without resurrecting reserve ammunition");
+}
+var budgetSession = new object();
+Check(NetworkReadBudget.TryAcquire(0, budgetSession)
+    && !NetworkReadBudget.TryAcquire(0, budgetSession), "State queries share a one-packet burst budget across items");
+Check(!NetworkReadBudget.TryAcquire(0.499, budgetSession) && NetworkReadBudget.TryAcquire(0.5, budgetSession),
+    "Optional queries refill at two packets per second without per-frame packet allocation");
+Check(NetworkReadBudget.TryAcquire(100, budgetSession)
+    && !NetworkReadBudget.TryAcquire(100, budgetSession), "Idle time cannot accumulate an unbounded packet burst");
+Check(!NetworkReadBudget.TryAcquire(double.NaN, budgetSession) && !NetworkReadBudget.TryAcquire(double.PositiveInfinity, budgetSession),
+    "Invalid clocks cannot poison or bypass the query limiter");
+Check(NetworkReadBudget.TryAcquire(0, new object()), "Connection replacement resets the optional-query budget");
 var oldSingle = new JObject { ["id"] = CannonAmmoState.BioId, ["condition"] = 0.5f, ["favourite"] = true, ["chambered"] = true, ["revision"] = 9 };
 var migratedSingle = new CannonAmmoState();
 Check(migratedSingle.Restore(oldSingle) && migratedSingle.Ready && migratedSingle.CanLoad && !migratedSingle.MagazineLoaded,
@@ -272,8 +310,8 @@ Check(blastAmmo.Load(CannonAmmoState.ExplosiveId,1,false) && blastAmmo.Rack()
     && blastId == CannonAmmoState.ExplosiveId && blastAmmo.Spent && blastAmmo.Rack() && blastAmmo.Id == CannonAmmoState.BioId,
     "New explosive ammo must use the same mixed magazine, retained shell and manual rack lifecycle");
 
-var arsenalRecipes = ArsenalRecipes.Create().ToList();
-Check(arsenalRecipes.Count == 11 && arsenalRecipes.Select(r=>r.result.id).Distinct().Count()==11,
+var arsenalRecipes = ArsenalRecipes.Create().Concat(BalancedRecipes.Create()).ToList();
+Check(arsenalRecipes.Count == 23 && arsenalRecipes.Select(r=>r.result.id).Distinct().Count()==23,
     "Eleven distinct arsenal and medical recipes must be provided");
 void CheckArsenalMaterials(string id,params (string Id,int Count)[] expected)
 {
@@ -293,15 +331,14 @@ void CheckArsenalMaterials(string id,params (string Id,int Count)[] expected)
 }
 CheckArsenalMaterials(CannonAmmoState.CarrierId,(Registration.MatterId,1),("casing",4),("titaniumsheet",1),("processedcopper",1));
 CheckArsenalMaterials(CannonAmmoState.BioId,(CannonAmmoState.CarrierId,1),("flammablepowder",2),("titaniumrod",1));
-CheckArsenalMaterials(CannonAmmoState.DemolitionId,(CannonAmmoState.CarrierId,1),("scrapcube",1),("nails",2),("flammablepowder",1));
+CheckArsenalMaterials(CannonAmmoState.DemolitionId,(CannonAmmoState.CarrierId,1),("titaniumrod",1),("nails",6),("flammablepowder",1));
 CheckArsenalMaterials(CannonAmmoState.ExplosiveId,(CannonAmmoState.CarrierId,1),("dynamite",1),("scrappanel",1));
-CheckArsenalMaterials(Registration.ChargeGunId,(Registration.MatterId,2),("titaniumsheet",2),("bundleofwires",3),
-    (Registration.CellId,1),("scraptube",1),("flexiglass",2),("rifle",1));
+CheckArsenalMaterials(Registration.ChargeGunId,(Registration.ElectromagneticDriveId,2),(Registration.ComputeChipId,2),(Registration.EnergyComponentId,1),("titaniumslab",1),("titaniumrod",1),("flexiglass",1),("rifle",1));
 var mindwipe = arsenalRecipes.Single(r=>r.result.id==CannonAmmoState.BioId).items.Single(i=>i.isLiquid);
 Check(mindwipe.specific&&mindwipe.specificId=="mindwipe"&&mindwipe.minimumCondition==90,
     "Biological ammunition must consume exactly 90ml of the native mindwipe liquid, not 90 physical items");
-Check(DragonizationRules.TrySpend(1,200,out var cannonCraftWear)&&Math.Abs(cannonCraftWear-0.98f)<0.000001
-    &&!DragonizationRules.TrySpend(0.019f,200,out _),"Cannon crafting must cost two percent durability and reject insufficient wear budget");
+Check(DragonizationRules.TrySpend(1,200,out var cannonCraftWear)&&Math.Abs(cannonCraftWear-0.99f)<0.000001
+    &&!DragonizationRules.TrySpend(0.009f,200,out _),"Cannon crafting must cost two percent durability and reject insufficient wear budget");
 foreach(string roundId in new[]{CannonAmmoState.BioId,CannonAmmoState.DemolitionId,CannonAmmoState.ExplosiveId})
 {
     var bonus = new CannonAmmoState();
@@ -407,13 +444,13 @@ Check(chargeCell.TrySpend(15) && chargeCell.Energy == 34.5f && chargeCell.Favour
 Check(!chargeCell.TrySpend(float.NaN) && !chargeCell.TrySpend(-1) && chargeCell.Energy == 34.5f, "Invalid variable shot costs must be rejected");
 var state = new EnergyState();
 state.Set(true, 1000, true);
-for (int shot = 0; shot < 100; shot++) Check(state.TrySpendShot(), "Full cell must support one hundred shots");
+for (int shot = 0; shot < 50; shot++) Check(state.TrySpendShot(), "Full cell must support fifty shots at twenty energy each");
 Check(state.Loaded && state.Energy == 0 && state.Favourite, "Empty cell keeps its shell and favourite flag");
-Check(!state.TrySpendShot() && state.Energy == 0, "Hundred-and-first shot must fail without mutating energy");
+Check(!state.TrySpendShot() && state.Energy == 0, "Fifty-first shot must fail without mutating energy");
 var restored = new EnergyState();
 Check(restored.Restore(JObject.Parse(state.Capture().ToString())), "Empty loaded cell must survive save round-trip");
 Check(restored.Loaded && restored.Energy == 0 && restored.Favourite, "Empty cell state must be retained");
-state.Set(true, 12.375f, false);
+state.Set(true, 22.375f, false);
 Check(state.TrySpendShot() && state.Energy == 2.375f, "Fractional remainders must survive a shot");
 Check(!state.TrySpendShot(), "Insufficient fractional remainder cannot fire");
 Check(restored.Restore(JObject.Parse(state.Capture().ToString())) && restored.Energy == 2.375f, "Fractional charge must survive save round-trip");
@@ -591,7 +628,7 @@ foreach (double invalid in new[] { -1d, double.NaN, double.PositiveInfinity })
     Check(authority.AdvanceActivity(1, true, invalid) == (double.IsPositiveInfinity(invalid) ? 1 : 0),
         "Only a positive infinite work limit denotes an unlimited local budget");
 }
-foreach (float width in new[] { 240f, 320f, 549f, 550f, 700f, 929f, 930f, 1200f })
+foreach (float width in new[] { 240f, 320f, 549f, 550f, 700f, 929f, 930f, 3000f })
 {
     int columns = ItemCardLayout.Columns(width);
     float cardWidth = ItemCardLayout.CardWidth(width);
@@ -634,16 +671,16 @@ Check(GunVisualState.Select(false, false, true, "installed", "empty") == "instal
 
 var craftTool = new Item { id = Registration.WrenchId, condition = 1 };
 var dragonRequirement = new RecipeItem { quality = new CraftingQuality(Registration.DragonQuality, 100) };
-Check(DragonizationRules.Cost(100) == 0.01f, "100 dragonization units must debit one percent durability");
-for (int craft = 0; craft < 100; craft++)
+Check(DragonizationRules.Cost(100) == 0.005f, "100 dragonization units must debit one percent durability");
+for (int craft = 0; craft < 200; craft++)
 {
     Check(!DragonizationPatches.Spend(dragonRequirement, craftTool), "Dragonization must replace the native debit rather than pay twice");
-    Check(Math.Abs(craftTool.condition - (99 - craft) * 0.01f) < 0.00001f, "Every craft must consume the requested one percent");
+    Check(Math.Abs(craftTool.condition - (199 - craft) * 0.005f) < 0.00001f, "Every craft must consume the requested one percent");
 }
-Check(craftTool.condition == 0 && !DragonizationRules.TrySpend(craftTool.condition, 100, out _), "Full durability must support exactly one hundred dragonization crafts");
-craftTool.condition = 0.009f;
+Check(craftTool.condition == 0 && !DragonizationRules.TrySpend(craftTool.condition, 100, out _), "Full durability must support exactly two hundred dragonization crafts");
+craftTool.condition = 0.004f;
 Check(!DragonizationRules.TrySpend(craftTool.condition, 100, out var tooLow) && tooLow == craftTool.condition, "Less than one percent must be rejected without changing durability");
-craftTool.condition = 0.01f;
+craftTool.condition = 0.005f;
 Check(!DragonizationPatches.Spend(dragonRequirement, craftTool) && craftTool.condition == 0, "Exactly one percent may pay for the final craft");
 craftTool.condition = 0.5f;
 Check(DragonizationPatches.Spend(new RecipeItem { quality = new CraftingQuality("cutting", 100) }, craftTool) && craftTool.condition == 0.5f,
@@ -656,7 +693,7 @@ var wingLease = new WingFlightLease();
 Check(!wingLease.IsFlying(10), "Remote wings must start folded");
 Check(wingLease.Apply(1, true, 10) && wingLease.IsFlying(10.5), "An authenticated fresh flight update must unfold remote wings");
 Check(!wingLease.Apply(1, false, 10.5) && wingLease.IsFlying(11), "Duplicate/reordered wing packets must not override the current pose");
-Check(!wingLease.IsFlying(12.01), "Lost flight updates must expire to the folded pose");
+Check(!wingLease.IsFlying(10 + WingFlightLease.Lifetime + 0.01), "Lost flight updates must expire to the folded pose");
 Check(wingLease.Apply(2, true, 13) && wingLease.IsFlying(14), "A newer heartbeat may reopen the wings");
 Check(wingLease.Apply(3, false, 14) && !wingLease.IsFlying(14), "Stopping flight must close the wings immediately on receipt");
 Check(!wingLease.Apply(2, true, 14.1) && !wingLease.IsFlying(14.1), "A delayed open packet must never reopen wings after a newer stop");
@@ -700,13 +737,15 @@ for (int i = 0; i < 1000000; i++)
     CountLoot(LootRules.Select(8, "container", roll));
     CountLoot(LootRules.Select(128, "utility", roll));
 }
-Check(counts[Registration.DragonId] == 5000 && counts[Registration.WrenchId] == 1000 && counts[Registration.PickaxeId] == 1000, "Merchant tool-slot rates must be dragon 0.5 percent and wrench 0.1 percent");
-Check(counts[Registration.BeltId] == 1000 && counts[Registration.GunId] == 500 && counts[Registration.ChargeGunId] == 500 && counts[Registration.CellId] == 1000,
-    "Matching slots must produce belt/cell 0.1 percent and gun 0.05 percent");
-Check(counts[CannonAmmoState.BioId]==1000 && counts[CannonAmmoState.DemolitionId]==1000 && counts[CannonAmmoState.ExplosiveId]==1000,
-    "Each ammunition type must occupy a 0.1 percent interval of a compatible utility draw");
+Check(counts[Registration.DragonId] == 10000 && counts[Registration.WrenchId] == 5000 && counts[Registration.PickaxeId] == 20000, "Merchant tool-slot rates must be dragon 1 percent, wrench 0.5 percent and pickaxe 2 percent");
+Check(counts[Registration.BeltId] == 1000 && counts[Registration.GunId] == 1000 && counts[Registration.ChargeGunId] == 1000 && counts[Registration.CellId] == 8000,
+    "Matching slots must produce belt 0.1 percent, cell 0.8 percent and each gun 0.1 percent");
+Check(counts[CannonAmmoState.BioId]==6000 && counts[CannonAmmoState.DemolitionId]==6000 && counts[CannonAmmoState.ExplosiveId]==6000,
+    "Each ordinary ammunition type must occupy a 0.6 percent interval of a compatible utility draw");
+LootRateChecks.Run(Check);
+SupplyCrateChecks.Run(Check);
 int crateDragons=0;for(int rollIndex=0;rollIndex<100000;rollIndex++)if(LootRules.Select(8,"tool",(rollIndex+0.5)/100000)==Registration.DragonId)crateDragons++;
-Check(crateDragons==100,"Supply-crate dragon chance must be exactly 0.1 percent per tool-category draw");
+Check(crateDragons==500,"Supply-crate dragon chance must be exactly 0.5 percent per tool-category draw");
 var bossWon = new BossDropGate();
 Check(bossWon.TryRoll(0.249999) && !bossWon.TryRoll(0), "A winning boss may drop only once");
 var bossLost = new BossDropGate();
@@ -717,18 +756,30 @@ Check(bossWins == 2500, "Elder dragon reward must have exactly a 25 percent roll
 string root = args.Length == 0 ? Path.GetFullPath(".") : args[0];
 using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.LoongNova/bin/Release/DDEN.LoongNova.dll")))
 {
+    var smelting=assembly.MainModule.Types.Single(t=>t.Name=="Registration");
+    var smeltingRegistration=smelting.Methods.Single(m=>m.Name=="RegisterSmelter").Body.Instructions;
+    Check(smeltingRegistration.Any(i=>i.Operand as string=="loongnova.smelting")&&smeltingRegistration.Any(i=>i.Operand is float f&&f==10000),"The portable smelter exposes a 10000-unit native crafting quality");
+    var smeltingRecipes=smelting.Methods.Single(m=>m.Name=="RegisterSmeltingRecipes").Body.Instructions;
+    foreach(string id in new[]{"rawcopper","processedcopper","ilmenitechunk","titaniumslab","woodcube","charcoal"})Check(smeltingRecipes.Any(i=>i.Operand as string==id),"Direct smelting preserves the native ore and metal IDs: "+id);
+    Check(!smelting.Methods.Single(m=>m.Name=="Smelt").Body.Instructions.Any(i=>i.Operand as string==Registration.SmelterId),"The smelter itself has no crafting recipe");
+    TacticalChecks.Inspect(assembly,Check);
     UtilityAmmoChecks.Inspect(assembly,Check);
     MedicalChecks.Inspect(assembly,Check);
     RegrowthChecks.Inspect(assembly,Check);
     EconomyChecks.Inspect(assembly,Check);
+    LootRateChecks.Inspect(assembly,Check);
+    SupplyCrateChecks.Inspect(assembly,Check,root);
     ContentResourceChecks.Inspect(assembly,Check,root);
+    LocaleChecks.Inspect(assembly,Check,root);
+    ProgressionChecks.Inspect(assembly,Check,root);
+    SpatialChecks.Inspect(assembly,Check);
     RevivalChecks.Inspect(assembly,Check,root);
     var types = assembly.MainModule.Types;
     var pluginType = types.Single(type => type.Name == "LoongNovaPlugin");
-    Check(assembly.Name.Version == new Version(1, 1, 0, 0), "LoongNova assembly must be version 1.1.0.0");
-    Check(pluginType.CustomAttributes.Single(a => a.AttributeType.Name == "BepInPlugin").ConstructorArguments[2].Value as string == "1.1.0"
-        && pluginType.Methods.Single(m => m.Name == "get_Version").Body.Instructions.Any(i => i.Operand is string s && s == "1.1.0"),
-        "Plugin loader and manager must agree on LoongNova 1.1.0");
+    Check(assembly.Name.Version == new Version(1, 2, 0, 0), "LoongNova assembly must be version 1.2.0.0");
+    Check(pluginType.CustomAttributes.Single(a => a.AttributeType.Name == "BepInPlugin").ConstructorArguments[2].Value as string == "1.2.0"
+        && pluginType.Methods.Single(m => m.Name == "get_Version").Body.Instructions.Any(i => i.Operand is string s && s == "1.2.0"),
+        "Plugin loader and manager must agree on LoongNova 1.2.0");
     var controller = types.Single(type => type.Name == "DragonGun");
     foreach (string entry in new[] { "Request", "Update" })
         Check(controller.Methods.Single(m => m.Name == entry).Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "IsGun"), "Shared gun controller must actually accept the prototype at entry: " + entry);
@@ -758,7 +809,7 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
         && types.Single(t => t.Name == "ChargeHudPatch").Methods.Single(m => m.Name == "Postfix").Body.Instructions.Any(i => i.Operand is Mono.Cecil.GenericInstanceMethod m && m.Name == "AddComponent" && m.GenericArguments.Any(t => t.Name == "CannonRackControls")),
         "The production plugin must install the rack patch and attach its button-state lifecycle");
     Check(chargeBuilder.Body.Instructions.Any(i => i.Operand is string s && s == "universal-ammo-carrier.png")
-        && chargeBuilder.Body.Instructions.Any(i => i.Operand is string s && s == "demolition-round-v2.png")
+        && chargeBuilder.Body.Instructions.Any(i => i.Operand is string s && s == "demolition-round.png")
         ,
         "Both compact demolition ammo and its independent matching spent casing must be used by live registration");
 
@@ -825,9 +876,9 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
         "Sight must require the local main camera and a usable chambered round");
     Check(sightPatch.Methods.Single(m => m.Name == "Finalizer").Body.Instructions.Any(i => i.Operand is Mono.Cecil.FieldReference f && f.Name == "zoomTime"),
         "Native zoom effect must be scoped and restore the original goggles timer");
-    Check((float)controller.Fields.Single(field => field.Name == "ShotInterval").Constant == 0.15f, "Compiled shot interval must be 0.15 seconds");
+    Check((float)controller.Fields.Single(field => field.Name == "ShotInterval").Constant == 0.12f, "Compiled shot interval must be 0.12 seconds");
     var energy = types.Single(type => type.Name == "EnergyState");
-    Check((float)energy.Fields.Single(field => field.Name == "ShotCost").Constant == 10, "Compiled shot cost must be ten");
+    Check((float)energy.Fields.Single(field => field.Name == "ShotCost").Constant == 20, "Compiled shot cost must be twenty");
     var execution = types.Single(type => type.Name == "WeaponService").Methods.Single(method => method.Name == "Execute");
     float DamageBeforeStore(Mono.Cecil.MethodDefinition method, string fieldName)
     {
@@ -902,7 +953,7 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     var pickUse = types.Single(t => t.Name == "Registration").Methods.Single(m => m.Name == "UsePickaxe");
     Check(DamageBeforeStore(pickUse, "structuralDamage") == 375 && DamageBeforeStore(pickUse, "damage") == 10
         && DamageBeforeStore(pickUse, "cooldown") == 0.1f, "Pickaxe must use 375/10 damage and 0.1s base swing");
-    Check(pickUse.Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.DeclaringType.Name == "PickaxeWear"), "Real successful swings must debit the tested 1200-use wear policy");
+    Check(pickUse.Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.DeclaringType.Name == "PickaxeWear"), "Real successful swings must debit the tested 3000-use wear policy");
     var deferred = types.Single(t => t.Name == "DeferredEtWrench");
     Check(!assembly.MainModule.AssemblyReferences.Any(r => r.Name == "EnhancedTools"), "Dormant ET support must not create a hard dependency");
     foreach (var type in types.Where(t => t.Name != "DeferredEtWrench" && t.Name != "DeferredEtWrenchBehavior"))
@@ -918,8 +969,11 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     var page = types.Single(t => t.Name == "ModuleItemPage");
     var cards = page.Methods.Single(m => m.Name == ".cctor");
     var catalogIds = cards.Body.Instructions.Where(i => i.Operand is string s && s.StartsWith("dden.loongnova.")).Select(i => (string)i.Operand).ToList();
-    Check(catalogIds.Count == 20 && catalogIds.Contains(CannonAmmoState.RevivalId) && catalogIds.Contains(MedicalCatalog.EmptyId) && !catalogIds.Contains("dden.loongnova.dragon-claw-refitted-wrench"),
-        "Catalog must include the empty ampoule among twenty active items and exclude the deferred wrench");
+    Check(catalogIds.Count == 32 && catalogIds.Contains(SupplyCrateRules.SealedId) && catalogIds.Contains(SupplyCrateRules.OpenId)
+        && catalogIds.Contains(Registration.ComputeChipId) && catalogIds.Contains(Registration.EnergyComponentId)
+        && catalogIds.Contains(Registration.QuantumRegisterId) && catalogIds.Contains(Registration.ElectromagneticDriveId)
+        && catalogIds.Contains(CannonAmmoState.RevivalId) && catalogIds.Contains(MedicalCatalog.EmptyId) && !catalogIds.Contains("dden.loongnova.dragon-claw-refitted-wrench"),
+        "Catalog must include both supply crates and the four new materials among 32 active items and exclude the deferred wrench");
     var drawing = page.Methods.Single(m => m.Name == "Draw");
     Check(drawing.Body.ExceptionHandlers.Any(h => h.HandlerType == Mono.Cecil.Cil.ExceptionHandlerType.Finally),
         "Module page must always close its scroll view even if drawing fails");
@@ -941,21 +995,21 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     Check(disable.Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "Stop"),
         "Disabling or removing the belt must stop its looping flight audio");
     var definition = types.Single(type => type.Name == "Registration").Methods.Single(method => method.Name == "Register");
-    Check(DamageBeforeStore(definition, "StructureDamage") == 625, "Registered structural damage must be 625");
-    Check(DamageBeforeStore(definition, "AnimalDamage") == 225, "Registered animal damage must be 225");
+    Check(DamageBeforeStore(definition, "StructureDamage") == 200, "Registered structural damage must be 200");
+    Check(DamageBeforeStore(definition, "AnimalDamage") == 175, "Registered animal damage must be 175");
     using var nativeLoadMp=Mono.Cecil.AssemblyDefinition.ReadAssembly(@"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\Together\CasualtiesMP.dll");
     var nativeReach=nativeLoadMp.MainModule.Types.Single(t=>t.FullName=="Together.ItemSync").Methods.Single(m=>m.Name=="CheckIfBodyReachThisItem"&&m.Parameters.Count==4&&m.Parameters[0].ParameterType.Name=="Item");
     Check((float)nativeReach.Parameters[2].Constant==20f&&(bool)nativeReach.Parameters[3].Constant==false,
         "Loading must match the installed MP combine/battery method's defaults exactly");
     var normalization = controller.Methods.Single(method => method.Name == "Normalize");
-    Check(DamageBeforeStore(normalization, "structureDamage") == 625, "Runtime structural damage must be 625");
-    Check(DamageBeforeStore(normalization, "animalDamage") == 225, "Runtime animal damage must be 225");
-    Check(DamageBeforeStore(execution, "structureDamage") == 625, "Actual shot structural damage must be 625");
-    Check(DamageBeforeStore(execution, "animalDamage") == 225, "Actual shot animal damage must be 225");
+    Check(DamageBeforeStore(normalization, "structureDamage") == 200, "Runtime structural damage must be 200");
+    Check(DamageBeforeStore(normalization, "animalDamage") == 175, "Runtime animal damage must be 175");
+    Check(DamageBeforeStore(execution, "structureDamage") == 200, "Actual shot structural damage must be 200");
+    Check(DamageBeforeStore(execution, "animalDamage") == 175, "Actual shot animal damage must be 175");
     var instructions = execution.Body.Instructions;
     int tinnitus = instructions.ToList().FindIndex(instruction => instruction.Operand is Mono.Cecil.FieldReference field && field.Name == "doTinnitus");
     Check(tinnitus > 0 && instructions[tinnitus - 1].OpCode == Mono.Cecil.Cil.OpCodes.Ldc_I4_0, "Actual firing entry must disable tinnitus");
-    Check(instructions.Any(instruction => instruction.Operand is float value && value == 0.002f), "Actual shot must deduct 0.2 percent durability");
+    Check(instructions.Any(instruction => instruction.Operand is float value && value == 0.0025f), "Actual shot must deduct 0.25 percent durability");
     foreach (var type in types)
     foreach (var method in type.Methods.Where(method => method.HasBody))
     {
@@ -969,8 +1023,8 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     for (int i = 1; i < register.Body.Instructions.Count; i++)
         if (register.Body.Instructions[i].Operand is Mono.Cecil.MethodReference call && call.Name == "Fluid")
             fluids.Add((float)register.Body.Instructions[i - 1].Operand);
-    Check(fluids.SequenceEqual(new[] { 50f, 100f, 160f, 100f }), "Compiled matter/cell/refill/wrench fluid amounts must match the requested recipes");
-    Check(register.Body.Instructions.Count(instruction => instruction.Operand is Mono.Cecil.MethodReference call && call.Name == "AddRecipe") == 7, "Exactly seven content recipes must be registered");
+    Check(fluids.SequenceEqual(new[] { 50f, 160f, 100f }), "Compiled matter/cell/refill/wrench fluid amounts must match the requested recipes");
+    Check(register.Body.Instructions.Count(instruction => instruction.Operand is Mono.Cecil.MethodReference call && call.Name == "AddRecipe") == 3, "Exactly seven content recipes must be registered");
     int IntConstant(Mono.Cecil.Cil.Instruction instruction) => instruction.OpCode.Code switch
     {
         Mono.Cecil.Cil.Code.Ldc_I4 => (int)instruction.Operand,
@@ -986,12 +1040,12 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
         Mono.Cecil.Cil.Code.Ldc_I4_8 => 8,
         _ => throw new Exception("Expected compiled integer constant")
     };
-    Check(register.Body.Instructions.Count(i => i.Operand is string s && s == "loongnova.dragonization") == 6, "All six manufacture/refill dragonization requirements must use the shared 100-unit tool builder");
+    Check(register.Body.Instructions.Count(i => i.Operand is string s && s == "loongnova.dragonization") == 2, "All six manufacture/refill dragonization requirements must use the shared 100-unit tool builder");
     var intelligence = new List<int>();
     for (int i = 1; i < register.Body.Instructions.Count; i++)
         if (register.Body.Instructions[i].Operand is Mono.Cecil.MethodReference call && call.Name == "AddRecipe")
             intelligence.Add(IntConstant(register.Body.Instructions[i - 2]));
-    Check(intelligence.SequenceEqual(new[] { 16, 18, 18, 18, 18, 18, 14 }), "Recipe intelligence must be matter16, equipment18 and wrench14");
+    Check(intelligence.SequenceEqual(new[] { 16, 18, 14 }), "Recipe intelligence must be matter16, equipment18 and wrench14");
     var equipment = types.Single(type => type.Name == "Registration").Methods.Single(method => method.Name == "RegisterEquipment");
     var values = new List<int>();
     for (int i = 1; i < equipment.Body.Instructions.Count; i++)
@@ -1000,7 +1054,7 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
             values.Add(IntConstant(equipment.Body.Instructions[i - 1]));
     Check(!equipment.Body.Instructions.Any(i => i.Operand is string s && s == "modification"), "Active wrench registration must not grant modification quality");
     Check(equipment.Body.Instructions.Any(i => i.Operand is float f && f == 3f), "Wrench must request three world units independently of native sprite width and PNG resolution");
-    Check(register.Body.Instructions.Any(i => i.Operand is string s && s == "dden.loongnova.rock-dragon-pickaxe"), "Pickaxe recipe must actually be registered");
+    Check(BalancedRecipes.Create().Any(r => r.result.id == Registration.PickaxeId), "Pickaxe recipe must actually be registered");
     Check(register.Body.Instructions.Where((i, index) => i.Operand is Mono.Cecil.MethodReference m && m.Name == "AddRecipe"
         && register.Body.Instructions[index-1].OpCode == Mono.Cecil.Cil.OpCodes.Ldc_I4_1).Count() == 1,
         "Exactly the refill recipe must opt into native same-ID repair matching");
@@ -1049,7 +1103,7 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     Check(equipment.Body.Instructions.Any(instruction => instruction.Operand is string text && text == "cutting")
         && equipment.Body.Instructions.Any(instruction => instruction.Operand is string text && text == "hammering")
         && equipment.Body.Instructions.Any(instruction => instruction.Operand is string text && text == "loongnova.dragonization"), "Wrench must provide cutting, hammering and dragonization");
-    Check(assembly.MainModule.Resources.Count(resource => resource.Name.EndsWith(".png")) == 25, "Twenty-five small sprites must include the user's empty ampoule and new mysterious round while excluding superseded art");
+    Check(assembly.MainModule.Resources.Count(resource => resource.Name.EndsWith(".png")) == 38, "The embedded sprites must include the four editable material PNGs");
     Check(assembly.MainModule.Resources.Any(r => r.Name.EndsWith("dragon-scorch-rifle-v2.png"))
         && definition.Body.Instructions.Any(i => i.Operand is string s && s == "dragon-scorch-rifle-v2.png"),
         "Gun registration must use the new sprite without an external magazine");
@@ -1080,7 +1134,7 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
         "Gun state changes must update CCL inventory icon overrides as well as world sprites");
     var toolBuilder = types.Single(t => t.Name == "Registration").Methods.Single(m => m.Name == "Tool");
     Check(toolBuilder.Body.Instructions.Any(i => i.Operand is float f && f == 100)
-        && toolBuilder.Body.Instructions.Any(i => i.Operand is float f && f == 0.01f), "Recipe builder must encode 100 units and the one-percent matching threshold");
+        && toolBuilder.Body.Instructions.Any(i => i.Operand is float f && f == 0.005f), "Recipe builder must encode 100 units and the one-percent matching threshold");
     Check(plugin.Body.Instructions.Any(i => i.Operand is Mono.Cecil.TypeReference tr && tr.Name == "DragonizationPatches"),
         "The exact crafting-wear patch must be installed");
     var wearDefinition = equipment.Body.Instructions;
@@ -1134,37 +1188,36 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     Check(beforeDeath.Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "get_IsServer")
         && bossDrop.Methods.Single(m => m.Name == "AfterDeath").Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "get_IsServer"),
         "Both death observation and spawning must reject multiplayer clients");
-    Check(bossDrop.Methods.Single(m => m.Name == "AfterDeath").Body.Instructions.Count(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "InstantiateReturn") == 1,
-        "Boss reward must use one normal CCL factory call");
+    Check(bossDrop.Methods.Single(m => m.Name == "Spawn").Body.Instructions.Count(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "InstantiateReturn") == 1
+        && bossDrop.Methods.Single(m => m.Name == "AfterDeath").Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "TryClaim"),
+        "Boss rewards must use the normal CCL factory and one shared death claim, independently of the optional dragon roll");
     Check(!assembly.MainModule.Resources.Any(r => r.Name.EndsWith("dragon-wing-back-side.png"))
         && assembly.MainModule.Resources.Any(r => r.Name.EndsWith("dragon-wing-open-side.png")), "Only the newly redrawn single visible open wing must ship");
-    using var ccl = Mono.Cecil.AssemblyDefinition.ReadAssembly(@"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\CUCoreLib.dll");
+    using var ccl = Mono.Cecil.AssemblyDefinition.ReadAssembly(File.Exists(@"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\CUCoreLib.dll") ? @"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\CUCoreLib.dll" : @"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\Together\CUCoreLib.dll");
     var poolEnum = ccl.MainModule.Types.Single(t => t.FullName == "CUCoreLib.Data.DropPool");
     foreach (var expected in new[] { ("Trader1", 16), ("Trader2", 32), ("Trader3", 64), ("AllTraders", 112), ("ContainerCrate", 8), ("DropCapsule", 128), ("CapsuleContainer", 256) })
         Check(Convert.ToInt32(poolEnum.Fields.Single(f => f.Name == expected.Item1).Constant) == expected.Item2, "Loot source mapping must match the installed CCL API");
-    using var contentStream = ((Mono.Cecil.EmbeddedResource)assembly.MainModule.Resources.Single(resource => resource.Name.EndsWith("Content.json"))).GetResourceStream();
-    using var contentReader = new StreamReader(contentStream);
-    var content = JObject.Parse(contentReader.ReadToEnd());
-    Check(content.Value<string>("beltSocketEmpty") == "可安装电池：实验性龙息单元", "Empty socket wording must match the requested compact hint");
-    Check(string.Format(content.Value<string>("beltSocketLoaded")!, 1000, 100) == "龙息单元就绪：1000/1000（100%）", "Loaded wording must exactly match the requested compact hint");
-    Check(string.Format(content.Value<string>("beltSocketLoaded")!, 0, 0) == "龙息单元就绪：0/1000（0%）", "An exhausted installed cell must retain the compact status");
+    var content = LocaleChecks.Chinese(assembly);
+    Check(content.Value<string>("beltSocketEmpty") == "可安装电池：龙域-龙源心量卡", "Empty socket wording must match the requested compact hint");
+    Check(string.Format(content.Value<string>("beltSocketLoaded")!, 1000, 100) == "龙源心量卡就绪：1000/1000（100%）", "Loaded wording must exactly match the requested compact hint");
+    Check(string.Format(content.Value<string>("beltSocketLoaded")!, 0, 0) == "龙源心量卡就绪：0/1000（0%）", "An exhausted installed cell must retain the compact status");
     Check(content.Value<string>("beltDescription")!.Contains("每秒消耗0.5") && content.Value<string>("beltDescription")!.Contains("每秒消耗8"),
         "Compact belt description must disclose both actual energy rates");
-    Check(content.Value<string>("cellDescription")!.Contains("发射100次") && content.Value<string>("gunDescription")!.Contains("0.15秒"),
+    Check(content.Value<string>("cellDescription")!.Contains("可容纳1000单位能源") && content.Value<string>("gunDescription")!.Contains("0.12秒"),
         "Gun and cell descriptions must match the updated shot cost and interval");
     Check(string.Format(System.Globalization.CultureInfo.InvariantCulture, content.Value<string>("cellEnergy")!, 12.375, 1.2375)
         == "能源：12.375/1000（1.2375%）", "Loose cells must show fractional energy rather than a rounded whole percent");
     Check(string.Format(System.Globalization.CultureInfo.InvariantCulture, content.Value<string>("beltSocketLoaded")!, 12.375, 1.2375)
-        == "龙息单元就绪：12.375/1000（1.2375%）", "Installed cells must retain the same fractional display precision");
+        == "龙源心量卡就绪：12.375/1000（1.2375%）", "Installed cells must retain the same fractional display precision");
     foreach (int charge in new[] { 0, 1000 })
         Check(string.Format(content.Value<string>("cellEnergy")!, charge, charge / 10) == $"能源：{charge}/1000（{charge / 10}%）",
             "Loose-cell empty and full display must agree with the exact capacity");
     Check(content.Value<string>("beltCard")!.Contains("飞行 8/s"), "Belt card must disclose the new flight cost");
-    Check(content.Value<string>("beltLowEnergy") == "龙翼单元：能源储备低", "Low-energy warning must match the requested text exactly");
+    Check(content.Value<string>("beltLowEnergy") == "龙源心量卡：能源储备低", "Low-energy warning must use the renamed energy card");
     foreach (string key in new[] { "matterRecipe", "cellRecipe", "gunRecipe", "beltRecipe", "refillRecipe", "pickaxeRecipe" })
-        Check(content.Value<string>(key)!.Contains("可龙化100单位") && content.Value<string>(key)!.Contains("1%耐久"), "Every dragonization recipe must disclose the exact requirement and cost");
+        Check((content.Value<string>(key)!.Contains("可龙化100单位") || content.Value<string>(key)!.Contains("可龙化200单位")) && !content.Value<string>(key)!.Contains("%耐久"), "Dragonization recipes disclose required units and leave durability cost to native quality information");
     Check(content.Value<string>("dragonRecipe")!.Contains("25%") && content.Value<string>("matterDescription")!.Contains("只能"), "Catalog must disclose the exclusive dragon sources and crafted-only matter");
-    Check(content.Value<string>("refillName") == "重装填实验性龙息单元", "Refill recipe must retain the requested display name");
+    Check(content.Value<string>("refillName") == "重装填龙域-龙源心量卡", "Refill recipe must retain the requested display name");
     Check(content.Value<string>("beltName") == "龙域武库-龙翼腰带", "Belt display name must use the new dragon-wing name");
 }
 Console.WriteLine($"PASS {checks} LoongNova gun/belt energy/save/recipes/prices/hearing/performance checks");

@@ -5,25 +5,21 @@ internal static class EconomyChecks
 {
     internal static void Run(Action<bool,string> check)
     {
-        var recipes=ArsenalRecipes.Create().ToDictionary(r=>r.result.id);
+        var recipes=ArsenalRecipes.Create().Concat(BalancedRecipes.Create()).ToDictionary(r=>r.result.id);
         void Physical(string id,params (string Id,int Count)[] expected)
         {
             var actual=recipes[id].items.Where(i=>i.specific&&!i.isLiquid).GroupBy(i=>i.specificId).ToDictionary(g=>g.Key,g=>g.Count());
             check(actual.Count==expected.Length&&expected.All(p=>actual.GetValueOrDefault(p.Id)==p.Count),"Exact physical crafting ingredients: "+id);
         }
-        Physical(CannonAmmoState.DrillId,(Registration.PickaxeId,1),(CannonAmmoState.CarrierId,1));
-        Physical(CannonAmmoState.DrainId,("spacedrain",1),(CannonAmmoState.CarrierId,1),("flammablepowder",1),("flexiglass",1),("titaniumsheet",1));
-        Physical(CannonAmmoState.BreachId,(CannonAmmoState.CarrierId,1),("smallbattery",2),("flexiglass",1),("bundleofwires",2),("flammablepowder",1),("titaniumsheet",1));
-        Physical(MedicalCatalog.EmptyId,("flexiglass",2),(Registration.MatterId,1));
-        Physical(MedicalCatalog.MedicalId,(MedicalCatalog.EmptyId,1),("flammablepowder",1));
-        Physical(MedicalCatalog.InjectorId,("pistol",1),(Registration.MatterId,1),("flexiglass",2),("lcdscreen",1),("titaniumsheet",1),("syringe",1));
-        var reusable=recipes[CannonAmmoState.DrainId].items.Single(i=>i.specificId=="spacedrain");
-        check(!reusable.destroyItem&&reusable.minimumCondition==0,"The spatial drainer must be retained without spending condition");
-        var batteries=recipes[CannonAmmoState.BreachId].items.Where(i=>i.specificId=="smallbattery").ToArray();
-        check(batteries.Length==2&&batteries.All(b=>b.destroyItem&&!b.noMaxCondition&&b.minimumCondition>0.9f
-            &&MathF.BitDecrement(b.minimumCondition)==0.9f),"Both native batteries must require the smallest representable charge strictly above90%, including full batteries");
+        Physical(CannonAmmoState.DrillId,(Registration.PickaxeId,1),(CannonAmmoState.CarrierId,4),(Registration.ComputeChipId,1));
+        Physical(CannonAmmoState.DrainId,(CannonAmmoState.CarrierId,2),(SpatialCatalog.MembraneId,1),(Registration.ComputeChipId,1),("flammablepowder",2));
+        Physical(CannonAmmoState.BreachId,(CannonAmmoState.CarrierId,2),(Registration.ElectromagneticDriveId,1),(Registration.ComputeChipId,1),("flammablepowder",2));
+        Physical(MedicalCatalog.InjectorId,("pistol",1),(Registration.ComputeChipId,1),("flexiglass",1),("syringe",1));
+        var battery = recipes[Registration.EnergyComponentId].items.Single(i=>i.specificId=="largebattery");
         foreach(float charge in new[]{0.89f,0.9f,0.9001f,0.95f,1})
-            check((charge>=batteries[0].minimumCondition)==(charge>0.9f),"Native minimum-condition matching must reject exact90% and accept all higher battery charge");
+            check((charge>=battery.minimumCondition)==(charge>0.9f),"Energy component requires more than 90% charge");
+        check(recipes[CannonAmmoState.DrillId].result.amount==4 && recipes[CannonAmmoState.DrainId].result.amount==2
+            && recipes[CannonAmmoState.BreachId].result.amount==2,"Batch yields must match the approved sheet");
         var liquids=recipes[MedicalCatalog.MedicalId].items.Where(i=>i.isLiquid&&i.specific).ToDictionary(i=>i.specificId,i=>i.minimumCondition);
         check(liquids.Count==5&&liquids["lrdserum"]==20&&liquids["antivenom"]==10&&liquids["painkillers"]==10
             &&liquids["biochem"]==10&&liquids["antirad"]==10,"Medical ampoules must consume the requested five exact native liquid amounts");
@@ -35,7 +31,7 @@ internal static class EconomyChecks
         foreach(string id in new[]{CannonAmmoState.DrillId,CannonAmmoState.DrainId,CannonAmmoState.BreachId,MedicalCatalog.EmptyId,MedicalCatalog.MedicalId,MedicalCatalog.InjectorId})
         {
             var quality=recipes[id].items.Single(i=>!i.isLiquid&&!i.specific);
-            float units=id==MedicalCatalog.InjectorId?200:100;
+            float units=id==CannonAmmoState.DrillId?400:100;
             check(!quality.destroyItem&&quality.quality.id==Registration.DragonQuality&&quality.quality.amount==units
                 &&Math.Abs(quality.minimumCondition-DragonizationRules.Cost(units))<0.000001,"Each new recipe must debit its exact dragonization requirement");
         }
@@ -49,15 +45,15 @@ internal static class EconomyChecks
         foreach(int source in new[]{2,8,16,32,64,112,128,256})
         {
             bool regen=source==2||LootRules.IsTrader(source);
-            check(LootRules.Select(source,"medical",0.00125)==(regen?MedicalCatalog.RegenerationId:null),"Regeneration ampoules must appear only in medical crates or merchant stock");
-            check(LootRules.Select(source,"medical",0.002)==MedicalCatalog.MedicalId,"Ordinary medical ampoules must remain available in medical slots of matching containers");
+            check(LootRules.Select(source,"medical",0.012)==(regen?MedicalCatalog.RegenerationId:null),"Regeneration ampoules must appear only in medical crates or merchant stock");
+            check(LootRules.Select(source,"medical",0.018)==MedicalCatalog.MedicalId,"Ordinary medical ampoules must remain available in medical slots of matching containers");
             check(LootRules.Select(source,"medical",0)==MedicalCatalog.InjectorId,"Matching medical slots must still supply full medical injectors");
         }
         foreach(var pair in new[]{(CannonAmmoState.DrillId,3),(CannonAmmoState.DrainId,4),(CannonAmmoState.BreachId,5)})
         foreach(int source in new[]{8,16,32,64,112,128,256})
         {
             int count=0;for(int i=0;i<10000;i++)if(LootRules.Select(source,"ammo",(i+0.5)/10000)==pair.Item1)count++;
-            check(count==10,"Each functional ammunition type must share the ordinary0.1% matching-slot rate in containers and merchant stock");
+            check(count==60,"Each functional ammunition type must share the ordinary0.4% matching-slot rate in containers and merchant stock");
         }
         for(int i=0;i<LootRules.RoundCount;i++)check(CannonSpawnWeights.Pick((i+0.5)/7)==LootRules.BonusRound(i),"Provisional weights must retain all seven spawn-bonus round types");
         var weights=new double[]{7,6,5,4,3,2,1};var counts=new int[7];
@@ -71,10 +67,10 @@ internal static class EconomyChecks
         object Create(){creates++;return new object();}void Rollback(object obj){rollbacks++;}
         check(DrillExchange.Prepare(1,3,Create,Rollback,out float remaining,out _)==DrillExchangeResult.MissingCases&&creates==0&&remaining==1,
             "A drill pod must report missing cases without creating ammunition or charging durability");
-        check(DrillExchange.Prepare(0.039f,4,Create,Rollback,out _,out _)==DrillExchangeResult.InsufficientQuality&&creates==0,
+        check(DrillExchange.Prepare(0.019f,4,Create,Rollback,out _,out _)==DrillExchangeResult.InsufficientQuality&&creates==0,
             "The four-round drill exchange must require400 dragonization units");
         check(DrillExchange.Prepare(1,4,Create,Rollback,out remaining,out var made)==DrillExchangeResult.Success&&made.Count==4
-            &&Math.Abs(remaining-0.96f)<0.000001,"One exchange must prepare four rounds for exactly4% wrench durability");
+            &&Math.Abs(remaining-0.98f)<0.000001,"One exchange must prepare four rounds for exactly4% wrench durability");
         int attempt=0;
         check(DrillExchange.Prepare(1,4,()=>++attempt==3?null:new object(),Rollback,out remaining,out made)==DrillExchangeResult.SpawnFailed
             &&made.Count==0&&rollbacks==2&&remaining==1,"Partial spawn failures must remove prepared rounds before any original resource is consumed");

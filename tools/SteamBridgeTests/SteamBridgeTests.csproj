@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><Nullable>disable</Nullable></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/DDEN.ExAPP/DDEN.SteamBridge/ReliableBacklog.cs" Link="ReliableBacklog.cs" />
+    <Reference Remove="@(Reference)" />
+    <Reference Include="Mono.Cecil"><HintPath>$(BepInExCoreDir)/Mono.Cecil.dll</HintPath></Reference>
+    <Reference Include="Newtonsoft.Json"><HintPath>$(ManagedDir)/Newtonsoft.Json.dll</HintPath></Reference>
+    <Reference Include="LiteNetLib"><HintPath>$(BepInExPluginsDir)/Together/LiteNetLib.dll</HintPath></Reference>
+    <Compile Include="../../src/DDEN.ExAPP/DDEN.SteamBridge/BridgeProtocol.cs" Link="BridgeProtocol.cs" />
+    <Compile Include="../../src/DDEN.ExAPP/DDEN.SteamBridge/SteamReceiveBuffer.cs" Link="SteamReceiveBuffer.cs" />
+    <Compile Include="../../src/DDEN.ExAPP/DDEN.SteamBridge/LobbyPolicy.cs" Link="LobbyPolicy.cs" />
+    <Compile Include="../../src/DDEN.ExAPP/DDEN.SteamBridge/PersonaExchange.cs" Link="PersonaExchange.cs" />
+    <Compile Include="../../src/DDEN.ExAPP/DDEN.SteamBridge/MpAdapter.cs" Link="MpAdapter.cs" />
+  </ItemGroup>
+</Project>

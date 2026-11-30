@@ -16,7 +16,7 @@ using UnityEngine;
 namespace DDEN.NetPerfTracker
 {
     /// <summary>Read-only, zero patches. Wall-frame timing, optional exact 2D marker and budgeted object censuses.</summary>
-    [BepInPlugin(Guid, "DDEN NetPerfTracker", "2.3.1")]
+    [BepInPlugin(Guid, "DDEN NetPerfTracker", "2.3.2")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.SoftDependency)]
     public class NetPerfTrackerPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion, IDdenModuleActivity, IDdenModuleGate
     {
@@ -39,6 +39,9 @@ namespace DDEN.NetPerfTracker
         private readonly PerfAlerts _alerts = new PerfAlerts();
         private readonly TogetherProbe _probe = new TogetherProbe();
         private readonly DeepTimingClient _deep = new DeepTimingClient();
+        private readonly CoordinationClient _coordination = new CoordinationClient();
+        private Action<double> _itemSlice, _sceneSlice;
+        private float _censusNow;
         private readonly PerfChart[] _charts = new PerfChart[4];
         private readonly Dictionary<string, FieldInfo> _dictionaryFields = new Dictionary<string, FieldInfo>();
         private readonly float[][] _series = new float[12][];
@@ -108,6 +111,8 @@ namespace DDEN.NetPerfTracker
 
         private void Awake()
         {
+            _itemSlice = RunCoordinatedItems;
+            _sceneSlice = RunCoordinatedScene;
             DdenLocalization.Register(Config, ModuleText.Catalog);
             try
             {
@@ -273,17 +278,66 @@ namespace DDEN.NetPerfTracker
             bool sceneDue = _detailed.Value && !_scene.Running && now >= _nextScene;
             if (!_items.Running && !_scene.Running && !itemDue && !sceneDue) return;
             long start = Stopwatch.GetTimestamp();
-            if (itemDue)
+            _censusNow = now;
+            bool itemOwned = false, sceneOwned = false;
+            bool itemsPending = _items.Running || itemDue, scenePending = _scene.Running || sceneDue;
+            // Requests are synchronous or deferred without retaining the delegates.
+            // Alternate request order so two ready tasks share the coordinator budget.
+            if (!_alternate)
+            {
+                if (itemsPending) itemOwned = _coordination.TryRun("perf.items", _budgetMs.Value, _itemSlice);
+                if (scenePending) sceneOwned = _coordination.TryRun("perf.scene", _budgetMs.Value, _sceneSlice);
+            }
+            else
+            {
+                if (scenePending) sceneOwned = _coordination.TryRun("perf.scene", _budgetMs.Value, _sceneSlice);
+                if (itemsPending) itemOwned = _coordination.TryRun("perf.items", _budgetMs.Value, _itemSlice);
+            }
+            // If the bridge is absent, disabled or declines a request, retain the
+            // original shared deadline. An owned/deferred task is never run twice.
+            if (!itemOwned && itemDue)
             { _items.Begin(now, _inspectCollision.Value); _nextObjects = now + (now < _eventUntil ? 1f : CfgHeavySeconds.Value); }
-            if (sceneDue)
+            if (!sceneOwned && sceneDue)
             { _scene.Begin(now, gameObject.scene); _nextScene = now + CfgHeavySeconds.Value; }
             long budget = (long)(_budgetMs.Value * Stopwatch.Frequency / 1000.0);
             _alternate = !_alternate;
-            if (_alternate) { _items.Step(start, budget, now); _scene.Step(start, budget, now); }
-            else { _scene.Step(start, budget, now); _items.Step(start, budget, now); }
+            if (_alternate)
+            {
+                if (!itemOwned) _items.Step(start, budget, now);
+                if (!sceneOwned) _scene.Step(start, budget, now);
+            }
+            else
+            {
+                if (!sceneOwned) _scene.Step(start, budget, now);
+                if (!itemOwned) _items.Step(start, budget, now);
+            }
             _lastPumpMs = (float)ElapsedMs(start);
             // Even snapshot copy/root discovery is measured. Slow native operations back off instead of repeating every frame.
             if (_lastPumpMs > Math.Max(2f, _budgetMs.Value * 4f)) _nextPump = now + 0.1f;
+        }
+        private void RunCoordinatedItems(double grantedMs)
+        {
+            if (!(grantedMs > 0) || double.IsInfinity(grantedMs)) return;
+            long start = Stopwatch.GetTimestamp();
+            float now = _censusNow;
+            if (!_items.Running && now >= _nextObjects)
+            {
+                _items.Begin(now, _inspectCollision.Value);
+                _nextObjects = now + (now < _eventUntil ? 1f : CfgHeavySeconds.Value);
+            }
+            _items.Step(start, (long)(Math.Min(grantedMs, _budgetMs.Value) * Stopwatch.Frequency / 1000.0), now);
+        }
+        private void RunCoordinatedScene(double grantedMs)
+        {
+            if (!(grantedMs > 0) || double.IsInfinity(grantedMs)) return;
+            long start = Stopwatch.GetTimestamp();
+            float now = _censusNow;
+            if (_detailed.Value && !_scene.Running && now >= _nextScene)
+            {
+                _scene.Begin(now, gameObject.scene);
+                _nextScene = now + CfgHeavySeconds.Value;
+            }
+            _scene.Step(start, (long)(Math.Min(grantedMs, _budgetMs.Value) * Stopwatch.Frequency / 1000.0), now);
         }
         private int DictionaryCount(string typeName, string fieldName)
         {
@@ -619,6 +673,8 @@ namespace DDEN.NetPerfTracker
                     PluginEvidence.Write(writer);
                     string patchEvidence = _deep.Evidence();
                     if (patchEvidence != null) writer.WriteLine("DEEP_EVIDENCE payload=" + patchEvidence);
+                    string frameEvidence = _deep.FrameEvidence();
+                    if (frameEvidence != null) writer.WriteLine("DEEP_FRAMES payload=" + frameEvidence);
                     writer.WriteLine("# DEEP_WINDOW: optional Enhanced module, completed rendered frames only, main-thread inclusive method wall times (other patches and waits included). Parent/child rows overlap; missing=-1. Setup and hook overhead are not included in base observer timing.");
                     for (int i = 0; i < _buf.Count; i++)
                         if (_buf[i].Deep != null) writer.WriteLine("DEEP_WINDOW t=" + _buf[i].T.ToString("0.000", CultureInfo.InvariantCulture)

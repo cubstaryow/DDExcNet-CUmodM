@@ -1,4 +1,4 @@
-# 性能分析的读数与排查方法（v2.3.1）
+# 性能分析的读数与排查方法（v2.3.2）
 
 本文描述当前指标口径；旧记录中0.83／3.72是步／帧实例，不能当作毫秒或物理压力。验证阶段与本轮实际检查见 [CHANGE.md](../CHANGE.md)。
 
@@ -79,9 +79,15 @@ Unity支持按计时器收集阶段数据，并提示计时可能延迟数帧、
 
 额外工作限制在每帧固定直方图更新、可用计时器读取、每个采样点的有限字段读取，以及限量日志细节；不创建后台采样线程、不扫描全世界。日志回调与引擎采集自身的成本未必出现在页面“自身CPU”中，不能承诺零开销。
 
-## 独立增强模块与逐函数计时（2.3.1）
+## 独立增强模块与逐函数计时（2.3.2）
 
-`DDEN.NetPerfTracker.Enhanced`为独立可选组件0.2.1-alpha，不加入现有六组件包。将增强DLL与基础跟踪器2.3.1及Shared放入插件目录后，在“告警与联机反馈”页开启“Together探针”和“深层计时”；增强页与配置“诊断／启用深层计时”控制同一个持久开关，默认关闭。每端只观察本机，不通过网络获取另一端数据。所有页面通过管理器打开，无独立面板按键。
+`DDEN.NetPerfTracker.Enhanced`为独立可选组件0.2.2-alpha，不加入现有六组件包。配合基础跟踪器2.3.2及Shared，在“告警与联机反馈”页开启“Together探针”和“深层计时”；增强页与配置“诊断／启用深层计时”控制同一个持久开关，默认关闭。每端只观察本机，不通过网络获取另一端数据。所有页面通过管理器打开，无独立面板按键。
+
+增强页另有默认关闭的“客机负担计时”：在原53槽之外增加SharedMain.Update、FixSimRange.Rebuild、ScavPlayer／NetBody的Update与FixedUpdate、StateSerializer.MakeDiff、LZ4Codec.Encode、LESKrokNetServerPeer的两种发送调用，共10槽。关闭时显示`peer_timing_disabled`（客机计时关闭），不计挂钩失败；切换开关清空增强窗口，仍受原三个条件控制。
+
+这些读数是所有实例／接收者的方法汇总，不能直接给出某位客机的成本；MakeDiff可用于全量与增量，LZ4入口不专属于入服基线，发送调用耗时不是网络延迟。父子包含、不可相加；短方法可能内联，零次调用只说明没有观测到调用。纯计时钩子仍不读写业务参数、返回值或异常。
+
+基础跟踪器另可自愿接入MPreducer 0.2.4的协调桥，仅提交原有物品／场景清点。MPreducer“自适应协调”默认关闭，开启后两个任务共用软预算，按实际耗时学习分片；关闭／缺少桥时沿用原调度。它只调整诊断工作的分帧方式，不能直接代表Together业务提速。初次原生快照可能超预算；比较时同时看自身CPU、清点耗时和清点结果年龄，避免将较旧结果误认为成本下降。
 
 基础跟踪器继续零Harmony；增强模块仅在基础采样、Together探针与深层开关同时有效时安装自身的计时前缀及finalizer。前缀不跳过原方法，finalizer不替换异常；不改实参、返回值、世界、物品或网络。暂停、停用任一开关或禁用模块时，最迟在下一次模块Update按自身owner撤下钩子，不卸载其他模组补丁。首次安装和撤下可能卡顿，先等几秒再取对照；挂接失败或字段不兼容会保留未知，不伪装为零。
 
@@ -116,7 +122,7 @@ Unity支持按计时器收集阶段数据，并提示计时可能延迟数帧、
 
 ## 2026-11-24 · 2.3.0／增强0.2.1-alpha
 
-基础模块保持零Harmony；增强模块需基础跟踪器2.3.1的64行容量声明才激活，旧基础不会被喂入过长窗口。新增FixInvSync.Sweep、Net.DoUpdate、Steam轮询／LiteNetLib传输、LES基础／客机更新与主客机逻辑tick、SyncInfo更新／写包／应用、Together插件与ServerMain循环、Item.Update／HandleDecay、Body.Update／FixedUpdate／HandlePhysics、CpuOptimizationAdv.CullWorld.Tick，共45个固定槽。均只钩已存在的无参托管void方法，缺失明确不可用，实例汇总到方法槽，非主线程排除。父子含时不可相加，函数异常计数不包含函数自己已捕获的异常。
+基础模块保持零Harmony；增强模块需基础跟踪器2.3.1的64行容量声明才激活，旧基础不会被喂入过长窗口。FixInvSync.Sweep、Net.DoUpdate、Steam轮询／LiteNetLib传输、LES基础／客机更新与主客机逻辑tick、SyncInfo更新／写包／应用、Together插件与ServerMain循环、Item.Update／HandleDecay、Body.Update／FixedUpdate／HandlePhysics、CpuOptimizationAdv.CullWorld.Tick，以及检查点、诊断扫描、可见性／唤醒、距离检查和NetObjectRegistry／HostRegister路径，共53个固定槽。仅钩已核对的托管void入口，除精确签名 `_ObjectSyncUpdateLoopUniversal(bool)` 外均无参；不读取或改写其业务参数。缺失明确不可用，实例汇总到方法槽，非主线程排除。父子含时不可相加，函数异常计数不包含函数自己已捕获的异常。
 
 高频物体逐函数插桩可能显著增加观测开销；只在复现时临时启用增强模块，关闭后按自身owner撤钩，再比较无插桩基线。基础分阶段采样另尝试Physics2D固定更新阶段及脚本Update／FixedUpdate／LateUpdate原生marker，导出实际来源和有效读取数；标记缺失保持-1。物理固定更新阶段不等于精确Physics2D.Simulate，旧physics2dAvgMs口径不变。
 

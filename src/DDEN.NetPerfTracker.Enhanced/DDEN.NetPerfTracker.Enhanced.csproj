@@ -2,7 +2,7 @@
   <PropertyGroup>
     <AssemblyName>DDEN.NetPerfTracker.Enhanced</AssemblyName>
     <RootNamespace>DDEN.NetPerfTracker.Enhanced</RootNamespace>
-    <Version>0.2.1-alpha</Version>
+    <Version>0.2.2-alpha</Version>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../DDEN.Shared/DDEN.Shared.csproj"><Private>true</Private></ProjectReference>

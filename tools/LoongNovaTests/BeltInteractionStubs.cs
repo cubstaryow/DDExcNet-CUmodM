@@ -56,6 +56,7 @@ public sealed class ItemInfo
 public sealed class InvButton
 {
     public UnityEngine.UI.Image itemImg=new UnityEngine.UI.Image();
+    public UnityEngine.UI.Image itemCond=new UnityEngine.UI.Image();
     public UnityEngine.Vector2 maxImageSize;
     public void UpdateGraphic(){}
     public Item Item;
@@ -65,6 +66,7 @@ public sealed class InvButton
 }
 public sealed class PlayerCamera
 {
+    public static float ConditionToColor(float fraction)=>fraction;
     public static UnityEngine.Vector2 ImageSizeDelta(object texture,float scale,UnityEngine.Vector2 max)=>new UnityEngine.Vector2(12,20);
     public static PlayerCamera main;
     public Body body;
@@ -89,6 +91,8 @@ namespace DDEN.LoongNova
         internal const string GunId = "dden.loongnova.dragon-scorch";
         internal const string ChargeGunId = "dden.loongnova.charge-prototype";
         internal static bool IsGun(string id) => id == GunId || id == ChargeGunId;
+        internal const string SmelterId="dden.loongnova.portable-dragonflame-smelter";
+        internal const string TacticalGogglesId = "dden.loongnova.tactical-goggles";
         internal const string DragonId = "dden.loongnova.dragon";
         internal const string MatterId = "dden.loongnova.dragon-breath-matter";
         internal const string DragonQuality = "loongnova.dragonization";
@@ -96,6 +100,10 @@ namespace DDEN.LoongNova
         internal const string WrenchId = "dden.loongnova.dragon-claw-wrench";
         internal const string BeltId = "dden.loongnova.gravity-belt";
         internal const string CellId = "dden.loongnova.dragon-breath-cell";
+        internal const string ComputeChipId = "dden.loongnova.compute-chip";
+        internal const string EnergyComponentId = "dden.loongnova.energy-component";
+        internal const string QuantumRegisterId = "dden.loongnova.quantum-data-register";
+        internal const string ElectromagneticDriveId = "dden.loongnova.electromagnetic-drive-component";
     }
     public sealed class GravityBelt
     {
@@ -177,6 +185,7 @@ namespace UnityEngine.UI
     public sealed class Button { public bool enabled = true, interactable = true; }
     public sealed class Image
     {
+        public float fillAmount, color;
         public Sprite sprite;
         public RectTransform rectTransform=new RectTransform();
         public Button OwnButton, ParentButton;

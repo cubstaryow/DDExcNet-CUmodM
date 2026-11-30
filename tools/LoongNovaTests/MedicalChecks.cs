@@ -7,6 +7,8 @@ internal static class MedicalChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        var manufactured=new AmpouleState();
+        check(!manufactured.Loaded&&!manufactured.SpawnDoseGranted,"Manufactured injectors must begin empty before any explicit purchase/drop grant");
         var factorySlot=new AmpouleState();
         check(factorySlot.TryGrantSpawnDose()&&factorySlot.Id==MedicalCatalog.MedicalId&&factorySlot.Condition==1&&factorySlot.SpawnDoseGranted,
             "A new injector must receive exactly one full medical ampoule");
@@ -92,10 +94,30 @@ internal static class MedicalChecks
             elapsed=0;while(elapsed<120){float step=Math.Min(frame,120-elapsed);UnityEngine.Time.deltaTime=step;DragonLifeBlessingPatch.Bless(body);elapsed+=step;}
             check(Math.Abs(distant.muscleHealth-80)<0.02&&Math.Abs(distant.skinHealth-85)<0.02&&Math.Abs(distant.infectionAmount-30)<0.02&&distant.pain<0.001,
                 "Dragon Life Blessing must heal all present organic limbs at 0.5/s and provide analgesia for 120 seconds");
-            check(local.muscleHealth==100&&local.skinHealth==100&&prosthetic.muscleHealth==20&&severed.muscleHealth==0&&body.bloodVolume==37,
-                "Healing must cap at full limb health, skip prostheses/missing limbs, and never alter blood volume");
+            check(local.muscleHealth==100&&local.skinHealth==100&&prosthetic.muscleHealth==20&&severed.muscleHealth==0&&body.bloodVolume==100,
+                "Healing caps limb health, skips prostheses/missing limbs, and finishes rapid circulation recovery at normal volume");
             float ended=distant.muscleHealth;UnityEngine.Time.deltaTime=5;DragonLifeBlessingPatch.Bless(body);
             check(Math.Abs(distant.muscleHealth-ended)<0.02,"Blessing must expire without an extra tick beyond its duration");
+        }
+        foreach(float volume in new[]{-90f,37f,100f,180f})
+        foreach(float pressure in new[]{20f,120f,220f})
+        foreach(float frame in new[]{0.02f,1f,5f})
+        {
+            DDEN.Shared.Mp.IsRunning=false;
+            var circulation=new Body{bloodVolume=volume,bloodPressure=pressure};
+            var site=new Limb{body=circulation};circulation.limbs=new[]{site};
+            MedicalEffects.Apply(site,MedicalCatalog.MedicalId);
+            float elapsed=0;while(elapsed<10){float step=Math.Min(frame,10-elapsed);UnityEngine.Time.deltaTime=step;DragonLifeBlessingPatch.Bless(circulation);elapsed+=step;}
+            check(circulation.bloodVolume==100&&circulation.bloodPressure==120,
+                "Rapid treatment normalizes low/high circulation without overshoot at every frame rate");
+            circulation.bloodVolume=37;circulation.bloodPressure=40;
+            UnityEngine.Time.deltaTime=5;DragonLifeBlessingPatch.Bless(circulation);
+            check(Math.Abs(circulation.bloodVolume-37)<0.002&&Math.Abs(circulation.bloodPressure-40)<0.002,
+                "Aftereffect must not refill blood or correct pressure after rapid treatment expires");
+            DDEN.Shared.Mp.IsRunning=true;DDEN.Shared.Mp.IsServer=false;
+            MedicalEffects.RecoverCirculation(circulation,10);
+            check(Math.Abs(circulation.bloodVolume-37)<0.002&&Math.Abs(circulation.bloodPressure-40)<0.002,
+                "A multiplayer client cannot apply circulation recovery independently");
         }
         var clientBody=new Body{NetworkBody=new OfflineNetBody(),bloodVolume=50};
         var clientLimb=new Limb{body=clientBody,muscleHealth=10,skinHealth=10,infectionAmount=90,pain=50};clientBody.limbs=new[]{clientLimb};
@@ -117,8 +139,8 @@ internal static class MedicalChecks
             "Ground/container ampoule dragging must use the same early inventory loading path as existing equipment");
         camera.dragItem=new Item{id=CannonAmmoState.BioId};int requests=MedicalInjector.For(tool).Requests;
         check(BeltInteractionPatches.InventoryAction(camera,hit,hits,ref result)&&MedicalInjector.For(tool).Requests==requests,"Weapon rounds must never dispatch an injector load");
-        check(LootRules.Select(2,"medical",0)==MedicalCatalog.InjectorId&&LootRules.Select(2,"medical",0.00125)==MedicalCatalog.RegenerationId
-            &&LootRules.Select(2,"medical",0.002)==MedicalCatalog.MedicalId&&LootRules.Select(2,"ammo",0)==null,"Medical equipment must enter medical-crate slots without adding weapon ammo to those crates");
+        check(LootRules.Select(2,"medical",0)==MedicalCatalog.InjectorId&&LootRules.Select(2,"medical",0.012)==MedicalCatalog.RegenerationId
+            &&LootRules.Select(2,"medical",0.018)==MedicalCatalog.MedicalId&&LootRules.Select(2,"ammo",0)==null,"Medical equipment must enter medical-crate slots without adding weapon ammo to those crates");
         foreach(string id in new[]{"grabbershroom","mushroomdropper","bouncecap","fungalibungali","mushroomplatform","sidestabber","sidestabberflip","skullcrusher","jumppad","soundcannon","coil","piston","pistonleft","pistonright","turret","ceilingturret","sawblade","landmine"})
             check(BreachTargets.IsTarget("BuildingEntity",id,true),"Explicit stationary traps must be included even if generic/organic: "+id);
         foreach(string type in new[]{"GrabberPlant","BounceShroom","SoundCannon","JumpPadScript","PistonScript","BarbedFence","SpikeStabberScript","BearTrap","SawbladeScript"})
@@ -146,7 +168,7 @@ internal static class MedicalChecks
         }
         foreach(var name in new[]{"MedicalTreatmentPatch","DragonLifeBlessingPatch"})
             check(!types.Single(t=>t.Name==name).Methods.Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions).Any(i=>i.Operand is FieldReference f&&f.Name=="bloodVolume"),
-                "Medical healing BUFFs must never refill or drain blood: "+name);
+                "Blood-volume changes must stay in the authority-guarded circulation helper: "+name);
         var register=types.Single(t=>t.Name=="Registration");
         var medicalRegister=register.Methods.Single(m=>m.Name=="RegisterMedical");
         var spriteCalls=medicalRegister.Body.Instructions.ToList();
@@ -166,9 +188,15 @@ internal static class MedicalChecks
             "Medical use must check effect eligibility before consuming and execute on the authority only");
         check(types.Single(t=>t.Name=="GunSaveProvider").Methods.Single(m=>m.Name=="Restore").Body.Instructions.Any(i=>i.Operand as string==MedicalCatalog.InjectorId),
             "Loaded medical injectors must be restored by the production item-save provider");
-        check(injector.Methods.Single(m=>m.Name=="Awake").Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="TryGrantSpawnDose")
-            &&injector.Methods.Single(m=>m.Name=="Awake").Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="get_IsServer"),
-            "Initial injector ammunition must be granted on new authoritative instances");
+        check(!injector.Methods.Single(m=>m.Name=="Awake").Body.Instructions.Any(i=>i.Operand is MethodReference m&&(m.Name=="TryGrantSpawnDose"||m.Name=="GrantSpawnDose")),
+            "General initialization, including crafting, must not grant a free medical dose");
+        check(injector.Methods.Single(m=>m.Name=="GrantSpawnDose").Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="TryGrantSpawnDose")
+            &&injector.Methods.Single(m=>m.Name=="GrantSpawnDose").Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="get_IsServer"),
+            "Explicit spawn doses must still be granted only by the authority and at most once");
+        foreach(string source in new[]{"CannonPurchaseAmmoPatch","CannonDropAmmoPatch"})
+            check(types.Single(t=>t.Name==source).Methods.Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions)
+                .Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="MedicalInjector"&&m.Name=="GrantSpawnDose"),
+                "Only recognized purchase/container-drop sources must supply the injector's initial dose: "+source);
         var visual=injector.Methods.Single(m=>m.Name=="RefreshSprite").Body.Instructions;
         check(visual.Any(i=>i.Operand is FieldReference f&&f.Name=="InjectorLoadedSprite")&&visual.Any(i=>i.Operand is FieldReference f&&f.Name=="InjectorEmptySprite")
             &&visual.Any(i=>i.Operand is MethodReference m&&m.Name=="set_sprite"),"The live renderer must select separate loaded/empty sprites");

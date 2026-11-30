@@ -1,0 +1,80 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using BepInEx;
+using BepInEx.Configuration;
+using DDEN.Shared;
+using HarmonyLib;
+using UnityEngine;
+
+namespace DDEN.ServerManager.Support
+{
+    [BepInPlugin(Guid, "DDEN ServerManager Support", "0.1.2")]
+    [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.HardDependency)]
+    [BepInDependency("org.bepinex.plugins.qol_unknown", BepInDependency.DependencyFlags.SoftDependency)]
+    public sealed partial class SupportPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion
+    {
+        public const string Guid = "com.dden.servermanager.support";
+        private ConfigEntry<bool> _enabled;
+        private ConfigEntry<ulong> _ownerId;
+        private Harmony _harmony;
+        private Type _net, _player;
+        private LogChannel _log;
+        private string _status = "等待初始化";
+        public string Id => "serversupport";
+        public string DisplayName => "专服存档适配";
+        public string Version => "0.1.2-alpha";
+        public string Summary => _status;
+        public bool Ready { get; private set; }
+        public string MinimumManagerVersion => "2.0.0";
+        public string TestedManagerVersion => "2.1.0";
+        public string MinimumSharedVersion => "2.0.1";
+        public string TestedSharedVersion => "2.0.1";
+        public int RequiredSharedApiVersion => DdenApi.Version;
+        public IEnumerable<ConfigEntryBase> ConfigEntries => Config.Select(p => p.Value);
+        private void Awake()
+        {
+            string marker = Path.Combine(Paths.GameRootPath, "dden-instance.txt");
+            if (!File.Exists(marker) || File.ReadAllText(marker).Trim() != "server") return;
+            _log = Log.For(Logger, "ServerSupport");
+            _enabled = Config.Bind("QoL", "Enabled", true, "专服多存档适配；使用原 QoL 槽位界面和多人存档格式。");
+            _ownerId = Config.Bind("QoL", "OwnerSteamId", 0UL, "0 从 Steam 转接自动取得游玩账号；仅用于单机档导入归属。专服保存不要求该账号在线、存活或站立。");
+            DdenHub.Register(this);
+            try
+            {
+                Type menu = Reflect.Type("QoL_Unknown.SaveSaveMenuPatcher");
+                _net = Reflect.Type("Together.Net"); _player = Reflect.Type("Together.ScavPlayer");
+                if (menu == null) { _status = "未安装 QoL，多存档适配未启用"; return; }
+                if (menu.Assembly.ManifestModule.ModuleVersionId.ToString("D") != "00541570-251e-48b6-bb5f-335d505c5a9a"
+                    || _net?.Assembly.ManifestModule.ModuleVersionId.ToString("D") != "b3b58466-cc0d-42b6-910c-d744dd135db2")
+                    throw new NotSupportedException("QoL／MP 构建未核对，保留原存档逻辑。");
+                QolDedicatedHooks.Active = () => _enabled.Value && (bool)_net.GetProperty("IsDedicatedServer").GetValue(null);
+                QolDedicatedHooks.OwnerId = OwnerSteamId;
+                QolDedicatedHooks.SaveRoot = () => Application.persistentDataPath;
+                QolDedicatedHooks.WriteDedicatedSlot = WriteDedicatedSlot;
+                QolDedicatedHooks.Report = message => _log.Info(message);
+                _harmony = new Harmony(Guid);
+                QolDedicatedHooks.Install(_harmony, menu, Reflect.Type("QoL_Unknown.MultiplayerSaveBundle"), Reflect.Type("QoL_Unknown.MultiplayerCompat"));
+                InstallRoleGuard();
+                Ready = true; _status = "QoL 专服槽位适配就绪；保存／加载使用 QoL 原界面";
+                _log.Info(_status);
+            }
+            catch (Exception error) { _harmony?.UnpatchSelf(); _status = error.Message; _log.Exception(error, "QoL dedicated adapter unavailable"); }
+        }
+        private ulong OwnerSteamId()
+        {
+            if (_ownerId.Value != 0) return _ownerId.Value;
+            var bridge = Reflect.Type("DDEN.SteamBridge.BridgePlugin");
+            return bridge?.GetProperty("ServerOwnerSteamId", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) is ulong id ? id : 0;
+        }
+        public void DrawPage(Rect area)
+        {
+            GUI.Label(area, Summary + "\n\n在专服 QoL 界面保存和加载槽位。单机档归属游玩账号的 SteamID。\n专服模式跳过本地角色／存活／站立检测，保存实际玩家检查点。\n保存前的旧槽位保留在 DDEN-Profile/dden-slot-history。\n只支持已核对的 QoL 1.1.5／MP 5.5.5；不新增自动存档。", DdenUI.Wrap);
+        }
+        public bool DrawSettings(Rect area) => false;
+        private void OnDestroy() { _harmony?.UnpatchSelf(); }
+    }
+}

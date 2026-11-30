@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup>
+    <Reference Remove="@(Reference)" />
+    <Reference Include="Mono.Cecil"><HintPath>$(BepInExCoreDir)/Mono.Cecil.dll</HintPath></Reference>
+    <ProjectReference Include="../../src/DDEN.ExAPP/DDEN.DualProcess.Isolation/DDEN.DualProcess.Isolation.csproj" />
+    <Compile Include="../../src/DDEN.ExAPP/DDEN.ServerManager/Session.cs" Link="Session.cs" />
+    <Compile Include="../../src/DDEN.ExAPP/DDEN.ServerManager/ServerFiles.cs" Link="ServerFiles.cs" />
+    <Compile Include="../../src/DDEN.ExAPP/DDEN.ServerManager/BridgeSetup.cs" Link="BridgeSetup.cs" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,21 @@
+{
+  "solution": {
+    "path": "CUmod.slnx",
+    "projects": [
+      "src/DDEN.Shared/DDEN.Shared.csproj",
+      "src/DDExcNet.CUmodM/DDExcNet.CUmodM.csproj",
+      "src/DDEN.MPfix/DDEN.MPfix.csproj",
+      "src/DDEN.NetPerfTracker/DDEN.NetPerfTracker.csproj",
+      "src/DDEN.NetPerfTracker.Enhanced/DDEN.NetPerfTracker.Enhanced.csproj",
+      "src/DDEN.MPreducer/DDEN.MPreducer.csproj",
+      "src/DDEN.ModLoader/DDEN.ModLoader.csproj",
+      "src/DDEN.SaveEditor/DDEN.SaveEditor.csproj",
+      "src/DDEN.UnitListMgr/DDEN.UnitListMgr.csproj",
+      "src/DDEN.LoongNova/DDEN.LoongNova.csproj",
+      "src/DDEN.ExAPP/DDEN.ServerManager/DDEN.ServerManager.csproj",
+      "src/DDEN.ExAPP/DDEN.ServerManager.Support/DDEN.ServerManager.Support.csproj",
+      "src/DDEN.ExAPP/DDEN.SteamBridge/DDEN.SteamBridge.csproj",
+      "src/DDEN.ExAPP/DDEN.DualProcess.Isolation/DDEN.DualProcess.Isolation.csproj"
+    ]
+  }
+}

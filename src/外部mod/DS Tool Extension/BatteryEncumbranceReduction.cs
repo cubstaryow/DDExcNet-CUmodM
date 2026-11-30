@@ -8,7 +8,7 @@ namespace DsToolExtension
     /// </summary>
     public class BatteryEncumbranceReduction : MonoBehaviour
     {
-        private const float CheckInterval = 0.5f;
+        private const float CheckInterval = 1f;
 
         private Item item;
         private Container container;

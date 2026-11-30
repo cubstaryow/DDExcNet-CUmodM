@@ -1,5 +1,88 @@
-# DS Tool Extension 变更记录
+﻿# DS Tool Extension 变更记录
 
+## v1.3.17 · 2026-11-29
+
+- 等离子束发射器数值：damage 30 → 40，cooldown 0.07 → 0.1；
+- 性能：IsRemoteClient 反射结果缓存 5 秒；TryTransfer 复用组件已缓存的 Item/Container；容器数组与弹夹/子弹列表改为静态复用；子弹 prefab 缓存；
+- 性能：钻机音效距离判断改用 sqrMagnitude；SweepAll 间隔 1 秒 → 3 秒；电池减重检查 0.5 秒 → 1 秒。
+## v1.3.16 · 2026-11-29
+
+- 直摇也按类别分组：tool 位只出钻机/等离子，container 位只出腿包/子弹带（此前直摇不分类，工具位可能直接出腿包）。
+## v1.3.15 · 2026-11-29
+
+- 掉落判定与 DDEN.LoongNova 对齐：保底 Prefix（1/(N+1) 虚拟占位 + 25% 中奖）+ Postfix 直摇；
+- 概率：钻机 0.02、等离子束发射器 0.02、特种腿包 0.015、自动装填子弹带 0.015。
+## v1.3.14 · 2026-11-29
+
+- 性能：转移不再遍历 Item.allItems，子弹带组件注册静态列表按需遍历；
+- 性能：CanHoldItem/LoadItem 用 WeakTable 缓存 Container→Item 引用；
+- 性能：装填在上次扫描弹夹全满且 childCount 未变时跳过（增删物品自动恢复）。
+## v1.3.13 · 2026-11-28
+
+- 修复补丁未生效：Harmony PatchAll 改为扫描整个程序集（此前只扫描 Plugin 类，独立补丁类全部未挂上）；
+- 白名单只保留 id 锁：移除 TagRestriction 与每 2 秒定期清理；
+- 转移扫描跳过子弹带自身容器，装满 180 颗后不再重复遍历带内子弹；
+- 容器容量判定容差 0.05u，容量仍显示 9u。
+## v1.3.12 · 2026-11-28
+
+- 子弹带容量保持 9.0（界面显示 9u），容量判定加 0.005u 容差，解决“显示剩 0.05u 却放不进最后一颗鹿弹”的浮点问题。
+## v1.3.10 · 2026-11-28
+
+- 拆 12 号霰弹盒改为直接生成子弹并装入子弹带（不再走 UnloadRound/AutoPickUpItem），避免子弹掉一地或被拾取到主机身上。
+## v1.3.9 · 2026-11-28
+
+- 容器白名单改三层拦截：原生 TagRestriction（bullet/belttool）+ Container.LoadItem Prefix + 每 2 秒弹出误放的非白名单物品；
+- 不再单独依赖 CanHoldItem 补丁（此前被其它模组容器补丁绕过导致任意物品可放入）。
+## v1.3.8 · 2026-11-28
+
+- 白名单改为 Harmony Prefix 直接接管 Container.CanHoldItem（同 DDEN.LoongNova 的 BatteriesOnly），返回 false 跳过原方法，避免被其它模组的容器补丁覆盖；
+- 自动装填间隔 2 秒改为 4 秒。
+## v1.3.7 · 2026-11-28
+
+- 修复白名单失效：弱表缓存只缓存“命中”的子弹带容器，不再缓存否定结果（CanHoldItem 早于组件添加时误判，导致任意物品都能放入）。
+## v1.3.6 · 2026-11-28
+
+- 修复客机自动收纳失效：转移改为遍历所有穿戴中的子弹带，按各自主人的容器处理（主机/单机执行），客机子弹/弹夹也能被收进子弹带。
+## v1.3.5 · 2026-11-28
+
+- 性能：AmmoBeltCanHoldPatch 用弱表缓存“容器是否子弹带”，CanHoldItem 高频调用不再反复 GetComponent；
+- 性能：TryTransfer 复用静态 List/HashSet，每轮转移不再重新分配集合。
+## v1.3.4 · 2026-11-28
+
+- 掉落改为保底池机制（同 DDEN.LoongNova 的 ArsenalLootPool）：
+  - 在 CCL TryGetRandomItemId 前以 1/(普通条目+1) 概率“虚拟占位”，命中后按 25% 概率从加权条目中选一个；
+  - 权重：钻机 20%、等离子束发射器 20%、特种腿包 15%、自动装填子弹带 15%；
+  - 保留常规直摇（每次合格抽取 20/20/15/15）；
+  - 仅主机/单机执行。
+- 腿包与子弹带配方 INT 改为 15。
+## v1.3.3 · 2026-11-28
+
+- 自动装填子弹带配方（INT 14）：
+  - ET 版：子弹带、钛棒 ×2、加工铜、电路板（≥80%）、一捆导线、柔性玻璃 ×2、生化流体 40mL、工程化 1、可改造 4、可切割 2；
+  - 普通版：子弹带、钛棒 ×2、加工铜、电路板（≥80%）×2、一捆导线 ×2、柔性玻璃 ×3、生化流体 40mL、可切割 2、可捶打 2。
+## v1.3.2 · 2026-11-28
+
+- 自动收纳扩展：除了三种子弹，手枪弹夹（smallmagazine）与步枪弹夹（riflemagazine）也会从槽位/穿戴/其他容器转移到子弹带。
+## v1.3.1 · 2026-11-28
+
+- 自动装填优化：childCount 未变时跳过扫描；每 2 秒检查一次；找到未满弹夹后只装一发；
+- 新增弹药转移：每 10 秒把玩家其他容器里的三种子弹转移到本子弹带（主机/单机）；
+- 两者都要求子弹带穿在身上（bandolier 槽）执行，未穿戴时不做任何处理；
+- csproj 增加 UnityEngine.Physics2DModule 引用（转移时访问 rb.simulated）。
+## v1.3.0 · 2026-11-28
+
+- 新增第四件装备：自动装填子弹带（Autoreloadingammobelt），实验性容器：
+  - 容量 9.0、单件 0.55（步枪弹夹 0.5 可放入）、无电池负重倍率 0.4、有电池 0；
+  - Large 电池（300），不随电池爆炸、耐久归零不销毁；
+  - 可穿戴 UpTorso / bandolier，视觉偏移 8；
+  - 只收三种子弹（9mmround/556round/12gauge）与手枪/步枪弹夹（smallmagazine/riflemagazine），Container.CanHoldItem 后置白名单校验；
+  - 容器内弹夹每 1 秒自动装填一颗同口径子弹（仅主机/单机执行）；
+  - 图标暂用原版子弹带贴图占位，正式贴图待补。
+## v1.2.13 · 2026-11-27
+
+- 稀有度改为概率替换（同 DDEN.LoongNova 的 LootPoolPatches）：三件物品 DropPool=None 移出类别池，改为 CCL TryGetRandomItemId 后置 Postfix，命中才替换；
+- 概率：实验性钛合金钻机 20%、实验性等离子束发射器 20%、实验性特种腿包 10%；只在商人/容器类来源且 category 为 tool/utility/container 时参与；
+- 移除 SpawnFrequency（稀有度）配置与相关 DdenDocs/双语条目（份数不再适用）。
 ## v1.2.12 · 2026-11-25
 
 - 稀有度改为与 EnhancedTools 一致：三件物品去掉显式 DropPool，改走 CCL 默认类别池（SpawnFrequency=1 份，与原版同类物品同池），解决空投仓/胶囊容器 1/3 高概率；
@@ -88,3 +171,23 @@
 - 循环音效 `drillLoop`（重型钻机同款，手持且攻击时播放）；
 - 中英文本走 `zh-CN.json` / `EN.json`；
 - DDEN L1 接入：实验性标记 + `DdenLocalize` 双语。
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -221,7 +221,7 @@ internal static class Program
 
         string root = Path.GetFullPath(".");
         using var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll"));
-        Check(assembly.Name.Version == new Version(2, 3, 1, 0), "probe feature has an independent 2.3.1 component version");
+        Check(assembly.Name.Version == new Version(2, 3, 2, 0), "tracker has an independent 2.3.2 component version");
         Check(!assembly.MainModule.AssemblyReferences.Any(reference => reference.Name == "CasualtiesMP" || reference.Name == "LiteEntitySystem" || reference.Name == "LiteNetLib"), "optional probe never hard-references Together or its network libraries");
         foreach (var type in AllTypes(assembly.MainModule.Types))
         foreach (var method in type.Methods)

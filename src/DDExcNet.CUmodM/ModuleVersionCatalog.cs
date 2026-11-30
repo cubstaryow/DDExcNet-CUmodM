@@ -6,13 +6,13 @@ namespace DDExcNet.CUmodM
     /// <summary>Bundled knowledge only; never inferred from the installed module or fetched from the network.</summary>
     internal static class ModuleVersionCatalog
     {
-        internal const string ManagerRelease = "2.1.0";
+        internal const string ManagerRelease = "2.1.1";
         internal const string SharedRelease = "2.0.1";
         internal const int SupportedApi = 1;
         private static readonly Dictionary<string, string> Recorded = new Dictionary<string, string>(System.StringComparer.Ordinal)
         {
-            ["mpfix"] = "1.8.5", ["perf"] = "2.3.1", ["perfdeep"] = "0.2.1-alpha", ["saveeditor"] = "2.0.1-alpha",
-            ["unitlistmgr"] = "0.1.2-alpha", ["loongnova"] = "1.1.0"
+            ["mpfix"] = "1.8.5", ["perf"] = "2.3.2", ["perfdeep"] = "0.2.2-alpha", ["saveeditor"] = "2.0.1-alpha",
+            ["unitlistmgr"] = "0.1.2-alpha", ["loongnova"] = "1.2.0"
         };
         internal static readonly IReadOnlyList<string> KnownIds = new[] { "mpfix", "perf", "perfdeep", "saveeditor", "unitlistmgr", "loongnova" };
         internal static string Latest(string id) => id != null && Recorded.TryGetValue(id, out var version) ? version : null;

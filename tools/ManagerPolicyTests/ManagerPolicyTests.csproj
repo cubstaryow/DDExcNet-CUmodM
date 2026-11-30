@@ -9,5 +9,6 @@
     <Compile Include="../../src/DDEN.Shared/Log.cs" Link="Log.cs" />
     <Compile Include="../../src/DDEN.Shared/ConfigMigration.cs" Link="ConfigMigration.cs" />
     <Compile Include="../../src/DDEN.Shared/ManagerHotkeyPolicy.cs" Link="ManagerHotkeyPolicy.cs" />
+    <Compile Include="../../src/DDExcNet.CUmodM/ManagerHotkeyInput.cs" Link="ManagerHotkeyInput.cs" />
   </ItemGroup>
 </Project>
