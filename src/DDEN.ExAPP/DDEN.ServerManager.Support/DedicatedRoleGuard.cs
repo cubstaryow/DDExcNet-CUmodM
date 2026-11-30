@@ -39,7 +39,7 @@ namespace DDEN.ServerManager.Support
             if (body != null && IsRemoteBody(body))
             {
                 SetCameraBody(null);
-                Report?.Invoke("已阻止专服占位角色清理作用于远端玩家；清除遗留相机关联。");
+                Report?.Invoke(DDEN.ExAPP.ExText.Get("已阻止专服占位角色清理作用于远端玩家；清除遗留相机关联。"));
             }
         }
     }

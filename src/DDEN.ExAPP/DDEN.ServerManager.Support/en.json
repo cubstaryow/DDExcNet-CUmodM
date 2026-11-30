@@ -1,0 +1,13 @@
+{
+  "专服存档适配": "Dedicated server saves",
+  "等待初始化": "Waiting for initialization",
+  "未安装 QoL，多存档适配未启用": "QoL is not installed; save-slot compatibility is inactive",
+  "QoL／MP 构建未核对，保留原存档逻辑。": "Unsupported QoL / MP build; original save behavior retained.",
+  "QoL 专服槽位适配就绪；保存／加载使用 QoL 原界面": "Dedicated save slots ready; save and load through the QoL interface",
+  "专服多存档适配；使用原 QoL 槽位界面和多人存档格式。": "Dedicated server save-slot compatibility. Uses the original QoL interface and multiplayer save format.",
+  "0 从 Steam 转接自动取得游玩账号；仅用于单机档导入归属。专服保存不要求该账号在线、存活或站立。": "0 obtains the playing account from Steam relay automatically. Used only to assign imported single-player saves. Saving does not require that account to be online, alive or standing.",
+  "在专服 QoL 界面保存和加载槽位。单机档归属游玩账号的 SteamID。": "Save and load slots through QoL on the dedicated server. Imported single-player saves belong to the playing account's SteamID.",
+  "专服模式跳过本地角色／存活／站立检测，保存实际玩家检查点。": "Dedicated mode skips local-character, alive and standing checks, and saves actual player checkpoints.",
+  "保存前的旧槽位保留在 DDEN-Profile/dden-slot-history。": "Previous slots are retained in DDEN-Profile/dden-slot-history.",
+  "只支持已核对的 QoL 1.1.5／MP 5.5.5；不新增自动存档。": "Supports the verified QoL 1.1.5 / MP 5.5.5 builds only. Does not add autosaving."
+}

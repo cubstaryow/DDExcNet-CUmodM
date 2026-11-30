@@ -1,32 +1,30 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using CUCoreLib.Data;
-using UnityEngine;
 
 namespace DDEN.LoongNova
 {
     internal static class SupplyLootCatalog
     {
+        private static readonly HashSet<string> Medical = new HashSet<string>(StringComparer.Ordinal)
+        { "bandage", "medicalsuture", "tourniquet", "analgesicgauze", "splint", "medkit", "disinfectant", "painkillers", "antibiotics", "antiserum" };
+        private static readonly HashSet<string> Equipment = new HashSet<string>(StringComparer.Ordinal)
+        { "bikehelmet", "riothelmet", "makeshifthelmet", "dustmask", "autozoomgoggles", "latexgloves", "tacticalgloves", "tacticalboots", "bellyarmor" };
+        private static readonly HashSet<string> Materials = new HashSet<string>(StringComparer.Ordinal)
+        { Registration.ComputeChipId, Registration.EnergyComponentId, Registration.QuantumRegisterId, Registration.ElectromagneticDriveId };
         internal static IReadOnlyList<SupplyCandidate> Build()
         {
             var result = new List<SupplyCandidate>();
             foreach (var pair in Item.GlobalItems.OrderBy(p => p.Key, StringComparer.Ordinal))
             {
                 string id = pair.Key; var info = pair.Value;
-                if (id == SupplyCrateRules.SealedId || id == SupplyCrateRules.OpenId || id == Registration.TacticalGogglesId || SpatialCatalog.IsDevice(id) || info == null
+                if (id == SupplyCrateRules.SealedId || id == SupplyCrateRules.OpenId || id == Registration.TacticalGogglesId || (id == SpatialCatalog.CrateId || id == SpatialCatalog.ChargerId) || info == null
                     || info.category == "unobtainable" || info.category == "nospawn"
-                    || float.IsNaN(info.weight) || float.IsInfinity(info.weight) || info.weight < 0 || info.weight > SupplyCrateRules.MaxItemWeight) continue;
-                bool container = info.category == "container";
-                if (info is CustomItemInfo custom) container |= custom.Container != null;
-                else if (!container && (info.wearable || info.category == "custom"))
-                    container = Resources.Load<GameObject>(id)?.GetComponent<Container>() != null;
+                    || float.IsNaN(info.weight) || float.IsInfinity(info.weight) || info.weight < 0 || !SupplyCrateRules.FitsItem(id, info.weight)) continue;
                 SupplyPool pools = SupplyPool.None;
-                if ((info.category == "medical" || info.HasTag("medicine")) && id != MedicalCatalog.InjectorId
-                    && id != MedicalCatalog.MedicalId && id != MedicalCatalog.RegenerationId) pools |= SupplyPool.Medical;
-                if (info.wearable && !container && id != Registration.BeltId) pools |= SupplyPool.Equipment;
-                if (container) pools |= SupplyPool.Container;
-                if ((info.category == "tool" || info.HasTag("tool")) && id != Registration.WrenchId) pools |= SupplyPool.Tool;
+                if (Medical.Contains(id)) pools |= SupplyPool.Medical;
+                if (Equipment.Contains(id)) pools |= SupplyPool.Equipment;
+                if (Materials.Contains(id)) pools |= SupplyPool.Material;
                 result.Add(new SupplyCandidate(id, info.weight, pools));
             }
             return result;

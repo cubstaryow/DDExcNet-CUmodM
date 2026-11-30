@@ -11,6 +11,8 @@ internal static class EconomyChecks
             var actual=recipes[id].items.Where(i=>i.specific&&!i.isLiquid).GroupBy(i=>i.specificId).ToDictionary(g=>g.Key,g=>g.Count());
             check(actual.Count==expected.Length&&expected.All(p=>actual.GetValueOrDefault(p.Id)==p.Count),"Exact physical crafting ingredients: "+id);
         }
+        Physical(Registration.ShieldId,("titaniumslab",3),(SpatialCatalog.ComponentId,1),(Registration.ElectromagneticDriveId,1),(Registration.ComputeChipId,1));
+        check(recipes[Registration.ShieldId].items.Single(i=>!i.specific).quality.amount==200, "Shield requires 200 dragonization and no installed energy card");
         Physical(CannonAmmoState.DrillId,(Registration.PickaxeId,1),(CannonAmmoState.CarrierId,4),(Registration.ComputeChipId,1));
         Physical(CannonAmmoState.DrainId,(CannonAmmoState.CarrierId,2),(SpatialCatalog.MembraneId,1),(Registration.ComputeChipId,1),("flammablepowder",2));
         Physical(CannonAmmoState.BreachId,(CannonAmmoState.CarrierId,2),(Registration.ElectromagneticDriveId,1),(Registration.ComputeChipId,1),("flammablepowder",2));

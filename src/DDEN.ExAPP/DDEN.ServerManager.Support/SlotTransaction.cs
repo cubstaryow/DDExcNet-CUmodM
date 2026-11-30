@@ -15,15 +15,15 @@ namespace DDEN.ServerManager.Support
         {
             if (string.IsNullOrWhiteSpace(name) || name != Path.GetFileName(name) || name.IndexOfAny(new[] { '/', '\\', ':' }) >= 0
                 || !name.EndsWith(".sv", StringComparison.OrdinalIgnoreCase) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-                throw new IOException("无效存档位名称。");
+                throw new IOException(DDEN.ExAPP.ExText.Get("无效存档位名称。"));
             return name;
         }
         internal static void CheckPath(string path)
         {
             string full = Path.GetFullPath(path);
-            if (File.Exists(full) && (File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0) throw new IOException("存档路径不能为链接。");
+            if (File.Exists(full) && (File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0) throw new IOException(DDEN.ExAPP.ExText.Get("存档路径不能为链接。"));
             for (var dir = new DirectoryInfo(full); dir != null; dir = dir.Parent)
-                if (dir.Exists && (dir.Attributes & FileAttributes.ReparsePoint) != 0) throw new IOException("存档目录不能为链接。");
+                if (dir.Exists && (dir.Attributes & FileAttributes.ReparsePoint) != 0) throw new IOException(DDEN.ExAPP.ExText.Get("存档目录不能为链接。"));
         }
         internal static void CheckTree(string folder)
         {
@@ -44,12 +44,12 @@ namespace DDEN.ServerManager.Support
             string bundle = Path.Combine(Stage, _entries[0]);
             if (!File.Exists(Path.Combine(Stage, FileName)) || !File.Exists(Path.Combine(Stage, FileName + ".meta"))
                 || !File.Exists(Path.Combine(bundle, "save.sv")) || !File.Exists(Path.Combine(bundle, "mp_rules.json")))
-                throw new IOException("QoL 未生成完整多人存档，本次槽位未替换。");
+                throw new IOException(DDEN.ExAPP.ExText.Get("QoL 未生成完整多人存档，本次槽位未替换。"));
             CheckTree(Stage);
             var meta = JObject.Parse(File.ReadAllText(Path.Combine(Stage, FileName + ".meta")));
             if ((string)meta["SaveKind"] != "MultiplayerHostBundle" || (string)meta["MultiplayerBundleName"] != _entries[0]
                 || !File.ReadAllBytes(Path.Combine(Stage, FileName)).SequenceEqual(File.ReadAllBytes(Path.Combine(bundle, "save.sv"))))
-                throw new IOException("QoL 存档与多人目录不匹配，本次槽位未替换。");
+                throw new IOException(DDEN.ExAPP.ExText.Get("QoL 存档与多人目录不匹配，本次槽位未替换。"));
             Directory.CreateDirectory(Path.Combine(History, "old"));
             File.WriteAllText(Path.Combine(History, "pending.txt"), FileName);
             var applied = new List<(string Name, bool HadOld, bool Installed)>();
@@ -92,7 +92,7 @@ namespace DDEN.ServerManager.Support
             foreach (string folder in Directory.EnumerateDirectories(history))
             {
                 CheckPath(folder);
-                if (File.Exists(Path.Combine(folder, "pending.txt"))) throw new IOException("上次存档提交未完成，请先检查 dden-slot-history 中的恢复记录。");
+                if (File.Exists(Path.Combine(folder, "pending.txt"))) throw new IOException(DDEN.ExAPP.ExText.Get("上次存档提交未完成，请先检查 dden-slot-history 中的恢复记录。"));
             }
         }
     }

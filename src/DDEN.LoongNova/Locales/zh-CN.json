@@ -65,7 +65,9 @@
     "dden.loongnova.tactical-goggles": "龙域武库：战术护目镜",
     "dden.loongnova.tactical-gogglesdsc": "龙域武库标准战术护目镜，提供更多战术信息，并提供一定的空间扫描能力，一般有这个护目镜是不存在缺信息的，如果还缺那龙域武库有必要对使用者进行重新评估资格。",
     "dden.loongnova.portable-dragonflame-smelter": "龙域武库：便携龙焰熔构",
-    "dden.loongnova.portable-dragonflame-smelterdsc": "龙域的便携式熔炼机构，不过你感觉它好像还会影响你的体感温度，让人舒适。"
+    "dden.loongnova.portable-dragonflame-smelterdsc": "龙域的便携式熔炼机构，不过你感觉它好像还会影响你的体感温度，让人舒适。",
+    "dden.loongnova.blast-shield": "龙域武库-御守龙圣盾",
+    "dden.loongnova.blast-shielddsc": "龙域武库标准单兵防护设备，内置空间屏蔽力场发生器的盾牌，无电也可以纯物理防护。\n有电-守护模式：提供全面防护\n无电-标准模式：提供物理防护\n背负下提供背面防护，手持提供正面盾面防护\n当然你也可以把盾牌横在脊背兽长老嘴里，这样它就咬不到你了。"
   },
   "other": {
     "dden.loongnova.computeChipCard": "龙域材料",
@@ -196,6 +198,8 @@
     "dden.loongnova.smeltCarbon": "龙炎熔炼-碳",
     "dden.loongnova.comfortName": "舒适",
     "dden.loongnova.comfortDescription": "你觉得很舒服",
-    "dden.loongnova.unlockNeedsSmelter": "获得便携龙焰熔构后解锁。"
+    "dden.loongnova.unlockNeedsSmelter": "获得便携龙焰熔构后解锁。",
+    "dden.loongnova.shieldCard": "实验性盾牌 · 主副手\n方向防御 · 肘击",
+    "dden.loongnova.shieldRecipe": "暂不可制作或自然获取，仅供直接生成测试。"
   }
 }

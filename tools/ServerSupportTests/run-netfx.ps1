@@ -16,6 +16,7 @@ $arguments = @('/nologo','/noconfig','/langversion:10','/optimize+',
 $executable = Join-Path $outputPath 'ServerSupportTests.exe'
 $sources = @((Join-Path $PSScriptRoot 'Fixture.cs'),(Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.ServerManager.Support/QolDedicatedHooks.cs'),(Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.ServerManager.Support/SlotTransaction.cs'))
 $sources += (Join-Path $PSScriptRoot 'RoleTests.cs'), (Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.ServerManager.Support/DedicatedRoleGuard.cs')
+$sources += Join-Path $repoRoot 'src/DDEN.ExAPP/ExText.cs'
 & $dotnetPath $compiler @arguments '/target:exe' "/out:$executable" @sources
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 foreach ($dependency in @('0Harmony.dll','Mono.Cecil.dll','MonoMod.RuntimeDetour.dll','MonoMod.Utils.dll')) { Copy-Item -LiteralPath (Join-Path $core $dependency) -Destination $outputPath -Force }

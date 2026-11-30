@@ -15,6 +15,7 @@ internal static class SupplyCrateChecks
         void Add(string id, float weight, SupplyPool pool = SupplyPool.None) => result.Add(new SupplyCandidate(id, weight, pool));
         Add(MedicalCatalog.InjectorId, 0.5f); Add(MedicalCatalog.MedicalId, 0.1f); Add(MedicalCatalog.RegenerationId, 0.1f);
         Add(Registration.ChargeGunId, 3); Add(Registration.GunId, 2); Add(Registration.CellId, 0.3f);
+        Add(Registration.ShieldId, 6); Add(Registration.PickaxeId, 1.5f); Add("pistol", 0.8f); Add(Registration.ComputeChipId, 0.05f, SupplyPool.Material);
         Add(Registration.WrenchId, 0.8f); Add(Registration.BeltId, 1.5f);
         Add("largebattery", 0.5f); Add("mediumbattery", 0.2f); Add("nutrientbar", 0.5f); Add("waterbottle", 1.25f); Add("scaffoldingpack", 2);
         Add("riflemagazine", 0.5f); Add("boxof12gauge", 0.4f); Add("smallmagazine", 0.3f);
@@ -33,26 +34,28 @@ internal static class SupplyCrateChecks
             && SupplyCrateRules.MaxItemWeight == 5 && Math.Abs(SupplyCrateRules.EncumbranceMultiplier - 0.9) < 0.000001
             && SupplyCrateRules.DecayMinutes == 240 && SupplyCrateRules.DecayInfo == 5,
             "Supply crates must retain 20u capacity, 5u item limit, reduce weight by 10 percent and decay after four moving hours with contents");
+        check(SupplyCrateRules.FitsItem(Registration.ShieldId,6) && !SupplyCrateRules.FitsItem("other-heavy-item",6)
+            && !SupplyCrateRules.FitsItem(Registration.ShieldId,6.1f), "Only the six-unit shield may exceed the ordinary per-item limit");
         var catalog = Catalog(); var weights = catalog.ToDictionary(c => c.Id, c => c.Weight);
         var expected = new[]
         {
             new[] { MedicalCatalog.InjectorId, MedicalCatalog.InjectorId, MedicalCatalog.MedicalId, MedicalCatalog.MedicalId, MedicalCatalog.RegenerationId, MedicalCatalog.RegenerationId }
                 .Concat(Enumerable.Repeat("bandage", 6)).ToArray(),
-            new[] { Registration.CellId, "largebattery", "largebattery", "mediumbattery", "mediumbattery" }
+            new[] { Registration.CellId, Registration.CellId, "largebattery", "largebattery", "mediumbattery", "mediumbattery" }
                 .Concat(Enumerable.Repeat("nutrientbar", 6)).Concat(Enumerable.Repeat("waterbottle", 4)).Append("scaffoldingpack").ToArray(),
-            new[] { Registration.ChargeGunId }.Concat(Enumerable.Repeat(CannonAmmoState.BioId, 10)).ToArray(),
-            new[] { Registration.GunId, Registration.CellId, Registration.CellId, "riflemagazine", "riflemagazine", "boxof12gauge", "boxof12gauge", "smallmagazine", "smallmagazine" },
-            new[] { Registration.WrenchId, Registration.BeltId, Registration.CellId, "helmet", "helmet", "bag", "pickaxe" },
-            new[] { Registration.SmelterId }.Concat(Enumerable.Repeat("titaniumslab",4)).Concat(Enumerable.Repeat("scrapcube",6))
-                .Concat(Enumerable.Repeat("charcoal",2)).Concat(Enumerable.Repeat("woodcube",4)).Concat(Enumerable.Repeat("processedcopper",4)).ToArray()
+            new[] { Registration.ChargeGunId, CannonAmmoState.BioId, CannonAmmoState.DemolitionId, CannonAmmoState.ExplosiveId }.Concat(Enumerable.Repeat(CannonAmmoState.BioId, 7)).ToArray(),
+            new[] { Registration.GunId, Registration.CellId, "pistol", "riflemagazine", "riflemagazine", "boxof12gauge", "boxof12gauge", "smallmagazine", "smallmagazine" },
+            new[] { Registration.ShieldId, Registration.CellId, "helmet", "helmet", "helmet", "helmet" },
+            new[] { Registration.SmelterId, Registration.WrenchId }.Concat(Enumerable.Repeat("titaniumslab",2)).Concat(Enumerable.Repeat("scrapcube",4))
+                .Concat(Enumerable.Repeat("charcoal",2)).Concat(Enumerable.Repeat("woodcube",4)).Concat(Enumerable.Repeat("processedcopper",2)).Append(Registration.ComputeChipId).ToArray()
         };
         for (int variant = 0; variant < SupplyCrateRules.VariantCount; variant++)
         {
             int roundIndex = 0;
             var contents = SupplyCrateRules.Contents(variant, catalog, count => 0, () => { roundIndex++; return 0; });
             check(contents.SequenceEqual(expected[variant]), "Each supply variant must contain its own equipment and requested consumables");
-            check(roundIndex == (variant == 2 ? 10 : 0), "Only the cannon bundle may draw exactly ten loose rounds");
-            check(contents.All(id => weights[id] <= 5) && contents.Sum(id => weights[id]) <= 20,
+            check(roundIndex == (variant == 2 ? 7 : 0), "The cannon bundle draws seven random rounds after three guaranteed rounds");
+            check(contents.All(id => SupplyCrateRules.FitsItem(id, weights[id])) && contents.Sum(id => weights[id]) <= 20,
                 "Every complete preset must fit the original 20u container and 5u item limit");
             var opening = new SupplyCrateOpening(); int spent = 0; var removed = new List<Made>(); var stored = new List<Made>();
             bool ok = opening.TryOpen(contents, () => new Made(SupplyCrateRules.OpenId), id => new Made(id),
@@ -74,12 +77,24 @@ internal static class SupplyCrateChecks
             check(rounds.Count == 11 && mysteries + (bundled == CannonAmmoState.RevivalId ? 1 : 0) <= 1,
                 "Ten loose rounds plus the cannon's initial round must never include more than one mysterious round");
             var equipment = SupplyCrateRules.Contents(4, catalog, count => count - 1, random.NextDouble);
-            check(equipment.Count == 7 && equipment.Sum(id => weights[id]) <= 20 && equipment.All(id => weights[id] <= 5),
-                "Random mod equipment must reserve room for the remaining container and tool");
+            check(equipment.Count == 6 && equipment.Sum(id => weights[id]) <= 20 && equipment.All(id => weights[id] <= 5),
+                "Random equipment must reserve room for all four equipment rewards");
+        }
+        for (int n = 0; n < 100; n++)
+        {
+            var engineering = SupplyCrateRules.Contents(5, catalog, random.Next, random.NextDouble);
+            check(engineering.Count(id=>id==Registration.SmelterId||id==Registration.PickaxeId)==1
+                && engineering.Count(id=>id==Registration.WrenchId)==1
+                && engineering.Count(id=>id==Registration.ComputeChipId)==1
+                && engineering.Sum(id=>weights[id])<=20, "Engineering rewards retain one main tool, wrench and one LN material within capacity");
+            var protection = SupplyCrateRules.Contents(4, catalog, random.Next, random.NextDouble);
+            check(protection.Count(id=>id==Registration.ShieldId||id==Registration.BeltId)==1
+                && protection.Count==6 && protection.Sum(id=>weights[id])<=20,
+                "Protection rewards select one shield or belt with four additional equipment pieces, even with the heavier shield");
         }
         var forcedMystery = SupplyCrateRules.Contents(2, catalog, count => 0, () => 1);
         check(forcedMystery.Count(id => id == CannonAmmoState.RevivalId) == 1
-            && forcedMystery.Skip(2).All(id => id == CannonAmmoState.BreachId), "After a mysterious round, subsequent draws must use only the other six profiles");
+            && forcedMystery.Skip(5).All(id => id == CannonAmmoState.BreachId), "After a mysterious round, subsequent draws must use only the other six profiles");
         check(CannonSpawnWeights.Pick(0, new double[] { 0, 0, 0, 0, 0, 0, 1 }, false) == null,
             "Excluding revival from a revival-only weight set must terminate rather than reroll forever");
         check(SupplyCrateRules.PlayerCount(false, new object[] { "NPC", "NPC" }) == 1

@@ -26,6 +26,14 @@ namespace DDEN.LoongNova
                 // Keep the native container capacity bar. Charge is shown through condition.
                 return;
             }
+            if (item.id == Registration.ShieldId)
+            {
+                var icon = Registration.ShieldItemSprite;
+                if (icon == null) return;
+                __instance.itemImg.sprite = icon;
+                __instance.itemImg.rectTransform.sizeDelta = PlayerCamera.ImageSizeDelta(icon.texture, 3, __instance.maxImageSize);
+                return;
+            }
             if (Registration.IsGun(item.id)) DragonGun.For(item).RefreshSprite();
             else if (item.id == MedicalCatalog.InjectorId) MedicalInjector.For(item).RefreshSprite();
             else if (item.id == SpatialCatalog.ChargerId) MicroSpaceCrate.For(item).RefreshSprite();

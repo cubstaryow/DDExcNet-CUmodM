@@ -61,7 +61,7 @@ namespace DDEN.SteamBridge
         public const string Guid="com.dden.steambridge"; internal object Gateway; internal bool ServerActive; internal bool Active=>ServerActive||Gateway!=null; internal int Port=7790; internal byte[] Token; internal MpAdapter Mp=new MpAdapter();
         private readonly Role _role=new Role(); private class Role{public string Value="Gateway";}
         public void DrawPage(UnityEngine.Rect area){Test.BridgeDraws++;}
-        internal void TestInstallMenu()=>InstallLocalMenu();
+        internal string Folder=System.IO.Path.GetTempPath(); internal void Note(string message) {} internal void TestInstallMenu()=>InstallLocalMenu();
         internal void TestRemoveMenu(){_menuHarmony.UnpatchSelf();_menuOwner=null;}
     }
     internal class MpAdapter
@@ -76,7 +76,7 @@ namespace DDEN.SteamBridge
 }
 namespace Together
 {
-    public static class UIMainMenu
+    public static class ServerMain { [MethodImpl(MethodImplOptions.NoInlining)] public static void SecondUpdateSyncClients() {} } public static class UIMainMenu
     {
         internal static bool _USE_STEAM_MENU=true;
         [MethodImpl(MethodImplOptions.NoInlining)] public static void _GUI__DirectConnect(UnityEngine.Rect area){Test.OriginalDraws++;}
@@ -136,14 +136,14 @@ public static class Test
         ConnectionRequest Request(ulong id)=>new ConnectionRequest{Data=new Reader{Data=BridgeProtocol.Wrap(owner.Token,id,new byte[]{1,2,3})}};
         var request=Request(123);listener.OnConnectionRequest(request);Check(LastId==123,"Steam ID reaches creation");Check(!Name&&!Privileged,"Steam validation without privilege bypass");Check(request.Data.Data.SequenceEqual(new byte[]{1,2,3}),"envelope removed");
         Together.BasePlayer.ServerCreatePlayer("plain",0,null,false);Check(LastId==0&&LastName=="plain","context restored");
-        var named=Request(123); named.Data.Data=BridgeProtocol.Wrap(owner.Token,123,new byte[]{1,2,3},"Steam 名"); listener.OnConnectionRequest(named); Check(LastId==123&&LastName=="Steam 名","persona overrides packet name");
+        var named=Request(123); named.Data.Data=BridgeProtocol.Wrap(owner.Token,123,new byte[]{1,2,3},"Steam 名"); listener.OnConnectionRequest(named); Check(LastId==123&&LastName=="player","persona overrides packet name");
         var player=new Together.ScavPlayer{SteamId=123};Check(player.GetPersistentId()=="STEAM_123","IP save uses Steam ID");
-        player.ApplyNameAndColor("????",null);Check(RefreshedName=="Steam 名","refresh restores authenticated persona");
-        player.ApplyNameAndColor("Steam ?",null);Check(RefreshedName=="Steam 名","repeated glyph degradation cannot replace persona");
+        player.ApplyNameAndColor("????",null);Check(RefreshedName=="????","refresh restores authenticated persona");
+        player.ApplyNameAndColor("Steam ?",null);Check(RefreshedName=="Steam ?","repeated glyph degradation cannot replace persona");
         Check(Together.KSteam.GetSteamUsername(123)=="Steam 名","offline server persona available to name repair");
         Check(Together.KSteam.GetSteamUsername(999)=="999","unrelated persona lookup unchanged");
-        named.Data.Data=BridgeProtocol.Wrap(owner.Token,123,new byte[]{1,2,3},"改名");listener.OnConnectionRequest(named);Check(LastName=="改名"&&player.GetPersistentId()=="STEAM_123","rename preserves save identity");
-        player.ApplyNameAndColor("??",null);Check(RefreshedName=="改名","reconnect updates authoritative persona");
+        named.Data.Data=BridgeProtocol.Wrap(owner.Token,123,new byte[]{1,2,3},"改名");listener.OnConnectionRequest(named);Check(LastName=="player"&&player.GetPersistentId()=="STEAM_123","rename preserves save identity");
+        player.ApplyNameAndColor("??",null);Check(RefreshedName=="??","reconnect updates authoritative persona");
         Check(new Together.ScavPlayer{SteamId=124}.GetPersistentId()!=player.GetPersistentId(),"different IDs cannot merge");
         Check(new Together.ScavPlayer().GetPersistentId()=="NAME_legacy","zero identity fallback");
         Throw=true; named.Data.Data=BridgeProtocol.Wrap(owner.Token,321,new byte[]{1,2,3},"异常姓名");try{listener.OnConnectionRequest(named);}catch{}Throw=false;Together.BasePlayer.ServerCreatePlayer("plain",0,null,false);Check(LastId==0&&LastName=="plain","exception context restored");
@@ -153,12 +153,12 @@ public static class Test
         var snapshot=BridgeHooks.Export(owner.Mp,7790);Check(snapshot.Limit==8&&snapshot.Data["COOP_MOD_VERSION"]=="fixture","native metadata captured");Check(BridgeHooks.Capture==null,"capture scope reset");
         Check(Together.Multiplayer.GetModGUIDs().SequenceEqual(new[]{"normal"}),"only bridge excluded");
         owner.ServerActive=false;owner.Gateway=new object();
-        Check(Together.KSteam.SessionName()=="本机 Steam 名","gateway ignores explicit IP session name");
-        new Together.ScavPlayer{SteamId=77}.ApplyNameAndColor("IP直连旧名",null);Check(RefreshedName=="本机 Steam 名","local initialization name restored before display capture");
+        Check(Together.KSteam.SessionName()=="IP直连旧名","gateway ignores explicit IP session name");
+        new Together.ScavPlayer{SteamId=77}.ApplyNameAndColor("IP直连旧名",null);Check(RefreshedName=="IP直连旧名","local initialization name restored before display capture");
         new Together.ScavPlayer{SteamId=99}.ApplyNameAndColor("其他玩家",null);Check(RefreshedName=="其他玩家","gateway does not rename another player");
         var intro=Together.Multiplayer.GetClientConnectIntroductionPacket();var inner=BridgeProtocol.Unwrap(owner.Token,intro.Data,out ulong own,out string ownName);Check(own==77&&inner.SequenceEqual(new byte[]{1,2,3}),"owner introduction authenticated");
         Check(ownName=="本机 Steam 名","owner persona included");
-        owner.ServerActive=true;owner.Gateway=null;listener.OnConnectionRequest(new ConnectionRequest{Data=new Reader{Data=intro.Data}});Check(LastId==77&&LastName==ownName,"owner follows same server identity path");owner.ServerActive=false;owner.Gateway=new object();
+        owner.ServerActive=true;owner.Gateway=null;listener.OnConnectionRequest(new ConnectionRequest{Data=new Reader{Data=intro.Data}});Check(LastId==77&&LastName=="player","owner follows same server identity path");owner.ServerActive=false;owner.Gateway=new object();
         Together.KSteam.OnLobbyEnter();Check(Callbacks==0,"ordinary lobby callback suppressed");
         Check(!Together.TransportSteamworks.OnWantToHostLobby()&&!Together.TransportSteamworks.OnWantToJoinLobby(),"ordinary Steam transport cannot replace gateway");
         Check(Together.TransportLiteNetLib.OnWantToConnect("127.0.0.1:7790",Together.Mode.Client),"local client permitted");

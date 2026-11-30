@@ -46,7 +46,7 @@ namespace DDEN.LoongNova
 
         [HarmonyPatch(typeof(Item), nameof(Item.GetItem)), HarmonyPostfix]
         private static void ItemInfo(string id, ref ItemInfo __result)
-        { if (SpatialCatalog.IsDevice(id) && __result != null) __result.useAction = MicroSpaceCrate.Unload; }
+        { if (SpatialCatalog.IsDevice(id) && id != Registration.ShieldId && __result != null) __result.useAction = MicroSpaceCrate.Unload; }
 
         [HarmonyPatch(typeof(Container), nameof(Container.GetEncumberance)), HarmonyPrefix]
         private static void Encumbrance(Container __instance)

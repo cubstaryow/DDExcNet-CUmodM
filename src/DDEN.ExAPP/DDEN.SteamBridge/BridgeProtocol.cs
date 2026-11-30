@@ -80,14 +80,14 @@ namespace DDEN.SteamBridge
         public static Snapshot ReadSnapshot(string folder, int port)
         {
             string path = Path.Combine(folder, "server.json");
-            if (!File.Exists(path) || new FileInfo(path).Length > 128 * 1024) throw new IOException("等待专服启动并导出房间信息。");
+            if (!File.Exists(path) || new FileInfo(path).Length > 128 * 1024) throw new IOException(DDEN.ExAPP.ExText.Get("等待专服启动并导出房间信息。"));
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            if (stream.Length > 128 * 1024) throw new IOException("专服状态文件过大。");
+            if (stream.Length > 128 * 1024) throw new IOException(DDEN.ExAPP.ExText.Get("专服状态文件过大。"));
             using var reader = new StreamReader(stream);
             var result = JsonConvert.DeserializeObject<Snapshot>(reader.ReadToEnd());
             if (result == null || result.Protocol != 1 || result.Port != port || result.Data == null || !result.Data.ContainsKey("COOP_MOD_VERSION")
                 || DateTime.UtcNow.Ticks - result.UtcTicks > TimeSpan.FromSeconds(15).Ticks || result.UtcTicks > DateTime.UtcNow.AddSeconds(2).Ticks)
-                throw new IOException("专服状态过期或端口不匹配。");
+                throw new IOException(DDEN.ExAPP.ExText.Get("专服状态过期或端口不匹配。"));
             return result;
         }
         public static Snapshot RefreshSnapshot(string folder, int port, Snapshot previous)

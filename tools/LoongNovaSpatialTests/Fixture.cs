@@ -10,6 +10,7 @@ namespace UnityEngine
     public class Object
     {
         public bool Dead;
+        public static implicit operator bool(Object value)=>value!=null;
         public static bool operator ==(Object a,Object b) => ReferenceEquals(a,b) || (ReferenceEquals(a,null)||a.Dead)&&(ReferenceEquals(b,null)||b.Dead);
         public static bool operator !=(Object a,Object b)=>!(a==b);
         public override bool Equals(object obj)=>ReferenceEquals(this,obj);
@@ -164,7 +165,7 @@ namespace DDEN.Shared
 namespace DDEN.LoongNova
 {
     internal static class Registration
-    {internal const string TacticalGogglesId="dden.loongnova.tactical-goggles";internal const string CellId="dden.loongnova.dragon-breath-cell",WrenchId="dden.loongnova.dragon-claw-wrench";internal static UnityEngine.Sprite RechargerActiveSprite=new UnityEngine.Sprite(),RechargerInactiveSprite=new UnityEngine.Sprite();internal static string Text(string key)=>key;}
+    {internal const string ShieldId="dden.loongnova.blast-shield";internal const string TacticalGogglesId="dden.loongnova.tactical-goggles";internal const string CellId="dden.loongnova.dragon-breath-cell",WrenchId="dden.loongnova.dragon-claw-wrench";internal static UnityEngine.Sprite RechargerActiveSprite=new UnityEngine.Sprite(),RechargerInactiveSprite=new UnityEngine.Sprite();internal static string Text(string key)=>key;}
     internal static class CannonAmmoState{internal const string CarrierId="dden.loongnova.universal-ammo-carrier",DrillId="dden.loongnova.drill-round";}
     internal static class SupplyCrateRules{internal const string OpenId="dden.loongnova.supply-crate";}
     internal static class BeltPowerState{internal static bool Finite(float value)=>!float.IsNaN(value)&&!float.IsInfinity(value);}

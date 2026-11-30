@@ -40,7 +40,7 @@ namespace DDEN.SteamBridge
             harmony.Patch(mp.Method("ScavPlayer", "ApplyNameAndColor"),
                 prefix: new HarmonyMethod(typeof(BridgeHooks), nameof(RestorePersona)) { priority = Priority.First });
             Patch(mp.Method("KSteam", "GetSteamUsername"), nameof(ServerPersona));
-            Patch(mp.Method("KSteam", "SessionName"), nameof(LocalSessionName));
+            Patch(mp.Method("ServerMain", "SecondUpdateSyncClients"), nameof(ApplyRelayLatency));
             Patch(mp.Method("Net", "ValidateNewClientHandshake"), nameof(Validate));
             Patch(mp.Method("Multiplayer", "GetClientConnectIntroductionPacket"), postfix: nameof(Introduction));
             Patch(mp.Method("Multiplayer", "GetModGUIDs"), postfix: nameof(ModList));
@@ -94,7 +94,7 @@ namespace DDEN.SteamBridge
             __1 = _steamId;
             if (_name != null)
             {
-                __0 = _name;
+                if (string.IsNullOrWhiteSpace(__0)) __0 = _name;
                 RememberPersona(_steamId, _name);
             }
         }
@@ -105,10 +105,10 @@ namespace DDEN.SteamBridge
             if (___SteamId == 0) return;
             if (Owner?.Gateway != null && ___SteamId == SteamUser.GetSteamID().m_SteamID)
             {
-                __0 = LocalPersona(___SteamId); return;
+                if (string.IsNullOrWhiteSpace(__0)) __0 = LocalPersona(___SteamId); return;
             }
             if (Owner?.ServerActive != true) return;
-            if (Personas.TryGetValue(___SteamId, out string name)) __0 = name;
+            if (Personas.TryGetValue(___SteamId, out string name) && string.IsNullOrWhiteSpace(__0)) __0 = name;
             else _personas.Needed = true;
         }
         private static string LocalPersona(ulong id)
@@ -133,6 +133,21 @@ namespace DDEN.SteamBridge
         {
             if (Owner?.Active != true || ___SteamId == 0) return true;
             __result = BridgeProtocol.PersistentId(___SteamId); return false;
+        }
+        private static void ApplyRelayLatency()
+        {
+            if (Owner?.ServerActive != true) return;
+            try
+            {
+                var samples = RelayLatency.Read(Owner.Folder);
+                var players = (System.Collections.IDictionary)Owner.Mp.Type("ScavPlayer").GetField("ClientIdToPlayerDict").GetValue(null);
+                foreach (object player in players.Values)
+                {
+                    var type = player.GetType(); ulong id = (ulong)type.GetField("SteamId").GetValue(player);
+                    if (samples.TryGetValue(id, out int ms)) type.GetField("ping").SetValue(player, ms * .001);
+                }
+            }
+            catch (Exception e) { Owner.Note("Relay latency unavailable: " + e.Message); }
         }
         private static void Validate(ref bool __1, ref bool __2)
         { if (_steamId != 0) { __1 = false; __2 = false; } }

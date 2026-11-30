@@ -9,6 +9,19 @@ namespace DDEN.LoongNova
             yield return new Recipe
             {
                 INT = 18, category = (Recipes.RecipeCategory)1,
+                result = new RecipeResult { id = Registration.ShieldId, amount = 1, resultCondition = 1 },
+                items = new List<RecipeItem>
+                {
+                    Material("titaniumslab"), Material("titaniumslab"), Material("titaniumslab"),
+                    Material(SpatialCatalog.ComponentId), Material(Registration.ElectromagneticDriveId),
+                    Material(Registration.ComputeChipId),
+                    new RecipeItem(DragonizationRules.Cost(200))
+                    { quality = new CraftingQuality(Registration.DragonQuality, 200), destroyItem = false }
+                }
+            };
+            yield return new Recipe
+            {
+                INT = 18, category = (Recipes.RecipeCategory)1,
                 result = new RecipeResult { id = Registration.ComputeChipId, amount = 2, resultCondition = 1 },
                 items = new List<RecipeItem>
                 {

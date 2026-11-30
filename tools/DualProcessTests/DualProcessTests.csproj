@@ -8,4 +8,4 @@
     <Compile Include="../../src/DDEN.ExAPP/DDEN.ServerManager/ServerFiles.cs" Link="ServerFiles.cs" />
     <Compile Include="../../src/DDEN.ExAPP/DDEN.ServerManager/BridgeSetup.cs" Link="BridgeSetup.cs" />
   </ItemGroup>
-</Project>
+<ItemGroup><Compile Include="../../src/DDEN.ExAPP/ExText.cs" /></ItemGroup></Project>

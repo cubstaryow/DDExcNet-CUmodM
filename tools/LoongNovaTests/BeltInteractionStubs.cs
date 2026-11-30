@@ -86,12 +86,14 @@ namespace DDEN.LoongNova
 {
     internal static class Registration
     {
+        internal static UnityEngine.Sprite ShieldItemSprite = new UnityEngine.Sprite("shield");
         internal static UnityEngine.Sprite WingFoldedSprite = new UnityEngine.Sprite("folded");
         internal static UnityEngine.Sprite WingOpenSprite = new UnityEngine.Sprite("open");
         internal const string GunId = "dden.loongnova.dragon-scorch";
         internal const string ChargeGunId = "dden.loongnova.charge-prototype";
         internal static bool IsGun(string id) => id == GunId || id == ChargeGunId;
         internal const string SmelterId="dden.loongnova.portable-dragonflame-smelter";
+        internal const string ShieldId = "dden.loongnova.blast-shield";
         internal const string TacticalGogglesId = "dden.loongnova.tactical-goggles";
         internal const string DragonId = "dden.loongnova.dragon";
         internal const string MatterId = "dden.loongnova.dragon-breath-matter";

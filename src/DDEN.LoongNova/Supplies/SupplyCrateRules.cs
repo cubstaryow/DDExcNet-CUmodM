@@ -5,7 +5,7 @@ using System.Collections.Generic;
 namespace DDEN.LoongNova
 {
     [Flags]
-    internal enum SupplyPool { None = 0, Medical = 1, Equipment = 2, Container = 4, Tool = 8 }
+    internal enum SupplyPool { None = 0, Medical = 1, Equipment = 2, Container = 4, Tool = 8, Material = 16 }
     internal readonly struct SupplyCandidate
     {
         internal readonly string Id;
@@ -53,13 +53,14 @@ namespace DDEN.LoongNova
                     for (int i = 0; i < 6; i++) randomPools.Add(SupplyPool.Medical);
                     break;
                 case 1:
-                    Add(Registration.CellId); Add("largebattery", 2); Add("mediumbattery", 2);
+                    Add(Registration.CellId, 2); Add("largebattery", 2); Add("mediumbattery", 2);
                     Add("nutrientbar", 6); Add("waterbottle", 4); Add("scaffoldingpack");
                     break;
                 case 2:
                     Add(Registration.ChargeGunId);
                     bool mystery = false;
-                    for (int i = 0; i < CannonRounds; i++)
+                    Add(CannonAmmoState.BioId); Add(CannonAmmoState.DemolitionId); Add(CannonAmmoState.ExplosiveId);
+                    for (int i = 3; i < CannonRounds; i++)
                     {
                         string id = CannonSpawnWeights.Pick(randomRoll(), !mystery);
                         if (!CannonAmmoState.IsRound(id)) throw new InvalidOperationException("Invalid supply ammunition");
@@ -68,17 +69,18 @@ namespace DDEN.LoongNova
                     }
                     break;
                 case 3:
-                    Add(Registration.GunId); Add(Registration.CellId, 2);
+                    Add(Registration.GunId); Add(Registration.CellId); Add("pistol");
                     Add("riflemagazine", 2); Add("boxof12gauge", 2); Add("smallmagazine", 2);
                     break;
                 case 4:
-                    Add(Registration.WrenchId); Add(Registration.BeltId); Add(Registration.CellId);
-                    randomPools.Add(SupplyPool.Equipment); randomPools.Add(SupplyPool.Equipment);
-                    randomPools.Add(SupplyPool.Container); randomPools.Add(SupplyPool.Tool);
+                    Add(randomIndex(2) == 0 ? Registration.ShieldId : Registration.BeltId); Add(Registration.CellId);
+                    for (int i = 0; i < 4; i++) randomPools.Add(SupplyPool.Equipment);
                     break;
                 case 5:
-                    Add(Registration.SmelterId); Add("titaniumslab", 4); Add("scrapcube", 6);
-                    Add("charcoal", 2); Add("woodcube", 4); Add("processedcopper", 4);
+                    Add(randomIndex(2) == 0 ? Registration.SmelterId : Registration.PickaxeId);
+                    Add(Registration.WrenchId); Add("titaniumslab", 2); Add("scrapcube", 4);
+                    Add("charcoal", 2); Add("woodcube", 4); Add("processedcopper", 2);
+                    randomPools.Add(SupplyPool.Material);
                     break;
                 default: throw new ArgumentOutOfRangeException(nameof(variant));
             }
@@ -100,7 +102,7 @@ namespace DDEN.LoongNova
 
             void Add(string id, int count = 1)
             {
-                if (id == SealedId || id == OpenId || !weights.TryGetValue(id, out var weight) || !Valid(weight)
+                if (id == SealedId || id == OpenId || !weights.TryGetValue(id, out var weight) || !FitsItem(id, weight)
                     || used + weight * count > Capacity) throw new InvalidOperationException("Supply item missing or overweight: " + id);
                 for (int n = 0; n < count; n++) items.Add(id);
                 used += weight * count;
@@ -114,6 +116,8 @@ namespace DDEN.LoongNova
                 return minimum;
             }
         }
+        internal static bool FitsItem(string id, float weight) => Valid(weight)
+            || id == Registration.ShieldId && weight >= 0 && weight <= 6.001f;
         private static bool Valid(float weight) => !float.IsNaN(weight) && !float.IsInfinity(weight) && weight >= 0 && weight <= MaxItemWeight;
     }
 

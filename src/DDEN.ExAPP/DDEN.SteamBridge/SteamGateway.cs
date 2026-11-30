@@ -31,11 +31,11 @@ namespace DDEN.SteamBridge
         internal void SetVisibility(LobbyVisibility mode)
         {
             if (!LobbyReady) return;
-            if (!SteamMatchmaking.SetLobbyType(_lobby, LobbyType(mode))) throw new InvalidOperationException("Steam 房间可见性设置失败，请稍后重试。");
+            if (!SteamMatchmaking.SetLobbyType(_lobby, LobbyType(mode))) throw new InvalidOperationException(DDEN.ExAPP.ExText.Get("Steam 房间可见性设置失败，请稍后重试。"));
             _appliedVisibility = mode;
         }
         internal bool LobbyReady => _lobby != CSteamID.Nil;
-        internal string Status => LobbyReady ? "Steam 房间已开启 · 转发连接 " + _links.Count + " · 收/发 " + (_receivedBytes / 1048576d).ToString("F1") + "/" + (_sentBytes / 1048576d).ToString("F1") + " MB" : "正在连接本机专服 / 建立 Steam 房间";
+        internal string Status => LobbyReady ? DDEN.ExAPP.ExText.Get("Steam 房间已开启 · 转发连接 ") + _links.Count + DDEN.ExAPP.ExText.Get(" · 收/发 ") + (_receivedBytes / 1048576d).ToString("F1") + "/" + (_sentBytes / 1048576d).ToString("F1") + " MB" : DDEN.ExAPP.ExText.Get("正在连接本机专服 / 建立 Steam 房间");
         internal SteamGateway(BridgePlugin owner) { _owner = owner; }
         internal void Invite() { if (LobbyReady) SteamFriends.ActivateGameOverlayInviteDialog(_lobby); }
         internal void Update()
@@ -46,7 +46,7 @@ namespace DDEN.SteamBridge
             double now = Time.realtimeSinceStartupAsDouble;
             if (!_owner.Mp.LocalConnected(_owner.Port))
             {
-                if (_opening || now - _started > 30) throw new InvalidOperationException("本机客户端已断开或连接超时，Steam 转发已关闭。");
+                if (_opening || now - _started > 30) throw new InvalidOperationException(DDEN.ExAPP.ExText.Get("本机客户端已断开或连接超时，Steam 转发已关闭。"));
                 return;
             }
             if (now >= _nextMetadata)
@@ -54,10 +54,19 @@ namespace DDEN.SteamBridge
                 _nextMetadata = now + 2;
                 _snapshot = BridgeProtocol.RefreshSnapshot(_owner.Folder, _owner.Port, _snapshot);
                 _personas.Gateway(_owner.Folder, DateTime.UtcNow, ReadPersonas, _owner.Note, SteamUser.GetSteamID().m_SteamID);
+                var latency = new Dictionary<ulong,int>();
+                foreach (var link in _links.Values)
+                {
+                    var status = new SteamNetConnectionRealTimeStatus_t();
+                    var lane = new SteamNetConnectionRealTimeLaneStatus_t();
+                    if (!link.Closed && SteamNetworkingSockets.GetConnectionRealTimeStatus(link.Connection, ref status, 0, ref lane) == EResult.k_EResultOK && status.m_nPing >= 0)
+                        latency[link.SteamId] = status.m_nPing + Math.Max(0, link.Peer?.Ping ?? 0);
+                }
+                try { RelayLatency.Write(_owner.Folder, latency); } catch (System.IO.IOException) { }
                 if (LobbyReady) Publish();
             }
             if (!_opening) Open();
-            if (!LobbyReady && now - _started > 60) throw new InvalidOperationException("Steam 房间创建超时。");
+            if (!LobbyReady && now - _started > 60) throw new InvalidOperationException(DDEN.ExAPP.ExText.Get("Steam 房间创建超时。"));
             Link[] links = _links.Values.ToArray();
             int remainingMessages = 128, remainingBytes = 4 * 1024 * 1024;
             for (int n = 0; n < links.Length; n++)
@@ -100,11 +109,11 @@ namespace DDEN.SteamBridge
             _opening = true; SteamNetworkingUtils.InitRelayNetworkAccess();
             _connections = Callback<SteamNetConnectionStatusChangedCallback_t>.Create(ConnectionChanged);
             _listen = SteamNetworkingSockets.CreateListenSocketP2P(0, 0, Array.Empty<SteamNetworkingConfigValue_t>());
-            if (_listen == HSteamListenSocket.Invalid) throw new InvalidOperationException("Steam 游戏端口已占用，请退出其他 Steam 联机。");
+            if (_listen == HSteamListenSocket.Invalid) throw new InvalidOperationException(DDEN.ExAPP.ExText.Get("Steam 游戏端口已占用，请退出其他 Steam 联机。"));
             _created = CallResult<LobbyCreated_t>.Create((result, failed) =>
             {
                 if (_disposed) { if (!failed && result.m_eResult == EResult.k_EResultOK) SteamMatchmaking.LeaveLobby(new CSteamID(result.m_ulSteamIDLobby)); return; }
-                if (failed || result.m_eResult != EResult.k_EResultOK) { Error = "Steam 创建房间失败：" + result.m_eResult; return; }
+                if (failed || result.m_eResult != EResult.k_EResultOK) { Error = DDEN.ExAPP.ExText.Get("Steam 创建房间失败：") + result.m_eResult; return; }
                 _lobby = new CSteamID(result.m_ulSteamIDLobby);
                 _owner.Note("Steam lobby created: " + _lobby + "; simulation remains on dedicated server");
                 try { Publish(); } catch (Exception e) { Error = e.Message; }
@@ -126,9 +135,9 @@ namespace DDEN.SteamBridge
         internal string Error;
         private void Publish()
         {
-            if (SteamMatchmaking.GetLobbyOwner(_lobby) != SteamUser.GetSteamID()) throw new InvalidOperationException("Steam 房主身份改变，转发已停止。");
+            if (SteamMatchmaking.GetLobbyOwner(_lobby) != SteamUser.GetSteamID()) throw new InvalidOperationException(DDEN.ExAPP.ExText.Get("Steam 房主身份改变，转发已停止。"));
             foreach (var pair in _snapshot.Data)
-                if (!SteamMatchmaking.SetLobbyData(_lobby, pair.Key, pair.Value ?? "")) throw new InvalidOperationException("Steam 房间信息写入失败。");
+                if (!SteamMatchmaking.SetLobbyData(_lobby, pair.Key, pair.Value ?? "")) throw new InvalidOperationException(DDEN.ExAPP.ExText.Get("Steam 房间信息写入失败。"));
             SteamMatchmaking.SetLobbyData(_lobby, "DDEN_BRIDGE", "1");
             SteamMatchmaking.SetLobbyMemberLimit(_lobby, Math.Max(2, Math.Min(_snapshot.Limit, 16)));
             SteamFriends.SetRichPresence("connect", "+connect_lobby " + _lobby.m_SteamID);

@@ -37,7 +37,7 @@ namespace DDEN.ServerManager.Support
         private static bool Regroup()
         {
             if (!Enabled) return true;
-            Report?.Invoke("已跳过 QoL 读档后传送到主机：专服无可游玩主机角色，保留 MP 玩家出生位置。");
+            Report?.Invoke(DDEN.ExAPP.ExText.Get("已跳过 QoL 读档后传送到主机：专服无可游玩主机角色，保留 MP 玩家出生位置。"));
             return false;
         }
         private static bool Enabled => Active?.Invoke() == true;
@@ -45,7 +45,7 @@ namespace DDEN.ServerManager.Support
         {
             __state = null;
             if (!Enabled) return true;
-            if (_scope != null) throw new InvalidOperationException("专服存档正在保存，请稍后重试。");
+            if (_scope != null) throw new InvalidOperationException(DDEN.ExAPP.ExText.Get("专服存档正在保存，请稍后重试。"));
             SlotTransaction.SlotName(__0); SlotTransaction.GuardRecovery(SaveRoot());
             __state = new SaveScope { Slot = new SlotTransaction(SaveRoot(), __0) }; _scope = __state;
             WriteDedicatedSlot(__state.Slot.Stage, __0);
@@ -60,9 +60,9 @@ namespace DDEN.ServerManager.Support
                 if (__exception == null)
                 {
                     __state.Slot.Commit();
-                    Report?.Invoke("专服 QoL 槽位保存完成，旧槽位已保留在 dden-slot-history。");
+                    Report?.Invoke(DDEN.ExAPP.ExText.Get("专服 QoL 槽位保存完成，旧槽位已保留在 dden-slot-history。"));
                     try { _refresh.Invoke(null, null); }
-                    catch (Exception error) { Report?.Invoke("保存已完成，QoL 槽位列表刷新失败：" + error.GetBaseException().Message); }
+                    catch (Exception error) { Report?.Invoke(DDEN.ExAPP.ExText.Get("保存已完成，QoL 槽位列表刷新失败：") + error.GetBaseException().Message); }
                 }
             }
             catch (Exception error) { return __exception ?? error; }
@@ -76,22 +76,22 @@ namespace DDEN.ServerManager.Support
             SlotTransaction.CheckPath(file); SlotTransaction.CheckPath(meta);
             if (!File.Exists(file)) return; // QoL's original empty-slot message.
             string kind = File.Exists(meta) ? (string)JObject.Parse(File.ReadAllText(meta))["SaveKind"] : null;
-            if (kind == "MultiplayerClientInventory") throw new IOException("客机背包快照不能作为专服世界存档加载。");
+            if (kind == "MultiplayerClientInventory") throw new IOException(DDEN.ExAPP.ExText.Get("客机背包快照不能作为专服世界存档加载。"));
             if (kind == "MultiplayerHostBundle")
             {
                 string bundle = Path.Combine(root, Path.GetFileNameWithoutExtension(__0) + ".mp");
                 SlotTransaction.CheckPath(bundle);
                 if (!File.Exists(Path.Combine(bundle, "save.sv")) || !File.Exists(Path.Combine(bundle, "mp_rules.json")))
-                    throw new IOException("多人存档缺少同名 .mp 目录或必要文件，请完整导入该槽位。");
+                    throw new IOException(DDEN.ExAPP.ExText.Get("多人存档缺少同名 .mp 目录或必要文件，请完整导入该槽位。"));
                 SlotTransaction.CheckTree(bundle);
             }
             else if (kind == null || kind == "" || kind == "Singleplayer") RequireOwner();
-            else throw new IOException("无法识别此存档类型，未修改专服存档。");
+            else throw new IOException(DDEN.ExAPP.ExText.Get("无法识别此存档类型，未修改专服存档。"));
         }
         private static ulong RequireOwner()
         {
             ulong id = OwnerId();
-            if (id == 0) throw new IOException("请先由游玩端连接 Steam 转接，或在专服修复配置中指定 OwnerSteamId，再导入单机档。");
+            if (id == 0) throw new IOException(DDEN.ExAPP.ExText.Get("请先由游玩端连接 Steam 转接，或在专服修复配置中指定 OwnerSteamId，再导入单机档。"));
             return id;
         }
         private static void Import(out bool __state)

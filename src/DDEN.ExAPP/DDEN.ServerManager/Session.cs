@@ -17,7 +17,7 @@ internal sealed class Session
         Game = Path.GetFullPath(game).TrimEnd(Path.DirectorySeparatorChar);
         Root = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar);
         ServerFiles.CheckServerPath(Path.Combine(Root, "server"));
-        if (Within(Game, Root) || Within(Root, Game)) throw new IOException("测试目录必须与原游戏目录分开，不能互相包含。");
+        if (Within(Game, Root) || Within(Root, Game)) throw new IOException(DDEN.ExAPP.ExText.Get("测试目录必须与原游戏目录分开，不能互相包含。"));
         if (port < 1024 || port > 65535) throw new ArgumentOutOfRangeException(nameof(port));
         Port = port; _patcher = Path.GetFullPath(patcher);
     }
@@ -28,17 +28,17 @@ internal sealed class Session
     public static bool Alive(Process? process) { try { return process != null && !process.HasExited; } catch { return false; } }
     public void Prepare(Action<string> report, bool serverOnly = false)
     {
-        if (Running) throw new IOException("请先退出这次测试的两个游戏窗口。");
+        if (Running) throw new IOException(DDEN.ExAPP.ExText.Get("请先退出这次测试的两个游戏窗口。"));
         foreach (string required in new[] { "CasualtiesUnknown.exe", "UnityPlayer.dll", "winhttp.dll", "BepInEx/core/BepInEx.Preloader.dll", "BepInEx/plugins/Together/CasualtiesMP.dll" })
-            if (!File.Exists(Path.Combine(Game, required))) throw new FileNotFoundException("游戏或 MP 文件不完整：" + required);
-        if (!File.Exists(_patcher)) throw new FileNotFoundException("启动器旁缺少 DDEN.DualProcess.Isolation.dll");
-        if (Directory.Exists(Root)) throw new IOException("测试目录已存在。请选一个新的空目录；本工具不会覆盖已有副本或存档。");
+            if (!File.Exists(Path.Combine(Game, required))) throw new FileNotFoundException(DDEN.ExAPP.ExText.Get("游戏或 MP 文件不完整：") + required);
+        if (!File.Exists(_patcher)) throw new FileNotFoundException(DDEN.ExAPP.ExText.Get("启动器旁缺少 DDEN.DualProcess.Isolation.dll"));
+        if (Directory.Exists(Root)) throw new IOException(DDEN.ExAPP.ExText.Get("测试目录已存在。请选一个新的空目录；本工具不会覆盖已有副本或存档。"));
         RejectLink(new DirectoryInfo(Game));
         // Enumerate first, so a reparse point cannot silently escape into another installation.
         var files = Enumerate(new DirectoryInfo(Game)).ToArray();
         var drive = new DriveInfo(Path.GetPathRoot(Root)!);
         if (drive.AvailableFreeSpace < files.Sum(f => f.Length) * (serverOnly ? 1 : 2) + 256L * 1024 * 1024)
-            throw new IOException("目标磁盘空间不足，需要两份游戏加额外 256 MB。");
+            throw new IOException(DDEN.ExAPP.ExText.Get("目标磁盘空间不足，需要两份游戏加额外 256 MB。"));
         Directory.CreateDirectory(Root);
         File.WriteAllText(Path.Combine(Root, "dden-dualprocess.txt"), Game);
         foreach (string role in serverOnly ? new[] { "server" } : new[] { "server", "client" })
@@ -51,7 +51,7 @@ internal sealed class Session
                 string destination = Path.Combine(target, relative);
                 Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
                 file.CopyTo(destination, false);
-                if (++count % 100 == 0) report($"复制 {role}：{count}/{files.Length}");
+                if (++count % 100 == 0) report(DDEN.ExAPP.ExText.Format("复制 {0}：{1}/{2}",role,count,files.Length));
             }
             string patchers = Path.Combine(target, "BepInEx", "patchers"); Directory.CreateDirectory(patchers);
             File.Copy(_patcher, Path.Combine(patchers, "DDEN.DualProcess.Isolation.dll"), false);
@@ -65,14 +65,14 @@ internal sealed class Session
             }
             // Explicitly enable the copied Doorstop; no changes to the original installation.
             string ini = Path.Combine(target, "doorstop_config.ini");
-            if (!File.Exists(ini)) throw new FileNotFoundException("缺少 doorstop_config.ini");
+            if (!File.Exists(ini)) throw new FileNotFoundException(DDEN.ExAPP.ExText.Get("缺少 doorstop_config.ini"));
             string config = File.ReadAllText(ini);
             config = System.Text.RegularExpressions.Regex.Replace(config, @"(?m)^\s*enabled\s*=.*$", "enabled = true");
             config = System.Text.RegularExpressions.Regex.Replace(config, @"(?m)^\s*target_assembly\s*=.*$", @"target_assembly=BepInEx\core\BepInEx.Preloader.dll");
             if (!config.Contains("enabled = true") || !config.Contains(@"target_assembly=BepInEx\core\BepInEx.Preloader.dll"))
-                throw new IOException("无法确认副本的 Doorstop 加载设置。");
+                throw new IOException(DDEN.ExAPP.ExText.Get("无法确认副本的 Doorstop 加载设置。"));
             File.WriteAllText(ini, config);
-            report(role + " 副本就绪（独立设置与新存档）");
+            report(role + DDEN.ExAPP.ExText.Get(" 副本就绪（独立设置与新存档）"));
         }
         File.WriteAllText(Path.Combine(Root, "prepared.txt"), "1");
     }
@@ -92,7 +92,7 @@ internal sealed class Session
         }
     }
     private static void RejectLink(FileSystemInfo entry)
-    { if ((entry.Attributes & FileAttributes.ReparsePoint) != 0) throw new IOException("不复制链接或联接目录：" + entry.FullName); }
+    { if ((entry.Attributes & FileAttributes.ReparsePoint) != 0) throw new IOException(DDEN.ExAPP.ExText.Get("不复制链接或联接目录：") + entry.FullName); }
     public ProcessStartInfo StartInfo(string role)
     {
         if (role != "server" && role != "client") throw new ArgumentException("Invalid role");
@@ -114,33 +114,33 @@ internal sealed class Session
     public void StartServer()
     {
         ValidatePrepared();
-        if (Alive(Server)) throw new IOException("专服已启动。");
-        if (IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners().Any(e => e.Port == Port)) throw new IOException("UDP端口已被占用，请更换端口。");
+        if (Alive(Server)) throw new IOException(DDEN.ExAPP.ExText.Get("专服已启动。"));
+        if (IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners().Any(e => e.Port == Port)) throw new IOException(DDEN.ExAPP.ExText.Get("UDP端口已被占用，请更换端口。"));
         ValidateRole("server");
-        Server = Process.Start(StartInfo("server")) ?? throw new IOException("专服未启动。");
+        Server = Process.Start(StartInfo("server")) ?? throw new IOException(DDEN.ExAPP.ExText.Get("专服未启动。"));
     }
     public void StartClient()
     {
         ValidatePrepared();
-        if (!Alive(Server)) throw new IOException("请先启动专服。");
-        if (Alive(Client)) throw new IOException("客户端已启动。");
-        if (!File.Exists(Path.Combine(Folder("server"), "DDEN-Profile", "isolation-ready.txt"))) throw new IOException("专服数据隔离尚未确认，请等待加载。");
+        if (!Alive(Server)) throw new IOException(DDEN.ExAPP.ExText.Get("请先启动专服。"));
+        if (Alive(Client)) throw new IOException(DDEN.ExAPP.ExText.Get("客户端已启动。"));
+        if (!File.Exists(Path.Combine(Folder("server"), "DDEN-Profile", "isolation-ready.txt"))) throw new IOException(DDEN.ExAPP.ExText.Get("专服数据隔离尚未确认，请等待加载。"));
         if (!IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners().Any(e => e.Port == Port && (IPAddress.IsLoopback(e.Address) || e.Address.Equals(IPAddress.Any))))
-            throw new IOException("专服尚未监听本机端口，请等主菜单完成加载再试。");
+            throw new IOException(DDEN.ExAPP.ExText.Get("专服尚未监听本机端口，请等主菜单完成加载再试。"));
         ValidateRole("client");
-        Client = Process.Start(StartInfo("client")) ?? throw new IOException("客户端未启动。");
+        Client = Process.Start(StartInfo("client")) ?? throw new IOException(DDEN.ExAPP.ExText.Get("客户端未启动。"));
     }
     private void ValidatePrepared()
     {
-        if (!File.Exists(Path.Combine(Root, "prepared.txt"))) throw new IOException("请先准备两份副本。");
-        if (File.ReadAllText(Path.Combine(Root, "dden-dualprocess.txt")) != Game) throw new IOException("副本来源与当前路径不符。");
+        if (!File.Exists(Path.Combine(Root, "prepared.txt"))) throw new IOException(DDEN.ExAPP.ExText.Get("请先准备两份副本。"));
+        if (File.ReadAllText(Path.Combine(Root, "dden-dualprocess.txt")) != Game) throw new IOException(DDEN.ExAPP.ExText.Get("副本来源与当前路径不符。"));
     }
     internal void ValidateRole(string role)
     {
         if (role != "server" && role != "client") throw new ArgumentException("Invalid role");
         string folder = Folder(role);
         ServerFiles.CheckAncestors(Path.Combine(folder, "dden-instance.txt"));
-        if (File.ReadAllText(Path.Combine(folder, "dden-instance.txt")).Trim() != role) throw new IOException("副本标记不符。");
+        if (File.ReadAllText(Path.Combine(folder, "dden-instance.txt")).Trim() != role) throw new IOException(DDEN.ExAPP.ExText.Get("副本标记不符。"));
         ServerFiles.CheckAncestors(Path.Combine(folder, "DDEN-Profile", "instance.lock"));
         using var lease = new FileStream(Path.Combine(folder, "DDEN-Profile", "instance.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         UpdateIsolation(role);
@@ -153,7 +153,7 @@ internal sealed class Session
         BridgeSetup.EnsureStopped(folder);
         string marker = Path.Combine(folder, "dden-instance.txt");
         ServerFiles.CheckAncestors(marker);
-        if (File.ReadAllText(marker).Trim() != role) throw new IOException("副本标记不符。");
+        if (File.ReadAllText(marker).Trim() != role) throw new IOException(DDEN.ExAPP.ExText.Get("副本标记不符。"));
         ServerFiles.CheckAncestors(_patcher);
         byte[] expected = File.ReadAllBytes(_patcher);
         string actual = Path.Combine(folder, "BepInEx/patchers/DDEN.DualProcess.Isolation.dll");

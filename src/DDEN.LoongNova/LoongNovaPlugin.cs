@@ -65,6 +65,9 @@ namespace DDEN.LoongNova
                 _harmony.PatchAll(typeof(SupplyCratePatches));
                 _harmony.PatchAll(typeof(MedicalTradePatch));
                 _harmony.PatchAll(typeof(InjectorGrip));
+                ShieldProtection.Install(_harmony);
+                ShieldDamageGuard.Install(_harmony);
+                ShieldFeedback.Install(_harmony);
                 _harmony.PatchAll(typeof(DrillPodSource));
                 _harmony.PatchAll(typeof(CapsuleMembraneSource));
                 _harmony.PatchAll(typeof(SpatialPatches));
