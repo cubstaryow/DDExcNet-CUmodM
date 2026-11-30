@@ -315,8 +315,8 @@ static class Program
         ShieldPose.Apply(body);Check(Vector2.Distance(item.transform.position,body.slots[0].transform.position)<0.001f,"Native hand and shield grip coincide without moving physical limbs");
         Check(Vector2.Distance(arm[0].transform.position,arm[1].transform.position)>0.79f && Vector2.Distance(arm[0].transform.position,arm[1].transform.position)<0.81f,"Shield rendering leaves original arm bone length unchanged");
         Check(arm[0].transform.position.x==0 && arm[1].transform.position.x==0.8f && arm[2].transform.position.x==1.6f
-            && arm.All(part=>part.transform.eulerAngles.z==0) && body.armsAnimator.Gun,
-            "Forward native ready pose is enabled without rotating or translating any physical arm bone");
+            && arm.All(part=>part.transform.eulerAngles.z==0) && !body.armsAnimator.Gun,
+            "Shield does not impose a competing gun animation or alter physical arm bones in the rendering postfix");
         body.items[0]=null;body.items[1]=item;body.slots[1].useLimbs=arm;body.slots[1].transform=body.slots[0].transform;body.crouching=false;body.targetLookPos=new Vector3(0,10,0);
         ShieldPose.Apply(body);Check(item.transform.eulerAngles.z==0 && renderer.sprite==Registration.ShieldHeldSprite,"Passive shield stays upright and uses passive sprite");
         body.items[1]=null;body.items[2]=item;ShieldPose.Apply(body);refresh();Check(renderer.sprite==Registration.ShieldHeldSprite && !BlastShield.Guarding(body,2) && !BlastShield.Blocks(body,new Vector2(10,0)),"Back carry protects only rear physically");
@@ -405,8 +405,9 @@ static class Program
         Vector3 originalGrip=arm[2].animLimb.TransformPoint(gripLocal);
         Vector3[] originalAnim=arm.Select(part=>part.animLimb.position).ToArray();
         Vector3[] originalPhysics=arm.Select(part=>part.transform.position).ToArray();
+        body.limbs[1].animLimb=new Transform{position=new Vector3(0,0.75f,0)};
         Check(visual.ArmPose.Prepare(body,0),"Soft arm correction accepts a complete standing animation rig");
-        Check(arm[2].animLimb.TransformPoint(gripLocal).x>originalGrip.x && Math.Abs(visual.ArmPose.Tilt)<=1.501f,
+        Check(arm[2].animLimb.TransformPoint(gripLocal).x>originalGrip.x && Math.Abs(visual.ArmPose.Tilt)<=16.001f,
             "Hand moves forward gently with bounded per-frame angular change, without changing artwork grip");
         Check(arm.Select((part,index)=>Vector2.Distance(part.transform.position,originalPhysics[index])<0.00001f).All(v=>v),
             "Soft solver modifies only animation bones, not physical limb transforms");
@@ -419,6 +420,32 @@ static class Program
         Check(sawCorrection && arm.Select((part,index)=>Vector2.Distance(part.animLimb.position,originalAnim[index])<0.00001f).All(v=>v),
             "Harmony applies correction before native visuals and restores it even when native processing throws");
         body.DuringVisuals=null;
+        Vector3 lastRunningGrip=Vector3.zero;
+        for(int frame=0;frame<100;frame++)
+        {
+            float swing=frame%2==0?35:-35;
+            for(int j=0;j<arm.Length;j++)
+            {
+                arm[j].animLimb.position=originalAnim[j];arm[j].animLimb.eulerAngles=new Vector3(0,0,0);
+                arm[j].animLimb.RotateAround(originalAnim[0],Vector3.forward,swing);
+            }
+            Vector3[] runningInput=arm.Select(part=>part.animLimb.position).ToArray();
+            visual.ArmPose.Prepare(body,0);
+            Vector3 heldGrip=arm[2].animLimb.TransformPoint(gripLocal);
+            if(frame>50)Check(Vector2.Distance(heldGrip,lastRunningGrip)<0.03f,
+                "Alternating running swing must not pull the settled shield hand back and forth");
+            lastRunningGrip=heldGrip;
+            visual.ArmPose.Restore();
+            Check(arm.Select((part,j)=>Vector2.Distance(part.animLimb.position,runningInput[j])<0.00001f).All(v=>v),
+                "Each running frame restores the native animation exactly after copying the held pose");
+        }
+        body.standing=false;
+        var looseAngle=new Vector3(0,0,37);item.transform.eulerAngles=looseAngle;
+        Check(!visual.ArmPose.Prepare(body,0), "Ragdoll immediately releases arm pose");
+        ShieldPose.Apply(body);
+        Check(item.transform.eulerAngles.z==37, "Ragdoll retains native held shield rotation instead of imposing a guard pose");
+        body.standing=true;
+
         Console.WriteLine("PASS "+checks+" shield direction / hand / native and MP patch fixture checks");
     }
 }

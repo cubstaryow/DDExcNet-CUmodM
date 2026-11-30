@@ -9,17 +9,22 @@ namespace DDEN.LoongNova
         private Transform[] _bones;
         private Vector3[] _positions, _rotations;
         private float[] _angles, _goal;
-        private bool _active;
+        private bool _active, _hasPose;
         private float _tilt;
         internal float Tilt => _active ? _tilt : 0;
 
         internal bool Prepare(Body body, int slot)
         {
-            if (_active || !body.standing || !body.conscious || body.bodyAnimator == null) return false;
+            if (_active) return false;
+            if (!body.standing || !body.conscious || body.bodyAnimator == null)
+            {
+                _hasPose = false;
+                return false;
+            }
             var chain = body.slots[slot].useLimbs;
-            if (chain == null || chain.Length < 2) return false;
+            if (chain == null || chain.Length < 2) { _hasPose = false; return false; }
             foreach (var limb in chain)
-                if (!limb || limb.dismembered || !limb.animLimb || !limb.joint) return false;
+                if (!limb || limb.dismembered || !limb.animLimb || !limb.joint) { _hasPose = false; return false; }
             if (_bones == null || _bones.Length != chain.Length)
             {
                 _bones = new Transform[chain.Length]; _positions = new Vector3[chain.Length];
@@ -27,7 +32,7 @@ namespace DDEN.LoongNova
             }
             for (int i = 0; i < chain.Length; i++)
             {
-                if (_bones[i] != chain[i].animLimb) _angles[i] = 0;
+                if (_bones[i] != chain[i].animLimb) _hasPose = false;
                 _bones[i] = chain[i].animLimb;
                 _positions[i] = _bones[i].position; _rotations[i] = _bones[i].eulerAngles; _goal[i] = 0;
             }
@@ -39,32 +44,54 @@ namespace DDEN.LoongNova
             float ppu = Registration.ShieldHeldSprite ? Registration.ShieldHeldSprite.pixelsPerUnit : 44f / 4.8f;
             float offset = 2f / Mathf.Max(1, ppu) / Mathf.Max(0.1f, body.heightMultiplier);
             Vector3 direction = new Vector3(Mathf.Abs(facing.x), facing.y, 0);
-            Vector3 target = _bones[last].TransformPoint(grip) + body.bodyAnimator.transform.TransformVector(direction * offset);
+            // Anchor the pose to the animated chest, rather than following each frame's running arm swing.
+            // Animation-space coordinates are canonical; native HandleVisuals applies facing/height once.
+            var chest = body.limbs != null && body.limbs.Length > 1 ? body.limbs[1].animLimb : null;
+            if (!chest) { Restore(); return false; }
+            Vector3 target = chest.position + body.bodyAnimator.transform.TransformVector(
+                new Vector3(1.25f, -0.45f, 0) + direction * offset);
             try
             {
+                float rootAngle = body.bodyAnimator.transform.eulerAngles.z;
+                // Cache angles in animator space, not correction offsets against the running swing.
+                // Seed from the previous held pose so alternating stride frames cannot flip the elbow.
+                for (int j = 0; j <= last; j++)
+                {
+                    if (!_hasPose) _angles[j] = Delta(rootAngle, _rotations[j].z);
+                    Rotate(j, _bones[j].TransformPoint(chain[j].joint.anchor),
+                        Delta(_bones[j].eulerAngles.z, rootAngle + _angles[j]));
+                }
                 // Bounded solve in animation space. Do not translate hand/shoulder independently.
-                for (int pass = 0; pass < 3; pass++)
+                for (int pass = 0; pass < 8; pass++)
                 for (int j = last - 1; j >= 0; j--)
                 {
                     Vector3 pivot = _bones[j].TransformPoint(chain[j].joint.anchor);
                     Vector2 from = _bones[last].TransformPoint(grip) - pivot;
                     Vector2 to = target - pivot;
                     if (from.sqrMagnitude < 0.0001f || to.sqrMagnitude < 0.0001f) continue;
-                    float desired = Mathf.Clamp(_goal[j] + Vector2.SignedAngle(from, to), -12, 12);
+                    float desired = Mathf.Clamp(_goal[j] + Vector2.SignedAngle(from, to), -85, 85);
                     Rotate(j, pivot, desired - _goal[j]); _goal[j] = desired;
                 }
+                for (int j = 0; j <= last; j++) _goal[j] = Delta(rootAngle, _bones[j].eulerAngles.z);
                 RestoreBones();
                 _tilt = 0;
-                float step = 45 * Mathf.Clamp(Time.deltaTime, 0, 0.05f);
-                for (int j = 0; j < last; j++)
+                float step = 240 * Mathf.Clamp(Time.deltaTime, 0, 0.05f);
+                for (int j = 0; j <= last; j++)
                 {
-                    _angles[j] = Mathf.MoveTowards(_angles[j], _goal[j], step);
-                    Rotate(j, _bones[j].TransformPoint(chain[j].joint.anchor), _angles[j]);
-                    _tilt += _angles[j];
+                    _angles[j] += Mathf.Clamp(Delta(_angles[j], _goal[j]), -step, step);
+                    float correction = Delta(_bones[j].eulerAngles.z, rootAngle + _angles[j]);
+                    Rotate(j, _bones[j].TransformPoint(chain[j].joint.anchor), correction);
+                    _tilt += correction;
                 }
+                _hasPose = true;
                 return true;
             }
             catch { Restore(); throw; }
+        }
+        private static float Delta(float from, float to)
+        {
+            float angle = (to - from) % 360;
+            return angle > 180 ? angle - 360 : angle < -180 ? angle + 360 : angle;
         }
         private void Rotate(int joint, Vector3 pivot, float angle)
         {
