@@ -50,10 +50,11 @@ namespace DDEN.LoongNova
                 }
                 item.GetComponent<BlastShield>()?.HideBack();
                 if (!body.standing || !body.conscious) continue;
-                Vector2 facing = guard ? BlastShield.Facing(body) : new Vector2(side, 0);
+                bool aiming = BlastShield.Aiming(body, i);
+                Vector2 facing = aiming ? BlastShield.Facing(body) : new Vector2(side, 0);
                 // Grip follows the solved arm; shield orientation follows guard aim independently.
                 item.transform.position = body.slots[i].transform.position;
-                item.transform.eulerAngles = new Vector3(0, 0, (guard
+                item.transform.eulerAngles = new Vector3(0, 0, (aiming
                     ? Mathf.Atan2(facing.y, Mathf.Abs(facing.x)) * Mathf.Rad2Deg * side : 0));
             }
         }

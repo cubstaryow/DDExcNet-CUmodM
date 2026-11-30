@@ -39,7 +39,7 @@ namespace DDEN.LoongNova
             _active = true;
             int last = chain.Length - 1;
             Vector3 grip = chain[last].transform.InverseTransformPoint(body.slots[slot].transform.position);
-            Vector2 facing = BlastShield.Guarding(body, slot) ? BlastShield.Facing(body) : new Vector2(body.isRight ? 1 : -1, 0);
+            Vector2 facing = BlastShield.Aiming(body, slot) ? BlastShield.Facing(body) : new Vector2(body.isRight ? 1 : -1, 0);
             // Hand target moves two artwork pixels; the sprite pivot / grip itself is unchanged.
             float ppu = Registration.ShieldHeldSprite ? Registration.ShieldHeldSprite.pixelsPerUnit : 44f / 4.8f;
             float offset = 2f / Mathf.Max(1, ppu) / Mathf.Max(0.1f, body.heightMultiplier);

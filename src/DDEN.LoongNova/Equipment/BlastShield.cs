@@ -52,14 +52,16 @@ namespace DDEN.LoongNova
         }
         private void OnDestroy() { if (_back) Destroy(_back.gameObject); }
         internal static bool Guarding(Body body, int slot)
+            => Aiming(body, slot) && ShieldResources.Powered(body.GetItem(slot));
+        internal static bool Aiming(Body body, int slot)
             => body && body.conscious && body.slots != null && slot >= 0 && slot < body.slots.Length
                 && body.slots[slot].isHand && (slot == 0 || slot == 1 && body.crouching)
-                && body.HoldingItem(slot) && ShieldResources.Powered(body.GetItem(slot));
+                && body.HoldingItem(slot);
         internal static Vector2 Facing(Body body)
         {
             float side = body.isRight ? 1 : -1;
             Vector2 aim = body.targetLookPos - body.transform.position;
-            float angle = Mathf.Clamp(Mathf.Atan2(aim.y, Mathf.Abs(aim.x)) * Mathf.Rad2Deg, -25, 85) * Mathf.Deg2Rad;
+            float angle = Mathf.Clamp(Mathf.Atan2(aim.y, Mathf.Abs(aim.x)) * Mathf.Rad2Deg, -25, 25) * Mathf.Deg2Rad;
             return new Vector2(Mathf.Cos(angle) * side, Mathf.Sin(angle));
         }
         internal static bool Blocks(Body body, Vector2 source) => Protects(body, source, true, true);
@@ -77,8 +79,8 @@ namespace DDEN.LoongNova
                 bool powered = Guarding(body, i);
                 if (!powered && !physical) continue;
                 float side = body.isRight ? 1 : -1;
-                Vector2 direction = powered ? Facing(body) : body.slots[i].isHand ? new Vector2(side, 0) : ShieldPose.BackFacing(body);
-                if (Vector2.Dot(direction, delta.normalized) < 0.5f) continue;
+                Vector2 direction = Aiming(body, i) ? Facing(body) : body.slots[i].isHand ? new Vector2(side, 0) : ShieldPose.BackFacing(body);
+                if (Vector2.Dot(direction, delta.normalized) < -0.00001f) continue;
                 if (spend)
                 {
                     ShieldFeedback.Record(body, powered ? 2 : 1);

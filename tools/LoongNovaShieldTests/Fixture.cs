@@ -243,7 +243,27 @@ static class Program
         Check(!BlastShield.Guarding(body,1) && BlastShield.Blocks(body,new Vector2(10,0)),"Standing offhand retains passive physical protection");
         body.crouching=true;Check(BlastShield.Blocks(body,new Vector2(10,0)),"Crouched offhand guards");
         body.conscious=false;Check(!BlastShield.Guarding(body,1),"Unconscious body cannot use powered guard");body.conscious=true;
-        body.targetLookPos=new Vector3(0,10,0);Check(Math.Abs(BlastShield.Facing(body).y-(float)Math.Sin(85*Math.PI/180))<0.0001,"Upward clamp");
+        var aimItem=body.items[1];
+        body.items[0]=aimItem;body.items[1]=null;body.crouching=false;
+        aimItem.Energy=0;
+        body.targetLookPos=new Vector3(0,10,0);
+        Check(!BlastShield.Guarding(body,0) && BlastShield.Aiming(body,0), "Empty card retains manual aiming without powered protection");
+        ShieldPose.Apply(body);
+        Check(Math.Abs(aimItem.transform.eulerAngles.z-25)<0.001, "Passive shield uses the same 25 degree elevation limit");
+        Check(BlastShield.Protects(body,new Vector2(0,10),true,false)
+            && !BlastShield.Protects(body,new Vector2(0,-10),true,false), "Raising a passive shield covers overhead but exposes below");
+        body.targetLookPos=new Vector3(0,-10,0);
+        ShieldPose.Apply(body);
+        Check(Math.Abs(aimItem.transform.eulerAngles.z+25)<0.001
+            && BlastShield.Protects(body,new Vector2(0,-10),true,false)
+            && !BlastShield.Protects(body,new Vector2(0,10),true,false), "Lowering a passive shield covers feet at the existing depression limit");
+        body.targetLookPos=new Vector3(10,0,0);
+        Check(BlastShield.Protects(body,new Vector2(1,10),true,false)
+            && BlastShield.Protects(body,new Vector2(0,10),true,false)
+            && !BlastShield.Protects(body,new Vector2(-1,10),true,false), "Physical protection spans the entire front 180 degree half-plane including its boundary");
+        Check(!BlastShield.Protects(body,new Vector2(10,0),false,false), "Manual aiming does not grant unpowered energy protection");
+        aimItem.Energy=1000;body.items[0]=null;body.items[1]=aimItem;
+        body.targetLookPos=new Vector3(0,10,0);Check(Math.Abs(BlastShield.Facing(body).y-(float)Math.Sin(25*Math.PI/180))<0.0001,"Upward clamp");
         body.targetLookPos=new Vector3(0,-10,0);Check(Math.Abs(BlastShield.Facing(body).y-(float)Math.Sin(-25*Math.PI/180))<0.0001,"Downward clamp");
         body.targetLookPos=new Vector3(10,0,0);
         var target=new Collider2D();target.Parts[typeof(Body)]=body;
@@ -280,7 +300,7 @@ static class Program
         body.conscious=false;refresh();Check(renderer.sprite==Registration.ShieldHeldSprite,"Unconscious state clears guard art");
         body.items[1]=null;refresh();Check(renderer.sprite==Registration.ShieldItemSprite,"Putting away restores inventory art");
         body.conscious=true;body.items[0]=item;body.targetLookPos=new Vector3(0,10,0);body.HandleVisuals();
-        Check(Math.Abs(item.transform.eulerAngles.z+85)<0.01,"Live Harmony guard pose hook executes");
+        Check(Math.Abs(item.transform.eulerAngles.z+25)<0.01,"Live Harmony guard pose hook executes");
         body.isRight=true;body.targetLookPos=new Vector3(10,0,0);body.crouching=false;
         var cannon=new SoundCannon();cannon.transform.position=new Vector3(10,0,0);
         var exposed=new Body();cannon.Fire(new[]{body,exposed});
@@ -449,3 +469,4 @@ static class Program
         Console.WriteLine("PASS "+checks+" shield direction / hand / native and MP patch fixture checks");
     }
 }
+
