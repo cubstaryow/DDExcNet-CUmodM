@@ -14,7 +14,7 @@ namespace DsToolExtension
         internal const double PlasmaChance = 0.005;
         internal const double LegPackChance = 0.0025;
         internal const double AutoBeltChance = 0.0025;
-        internal const double IceChance = 0.001;
+        internal const double IceChance = 0.005;
 
         // 入口命中后的出货门槛（同 DDEN.LoongNova 的 AwardChance）。
         internal const double AwardChance = 0.4;
