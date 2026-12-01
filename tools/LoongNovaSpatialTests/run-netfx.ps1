@@ -17,6 +17,8 @@ $common = @('/nologo', '/noconfig', '/langversion:10', '/optimize+', '/debug:por
     "/reference:$facades/netstandard.dll", "/reference:$facades/System.Runtime.dll")
 $executable = Join-Path $outputPath 'LoongNovaSpatialTests.exe'
 $sources = @((Join-Path $repoRoot 'src/DDEN.LoongNova/Integration/NetworkReadBudget.cs'), (Join-Path $PSScriptRoot 'Fixture.cs'), (Join-Path $PSScriptRoot 'Program.cs'),
+    (Join-Path $repoRoot 'src/DDEN.LoongNova/Equipment/ShieldRules.cs'),
+    (Join-Path $repoRoot 'src/DDEN.LoongNova/Equipment/ShieldResources.cs'),
     (Join-Path $repoRoot 'src/DDEN.LoongNova/Spatial/SpatialPowerState.cs'),
     (Join-Path $repoRoot 'src/DDEN.LoongNova/Spatial/SpatialChargeRules.cs'),
     (Join-Path $repoRoot 'src/DDEN.LoongNova/Spatial/MicroSpaceCrate.cs'),

@@ -17,6 +17,8 @@ $executable = Join-Path $outputPath 'SteamBridgeHookTests.exe'
 $sources = @((Join-Path $PSScriptRoot 'Fixture.cs'),(Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.SteamBridge/BridgeHooks.cs'),(Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.SteamBridge/BridgeProtocol.cs'))
 $sources += Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.SteamBridge/BridgeMenu.cs'
 $sources += Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.SteamBridge/PersonaExchange.cs'
+$sources += Join-Path $repoRoot 'src/DDEN.ExAPP/ExText.cs'
+$sources += Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.SteamBridge/RelayLatency.cs'
 & $dotnetPath $compiler @arguments '/target:exe' "/out:$executable" @sources
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 foreach ($dependency in @('0Harmony.dll','Mono.Cecil.dll','MonoMod.RuntimeDetour.dll','MonoMod.Utils.dll')) { Copy-Item -LiteralPath (Join-Path $core $dependency) -Destination $outputPath -Force }

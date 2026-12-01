@@ -65,7 +65,9 @@
     "dden.loongnova.tactical-goggles": "DDArsenal-Tactical Goggles",
     "dden.loongnova.tactical-gogglesdsc": "Standard DDArsenal tactical goggles provide additional tactical information and spatial scanning capabilities. Wearing these should generally leave no shortage of information. If it still does, DDArsenal may need to reassess the wearer's qualifications.",
     "dden.loongnova.portable-dragonflame-smelter": "DDArsenal-Portable Dragonflame Smelter",
-    "dden.loongnova.portable-dragonflame-smelterdsc": "A portable smelting mechanism from the dragon realm, though you feel it might also make the temperature around you more comfortable."
+    "dden.loongnova.portable-dragonflame-smelterdsc": "A portable smelting mechanism from the dragon realm, though you feel it might also make the temperature around you more comfortable.",
+    "dden.loongnova.blast-shield": "DDArsenal-Dragon Shield",
+    "dden.loongnova.blast-shielddsc": "Standard DDArsenal personal protection equipment: a shield with a built-in spatial shielding field generator that also provides physical protection without power.\nPowered - Guardian mode: comprehensive protection\nUnpowered - Standard mode: physical protection\nProtects your back when carried there, or the shield-facing direction when held.\nOf course, you could also wedge it across a Thornback Elder's mouth. Then it cannot bite you."
   },
   "other": {
     "dden.loongnova.computeChipCard": "Dragon Realm material",
@@ -196,6 +198,8 @@
     "dden.loongnova.smeltCarbon": "Dragonflame Smelting-Carbon",
     "dden.loongnova.comfortName": "Comfortable",
     "dden.loongnova.comfortDescription": "You feel very comfortable.",
-    "dden.loongnova.unlockNeedsSmelter": "Acquire a Portable Dragonflame Smelter to unlock."
+    "dden.loongnova.unlockNeedsSmelter": "Acquire a Portable Dragonflame Smelter to unlock.",
+    "dden.loongnova.shieldCard": "Experimental shield · Either hand\nDirectional guard · Elbow strike",
+    "dden.loongnova.shieldRecipe": "Test spawning only; no recipe or natural loot."
   }
 }

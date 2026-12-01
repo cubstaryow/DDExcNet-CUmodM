@@ -175,5 +175,25 @@ internal static class Program
         foreach(var device in many)device.Request("read",body);
         Check(Mp.Sends==3,"Failed sends leave no pending actions and recovery cannot burst beyond one query");
 
+        Mp.IsRunning=Mp.IsServer=true;
+        var shieldItem=new Item{id=Registration.ShieldId,condition=1,NetId=777};
+        var shield=MicroSpaceCrate.For(shieldItem);shield.State.Load(1000,true);shield.Known=true;
+        broadcasts=Mp.Broadcasts;
+        for(int i=0;i<20;i++)ShieldResources.Spend(shieldItem,true);
+        Check(shield.State.Energy==0 && shieldItem.condition==1 && Mp.Broadcasts==broadcasts+20,
+            "Twenty authoritative powered blocks consume exactly one card and no durability, with one update per block");
+        Check(!ShieldResources.Powered(shieldItem),"An empty card falls back to physical defense");
+        shield.State.Clear();shield.State.Load(49,true);
+        Check(!ShieldResources.Powered(shieldItem),"Less than one guard cost cannot enable the powered mode");
+        Mp.IsServer=false;ShieldResources.Spend(shieldItem,false);
+        Check(shieldItem.condition==1 && shield.State.Energy==49,"Client prediction never alters shield energy or durability");
+        Mp.IsServer=true;
+        for(int i=0;i<39;i++)ShieldResources.Spend(shieldItem,false);
+        Check(shieldItem!=null && Math.Abs(shieldItem.condition-0.025f)<0.00001f,"Thirty-nine physical blocks leave exactly 250 durability");
+        before=CustomInstantiate.Created.Count;ShieldResources.Spend(shieldItem,false);
+        var recovered=CustomInstantiate.Created.Skip(before).LastOrDefault(i=>i!=null && i.id==Registration.CellId);
+        Check(shieldItem==null && recovered!=null && Math.Abs(recovered.condition-0.049f)<0.00001f && recovered.favourited,
+            "The fortieth physical block destroys the shield and leaves its card with exact charge and favourite state");
+
     }
 }

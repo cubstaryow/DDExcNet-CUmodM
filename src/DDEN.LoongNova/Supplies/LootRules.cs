@@ -6,6 +6,7 @@ namespace DDEN.LoongNova
     internal static class LootRules
     {
         internal const double DragonChance = 0.01;
+        internal const double ShieldChance = 0.01;
         internal const double WrenchChance = 0.005;
         internal const double PickaxeChance = 0.02;
         internal const double SmelterChance = 0.015, ChargerChance = 0.004;
@@ -59,6 +60,7 @@ namespace DDEN.LoongNova
                 if (roll < dragon + WrenchChance) return Registration.WrenchId;
                 if (roll < dragon + WrenchChance + PickaxeChance) return Registration.PickaxeId;
                 if (roll < dragon + WrenchChance + PickaxeChance + SmelterChance) return Registration.SmelterId;
+                if (roll < dragon + WrenchChance + PickaxeChance + SmelterChance + ShieldChance) return Registration.ShieldId;
             }
             else if (category == "utility")
             {

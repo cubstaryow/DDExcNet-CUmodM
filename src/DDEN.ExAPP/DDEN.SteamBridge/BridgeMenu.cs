@@ -11,7 +11,7 @@ namespace DDEN.SteamBridge
         private int _menuChoice = -1;
         private int _pendingMenuChoice = -1;
         private bool _originalMenuOnly;
-        private static readonly string[] MenuTypes = { "IP 直连", "Steam", "Steam 转接专服" };
+        private static string[] MenuTypes => new[] { DDEN.ExAPP.ExText.Get("IP 直连"), "Steam", DDEN.ExAPP.ExText.Get("Steam 转接专服") };
 
         private void InstallLocalMenu()
         {
@@ -40,7 +40,7 @@ namespace DDEN.SteamBridge
                 owner._originalMenuOnly = owner.Gateway == null && owner.Mp.Running;
             }
             if (owner._originalMenuOnly) return true;
-            GUILayout.Label("服务器类型 · 仅本机显示", DdenUI.Row, GUILayout.Height(24));
+            GUILayout.Label(DDEN.ExAPP.ExText.Get("服务器类型 · 仅本机显示"), DdenUI.Row, GUILayout.Height(24));
             float minimumWidth = DdenUI.Center.CalcSize(new GUIContent(MenuTypes[2])).x + 24;
             bool stacked = __0.width < minimumWidth * 3 + 16;
             float choicesHeight = stacked ? 112 : 32;

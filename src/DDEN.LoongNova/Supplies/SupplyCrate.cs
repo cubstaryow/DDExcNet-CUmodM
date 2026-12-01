@@ -77,9 +77,22 @@ namespace DDEN.LoongNova
         }
     }
 
-    [HarmonyPatch(typeof(Item), nameof(Item.GetItem))]
+    [HarmonyPatch]
     internal static class SupplyCratePatches
     {
+        [HarmonyPatch(typeof(Container), nameof(Container.CanHoldItem)), HarmonyPrefix]
+        private static void AllowShield(Container __instance, Item item, out float __state)
+        {
+            __state = __instance.maxWeightPerItem;
+            if (item != null && item.id == Registration.ShieldId
+                && __instance.GetComponent<Item>()?.id == SupplyCrateRules.OpenId)
+                __instance.maxWeightPerItem = Math.Max(__state, 6.001f);
+        }
+        [HarmonyPatch(typeof(Container), nameof(Container.CanHoldItem)), HarmonyFinalizer]
+        private static void RestoreItemLimit(Container __instance, float __state)
+            => __instance.maxWeightPerItem = __state;
+
+        [HarmonyPatch(typeof(Item), nameof(Item.GetItem)), HarmonyPostfix]
         private static void Postfix(string id, ref ItemInfo __result)
         {
             if (id == SupplyCrateRules.SealedId && __result != null) __result.useAction = SupplyCrate.Open;

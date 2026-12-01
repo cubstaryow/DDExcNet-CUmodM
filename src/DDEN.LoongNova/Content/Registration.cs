@@ -83,6 +83,7 @@ namespace DDEN.LoongNova
                 RegisterSpatialItems();
                 RegisterMaterials();
                 RegisterTacticalGoggles();
+                RegisterShield();
                 RegisterSmelter();
             }
             using (RecipeRegistry.BeginOwnerRegistration(LoongNovaPlugin.Guid)) RegisterRecipes();

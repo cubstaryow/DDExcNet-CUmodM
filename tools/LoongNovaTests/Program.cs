@@ -311,8 +311,8 @@ Check(blastAmmo.Load(CannonAmmoState.ExplosiveId,1,false) && blastAmmo.Rack()
     "New explosive ammo must use the same mixed magazine, retained shell and manual rack lifecycle");
 
 var arsenalRecipes = ArsenalRecipes.Create().Concat(BalancedRecipes.Create()).ToList();
-Check(arsenalRecipes.Count == 23 && arsenalRecipes.Select(r=>r.result.id).Distinct().Count()==23,
-    "Eleven distinct arsenal and medical recipes must be provided");
+Check(arsenalRecipes.Count == 24 && arsenalRecipes.Select(r=>r.result.id).Distinct().Count()==24,
+    "Twenty-four distinct arsenal and medical recipes must be provided");
 void CheckArsenalMaterials(string id,params (string Id,int Count)[] expected)
 {
     var recipe = arsenalRecipes.Single(r=>r.result.id==id);
@@ -756,6 +756,14 @@ Check(bossWins == 2500, "Elder dragon reward must have exactly a 25 percent roll
 string root = args.Length == 0 ? Path.GetFullPath(".") : args[0];
 using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.LoongNova/bin/Release/DDEN.LoongNova.dll")))
 {
+    var shieldStrike = assembly.MainModule.Types.Single(t => t.Name == "BlastShield").Methods.Single(m => m.Name == "Strike");
+    foreach (var field in new[] { (Name: "damage", Value: 5f), (Name: "structuralDamage", Value: 0f) })
+    {
+        var write = shieldStrike.Body.Instructions.Single(i => i.OpCode == Mono.Cecil.Cil.OpCodes.Stfld && i.Operand is Mono.Cecil.FieldReference f && f.Name == field.Name);
+        Check(write.Previous.Operand is float value && value == field.Value, "Shield strike damage: " + field.Name);
+    }
+    Check(!shieldStrike.Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.DeclaringType.Name == "ShieldResources"),
+        "Shield attacking or digging must not charge durability or send resource updates");
     var smelting=assembly.MainModule.Types.Single(t=>t.Name=="Registration");
     var smeltingRegistration=smelting.Methods.Single(m=>m.Name=="RegisterSmelter").Body.Instructions;
     Check(smeltingRegistration.Any(i=>i.Operand as string=="loongnova.smelting")&&smeltingRegistration.Any(i=>i.Operand is float f&&f==10000),"The portable smelter exposes a 10000-unit native crafting quality");
@@ -969,11 +977,11 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     var page = types.Single(t => t.Name == "ModuleItemPage");
     var cards = page.Methods.Single(m => m.Name == ".cctor");
     var catalogIds = cards.Body.Instructions.Where(i => i.Operand is string s && s.StartsWith("dden.loongnova.")).Select(i => (string)i.Operand).ToList();
-    Check(catalogIds.Count == 32 && catalogIds.Contains(SupplyCrateRules.SealedId) && catalogIds.Contains(SupplyCrateRules.OpenId)
+    Check(catalogIds.Count == 33 && catalogIds.Contains(SupplyCrateRules.SealedId) && catalogIds.Contains(SupplyCrateRules.OpenId)
         && catalogIds.Contains(Registration.ComputeChipId) && catalogIds.Contains(Registration.EnergyComponentId)
         && catalogIds.Contains(Registration.QuantumRegisterId) && catalogIds.Contains(Registration.ElectromagneticDriveId)
         && catalogIds.Contains(CannonAmmoState.RevivalId) && catalogIds.Contains(MedicalCatalog.EmptyId) && !catalogIds.Contains("dden.loongnova.dragon-claw-refitted-wrench"),
-        "Catalog must include both supply crates and the four new materials among 32 active items and exclude the deferred wrench");
+        "Catalog must include both supply crates and the four new materials among 33 active items and exclude the deferred wrench");
     var drawing = page.Methods.Single(m => m.Name == "Draw");
     Check(drawing.Body.ExceptionHandlers.Any(h => h.HandlerType == Mono.Cecil.Cil.ExceptionHandlerType.Finally),
         "Module page must always close its scroll view even if drawing fails");
@@ -1103,7 +1111,7 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     Check(equipment.Body.Instructions.Any(instruction => instruction.Operand is string text && text == "cutting")
         && equipment.Body.Instructions.Any(instruction => instruction.Operand is string text && text == "hammering")
         && equipment.Body.Instructions.Any(instruction => instruction.Operand is string text && text == "loongnova.dragonization"), "Wrench must provide cutting, hammering and dragonization");
-    Check(assembly.MainModule.Resources.Count(resource => resource.Name.EndsWith(".png")) == 38, "The embedded sprites must include the four editable material PNGs");
+    Check(assembly.MainModule.Resources.Count(resource => resource.Name.EndsWith(".png")) == 41, "The embedded sprites must include the four editable material PNGs");
     Check(assembly.MainModule.Resources.Any(r => r.Name.EndsWith("dragon-scorch-rifle-v2.png"))
         && definition.Body.Instructions.Any(i => i.Operand is string s && s == "dragon-scorch-rifle-v2.png"),
         "Gun registration must use the new sprite without an external magazine");
@@ -1197,6 +1205,19 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     var poolEnum = ccl.MainModule.Types.Single(t => t.FullName == "CUCoreLib.Data.DropPool");
     foreach (var expected in new[] { ("Trader1", 16), ("Trader2", 32), ("Trader3", 64), ("AllTraders", 112), ("ContainerCrate", 8), ("DropCapsule", 128), ("CapsuleContainer", 256) })
         Check(Convert.ToInt32(poolEnum.Fields.Single(f => f.Name == expected.Item1).Constant) == expected.Item2, "Loot source mapping must match the installed CCL API");
+    foreach (var target in new[] { ("TurretScript", "Shoot", "RaycastAll"), ("WorldGeneration", "CreateExplosion", "OverlapCircleAll") })
+    {
+        var method = game.MainModule.Types.Single(t => t.Name == target.Item1).Methods.Single(m => m.Name == target.Item2);
+        Check(method.Body.Instructions.Count(i => i.Operand is Mono.Cecil.MethodReference call && call.DeclaringType.Name == "Physics2D" && call.Name == target.Item3) == 1,
+            "Shield transpiler must match exactly one native query: " + target.Item2);
+    }
+    foreach (var target in new[] { ("Together.TurretScript_Shoot_MultiplayerPatch", "ApplyShootDamages"), ("Together.TrapClaim", "ApplyBoomLocal"), ("Together.TrapClaim", "ApplyBoomLimb"), ("Together.Body_Attack_MultiplayerPatch", "DoPVPMeleeDamage") })
+        Check(nativeLoadMp.MainModule.Types.Single(t => t.FullName == target.Item1).Methods.Any(m => m.Name == target.Item2), "Shield MP replay hook exists: " + target.Item2);
+    Check(nativeLoadMp.MainModule.Types.Single(t => t.FullName == "Together.ClientToServer_NetBodySyncPacket").IsValueType,
+        "The actual failing MP Apply owner is a value-type replication packet, matching the excluded regression fixture");
+    var shieldScan = types.Single(t => t.Name == "ShieldDamageGuard").Methods.Single(m => m.Name == "ScanType");
+    Check(shieldScan.Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "get_IsValueType"),
+        "Shield instrumentation must exclude by-ref struct instances before any Harmony patch is installed");
     var content = LocaleChecks.Chinese(assembly);
     Check(content.Value<string>("beltSocketEmpty") == "可安装电池：龙域-龙源心量卡", "Empty socket wording must match the requested compact hint");
     Check(string.Format(content.Value<string>("beltSocketLoaded")!, 1000, 100) == "龙源心量卡就绪：1000/1000（100%）", "Loaded wording must exactly match the requested compact hint");

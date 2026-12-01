@@ -5,7 +5,33 @@ namespace DDEN.LoongNova
 {
     internal static class ArsenalLootPool
     {
-        internal const double AwardChance = 1.0;
+        internal const double AwardChance = 0.4;
+        // Reference weight 1 maps to 1% at the native category size; added candidates dilute it.
+        internal const double RarityScale = 1;
+        internal static double EntryChance(int source, string category, int ordinaryEntries = 0)
+        {
+            double total = 0;
+            foreach (var entry in Entries(source, category)) total += entry.Chance;
+            // Compensate for the retained 40% award gate; do not multiply rarity twice.
+            return Math.Min(1, total * Dilution(category, ordinaryEntries) / AwardChance);
+        }
+        internal static int BaselineEntries(string category)
+        {
+            // Game 1.0.2 Item.InitializeItems / ItemLootPool counts. Native has no ammo category.
+            switch (category)
+            {
+                case "tool": return 22;
+                case "utility": return 57;
+                case "medical": return 28;
+                case "container": return 17;
+                default: return 1;
+            }
+        }
+        internal static double Dilution(string category, int ordinaryEntries)
+        {
+            int baseline = BaselineEntries(category);
+            return (double)baseline / Math.Max(baseline, ordinaryEntries);
+        }
         internal static string TryPick(int source, string category, double awardRoll, double weightRoll)
         {
             if (double.IsNaN(awardRoll) || awardRoll < 0 || awardRoll > 1 || (AwardChance < 1 && awardRoll >= AwardChance)) return null;
@@ -15,6 +41,7 @@ namespace DDEN.LoongNova
         {
             internal readonly string Id;
             internal readonly double Weight;
+            internal double Chance => Weight * RarityScale;
             internal Entry(string id, double weight) { Id = id; Weight = weight; }
         }
 
@@ -29,6 +56,7 @@ namespace DDEN.LoongNova
                 yield return new Entry(Registration.WrenchId, LootRules.WrenchChance);
                 yield return new Entry(Registration.PickaxeId, LootRules.PickaxeChance);
                 yield return new Entry(Registration.SmelterId, LootRules.SmelterChance);
+                yield return new Entry(Registration.ShieldId, LootRules.ShieldChance);
             }
             else if (category == "container") yield return new Entry(Registration.BeltId, LootRules.BeltChance);
             else if (category == "medical")
@@ -56,15 +84,15 @@ namespace DDEN.LoongNova
         {
             if (double.IsNaN(roll) || roll < 0 || roll > 1) return null;
             double total = 0;
-            foreach (var entry in Entries(source, category)) total += entry.Weight;
+            foreach (var entry in Entries(source, category)) total += entry.Chance;
             if (total <= 0) return null;
             double cursor = roll * total;
             string last = null;
             foreach (var entry in Entries(source, category))
             {
                 last = entry.Id;
-                if (cursor < entry.Weight) return entry.Id;
-                cursor -= entry.Weight;
+                if (cursor < entry.Chance) return entry.Id;
+                cursor -= entry.Chance;
             }
             return last; // Unity Random.value can equal one.
         }

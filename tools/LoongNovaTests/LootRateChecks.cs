@@ -19,6 +19,7 @@ internal static class LootRateChecks
                     expected[Registration.WrenchId] = 500;
                     expected[Registration.PickaxeId] = 2000;
                     expected[Registration.SmelterId] = 1500;
+                    expected[Registration.ShieldId] = 1000;
                 }
                 else if (category == "container") expected[Registration.BeltId] = 100;
                 else if (category == "medical")
@@ -41,6 +42,22 @@ internal static class LootRateChecks
                     expected[CannonAmmoState.RevivalId] = 100;
                 }
             }
+            var effective = expected.ToDictionary(p=>p.Key, p=>p.Value*10);
+            double chance = ArsenalLootPool.EntryChance(source, category);
+            double totalWeight = ArsenalLootPool.Entries(source, category).Sum(e=>e.Chance);
+            check(Math.Abs(chance * ArsenalLootPool.AwardChance - effective.Values.Sum()/1000000d)<1e-12,
+                "Dynamic CCL gate must yield the intended rare total, independent of ordinary candidates");
+            foreach (var entry in ArsenalLootPool.Entries(source, category))
+                check(Math.Abs(chance * ArsenalLootPool.AwardChance * entry.Chance / totalWeight - effective[entry.Id]/1000000d)<1e-12,
+                    "Each item must retain its target rarity after both CCL gates and weighted selection");
+            int baseline = ArsenalLootPool.BaselineEntries(category);
+            foreach (int count in new[]{0,1,baseline,baseline*2,baseline*10})
+            {
+                double diluted = ArsenalLootPool.EntryChance(source, category,count);
+                double expectedFactor = (double)baseline / Math.Max(baseline,count);
+                check(Math.Abs(diluted-chance*expectedFactor)<1e-12,
+                    "Native-sized or smaller pools retain rarity; doubling/tenfold candidates dilutes every item proportionally");
+            }
             var direct = new Dictionary<string, int>();
             for (int i = 0; i < 100000; i++)
             {
@@ -50,13 +67,13 @@ internal static class LootRateChecks
             check(direct.Count == expected.Count && expected.All(p => direct.GetValueOrDefault(p.Key) == p.Value),
                 $"Exact revised direct rates, source {source}, category {category}");
             var bonus = new Dictionary<string, int>();
-            int samples = expected.Values.Sum() * 20;
+            int samples = effective.Values.Sum() * 20;
             for (int i = 0; i < samples; i++)
             {
                 string id = ArsenalLootPool.Pick(source, category, (i + 0.5) / samples);
                 bonus[id] = bonus.GetValueOrDefault(id) + 1;
             }
-            check(bonus.Count == expected.Count && expected.All(p => bonus.GetValueOrDefault(p.Key) == p.Value * 20),
+            check(bonus.Count == expected.Count && effective.All(p => bonus.GetValueOrDefault(p.Key) == p.Value * 20),
                 $"The extra pool must normalize existing probabilities into weights without a second rarity roll: {source}/{category}");
             check(ArsenalLootPool.Pick(source, category, 0) == (expected.Count == 0 ? null : expected.Keys.First())
                 && (expected.Count == 0 || expected.ContainsKey(ArsenalLootPool.Pick(source, category, 1))),
@@ -65,8 +82,9 @@ internal static class LootRateChecks
         int awarded = 0;
         for (int i = 0; i < 100000; i++)
             if (ArsenalLootPool.TryPick(8, "tool", (i + 0.5) / 100000, 0.9) != null) awarded++;
-        check(awarded == 100000 && ArsenalLootPool.TryPick(8, "tool", 1, 0) != null,
-            "A CCL bonus-entry hit must award an item exactly 100 percent of the time");
+        check(awarded == 40000 && ArsenalLootPool.TryPick(8, "tool", 0.4, 0) == null
+            && ArsenalLootPool.TryPick(8, "tool", 1, 0) == null && ArsenalLootPool.TryPick(8, "tool", 0, 0) != null,
+            "A CCL bonus-entry hit must award an item exactly 40 percent of the time, excluding the 0.4 boundary");
         foreach (int source in new[] { 0, 1, 4, 511 })
         foreach (string category in new[] { "tool", "utility", "medical", "ammo", "battery", "food", "custom", "", null! })
             check(ArsenalLootPool.TryPick(source, category, 0, 0) == null,
@@ -85,17 +103,19 @@ internal static class LootRateChecks
         var prefix = bridge.Methods.Single(m => m.Name == "Prefix");
         var calls = prefix.Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().ToArray();
         check(calls.Any(m => m.DeclaringType.Name == "ArsenalLootPool" && m.Name == "TryPick")
-            && calls.Any(m => m.DeclaringType.FullName == "UnityEngine.Random" && m.Name == "Range")
+            && calls.Any(m => m.DeclaringType.Name == "ArsenalLootPool" && m.Name == "EntryChance")
             && prefix.Parameters.Any(p => p.Name == "__state" && p.IsOut),
             "The installed CCL prefix must actually sample and resolve the extra entry and pass its outcome to the postfix");
         check(prefix.Body.Instructions.Any(i => i.Operand is FieldReference f && f.Name == "pool")
             && prefix.Body.Instructions.Any(i => i.Operand is FieldReference f && f.Name == "_sourcePools")
             && calls.Any(m => m.Name == "get_IsServer"),
-            "The real bridge must count category plus explicit-source entries and exclude clients");
-        var postfix = bridge.Methods.Single(m => m.Name == "Postfix");
-        check(postfix.Parameters.Any(p => p.Name == "__state")
-            && postfix.Body.Instructions.Any(i => i.Operand is MethodReference m && m.DeclaringType.Name == "LootRules" && m.Name == "Select"),
-            "The existing direct rare-item roll must remain installed alongside the bonus branch");
+            "The CCL gate must count ordinary category and explicit source entries and remain authoritative on the host");
+        var legacy = bridge.Methods.Single(m => m.Name == "LegacyDirectReplacement");
+        check(!bridge.Methods.Any(m => m.Name == "Postfix" || m.CustomAttributes.Any(a => a.AttributeType.Name == "HarmonyPostfix"))
+            && legacy.Body.Instructions.Any(i => i.Operand is MethodReference m && m.DeclaringType.Name == "LootRules" && m.Name == "Select")
+            && !bridge.Methods.Where(m => m != legacy && m.HasBody).SelectMany(m => m.Body.Instructions)
+                .Any(i => i.Operand is MethodReference m && m.Name == legacy.Name),
+            "Direct replacement code must remain dormant, with no postfix registration or live caller");
         using var ccl = AssemblyDefinition.ReadAssembly(File.Exists(@"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\CUCoreLib.dll") ? @"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\CUCoreLib.dll" : @"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\Together\CUCoreLib.dll");
         var registry = ccl.MainModule.Types.Single(t => t.FullName == "CUCoreLib.Registries.DropPoolRegistry");
         check(registry.Fields.Any(f => f.Name == "ExplicitPools" && f.IsStatic && f.FieldType.FullName.Contains("DropPool"))

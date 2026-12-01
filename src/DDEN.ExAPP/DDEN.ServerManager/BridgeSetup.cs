@@ -13,9 +13,9 @@ internal static class BridgeSetup
         string server = Path.Combine(root, "server");
         ServerFiles.CheckServerPath(server);
         if (!File.Exists(Path.Combine(root, "prepared.txt")) || !File.ReadAllText(Path.Combine(root, "dden-dualprocess.txt")).Equals(game, StringComparison.OrdinalIgnoreCase))
-            throw new IOException("请先建立专服文件，或选择对应的旧专服目录。");
+            throw new IOException(DDEN.ExAPP.ExText.Get("请先建立专服文件，或选择对应的旧专服目录。"));
         foreach (string dll in new[] { "DDEN.SteamBridge.dll", "DDEN.Shared.dll", "DDEN.ServerManager.Support.dll" })
-            if (!File.Exists(Path.Combine(binaries, dll))) throw new IOException("工具目录缺少 " + dll);
+            if (!File.Exists(Path.Combine(binaries, dll))) throw new IOException(DDEN.ExAPP.ExText.Get("工具目录缺少 ") + dll);
         EnsureStopped(server); if (includeGateway) EnsureStopped(game);
         ServerFiles.CheckAncestors(Path.Combine(server, "DDEN-Profile"));
         using var lease = new FileStream(Path.Combine(server, "DDEN-Profile/instance.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
@@ -63,20 +63,20 @@ internal static class BridgeSetup
             using (process)
             {
                 string path;
-                try { if (process.HasExited) continue; path = process.MainModule?.FileName ?? throw new IOException("无法检查游戏进程路径。"); }
+                try { if (process.HasExited) continue; path = process.MainModule?.FileName ?? throw new IOException(DDEN.ExAPP.ExText.Get("无法检查游戏进程路径。")); }
                 catch (InvalidOperationException) { continue; }
-                if (path.Equals(exe, StringComparison.OrdinalIgnoreCase)) throw new IOException("请先退出需要配置的游戏进程：" + folder);
+                if (path.Equals(exe, StringComparison.OrdinalIgnoreCase)) throw new IOException(DDEN.ExAPP.ExText.Get("请先退出需要配置的游戏进程：") + folder);
             }
         }
     }
     internal static int KillServer(string root)
     {
-        if (string.IsNullOrWhiteSpace(root)) throw new IOException("请先选择专服工作目录。");
+        if (string.IsNullOrWhiteSpace(root)) throw new IOException(DDEN.ExAPP.ExText.Get("请先选择专服工作目录。"));
         string server = Path.GetFullPath(Path.Combine(root, "server"));
         ServerFiles.CheckAncestors(server);
         string marker = Path.Combine(server, "dden-instance.txt");
         if (!File.Exists(marker) || File.ReadAllText(marker).Trim() != "server")
-            throw new IOException("目录不是已标记的专服副本，拒绝结束进程。");
+            throw new IOException(DDEN.ExAPP.ExText.Get("目录不是已标记的专服副本，拒绝结束进程。"));
         string exe = Path.Combine(server, "CasualtiesUnknown.exe"); int count = 0;
         foreach (var process in Process.GetProcessesByName("CasualtiesUnknown"))
         {
@@ -87,7 +87,7 @@ internal static class BridgeSetup
                     if (process.HasExited) continue;
                     if (!string.Equals(process.MainModule?.FileName, exe, StringComparison.OrdinalIgnoreCase)) continue;
                     process.Kill();
-                    if (!process.WaitForExit(5000)) throw new IOException("专服尚未结束，请稍后核对进程状态。");
+                    if (!process.WaitForExit(5000)) throw new IOException(DDEN.ExAPP.ExText.Get("专服尚未结束，请稍后核对进程状态。"));
                     count++;
                 }
                 catch (InvalidOperationException) { }

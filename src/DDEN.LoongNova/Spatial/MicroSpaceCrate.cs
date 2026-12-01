@@ -140,7 +140,7 @@ namespace DDEN.LoongNova
                 var state = reply["state"];
                 long revision = state?.Value<long?>("revision") ?? -1;
                 if (revision < _revision) return;
-                if (State.Restore(state)) { _revision = revision; _remoteMode = reply.Value<int?>("energyMode") ?? 0; Known = true; _readAt = Time.unscaledTime + 60; _lastTime = Time.timeAsDouble; Refresh(); }
+                if (State.Restore(state)) { RestoreShieldCondition(state); _revision = revision; _remoteMode = reply.Value<int?>("energyMode") ?? 0; Known = true; _readAt = Time.unscaledTime + 60; _lastTime = Time.timeAsDouble; Refresh(); }
             });
             if (!sent) { _requests.Finish(request); _readAt = Time.unscaledTime + 1; }
         }
@@ -180,7 +180,26 @@ namespace DDEN.LoongNova
         private int EnergyMode => !State.Cell.Loaded ? 0
             : IsCharger ? (State.Activated && State.Energy < EnergyState.Capacity ? 2 : 0)
             : State.Energy > 0 && (IsGoggles ? OperatingGoggles : _container != null && _container.itemCount > 0) ? 1 : 0;
-        private JObject Reply(bool ok) { Refresh(); return new JObject { ["ok"] = ok, ["energyMode"] = EnergyMode, ["state"] = State.Capture() }; }
+        internal JObject Capture()
+        {
+            var result = State.Capture();
+            if (Item != null && Item.id == Registration.ShieldId) result["shieldCondition"] = Item.condition;
+            return result;
+        }
+        internal void CommitShield()
+        {
+            Known = true;
+            State.Cell.Set(State.Cell.Loaded, (float)State.Energy, State.Cell.Favourite);
+            if (Mp.IsRunning && Mp.IsServer && LoongNovaPlugin.Service.Ready && NetworkAccess.Id(Item) != 0)
+                Mp.Broadcast(WeaponService.VisualChannel, new JObject { ["spatial"] = NetworkAccess.Id(Item), ["energyMode"] = 0, ["state"] = Capture() });
+        }
+        private void RestoreShieldCondition(JToken data)
+        {
+            if (Item == null || Item.id != Registration.ShieldId) return;
+            float? condition = data?.Value<float?>("shieldCondition");
+            if (condition.HasValue && BeltPowerState.Finite(condition.Value)) Item.condition = Mathf.Clamp01(condition.Value);
+        }
+        private JObject Reply(bool ok) { Refresh(); return new JObject { ["ok"] = ok, ["energyMode"] = EnergyMode, ["state"] = Capture() }; }
         private void PublishIfChanged()
         {
             if (!Mp.IsRunning || !Mp.IsServer || !LoongNovaPlugin.Service.Ready || Item == null || NetworkAccess.Id(Item) == 0) return;
@@ -193,7 +212,7 @@ namespace DDEN.LoongNova
             // Minute queries provide checkpoints; only structural and activity transitions broadcast.
             _publishedMode = stamp;
             Mp.Broadcast(WeaponService.VisualChannel, new JObject { ["spatial"] = NetworkAccess.Id(Item),
-                ["energyMode"] = mode, ["state"] = State.Capture() });
+                ["energyMode"] = mode, ["state"] = Capture() });
         }
         internal static void Receive(JToken data)
         {
@@ -202,6 +221,7 @@ namespace DDEN.LoongNova
             if (item == null || !SpatialCatalog.IsDevice(item.id)) return;
             var box = For(item); long revision = data["state"]?.Value<long?>("revision") ?? -1;
             if (revision < box._revision || !box.State.Restore(data["state"])) return;
+            box.RestoreShieldCondition(data["state"]);
             box._revision = revision; box._remoteMode = data.Value<int?>("energyMode") ?? 0;
             box.Known = true; box._lastTime = Time.timeAsDouble; box._readAt = Time.unscaledTime + 60; box.Refresh();
         }

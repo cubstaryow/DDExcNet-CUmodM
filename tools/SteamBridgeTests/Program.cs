@@ -6,6 +6,13 @@ using Newtonsoft.Json;
 int count = 0;
 void Check(bool ok, string name) { if (!ok) throw new Exception(name); count++; }
 void Reject(Action a, string name) { try { a(); } catch { count++; return; } throw new Exception(name); }
+DDEN.ExAPP.ExText.English=()=>true;
+Check(DDEN.ExAPP.ExText.Get("启动服务器")=="Start server","English server UI");
+Check(DDEN.ExAPP.ExText.Format("复制 {0}：{1}/{2}","中文目录",3,10)=="Copying 中文目录: 3/10","English progress preserves user data");
+Check(DDEN.ExAPP.ExText.Get("专服 QoL 槽位保存完成，旧槽位已保留在 dden-slot-history。").StartsWith("Dedicated QoL slot saved"),"English support log");
+Check(DDEN.ExAPP.ExText.Get("同步完成。被替换或移出的文件保留在 sync-history，服务器配置与存档未覆盖。").StartsWith("Sync complete"),"English sync completion log");
+DDEN.ExAPP.ExText.English=()=>false;
+Check(DDEN.ExAPP.ExText.Get("Start server")=="启动服务器","language switching restores Chinese");
 var backlog = new ReliableBacklog();
 backlog.Enqueue(new byte[] {1}, 0); backlog.Enqueue(new byte[] {2}, 0);
 backlog.Drain(1, _ => false); Check(backlog.Count == 2, "congestion preserves reliable messages");
@@ -32,6 +39,11 @@ Reject(() => adapter.DisconnectLocal(7790), "menu return failure surfaced");
 Check(Together.Net.Transport == null && Together.Net.Resets == 2, "menu failure still releases network connection");
 Together.Multiplayer.Throw = false;
 string dir = Path.Combine(Path.GetTempPath(), "dden-bridge-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(dir);
+RelayLatency.Write(dir,new Dictionary<ulong,int>{{123,87},{124,-1}});
+Check(RelayLatency.Read(dir)[123]==87&&!RelayLatency.Read(dir).ContainsKey(124),"relay RTT mailbox and invalid sample filter");
+File.WriteAllText(Path.Combine(dir,"latency.json"),JsonConvert.SerializeObject(new RelayLatency {UtcTicks=DateTime.UtcNow.AddSeconds(-7).Ticks,Samples=new(){{123,87}}}));
+Check(RelayLatency.Read(dir).Count==0,"stale relay RTT not reused");
 var receiveBuffers = new SteamReceiveBuffer();
 foreach (LobbyVisibility mode in Enum.GetValues<LobbyVisibility>())
 {

@@ -9,7 +9,7 @@ namespace DDEN.LoongNova
         internal const string ComponentId = "dden.loongnova.dual-space-component";
         internal const string CrateId = "dden.loongnova.micro-space-supply-crate";
         internal const string ChargerId = "dden.loongnova.spatial-recharger";
-        internal static bool IsDevice(string id) => id == CrateId || id == ChargerId || id == "dden.loongnova.tactical-goggles";
+        internal static bool IsDevice(string id) => id == CrateId || id == ChargerId || id == "dden.loongnova.tactical-goggles" || id == "dden.loongnova.blast-shield";
         internal const double DrainPerSecond = 0.1;
         internal static float WeightMultiplier(bool loaded, double energy) => loaded && energy > 0 ? 0 : 0.9f;
     }
@@ -26,6 +26,11 @@ namespace DDEN.LoongNova
         {
             if (!BeltPowerState.Finite(energy) || energy < 200 || Cell.Loaded) return false;
             Load(energy - 200, favourite); Activated = true; return true;
+        }
+        internal bool TrySpend(float amount)
+        {
+            if (!Cell.Loaded || amount <= 0 || float.IsNaN(amount) || float.IsInfinity(amount) || Energy < amount) return false;
+            Energy -= amount; Cell.Set(true, (float)Energy, Cell.Favourite); return true;
         }
         internal void SelfCharge(double seconds)
         {

@@ -91,7 +91,7 @@ namespace DDEN.LoongNova
             && recipe.items != null && recipe.items.Any(item => item.specificId == Registration.CellId && item.noMaxCondition);
     }
 
-    // Keep CCL's ordinary draw intact unless this matching category wins the explicit rare-item roll.
+    // Only the virtual CCL entry is active; direct replacement is retained below but not patched.
     [HarmonyPatch]
     internal static class LootPoolPatches
     {
@@ -110,15 +110,14 @@ namespace DDEN.LoongNova
             ItemLootPool.pool?.TryGetValue(fallbackCategory, out category);
             _sourcePools.TryGetValue(source, out var explicitItems);
             int ordinaryEntries = (category?.Count ?? 0) + (explicitItems?.Count ?? 0);
-            // One virtual CCL pool entry, alongside its category and source entries. Resolve it here
-            // so no placeholder item ID can escape into spawning, trading, saves or network packets.
-            if (Random.Range(0, ordinaryEntries + 1) != ordinaryEntries) return true;
+            // Anchor to native category counts; extra weighted source/category entries dilute the gate.
+            if (Random.value >= ArsenalLootPool.EntryChance((int)source, fallbackCategory, ordinaryEntries)) return true;
             string rare = ArsenalLootPool.TryPick((int)source, fallbackCategory, Random.value, Random.value);
             if (rare == null) return true;
             itemId = rare; __result = true; __state = true;
             return false;
         }
-        private static void Postfix(DropPool source, string fallbackCategory, ref string itemId, ref bool __result, bool __state)
+        private static void LegacyDirectReplacement(DropPool source, string fallbackCategory, ref string itemId, ref bool __result, bool __state)
         {
             if (__state || !__result || string.IsNullOrWhiteSpace(itemId) || Mp.IsRunning && !Mp.IsServer
                 || !LootRules.Eligible((int)source, fallbackCategory)) return;

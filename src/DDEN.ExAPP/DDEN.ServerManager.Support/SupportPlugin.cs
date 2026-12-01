@@ -12,12 +12,14 @@ using UnityEngine;
 
 namespace DDEN.ServerManager.Support
 {
-    [BepInPlugin(Guid, "DDEN ServerManager Support", "0.1.2")]
+    [BepInPlugin(Guid, "DDEN ServerManager Support", "0.1.3")]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("org.bepinex.plugins.qol_unknown", BepInDependency.DependencyFlags.SoftDependency)]
     public sealed partial class SupportPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion
     {
         public const string Guid = "com.dden.servermanager.support";
+        private static readonly DdenTextCatalog Texts = new DdenTextCatalog(typeof(SupportPlugin).Assembly, "DDEN.ServerManager.Support.en.json");
+        private static string T(string text) => Texts.Text(text);
         private ConfigEntry<bool> _enabled;
         private ConfigEntry<ulong> _ownerId;
         private Harmony _harmony;
@@ -25,9 +27,9 @@ namespace DDEN.ServerManager.Support
         private LogChannel _log;
         private string _status = "等待初始化";
         public string Id => "serversupport";
-        public string DisplayName => "专服存档适配";
-        public string Version => "0.1.2-alpha";
-        public string Summary => _status;
+        public string DisplayName => T("专服存档适配");
+        public string Version => "0.1.3-alpha";
+        public string Summary => T(_status);
         public bool Ready { get; private set; }
         public string MinimumManagerVersion => "2.0.0";
         public string TestedManagerVersion => "2.1.0";
@@ -39,6 +41,8 @@ namespace DDEN.ServerManager.Support
         {
             string marker = Path.Combine(Paths.GameRootPath, "dden-instance.txt");
             if (!File.Exists(marker) || File.ReadAllText(marker).Trim() != "server") return;
+            DdenLocalization.Register(Config, Texts);
+            DDEN.ExAPP.ExText.English = () => DdenLocalization.Language == DdenLanguage.English;
             _log = Log.For(Logger, "ServerSupport");
             _enabled = Config.Bind("QoL", "Enabled", true, "专服多存档适配；使用原 QoL 槽位界面和多人存档格式。");
             _ownerId = Config.Bind("QoL", "OwnerSteamId", 0UL, "0 从 Steam 转接自动取得游玩账号；仅用于单机档导入归属。专服保存不要求该账号在线、存活或站立。");
@@ -60,7 +64,7 @@ namespace DDEN.ServerManager.Support
                 QolDedicatedHooks.Install(_harmony, menu, Reflect.Type("QoL_Unknown.MultiplayerSaveBundle"), Reflect.Type("QoL_Unknown.MultiplayerCompat"));
                 InstallRoleGuard();
                 Ready = true; _status = "QoL 专服槽位适配就绪；保存／加载使用 QoL 原界面";
-                _log.Info(_status);
+                _log.Info(T(_status));
             }
             catch (Exception error) { _harmony?.UnpatchSelf(); _status = error.Message; _log.Exception(error, "QoL dedicated adapter unavailable"); }
         }
@@ -72,9 +76,12 @@ namespace DDEN.ServerManager.Support
         }
         public void DrawPage(Rect area)
         {
-            GUI.Label(area, Summary + "\n\n在专服 QoL 界面保存和加载槽位。单机档归属游玩账号的 SteamID。\n专服模式跳过本地角色／存活／站立检测，保存实际玩家检查点。\n保存前的旧槽位保留在 DDEN-Profile/dden-slot-history。\n只支持已核对的 QoL 1.1.5／MP 5.5.5；不新增自动存档。", DdenUI.Wrap);
+            GUI.Label(area, Summary + "\n\n" + T("在专服 QoL 界面保存和加载槽位。单机档归属游玩账号的 SteamID。")
+                + "\n" + T("专服模式跳过本地角色／存活／站立检测，保存实际玩家检查点。")
+                + "\n" + T("保存前的旧槽位保留在 DDEN-Profile/dden-slot-history。")
+                + "\n" + T("只支持已核对的 QoL 1.1.5／MP 5.5.5；不新增自动存档。"), DdenUI.Wrap);
         }
         public bool DrawSettings(Rect area) => false;
-        private void OnDestroy() { _harmony?.UnpatchSelf(); }
+        private void OnDestroy() { _harmony?.UnpatchSelf(); DdenLocalization.Unregister(Config); }
     }
 }

@@ -12,4 +12,4 @@
     <Compile Include="../../src/DDEN.ExAPP/DDEN.SteamBridge/PersonaExchange.cs" Link="PersonaExchange.cs" />
     <Compile Include="../../src/DDEN.ExAPP/DDEN.SteamBridge/MpAdapter.cs" Link="MpAdapter.cs" />
   </ItemGroup>
-</Project>
+<ItemGroup><Compile Include="../../src/DDEN.ExAPP/ExText.cs" /><Compile Include="../../src/DDEN.ExAPP/DDEN.SteamBridge/RelayLatency.cs" /></ItemGroup></Project>
