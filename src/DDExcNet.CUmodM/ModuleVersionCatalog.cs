@@ -11,7 +11,7 @@ namespace DDExcNet.CUmodM
         internal const int SupportedApi = 1;
         private static readonly Dictionary<string, string> Recorded = new Dictionary<string, string>(System.StringComparer.Ordinal)
         {
-            ["mpfix"] = "1.8.5", ["perf"] = "2.3.2", ["perfdeep"] = "0.2.2-alpha", ["saveeditor"] = "2.0.1-alpha",
+            ["mpfix"] = "1.9.0", ["perf"] = "2.3.2", ["perfdeep"] = "0.2.2-alpha", ["saveeditor"] = "2.0.1-alpha",
             ["unitlistmgr"] = "0.1.2-alpha", ["loongnova"] = "1.2.0"
         };
         internal static readonly IReadOnlyList<string> KnownIds = new[] { "mpfix", "perf", "perfdeep", "saveeditor", "unitlistmgr", "loongnova" };

@@ -9,7 +9,7 @@
 | ServerManager.Support | 0.1.3-alpha | 专服 QoL 多槽位适配，随工具安装到 plugins/DDENServerManager；Shared≥2.0.1、API v1；核对 QoL 1.1.5／MP 5.5.5 固定构建，专服独立检查点保存，跳过本地角色存活／站立要求，保留事务保护；真实多人往返待验收 |
 | ServerManager | 1.0.1-beta | 独立 Windows 工具，建立/同步专服、配置转接两端、手动启动服务器；源码归入 DDEN.ExAPP，构建自动输出独立目录；启动／同步时更新专服隔离组件，无需重建副本；.NET 10 Desktop Runtime；不自动创建房间 |
 | DDExcNet管理器 | 2.1.1 | 修正热键匹配并增加GUI事件兜底，支持API v1 |
-| MPfix | 1.8.5 | 声明管理器≥2.0.0、Shared≥2.0.1、API v1 |
+| MPfix | 1.9.0 | 声明管理器≥2.0.0、Shared≥2.0.1、API v1 |
 | 性能跟踪器 | 2.3.2 | 增加可选协调桥与客机负担标签；声明管理器≥2.0.0、Shared≥2.0.1、API v1 |
 | 存档编辑器 | 2.0.1-alpha | 声明管理器≥2.0.0、Shared≥2.0.1、API v1 |
 | UnitListMgr | 0.1.2-alpha | 声明管理器≥2.0.0、Shared≥2.0.1、API v1 |
@@ -44,7 +44,7 @@ public int RequiredSharedApiVersion => 1;
 
 ## 管理器如何显示
 
-管理器自身的`ModuleVersionCatalog`记录当前已知最新版本：mpfix=1.8.5、perf=2.3.2、perfdeep=0.2.2-alpha、saveeditor=2.0.1-alpha、unitlistmgr=0.1.2-alpha、loongnova=1.1.0，Shared记录版本为2.0.1。目录随管理器源码／发布更新，不联网查询，也不会把安装中的未知新版本反过来写成“已知最新”。
+管理器自身的`ModuleVersionCatalog`记录当前已知最新版本：mpfix=1.9.0、perf=2.3.2、perfdeep=0.2.2-alpha、saveeditor=2.0.1-alpha、unitlistmgr=0.1.2-alpha、loongnova=1.1.0，Shared记录版本为2.0.1。目录随管理器源码／发布更新，不联网查询，也不会把安装中的未知新版本反过来写成“已知最新”。
 
 | 结果 | 显示 |
 | --- | --- |
