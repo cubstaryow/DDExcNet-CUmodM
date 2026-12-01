@@ -20,7 +20,7 @@ namespace DsToolExtension
     /// 第二件：实验性等离子束发射器（Experimentalplasmaemitter）——等离子切割器升级版。
     /// CCL 前置、多人兼容、DDEN L1 软接入（实验性 + 中英双语）。
     /// </summary>
-    [BepInPlugin(Guid, "DS Tool Extension", "1.4.4")]
+    [BepInPlugin(Guid, "DS Tool Extension", "1.4.5")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("com.a4kk.enhancedtools", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
@@ -339,6 +339,33 @@ namespace DsToolExtension
             ItemRegistry.Register(AutoBeltItemId, info, sprite);
         }
 
+
+        /// <summary>
+        /// 冰玩偶配方（INT 10）：冰敷包（不消耗）、流体 250、MP3 播放器。
+        /// </summary>
+        private static void RegisterIceRecipe()
+        {
+            var items = new List<RecipeItem>
+            {
+                new RecipeItem(0f) { specific = true, specificId = "icepack", destroyItem = false },
+                new RecipeItem(0f) { quality = new CraftingQuality("water", 250f), isLiquid = true },
+                new RecipeItem(0f) { specific = true, specificId = "mp3player" }
+            };
+
+            RecipeRegistry.Register(new Recipe
+            {
+                INT = 10,
+                category = (Recipes.RecipeCategory)0,
+                result = new RecipeResult
+                {
+                    id = IceItemId,
+                    amount = 1,
+                    isLiquid = false,
+                    resultCondition = 1f
+                },
+                items = items
+            });
+        }
 
         /// <summary>冰玩偶：数值同原版毛绒玩偶，value 1，32×32 贴图，99%/1% 双音效。</summary>
         private void RegisterIce()

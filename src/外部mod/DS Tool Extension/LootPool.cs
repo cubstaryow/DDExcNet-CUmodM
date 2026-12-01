@@ -14,6 +14,7 @@ namespace DsToolExtension
         internal const double PlasmaChance = 0.005;
         internal const double LegPackChance = 0.0025;
         internal const double AutoBeltChance = 0.0025;
+        internal const double IceChance = 0.001;
 
         // 入口命中后的出货门槛（同 DDEN.LoongNova 的 AwardChance）。
         internal const double AwardChance = 0.4;
@@ -22,7 +23,7 @@ namespace DsToolExtension
         internal static bool IsContainer(int source) => source == 8 || source == 128 || source == 256;
         internal static bool Eligible(int source, string category)
             => (IsTrader(source) || IsContainer(source))
-               && (category == "tool" || category == "container");
+               && (category == "tool" || category == "container" || category == "utility");
 
         /// <summary>原版 1.0.2 各类别池的条目数；实际池更大时按比例稀释。</summary>
         internal static int BaselineEntries(string category)
@@ -99,6 +100,10 @@ namespace DsToolExtension
             {
                 yield return new Entry(Plugin.LegPackItemId, DsLootRules.LegPackChance);
                 yield return new Entry(Plugin.AutoBeltItemId, DsLootRules.AutoBeltChance);
+            }
+            else if (category == "utility")
+            {
+                yield return new Entry(Plugin.IceItemId, DsLootRules.IceChance);
             }
         }
 
