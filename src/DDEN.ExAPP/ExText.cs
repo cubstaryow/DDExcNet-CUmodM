@@ -121,7 +121,7 @@ Steam 游戏端口已占用，请退出其他 Steam 联机。|Steam game port is
 Steam 创建房间失败：|Steam lobby creation failed:
 Steam 房主身份改变，转发已停止。|Steam lobby owner changed; relay stopped.
 Steam 房间信息写入失败。|Failed to publish Steam lobby metadata.
-SERVER FILES    ·    1.0.1-beta    ·    本机独立专服|SERVER FILES    ·    1.0.1-beta    ·    Local dedicated server
+SERVER FILES    ·    1.0.2-beta    ·    本机独立专服|SERVER FILES    ·    1.0.2-beta    ·    Local dedicated server
 强制结束不会保存当前进度，所有玩家会断开。\n目标：|Unsaved progress will be lost and all players disconnected.\nTarget:
 \n确定强制结束？|\nForce terminate this server?
 Steam 转接|Steam relay

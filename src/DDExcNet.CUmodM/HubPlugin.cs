@@ -16,7 +16,7 @@ namespace DDExcNet.CUmodM
     /// ① 一个窗口管全部功能界面与配置界面；② 兼容性总控（互斥检测、快捷键抢键、补丁栈、旧文件残留）；
     /// ③ 各模块功能页统一由管理器打开。
     /// </summary>
-    [BepInPlugin(Guid, "DDExcNet CUmod Manager", "2.1.1")]
+    [BepInPlugin(Guid, "DDExcNet CUmod Manager", "2.1.2")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("org.bepinex.plugins.qol_unknown", BepInDependency.DependencyFlags.SoftDependency)]
@@ -90,7 +90,7 @@ namespace DDExcNet.CUmodM
                 new ConfigDescription("挡点击时那层暗色的深浅（0 = 完全透明，只是挡住点击）。",
                     new AcceptableValueRange<float>(0f, 0.8f)));
             CfgIgnoreEnv = Config.Bind("兼容性", "忽略核对环境版本（IgnoreEnvVersion）", false,
-                "默认关闭。本版 DDEN 针对联机组件 5.5.5 逐行核对过；版本对不上时相关模块会停手，打开这一项才允许它们继续工作。");
+                "默认关闭。本次核对联机组件 5.5.6，保留5.5.5兼容；未知版本下相关模块会停手。各实验功能仍独立检查兼容性。");
             CfgVerbose = Config.Bind("调试", "详细日志（Verbose）", false, "输出更详细的日志。");
             CfgLanguage = Config.Bind("UI", "Language", ManagerLanguage.Chinese,
                 "界面语言 / UI language: Chinese, English. 管理器、MPfix、性能跟踪器共用；不改游戏语言、配置键或联机设置。");

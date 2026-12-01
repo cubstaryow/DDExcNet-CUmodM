@@ -89,9 +89,6 @@ dotnet run --no-build --project tools/DamageRepairTests/DamageRepairTests.csproj
 | `PerfEnhancerTests` | 完整帧计时账本、缺失方法、异常结束／嵌套计时、反射桥及本机Together入口；构建增强模块后运行 |
 | `PerfEnhancerHookTests` | 用Windows .NET Framework运行真实Harmony假方法检查：调用顺序、异常原对象传播、其他补丁跳过决定、仅撤下自身钩子；运行 `tools/PerfEnhancerHookTests/run-netfx.ps1`，不使用CoreCLR `dotnet run` |
 | `PerfTrackerTests` | 性能采样、分帧清点、告警与日志逻辑，切换语言保留事件和原始日志证据 |
-| `MoreThreadTests/run-building-netfx.ps1` | MPreducer建筑注册：真实DLL／Unity API契约、真实Harmony自有夹具中的原查询／无排序／独立计时、异常与未知补丁回退；不运行游戏 |
-| `MoreThreadTests` | 包含自适应协调纯核心：假时钟验证共享预算、学习、公平、去重、异常身份、重入与重置／停用边界 |
-| `CoordinationTests` | 链接协调核心／实际桥与跟踪器客户端，替换Unity时钟；检查缺失／错误桥回退、缓存、异常不重放、主线程限制及生命周期，不运行Unity |
 | `ModInterceptionTests` | 通用前置层：能力扫描与纯预算检查；`run-netfx.ps1`用真实Harmony及自有Unity／加载器夹具验证创建前登记、实例隔离、原生回调延期、异常／外来补丁回退，不运行游戏 |
 | `BootstrapClientTests` | 前置控制桥JSON边界及许可一次性恢复／拒绝／撤销，不重授运行时已撤销许可 |
 | `ManagerLocalizationTests` | 双语目录／格式参数、原配置身份及控件、规范化显示标记、旧L1反射签名、外部语言桥、导航与折叠高度；GUI边界模拟 |
@@ -105,3 +102,5 @@ dotnet run --no-build --project tools/DamageRepairTests/DamageRepairTests.csproj
 已有自检入口是 `BepInEx/config/cumod.selftest`、`cumod.uitest`、`cumod.cfgtest`。这些会让插件执行自检或自动翻页面；仅在用户授权的测试实例中使用，完成后清除标记，不能把它们留给日常游戏。
 
 离线通过后仍须真实双端验证：主机开无芯片／客机仍有芯片的复现与同步；x3及低倍率、不同种族／力量的三条近战分支；名称游戏字库。离场物品剔除广播已放弃，不作为待验收功能；外部ET笼子由独立模组维护者单独验收。记录主客机版本、开关、复现步骤与日志；不以菜单无异常代替多人验收。
+
+减速器线程／产物边界检查：`dotnet run --project tools/ReducerTests -c Release`；ModLoader 控制桥检查继续使用 `tools/BootstrapClientTests`。5.5.6 核对记录见 [兼容说明](together-5.5.6-compatibility.md)。

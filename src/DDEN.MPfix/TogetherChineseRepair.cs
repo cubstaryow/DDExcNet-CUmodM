@@ -16,7 +16,7 @@ namespace DDEN.MPfix
             var lang = Reflect.Type("Together.Lang");
             var locale = AccessTools.PropertyGetter(lang, "CurrentLocale");
             var get = AccessTools.Method(lang, "Get", new[] { typeof(string).MakeByRefType(), typeof(bool).MakeByRefType() });
-            if (locale == null || get == null) throw new MissingMethodException("Together 5.5.5 language contract");
+            if (locale == null || get == null) throw new MissingMethodException("Together language contract");
             _locale = (Func<string>)Delegate.CreateDelegate(typeof(Func<string>), locale);
             _dictionaries = AccessTools.Field(lang, "dict")?.GetValue(null) as Dictionary<string, Dictionary<string, string>>;
             harmony.Patch(get, postfix: new HarmonyMethod(typeof(TogetherChineseRepair), nameof(Translate)));

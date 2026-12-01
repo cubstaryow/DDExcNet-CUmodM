@@ -134,6 +134,14 @@ internal static class Program
         try
         {
             var fix = load.LoadFromAssemblyPath(Path.Combine(output, "DDEN.MPfix.dll"));
+            var shared = load.LoadFromAssemblyPath(Path.GetFullPath(Path.Combine(root, "src/DDEN.Shared/bin/Release/DDEN.Shared.dll")));
+            var gate = shared.GetType("DDEN.Shared.DdenGate", true);
+            var accepts = gate.GetMethod("AcceptsMpVersion");
+            foreach (string version in new[] { "5.5.5", "5.5.6" })
+                Check((bool)accepts.Invoke(null, new object[] { version }), "reviewed MP accepted: " + version);
+            foreach (string version in new[] { null, "", "5.5.4", "5.5.7", "5.5.6-custom" })
+                Check(!(bool)accepts.Invoke(null, new object[] { version }), "unknown MP version remains guarded: " + version);
+            Check((string)gate.GetField("ExpectedMp").GetRawConstantValue() == "5.5.6", "compatibility label names the current audit");
             var mp = load.LoadFromAssemblyPath(Path.Combine(game, "BepInEx/plugins/Together/CasualtiesMP.dll"));
             var harmony = load.LoadFromAssemblyPath(Path.Combine(game, "BepInEx/core/0Harmony.dll"));
             var type = fix.GetType("DDEN.MPfix.PlayerNameRepair", true);

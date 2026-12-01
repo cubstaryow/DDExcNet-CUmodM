@@ -2,14 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using BepInEx.Configuration;
-using DDEN.MPreducer.Integration;
+using DDEN.reducer.Integration;
 using DDEN.Shared;
 using UnityEngine;
 
-namespace DDEN.MPreducer
+namespace DDEN.reducer
 {
-    public sealed partial class MPreducerPlugin
+    public sealed partial class ReducerPlugin
     {
+        private static readonly float[] CoordinationChoices = { .2f, .4f, .8f, 1.6f };
         private readonly BootstrapClient _bootstrap = new BootstrapClient();
         private readonly InterceptionPermissions _interceptionPermissions = new InterceptionPermissions();
         private ConfigEntry<bool> _interceptObserve, _interceptSchedule;

@@ -83,7 +83,7 @@ namespace DDEN.NetPerfTracker
         public string Id => "perf";
         public string DisplayName => L(Title);
         public string MinimumManagerVersion => "2.0.0";
-        public string TestedManagerVersion => "2.1.0";
+        public string TestedManagerVersion => "2.1.2";
         public string MinimumSharedVersion => "2.0.1";
         public string TestedSharedVersion => "2.0.1";
         public int RequiredSharedApiVersion => DdenApi.Version;

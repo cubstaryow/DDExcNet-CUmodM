@@ -3,6 +3,6 @@
   <ItemGroup>
     <Reference Remove="@(Reference)" />
     <Reference Include="Newtonsoft.Json"><HintPath>$(ManagedDir)/Newtonsoft.Json.dll</HintPath><Private>true</Private></Reference>
-    <Compile Include="../../src/DDEN.MPreducer/Integration/BootstrapClient.cs" Link="BootstrapClient.cs" />
+    <Compile Include="../../src/DDEN.reducer/Integration/BootstrapClient.cs" Link="BootstrapClient.cs" />
   </ItemGroup>
 </Project>

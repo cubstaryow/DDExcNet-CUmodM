@@ -5,7 +5,7 @@ using System.Reflection;
 using DDEN.Shared;
 using Newtonsoft.Json;
 
-namespace DDEN.MPreducer.Integration
+namespace DDEN.reducer.Integration
 {
     // DTO fields are populated by the optional bridge's bounded JSON payload.
 #pragma warning disable CS0649

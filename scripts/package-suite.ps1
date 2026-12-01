@@ -33,7 +33,6 @@ try {
     $perf = [ordered]@{
         'DDEN.NetPerfTracker.dll'          = 'src/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll'
         'DDEN.NetPerfTracker.Enhanced.dll' = 'src/DDEN.NetPerfTracker.Enhanced/bin/Release/DDEN.NetPerfTracker.Enhanced.dll'
-        'DDEN.MPreducer.dll'               = 'src/DDEN.MPreducer/bin/Release/DDEN.MPreducer.dll'
     }
 
     # ---------- 构建 ----------
@@ -47,7 +46,6 @@ try {
             'src/DDEN.LoongNova/DDEN.LoongNova.csproj',
             'src/DDEN.NetPerfTracker/DDEN.NetPerfTracker.csproj',
             'src/DDEN.NetPerfTracker.Enhanced/DDEN.NetPerfTracker.Enhanced.csproj',
-            'src/DDEN.MPreducer/DDEN.MPreducer.csproj',
             'src/DDEN.ExAPP/DDEN.ServerManager/DDEN.ServerManager.csproj'
         )
         foreach ($p in $projects) {
@@ -135,7 +133,8 @@ try {
         "  $($r4.Name)  $($r4.Size) KB  SHA256 $($r4.Hash)",
         "  $($r5.Name)  $($r5.Size) KB  SHA256 $($r5.Hash)"
     )
-    Set-Content -LiteralPath (Join-Path $dist 'MANIFEST-v1.9.0.txt') -Value ($lines -join "`r`n") -Encoding UTF8
-    Write-Host '清单：dist/MANIFEST-v1.9.0.txt' -ForegroundColor Green
+    $manifest = Join-Path $dist ("MANIFEST-v" + $Version + ".txt")
+    Set-Content -LiteralPath $manifest -Value ($lines -join "`r`n") -Encoding UTF8
+    Write-Host ("清单：" + $manifest) -ForegroundColor Green
 }
 finally { Pop-Location }
