@@ -6,7 +6,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-namespace DDEN.MPreducer.Core
+namespace DDEN.reducer.Core
 {
     internal static class ThreadRoles
     {

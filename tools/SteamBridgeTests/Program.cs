@@ -8,6 +8,7 @@ void Check(bool ok, string name) { if (!ok) throw new Exception(name); count++; 
 void Reject(Action a, string name) { try { a(); } catch { count++; return; } throw new Exception(name); }
 DDEN.ExAPP.ExText.English=()=>true;
 Check(DDEN.ExAPP.ExText.Get("启动服务器")=="Start server","English server UI");
+Check(DDEN.ExAPP.ExText.Get("SERVER FILES    ·    1.0.2-beta    ·    本机独立专服").EndsWith("Local dedicated server"),"updated tool version retains English title");
 Check(DDEN.ExAPP.ExText.Format("复制 {0}：{1}/{2}","中文目录",3,10)=="Copying 中文目录: 3/10","English progress preserves user data");
 Check(DDEN.ExAPP.ExText.Get("专服 QoL 槽位保存完成，旧槽位已保留在 dden-slot-history。").StartsWith("Dedicated QoL slot saved"),"English support log");
 Check(DDEN.ExAPP.ExText.Get("同步完成。被替换或移出的文件保留在 sync-history，服务器配置与存档未覆盖。").StartsWith("Sync complete"),"English sync completion log");
@@ -178,7 +179,8 @@ finally { foreach (var client in clients) client.Stop(); server.Stop(); }
 }
 string game = args[0];
 using var mp = AssemblyDefinition.ReadAssembly(Path.Combine(game, "BepInEx/plugins/Together/CasualtiesMP.dll"));
-Check(mp.MainModule.Mvid.ToString("D") == "b3b58466-cc0d-42b6-910c-d744dd135db2", "audited build");
+Check(MpAdapter.ReviewedBuild(mp.MainModule.Mvid.ToString("D")), "audited build");
+Check(MpAdapter.ReviewedBuild("b3b58466-cc0d-42b6-910c-d744dd135db2") && MpAdapter.ReviewedBuild("bc7fb9ce-a635-410e-87b8-006459d9580a") && !MpAdapter.ReviewedBuild(System.Guid.NewGuid().ToString()), "only two audited binaries accepted");
 TypeDefinition T(string name) => mp.MainModule.Types.Single(t => t.FullName == "Together." + name);
 foreach (var pair in new[] { ("BasePlayer","ServerCreatePlayer"), ("Net","ValidateNewClientHandshake"), ("Multiplayer","GetClientConnectIntroductionPacket"), ("Multiplayer","GetModGUIDs"), ("KSteam","CheckSteam"), ("KSteam","Server_UpdateLobbyData"), ("TransportLiteNetLib","OnWantToConnect"), ("TransportSteamworks","OnWantToHostLobby"), ("TransportSteamworks","OnWantToJoinLobby") })
     Check(T(pair.Item1).Methods.Count(m => m.Name == pair.Item2) == 1, "unique integration entry " + pair.Item2);

@@ -51,7 +51,7 @@ internal sealed class Launcher : Form
         };
         header.Controls.Add(titles,0,0); header.Controls.Add(language,1,0);
         var title = Label(DDEN.ExAPP.ExText.Get("DDEN   /   专服文件管理"), Ink); title.Font = new Font(Font.FontFamily,17,FontStyle.Bold);
-        titles.Controls.Add(title); titles.Controls.Add(Label(DDEN.ExAPP.ExText.Get("SERVER FILES    ·    1.0.1-beta    ·    本机独立专服"), Muted)); layout.Controls.Add(header,0,0);
+        titles.Controls.Add(title); titles.Controls.Add(Label(DDEN.ExAPP.ExText.Get("SERVER FILES    ·    1.0.2-beta    ·    本机独立专服"), Muted)); layout.Controls.Add(header,0,0);
         var paths = Card(DDEN.ExAPP.ExText.Get("01   文件位置"), DDEN.ExAPP.ExText.Get("从游玩客户端读取游戏与模组，服务器使用独立目录。"),3);
         var table = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 2 };
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,148)); table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100)); table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,74));

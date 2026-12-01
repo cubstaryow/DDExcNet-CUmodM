@@ -10,7 +10,7 @@ using UnityEngine;
 
 namespace DDEN.SteamBridge
 {
-    [BepInPlugin(Guid, "DDEN Steam Bridge", "0.1.7")]
+    [BepInPlugin(Guid, "DDEN Steam Bridge", "0.1.8")]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.HardDependency)]
     public sealed partial class BridgePlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion, IDdenModuleActivity, IDdenModuleHealth
     {
@@ -36,9 +36,9 @@ namespace DDEN.SteamBridge
         internal string Folder => Path.GetFullPath(_directory.Value);
         public string Id => "steambridge";
         public string DisplayName => DDEN.ExAPP.ExText.Get("Steam 转接");
-        public string Version => "0.1.7-alpha";
+        public string Version => "0.1.8-alpha";
         public string MinimumManagerVersion => "2.0.0";
-        public string TestedManagerVersion => "2.1.0";
+        public string TestedManagerVersion => "2.1.2";
         public string MinimumSharedVersion => "2.0.1";
         public string TestedSharedVersion => "2.0.1";
         public int RequiredSharedApiVersion => DdenApi.Version;

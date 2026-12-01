@@ -36,7 +36,7 @@ namespace DDEN.UnitListMgr
         public bool Ready => true;
         public bool IsRunning => _radial || _service.Busy;
         public string MinimumManagerVersion => "2.0.0";
-        public string TestedManagerVersion => "2.1.0";
+        public string TestedManagerVersion => "2.1.2";
         public string MinimumSharedVersion => "2.0.1";
         public string TestedSharedVersion => "2.0.1";
         public int RequiredSharedApiVersion => DdenApi.Version;

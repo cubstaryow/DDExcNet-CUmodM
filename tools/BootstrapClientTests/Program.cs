@@ -1,4 +1,4 @@
-using DDEN.MPreducer.Integration;
+using DDEN.reducer.Integration;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 

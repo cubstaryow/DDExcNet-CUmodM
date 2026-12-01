@@ -7,7 +7,7 @@
       "src/DDEN.MPfix/DDEN.MPfix.csproj",
       "src/DDEN.NetPerfTracker/DDEN.NetPerfTracker.csproj",
       "src/DDEN.NetPerfTracker.Enhanced/DDEN.NetPerfTracker.Enhanced.csproj",
-      "src/DDEN.MPreducer/DDEN.MPreducer.csproj",
+      "src/DDEN.reducer/DDEN.reducer.csproj",
       "src/DDEN.ModLoader/DDEN.ModLoader.csproj",
       "src/DDEN.SaveEditor/DDEN.SaveEditor.csproj",
       "src/DDEN.UnitListMgr/DDEN.UnitListMgr.csproj",

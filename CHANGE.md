@@ -1,3 +1,10 @@
+## 2026-12-01 · Together 5.5.6 兼容核对与减速器精简
+
+- MPfix／公共层／管理器本次核对标记改为 5.5.6，保留 5.5.5 白名单及未知版本保护；SteamBridge、专服 QoL 适配增加已核对 5.5.6 精确 MVID。
+- DDEN.MPreducer 改为 DDEN.reducer（源码目录、项目与程序集同步）；页面“减速器”，描述“让超速的接口减速”。只保留 ModLoader 查看／控制及 CPU 线程状态，移除自有扫描、保存、模拟半径与协调实现，不再依赖 MP。
+- 版本：Shared 2.0.2、管理器 2.1.2、MPfix 1.9.1、reducer 0.4.0-alpha、SteamBridge 0.1.8-alpha、ServerManager.Support 0.1.4-alpha、ServerManager 1.0.2-beta。
+- 完整 Release 编译及重点离线检查通过；旧加热器计时入口在 5.5.6 已移除，明确不可用。未部署或启动游戏，Steam 多人和真实存档往返尚待验收。详见 docs/together-5.5.6-compatibility.md。
+
 ## 2026-11-30 · 盾牌无卡调角、对称25度俯仰与180度防护
 
 - 将手动调角Aiming与需要心量卡的Guarding分离：主手或下蹲副手均可无卡调角，卡只控制主动守护和能源扣除；其他副手仍维持侧持姿势。盾面显示、手臂前移方向与物理防护使用同一朝向。

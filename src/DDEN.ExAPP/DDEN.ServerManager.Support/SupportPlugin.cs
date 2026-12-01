@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace DDEN.ServerManager.Support
 {
-    [BepInPlugin(Guid, "DDEN ServerManager Support", "0.1.3")]
+    [BepInPlugin(Guid, "DDEN ServerManager Support", "0.1.4")]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("org.bepinex.plugins.qol_unknown", BepInDependency.DependencyFlags.SoftDependency)]
     public sealed partial class SupportPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion
@@ -28,11 +28,11 @@ namespace DDEN.ServerManager.Support
         private string _status = "等待初始化";
         public string Id => "serversupport";
         public string DisplayName => T("专服存档适配");
-        public string Version => "0.1.3-alpha";
+        public string Version => "0.1.4-alpha";
         public string Summary => T(_status);
         public bool Ready { get; private set; }
         public string MinimumManagerVersion => "2.0.0";
-        public string TestedManagerVersion => "2.1.0";
+        public string TestedManagerVersion => "2.1.2";
         public string MinimumSharedVersion => "2.0.1";
         public string TestedSharedVersion => "2.0.1";
         public int RequiredSharedApiVersion => DdenApi.Version;
@@ -53,7 +53,7 @@ namespace DDEN.ServerManager.Support
                 _net = Reflect.Type("Together.Net"); _player = Reflect.Type("Together.ScavPlayer");
                 if (menu == null) { _status = "未安装 QoL，多存档适配未启用"; return; }
                 if (menu.Assembly.ManifestModule.ModuleVersionId.ToString("D") != "00541570-251e-48b6-bb5f-335d505c5a9a"
-                    || _net?.Assembly.ManifestModule.ModuleVersionId.ToString("D") != "b3b58466-cc0d-42b6-910c-d744dd135db2")
+                    || !ReviewedMpBuild(_net?.Assembly.ManifestModule.ModuleVersionId.ToString("D")))
                     throw new NotSupportedException("QoL／MP 构建未核对，保留原存档逻辑。");
                 QolDedicatedHooks.Active = () => _enabled.Value && (bool)_net.GetProperty("IsDedicatedServer").GetValue(null);
                 QolDedicatedHooks.OwnerId = OwnerSteamId;
@@ -68,6 +68,8 @@ namespace DDEN.ServerManager.Support
             }
             catch (Exception error) { _harmony?.UnpatchSelf(); _status = error.Message; _log.Exception(error, "QoL dedicated adapter unavailable"); }
         }
+        internal static bool ReviewedMpBuild(string mvid) => mvid == "b3b58466-cc0d-42b6-910c-d744dd135db2"
+            || mvid == "bc7fb9ce-a635-410e-87b8-006459d9580a";
         private ulong OwnerSteamId()
         {
             if (_ownerId.Value != 0) return _ownerId.Value;
@@ -79,7 +81,7 @@ namespace DDEN.ServerManager.Support
             GUI.Label(area, Summary + "\n\n" + T("在专服 QoL 界面保存和加载槽位。单机档归属游玩账号的 SteamID。")
                 + "\n" + T("专服模式跳过本地角色／存活／站立检测，保存实际玩家检查点。")
                 + "\n" + T("保存前的旧槽位保留在 DDEN-Profile/dden-slot-history。")
-                + "\n" + T("只支持已核对的 QoL 1.1.5／MP 5.5.5；不新增自动存档。"), DdenUI.Wrap);
+                + "\n" + T("只支持已核对的 QoL 1.1.5／MP 5.5.5、5.5.6；不新增自动存档。"), DdenUI.Wrap);
         }
         public bool DrawSettings(Rect area) => false;
         private void OnDestroy() { _harmony?.UnpatchSelf(); DdenLocalization.Unregister(Config); }

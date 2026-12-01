@@ -31,7 +31,7 @@ namespace DDEN.LoongNova
         public DdenHealth Health => _problem != null ? DdenHealth.Severe : Ready ? DdenHealth.Ok : DdenHealth.Warn;
         public string HealthNote => _problem != null ? Registration.Text("loadFailed") : (Ready ? "" : Registration.Text("unavailable"));
         public string MinimumManagerVersion => "2.0.0";
-        public string TestedManagerVersion => "2.1.0";
+        public string TestedManagerVersion => "2.1.2";
         public string MinimumSharedVersion => "2.0.1";
         public string TestedSharedVersion => "2.0.1";
         public int RequiredSharedApiVersion => DdenApi.Version;

@@ -22,7 +22,7 @@ namespace DDEN.MPfix
     ///  ⑦ 娱乐：道生一 一生二（商人购买多给一份，只在主机生效）。
     /// 界面与配置统一交给 DDExcNet-CUmodM 显示（模块 id = mpfix）。
     /// </summary>
-    [BepInPlugin(Guid, "DDEN MP Fix", "1.9.0")]
+    [BepInPlugin(Guid, "DDEN MP Fix", "1.9.1")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
     public class MPfixPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion, IDdenModuleActivity, IDdenModuleGate, IDdenModuleHealth, IDdenConfigPolicy, IDdenConfigAvailability
@@ -325,9 +325,9 @@ namespace DDEN.MPfix
 
         public string DisplayName => L(Title);
         public string MinimumManagerVersion => "2.0.0";
-        public string TestedManagerVersion => "2.1.0";
-        public string MinimumSharedVersion => "2.0.1";
-        public string TestedSharedVersion => "2.0.1";
+        public string TestedManagerVersion => "2.1.2";
+        public string MinimumSharedVersion => "2.0.2";
+        public string TestedSharedVersion => "2.0.2";
         public int RequiredSharedApiVersion => DdenApi.Version;
         public string Version => Info.Metadata.Version.ToString();
         public bool IsRunning => Active && Ready && Mp.IsRunning;
@@ -448,7 +448,7 @@ namespace DDEN.MPfix
 
             Log.Info($"[MPCOMPAT] Together/CasualtiesMP = {ver}");
 
-            bool verified = ver == DdenGate.ExpectedMp;
+            bool verified = DdenGate.AcceptsMpVersion(ver);
             if (!verified)
             {
                 Log.Warn("[MPCOMPAT] 未校对过这个 Together 版本：三项修复仍然生效，但请留意日志里是否出现 declines/craft spawn 警告。");

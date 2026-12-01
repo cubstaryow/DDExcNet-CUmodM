@@ -9,5 +9,5 @@
   "在专服 QoL 界面保存和加载槽位。单机档归属游玩账号的 SteamID。": "Save and load slots through QoL on the dedicated server. Imported single-player saves belong to the playing account's SteamID.",
   "专服模式跳过本地角色／存活／站立检测，保存实际玩家检查点。": "Dedicated mode skips local-character, alive and standing checks, and saves actual player checkpoints.",
   "保存前的旧槽位保留在 DDEN-Profile/dden-slot-history。": "Previous slots are retained in DDEN-Profile/dden-slot-history.",
-  "只支持已核对的 QoL 1.1.5／MP 5.5.5；不新增自动存档。": "Supports the verified QoL 1.1.5 / MP 5.5.5 builds only. Does not add autosaving."
+  "只支持已核对的 QoL 1.1.5／MP 5.5.5、5.5.6；不新增自动存档。": "Supports the verified QoL 1.1.5 / MP 5.5.5 and 5.5.6 builds only. Does not add autosaving."
 }

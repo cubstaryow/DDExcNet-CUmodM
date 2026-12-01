@@ -5,7 +5,7 @@
 | 目录 | 职责 |
 | --- | --- |
 | `DDEN.Shared` | 模块契约、配置绘制、兼容、反射／联机桥、存档编解码与日志 |
-| `DDEN.ExAPP/DDEN.SteamBridge` | 实验性同机 Steam 转接；本机菜单入口、房间权限与 SteamID 存档适配。Gateway 保持 MP 客户端，各远端独立转发到专服；朋友端不改协议；仅核对的 Together 5.5.5 MVID，真实 Steam 多人尚待验收 |
+| `DDEN.ExAPP/DDEN.SteamBridge` | 实验性同机 Steam 转接；本机菜单入口、房间权限与 SteamID 存档适配。Gateway 保持 MP 客户端，各远端独立转发到专服；朋友端不改协议；仅核对的 Together 5.5.5／5.5.6 MVID，真实 Steam 多人尚待验收 |
 | `DDEN.ExAPP/DDEN.ServerManager` | 独立 Windows 专服文件管理器；建立／同步、配置桥插件与手动启动；构建输出独立 dist/ServerManager-v版本目录 |
 | `DDEN.ExAPP/DDEN.ServerManager.Support` | 随工具附带的专服专项插件，配置时只装 server/BepInEx/plugins/DDENServerManager；QoL 多槽位保存／加载和单机档 SteamID 归属适配，固定构建核验，沿用原格式；专服跳过本地角色存活／站立检测，保留槽位事务保护 |
 | `DDEN.ExAPP/DDEN.DualProcess.Isolation` | 专服副本的独立配置／存档路径隔离前置组件 |
@@ -15,7 +15,7 @@
 | `DDEN.SaveEditor` | 存档工作副本、图形化编辑与保存 |
 | `DDEN.NetPerfTracker` | 只读性能采样／图表／日志，无Harmony补丁 |
 | `DDEN.NetPerfTracker.Enhanced` | 独立可选深层诊断，承载Together／LES／物体更新的纯计时Harmony钩子，默认关闭 |
-| `DDEN.MPreducer` | 主机性能对照与协调控制界面，保留扫描／保存／模拟范围对照和只读清点协调，新增可选模组入口观察与试验调度控制；默认关闭，收发线程接管仍撤除 |
+| `DDEN.reducer` | 减速器：只保留 ModLoader 查看／控制与 CPU 线程状态；无 MP 依赖或游戏逻辑补丁；旧 GUID／配置身份保留 |
 | `DDEN.ModLoader` | 独立BepInEx 5.x前置组件，安装到patchers；在普通插件创建前自动登记托管更新入口，观察及有界调度默认关闭。无Shared／Together硬引用，不作为普通插件加载，不修改磁盘DLL |
 | `外部mod/ET-Fix` | 独立ET加热笼修复，专属文档及检查在其目录内 |
 | `外部mod/JDI-DDEN` | 独立工具撬石果修复，专属文档及检查在其目录内 |
@@ -25,7 +25,7 @@ DDEN内部模块引用Shared，实现IDdenModule并在DdenHub登记；所有功�
 
 SteamBridge 按用户要求另在本机 MP 连接菜单嵌入“Steam 转接专服”入口，复用同一 DdenUI 卡片页，不新增窗口／快捷键，不改变朋友端服务器类型或协议。
 
-前置Bootstrap是用户要求的加载阶段例外，不引用Shared或登记普通模块；通过版本化反射桥交由MPreducer绘制。默认只建有限目录，观察才安装纯计时，调度另需总开关与逐入口许可。FixedUpdate、识别到的物理／网络／输入／时间依赖及未知外来Harmony补丁只观察；不排队重放回调，不修改加载顺序或后台调用Unity。未知能力不代表延期安全，不能宣称已统一优化全部模组。
+前置Bootstrap是用户要求的加载阶段例外，不引用Shared或登记普通模块；通过版本化反射桥交由reducer绘制。默认只建有限目录，观察才安装纯计时，调度另需总开关与逐入口许可。FixedUpdate、识别到的物理／网络／输入／时间依赖及未知外来Harmony补丁只观察；不排队重放回调，不修改加载顺序或后台调用Unity。未知能力不代表延期安全，不能宣称已统一优化全部模组。
 
 独立外部模组不套用内部模块的Shared依赖要求，参照 [ET修复约束](外部mod/ET-Fix/AGENTS.md)，用L1桥交配置即可。
 

@@ -15,7 +15,11 @@ namespace DDEN.Shared
     public static class DdenGate
     {
         /// <summary>本版 DDEN 核对过的联机框架版本（Together / CasualtiesMP）。</summary>
-        public const string ExpectedMp = "5.5.5";
+        public const string ExpectedMp = "5.5.6";
+
+        // Version-level MPfix gate only. Binary-sensitive adapters retain their own
+        // per-feature MVID checks; this is not permission to patch every build.
+        public static bool AcceptsMpVersion(string version) => version == "5.5.5" || version == "5.5.6";
 
         /// <summary>本版 DDEN 核对过的游戏版本（只用于展示；判定以联机框架版本为准）。</summary>
         public const string ExpectedGame = "1.0.2";
@@ -68,7 +72,7 @@ namespace DDEN.Shared
             get
             {
                 Probe();
-                return MpVersion == ExpectedMp;
+                return AcceptsMpVersion(MpVersion);
             }
         }
 

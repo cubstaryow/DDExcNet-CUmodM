@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><AssemblyName>DDEN.SteamBridge</AssemblyName><Version>0.1.7-alpha</Version></PropertyGroup>
+  <PropertyGroup><AssemblyName>DDEN.SteamBridge</AssemblyName><Version>0.1.8-alpha</Version></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../DDEN.Shared/DDEN.Shared.csproj" />
     <Reference Include="com.rlabrecque.steamworks.net"><HintPath>$(ManagedDir)/com.rlabrecque.steamworks.net.dll</HintPath><Private>false</Private></Reference>

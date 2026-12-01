@@ -39,7 +39,7 @@ internal static class MetadataTests
         using (var patcher = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.ModLoader/bin/Release/DDEN.ModLoader.dll")))
         {
             Program.Check(!patcher.MainModule.AssemblyReferences.Any(reference => reference.Name == "DDEN.Shared" || reference.Name == "Assembly-CSharp"
-                    || reference.Name == "DDEN.MPreducer" || reference.Name == "CasualtiesMP"),
+                    || reference.Name == "DDEN.reducer" || reference.Name == "CasualtiesMP"),
                 "preloader has no Shared, game or ordinary plugin assembly dependency");
             var bootstrap = patcher.MainModule.Types.Single(type => type.FullName == "DDEN.ModLoader.Bootstrap");
             Program.Check(patcher.Name.Version == new Version(0, 1, 2, 0), "catalog coverage fix has independent bootstrap version 0.1.2");

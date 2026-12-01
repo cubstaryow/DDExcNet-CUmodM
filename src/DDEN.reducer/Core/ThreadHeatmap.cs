@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace DDEN.MPreducer.Core
+namespace DDEN.reducer.Core
 {
     internal static class ThreadHeatmap
     {
