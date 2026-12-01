@@ -20,7 +20,7 @@ namespace DsToolExtension
     /// 第二件：实验性等离子束发射器（Experimentalplasmaemitter）——等离子切割器升级版。
     /// CCL 前置、多人兼容、DDEN L1 软接入（实验性 + 中英双语）。
     /// </summary>
-    [BepInPlugin(Guid, "DS Tool Extension", "1.4.3")]
+    [BepInPlugin(Guid, "DS Tool Extension", "1.4.4")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("com.a4kk.enhancedtools", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
@@ -31,6 +31,7 @@ namespace DsToolExtension
         public const string LegPackItemId = "Experimentalspeciallegpack";
         public const string AutoBeltItemId = "Autoreloadingammobelt";
         public const string BlastHelmetItemId = "Modifiedblasthelmet";
+        public const string IceItemId = "ice";
 
         internal const string DrillFallbackName = "实验性钛合金钻机";
         internal const string DrillFallbackDescription = "重型钻机的钛合金升级版本，钻头自加热，效率更高";
@@ -40,8 +41,10 @@ namespace DsToolExtension
         internal const string LegPackFallbackDescription = "对特种腿包进行扩展升级，并且在此基础上加入了实验性电子组件，能在关键时刻提供保护";
         internal const string AutoBeltFallbackName = "自动装填子弹带";
         internal const string BlastHelmetFallbackName = "改装防爆头盔";
+        internal const string IceFallbackName = "冰";
         internal const string AutoBeltFallbackDescription = "一款先进的实验性子弹带，容量经过扩展变得更大，且可以自动装填里面的弹夹";
         internal const string BlastHelmetFallbackDescription = "在防暴头盔的基础上改造而来，防御更好的同时还加强了耐用性，顶部额外安装了一盏头灯";
+        internal const string IceFallbackDescription = "冰冰冰！";
 
         internal static Plugin Instance;
         internal static ManualLogSource Log;
@@ -74,6 +77,7 @@ namespace DsToolExtension
                     RegisterLegPack();
                     RegisterAutoBelt();
                     RegisterBlastHelmet();
+                    RegisterIce();
                     RegisterDrillRecipe(hasET);
                     RegisterPlasmaRecipe(hasET);
                     RegisterLegPackRecipe(hasET);
@@ -111,9 +115,9 @@ namespace DsToolExtension
         }
         private void RegisterDrill()
         {
-            Sprite sprite = AssetLoader.LoadSpriteFromPluginFolder(this, "images/Experimental Ti-alloy drill.png", 8f);
+            Sprite sprite = AssetLoader.LoadSpriteFromPluginFolder(this, "figure/Experimental Ti-alloy drill.png", 8f);
             if (sprite == null)
-                Logger.LogWarning("[DS Tool Extension] 未找到图标 'images/Experimental Ti-alloy drill.png'（应与 DLL 同目录）。");
+                Logger.LogWarning("[DS Tool Extension] 未找到图标 'figure/Experimental Ti-alloy drill.png'（应与 DLL 同目录）。");
 
             var info = new CustomItemInfo
             {
@@ -172,9 +176,9 @@ namespace DsToolExtension
 
         private void RegisterPlasmaEmitter()
         {
-            Sprite sprite = AssetLoader.LoadSpriteFromPluginFolder(this, "images/Experimental plasma emitter.png", 8f);
+            Sprite sprite = AssetLoader.LoadSpriteFromPluginFolder(this, "figure/Experimental plasma emitter.png", 8f);
             if (sprite == null)
-                Logger.LogWarning("[DS Tool Extension] 未找到图标 'images/Experimental plasma emitter.png'（应与 DLL 同目录）。");
+                Logger.LogWarning("[DS Tool Extension] 未找到图标 'figure/Experimental plasma emitter.png'（应与 DLL 同目录）。");
 
             var info = new CustomItemInfo
             {
@@ -243,9 +247,9 @@ namespace DsToolExtension
 
         private void RegisterLegPack()
         {
-            Sprite sprite = AssetLoader.LoadSpriteFromPluginFolder(this, "images/Experimental special leg pack.png", 8f);
+            Sprite sprite = AssetLoader.LoadSpriteFromPluginFolder(this, "figure/Experimental special leg pack.png", 8f);
             if (sprite == null)
-                Logger.LogWarning("[DS Tool Extension] 未找到图标 'images/Experimental special leg pack.png'（应与 DLL 同目录）。");
+                Logger.LogWarning("[DS Tool Extension] 未找到图标 'figure/Experimental special leg pack.png'（应与 DLL 同目录）。");
 
             var info = new CustomItemInfo
             {
@@ -291,9 +295,9 @@ namespace DsToolExtension
 
         private void RegisterAutoBelt()
         {
-            Sprite sprite = AssetLoader.LoadSpriteFromPluginFolder(this, "images/Auto-reloading ammo belt.png", 8f);
+            Sprite sprite = AssetLoader.LoadSpriteFromPluginFolder(this, "figure/Auto-reloading ammo belt.png", 8f);
             if (sprite == null)
-                Logger.LogWarning("[DS Tool Extension] 未找到图标 'images/Auto-reloading ammo belt.png'（应与 DLL 同目录，可先用 bandolier 占位）。");
+                Logger.LogWarning("[DS Tool Extension] 未找到图标 'figure/Auto-reloading ammo belt.png'（应与 DLL 同目录，可先用 bandolier 占位）。");
 
             var info = new CustomItemInfo
             {
@@ -335,12 +339,60 @@ namespace DsToolExtension
             ItemRegistry.Register(AutoBeltItemId, info, sprite);
         }
 
+
+        /// <summary>冰玩偶：数值同原版毛绒玩偶，value 1，32×32 贴图，99%/1% 双音效。</summary>
+        private void RegisterIce()
+        {
+            Sprite sprite = AssetLoader.LoadSpriteFromPluginFolder(this, "figure/Ice.png", 8f);
+            if (sprite == null)
+                Logger.LogWarning("[DS Tool Extension] 未找到图标 'figure/Ice.png'（应与 DLL 同目录）。");
+
+            var info = new CustomItemInfo
+            {
+                fullName = IceFallbackName,
+                description = IceFallbackDescription,
+                category = "utility",
+                tags = "belttool",
+                slotRotation = 0f,
+                usable = true,
+                usableOnLimb = false,
+                destroyAtZeroCondition = true,
+                weight = 0.15f,
+                value = 1,
+                rec = new Recognition(6),
+                SpriteScale = 1f,
+                DropPool = DropPool.None,
+                useAction = delegate (Body body, Item item)
+                {
+                    IcePlush plush = item.GetComponent<IcePlush>();
+                    if (plush != null) plush.Squeak();
+                }
+            };
+
+            info.AddSpawnComponent<IcePlush>();
+            ItemRegistry.Register(IceItemId, info, sprite);
+        }
+
+        /// <summary>加载插件目录下的音频（相对 DLL 所在文件夹）。</summary>
+        internal static AudioClip LoadAudio(string relativePath)
+        {
+            try
+            {
+                return AssetLoader.LoadAudioFromPluginFolder(Instance, relativePath);
+            }
+            catch (Exception ex)
+            {
+                LogWarning("[DS Tool Extension] 音频加载失败 '" + relativePath + "'：" + ex.Message);
+                return null;
+            }
+        }
+
         /// <summary>改装防爆头盔：防暴头盔改造版，护甲 3、受击不损耐久、顶部头灯（Large 电池，有电才亮）。</summary>
         private void RegisterBlastHelmet()
         {
-            Sprite sprite = AssetLoader.LoadSpriteFromPluginFolder(this, "images/Modified blast helmet.png", 8f);
+            Sprite sprite = AssetLoader.LoadSpriteFromPluginFolder(this, "figure/Modified blast helmet.png", 8f);
             if (sprite == null)
-                Logger.LogWarning("[DS Tool Extension] 未找到图标 'images/Modified blast helmet.png'（应与 DLL 同目录）。");
+                Logger.LogWarning("[DS Tool Extension] 未找到图标 'figure/Modified blast helmet.png'（应与 DLL 同目录）。");
 
             var info = new CustomItemInfo
             {

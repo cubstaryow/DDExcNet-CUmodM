@@ -1,5 +1,10 @@
 ﻿# DS Tool Extension 变更记录
 
+## v1.4.4 · 2026-12-01
+
+- 新增第六件物品：冰（ice）玩偶，数值同原版毛绒玩偶（utility、belttool、重量 0.15、识别度 6、耐久归零销毁），价值 1，32×32 贴图；
+- 发声 99% 播 audio/Ice ice ice.mp3、1% 播 audio/Ice ice again.mp3；手捏与落地撞击（相对速度 > 2）都会触发；
+- 资源目录调整：贴图文件夹 images → figure，新增 audio 存放音频；csproj 同步复制规则。
 ## v1.4.3 · 2026-11-30
 
 - 加入动态 CCL 稀释入口（同 DDEN.LoongNova 的 ArsenalLootPool）：按原版基准条目数 tool 22 / container 17，实际池更大时按 B/max(B,N) 稀释，命中后再过 40% 出货门槛；
@@ -192,6 +197,7 @@
 - 循环音效 `drillLoop`（重型钻机同款，手持且攻击时播放）；
 - 中英文本走 `zh-CN.json` / `EN.json`；
 - DDEN L1 接入：实验性标记 + `DdenLocalize` 双语。
+
 
 
 

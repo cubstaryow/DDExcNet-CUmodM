@@ -7,7 +7,7 @@
 - `Plugin.cs`：生命周期、CCL 物品注册、配置与 public static `DdenBridge`（`DdenConfig/DdenTitle/DdenSummary/DdenSetLanguage/DdenLocalize/DdenDocs`）。
 - `DrillLoopSound.cs`：重型钻机同款循环音效（`drillLoop`），手持且攻击时播放。
 - `zh-CN.json` / `EN.json`：CCL 本地化覆盖（`item` 分节，`<id>` 与 `<id>dsc`）。
-- `images/Experimental Ti-alloy drill.png`：物品图标（30×30）。
+- `figure/Experimental Ti-alloy drill.png`：物品图标（30×30）。
 - [README.md](README.md)：玩家说明；[CHANGE.md](CHANGE.md)：变更记录。
 - `bin/`、`obj/`、`dist/` 为本地生成文件，不提交。
 
@@ -36,6 +36,7 @@ dotnet build "DS Tool Extension.csproj" -c Release -m:1 -nodeReuse:false -p:Depl
 真实游戏验收需覆盖：物品出现、攻击数值/耗电、循环音效、中英切换、多人主机/客机。
 
 本文件保留独立模组的技术约束。协作方式见 [根目录 agent.md](../../../agent.md)，个人工作约定按协作者身份选择 `agent/` 中的对应文件。
+
 
 
 
