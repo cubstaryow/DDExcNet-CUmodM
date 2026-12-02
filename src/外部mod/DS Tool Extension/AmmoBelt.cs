@@ -16,6 +16,9 @@ namespace DsToolExtension
             "smallmagazine", "riflemagazine"
         };
 
+        /// <summary>容量判定容差：浮点误差与 UI 四舍五入的余量（等同约一颗霰弹重量）。</summary>
+        internal const float CapacityTolerance = 0.05f;
+
         internal static bool IsAllowed(Item item)
         {
             return item != null && item.Stats != null && Allowed.Contains(item.id);
@@ -50,7 +53,7 @@ namespace DsToolExtension
             bool allowed = item != null && AmmoBeltRules.IsAllowed(item);
             bool fits = allowed
                 && item.totalWeight <= __instance.maxWeightPerItem
-                && __instance.GetHoldingWeight() + item.totalWeight <= __instance.maxWeight + 0.05f;
+                && __instance.GetHoldingWeight() + item.totalWeight <= __instance.maxWeight + AmmoBeltRules.CapacityTolerance;
             __result = fits;
             if (Plugin.DebugLog != null && Plugin.DebugLog.Value)
                 Plugin.LogInfo("[DS Tool Extension] CanHold check: item=" + (item != null ? item.id : "null")
@@ -79,7 +82,7 @@ namespace DsToolExtension
             bool allowed = item != null && AmmoBeltRules.IsAllowed(item);
             bool fits = allowed
                 && item.totalWeight <= __instance.maxWeightPerItem
-                && __instance.GetHoldingWeight() + item.totalWeight <= __instance.maxWeight + 0.05f;
+                && __instance.GetHoldingWeight() + item.totalWeight <= __instance.maxWeight + AmmoBeltRules.CapacityTolerance;
             if (Plugin.DebugLog != null && Plugin.DebugLog.Value)
                 Plugin.LogInfo("[DS Tool Extension] LoadItem check: item=" + (item != null ? item.id : "null")
                     + " fits=" + fits + " total=" + (item != null ? item.totalWeight : 0f)
@@ -171,7 +174,23 @@ namespace DsToolExtension
             return _item != null && _item.battery != null && _item.battery.hasBattery && _item.battery.hasCharge;
         }
 
+        private bool _worn;
+        private float _wornNext;
+
+        /// <summary>穿戴状态缓存：父级变化时立即失效，否则每秒重算一次。</summary>
         private bool IsWorn()
+        {
+            if (_wornNext > 0f && Time.unscaledTime < _wornNext) return _worn;
+            _wornNext = Time.unscaledTime + 1f;
+            return _worn = ComputeWorn();
+        }
+
+        private void OnTransformParentChanged()
+        {
+            _wornNext = 0f;
+        }
+
+        private bool ComputeWorn()
         {
             Transform parent = transform.parent;
             if (parent != null && parent.GetComponent<Limb>() != null) return true;
@@ -216,6 +235,7 @@ namespace DsToolExtension
         private void Update()
         {
             float now = Time.unscaledTime;
+            if (now < _nextReload && now < _nextTransfer) return;
             if (now >= _nextReload)
             {
                 _nextReload = now + ReloadInterval;

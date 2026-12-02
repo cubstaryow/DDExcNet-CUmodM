@@ -5,9 +5,9 @@
     <RootNamespace>DsToolExtension</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
-    <Version>1.4.6</Version>
-    <AssemblyVersion>1.4.6.0</AssemblyVersion>
-    <FileVersion>1.4.6.0</FileVersion>
+    <Version>1.4.7</Version>
+    <AssemblyVersion>1.4.7.0</AssemblyVersion>
+    <FileVersion>1.4.7.0</FileVersion>
     <Company>MornJor</Company>
   </PropertyGroup>
   <ItemGroup>
@@ -44,6 +44,8 @@
     </None>
   </ItemGroup>
 </Project>
+
+
 
 
 

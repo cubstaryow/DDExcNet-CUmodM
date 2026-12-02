@@ -1,5 +1,12 @@
 ﻿# DS Tool Extension 变更记录
 
+## v1.4.7 · 2026-12-02
+
+- 修复冰玩偶配方不出现：RegisterIceRecipe 此前未被 Awake 调用；配方分类改为 Utilities（玩偶属实用类）。
+- 语言切换刷新补全子弹带、改装防爆头盔、冰（此前只刷新钻机/等离子/腿包）。
+- 清理：删除与 LootPool 重复且无人调用的 LootSourceEligible。
+- 性能：掉落 Entries 改静态数组（不再每次抽取分配枚举器）；子弹带容量容差提取为常量；IsWorn 加缓存；AutoReload.Update 合并时间判断。
+- 修正 Update 注释的扫描间隔描述（1 秒 → 3 秒）。
 ## v1.4.6 · 2026-12-01
 
 - 自动装填子弹带增加电量门槛：无电池或没电时停止自动装填与自动收纳（此前无电池也会工作）。
@@ -207,6 +214,7 @@
 - 循环音效 `drillLoop`（重型钻机同款，手持且攻击时播放）；
 - 中英文本走 `zh-CN.json` / `EN.json`；
 - DDEN L1 接入：实验性标记 + `DdenLocalize` 双语。
+
 
 
 

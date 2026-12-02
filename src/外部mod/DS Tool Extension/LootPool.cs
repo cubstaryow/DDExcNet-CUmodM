@@ -88,30 +88,38 @@ namespace DsToolExtension
             internal Entry(string id, double weight) { Id = id; Weight = weight; }
         }
 
-        internal static IEnumerable<Entry> Entries(int source, string category)
+        private static readonly Entry[] Empty = new Entry[0];
+        private static readonly Entry[] ToolEntries =
         {
-            if (!DsLootRules.Eligible(source, category)) yield break;
-            if (category == "tool")
-            {
-                yield return new Entry(Plugin.DrillItemId, DsLootRules.DrillChance);
-                yield return new Entry(Plugin.PlasmaItemId, DsLootRules.PlasmaChance);
-            }
-            else if (category == "container")
-            {
-                yield return new Entry(Plugin.LegPackItemId, DsLootRules.LegPackChance);
-                yield return new Entry(Plugin.AutoBeltItemId, DsLootRules.AutoBeltChance);
-            }
-            else if (category == "utility")
-            {
-                yield return new Entry(Plugin.IceItemId, DsLootRules.IceChance);
-            }
+            new Entry(Plugin.DrillItemId, DsLootRules.DrillChance),
+            new Entry(Plugin.PlasmaItemId, DsLootRules.PlasmaChance)
+        };
+        private static readonly Entry[] ContainerEntries =
+        {
+            new Entry(Plugin.LegPackItemId, DsLootRules.LegPackChance),
+            new Entry(Plugin.AutoBeltItemId, DsLootRules.AutoBeltChance)
+        };
+        private static readonly Entry[] UtilityEntries =
+        {
+            new Entry(Plugin.IceItemId, DsLootRules.IceChance)
+        };
+
+        /// <summary>静态数组，避免每次抽取都分配枚举器。</summary>
+        internal static Entry[] Entries(int source, string category)
+        {
+            if (!DsLootRules.Eligible(source, category)) return Empty;
+            if (category == "tool") return ToolEntries;
+            if (category == "container") return ContainerEntries;
+            if (category == "utility") return UtilityEntries;
+            return Empty;
         }
 
         /// <summary>入口整体命中率：权重合计 × 稀释 ÷ 出货门槛。</summary>
         internal static double EntryChance(int source, string category, int ordinaryEntries)
         {
+            Entry[] entries = Entries(source, category);
             double total = 0;
-            foreach (Entry entry in Entries(source, category)) total += entry.Weight;
+            for (int i = 0; i < entries.Length; i++) total += entries[i].Weight;
             return Math.Min(1, total * DsLootRules.Dilution(category, ordinaryEntries) / DsLootRules.AwardChance);
         }
 
@@ -125,16 +133,17 @@ namespace DsToolExtension
         internal static string Pick(int source, string category, double roll)
         {
             if (double.IsNaN(roll) || roll < 0 || roll > 1) return null;
+            Entry[] entries = Entries(source, category);
             double total = 0;
-            foreach (Entry entry in Entries(source, category)) total += entry.Weight;
+            for (int i = 0; i < entries.Length; i++) total += entries[i].Weight;
             if (total <= 0) return null;
             double cursor = roll * total;
             string last = null;
-            foreach (Entry entry in Entries(source, category))
+            for (int i = 0; i < entries.Length; i++)
             {
-                last = entry.Id;
-                if (cursor < entry.Weight) return entry.Id;
-                cursor -= entry.Weight;
+                last = entries[i].Id;
+                if (cursor < entries[i].Weight) return entries[i].Id;
+                cursor -= entries[i].Weight;
             }
             return last;
         }
