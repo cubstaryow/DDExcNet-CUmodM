@@ -1,5 +1,10 @@
 ﻿# DS Tool Extension 变更记录
 
+## v1.4.9 · 2026-12-03
+
+- 新增 Magazine Merge 兼容：把自动装填子弹带拖到霰弹枪上，一次性把带内 12 号霰弹压进枪。
+- 联机支持（参考 Magazine Merge 的请求-执行模型）：客机发送带子与枪的 syncId（频道 dstool.belt.loadgun.v1），主机按 syncId 反查、校验类型与 6 格可达性后执行，状态由 Together 同步回客机。
+- 未安装 CasualtiesMP 时不注册频道，Together 类型仅在调用时才解析，单机不受影响。
 ## v1.4.7 · 2026-12-02
 
 - 修复冰玩偶配方不出现：RegisterIceRecipe 此前未被 Awake 调用；配方分类改为 Utilities（玩偶属实用类）。
@@ -214,6 +219,7 @@
 - 循环音效 `drillLoop`（重型钻机同款，手持且攻击时播放）；
 - 中英文本走 `zh-CN.json` / `EN.json`；
 - DDEN L1 接入：实验性标记 + `DdenLocalize` 双语。
+
 
 
 
