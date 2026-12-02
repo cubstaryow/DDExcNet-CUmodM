@@ -56,7 +56,7 @@ internal static class DeepRecipes
         ["enhancedmachete"] = new[] { "titaniummachete", "smallbattery", "lightbulb", E2, P2 },
         ["enhancedpickaxe"] = new[] { "titaniumpickaxe", "smallbattery", "lightbulb", E2, P2 },
         ["autocharger"] = new[] { "handcrank", "smallbattery", "mediumbattery", E2, S },
-        ["gravbagv2"] = new[] { "gravbag", "largebattery", E2, S2, "flexiglass" },
+        ["gravbagv2"] = new[] { "gravbag", "largebattery", E, "flexiglass", "flexiglass", "flexiglass", "plasticchunk", "plasticchunk", "nails" },
         ["heatingcage"] = new[] { "lantern", "titaniumsheet", S, E },
         ["rapidchestdrain"] = new[] { "chestdrain", "syringe", E2, "flexiglass" },
         ["diverope"] = new[] { "climbingrope", "largecarcass", "glowplantfruit", T }
@@ -106,6 +106,8 @@ internal static class DeepRecipes
             result.INT = System.Math.Max(result.INT, stage.INT);
             foreach (RecipeItem input in stage.items.Where(i => !i.destroyItem || i.isLiquid))
             {
+                // A shortcut must not introduce modification where the original target had none.
+                if (input.quality?.id == "modification" && !source.items.Any(i => i.quality?.id == "modification")) continue;
                 var same = result.items.FirstOrDefault(i => i.specific == input.specific && i.isLiquid == input.isLiquid &&
                     i.destroyItem == input.destroyItem && i.specificId == input.specificId && i.quality?.id == input.quality?.id &&
                     i.noMaxCondition == input.noMaxCondition);
@@ -126,9 +128,6 @@ internal static class DeepRecipes
         var items = materials.Select(id => new RecipeItem(0f) { specific = true, specificId = id }).ToList();
         // Liquids and all original tool thresholds remain literal requirements.
         items.AddRange(source.items.Where(i => !i.destroyItem || i.isLiquid).Select(Clone));
-        // Never require the modification tool to craft itself. Existing stronger requirements stay intact.
-        if (source.result.id != "refittedwrench1" && !items.Any(i => i.quality?.id == "modification"))
-            items.Add(new RecipeItem(0f) { quality = new CraftingQuality("modification", source.INT >= 15 ? 4f : source.INT >= 11 ? 2f : 1f), destroyItem = false });
         int intelligence = source.INT;
         foreach (RecipeItem item in items.Where(i => i.destroyItem && !i.isLiquid))
         {

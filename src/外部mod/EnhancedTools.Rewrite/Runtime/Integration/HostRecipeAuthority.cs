@@ -12,7 +12,7 @@ namespace EnhancedTools.Rewrite;
 internal static class HostRecipeAuthority
 {
     internal const string Module = "enhancedtools.recipe-rules.v1";
-    internal const string Revision = "20261202-experimental-mk2";
+    internal const string Revision = "20261202-original-modification-gravbag";
     private static PropertyInfo transportProperty;
     private static object transport;
     private static bool restorePending, confirmed;

@@ -122,10 +122,14 @@ foreach(var kit in RecipeOverrides.Kits.Where(k=>k.IsMkII)) {
  Check(kit.Weight<weight && Math.Abs(kit.Weight*2-weight)<.0001f,"MKII weight not half inputs");
  Check(recipe.items.Where(i=>i.destroyItem).All(i=>i.minimumCondition==0),"MKII durability gate");
 }
-foreach(var recipe in deepPrimary.Where(r=>!r.isRepair && r.result.id!="bathtowel" && r.result.id!="refittedwrench1"))
- Check(recipe.items.Any(i=>i.quality?.id=="modification" && !i.destroyItem),"Missing equipment modification gate");
+foreach(var original in before.Where(r=>!r.items.Any(i=>i.quality?.id=="modification")))
+ foreach(var recipe in RecipeRegistry.All.Where(r=>r.result.id==original.result.id && r.isRepair==original.isRepair))
+  Check(!recipe.items.Any(i=>i.quality?.id=="modification"),"Deep route introduced modification requirement");
+Check(kitMap["dden.et.structure.mk2"].Ingredients.SequenceEqual(new[]{"dden.et.structure","scrapcube"}),"Structural MKII materials changed");
+var gravityRecipe=deepPrimary.First(r=>r.result.id=="gravbagv2");
+Check(gravityRecipe.items.Where(i=>i.destroyItem).Select(i=>i.specificId).SequenceEqual(new[]{"gravbag","largebattery","dden.et.electrical","flexiglass","flexiglass","flexiglass","plasticchunk","plasticchunk","nails"}),"Gravity bag original material balance lost");
 Check(!deepPrimary.First(r=>r.result.id=="refittedwrench1" && !r.isRepair).items.Any(i=>i.quality?.id=="modification"),"Wrench requires itself");
-foreach(var id in new[]{"labmaterialpouch","aru","gravbagv2","enhancedmachete","enhancedpickaxe"})
+foreach(var id in new[]{"labmaterialpouch","aru","enhancedmachete","enhancedpickaxe"})
  Check(deepPrimary.First(r=>r.result.id==id).items.Any(i=>i.specificId?.EndsWith(".mk2")==true),"Powerful equipment lacks MKII");
 Console.WriteLine("PASS MKII DAG, modification tool gates, bootstrap, tiered equipment, half-weight costs, no durability gate");
 foreach(var id in DeepRecipes.ExperimentalItems) {
