@@ -165,6 +165,12 @@ namespace DsToolExtension
             All.Remove(this);
         }
 
+        /// <summary>子弹带装了电池且有电才工作；无电池/没电时停止自动装填与收纳。</summary>
+        private bool HasPower()
+        {
+            return _item != null && _item.battery != null && _item.battery.hasBattery && _item.battery.hasCharge;
+        }
+
         private bool IsWorn()
         {
             Transform parent = transform.parent;
@@ -224,7 +230,7 @@ namespace DsToolExtension
 
         private void TryReload()
         {
-            if (_container == null || !IsWorn() || IsRemoteClient()) return;
+            if (_container == null || !IsWorn() || !HasPower() || IsRemoteClient()) return;
             try
             {
                 Transform root = _container.transform;
@@ -281,7 +287,7 @@ namespace DsToolExtension
 
         private void TryTransfer()
         {
-            if (IsRemoteClient()) return;   // 主机/单机统一处理所有玩家（含客机的同步副本）
+            if (!HasPower() || IsRemoteClient()) return;   // 无电不收纳；主机/单机统一处理所有玩家
             try
             {
                 // 遍历所有穿戴中的子弹带，按各自的主人处理其容器。

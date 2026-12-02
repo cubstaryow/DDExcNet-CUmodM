@@ -1,6 +1,6 @@
-# JDI-DDEN 维护说明
+﻿# JDI-DDEN 维护说明
 
-本目录是独立外部模组，继承仓库操作与授权边界；DDEN 内部模块的 Shared 日志、接口和 UI 要求不适用于这里。保持程序集/插件名 `JDI-DDEN`、GUID `com.dden.jdi`、版本 **1.5.2**。不得为接管配置而强制引入 DDEN 公共层。
+本目录是独立外部模组，继承仓库操作与授权边界；DDEN 内部模块的 Shared 日志、接口和 UI 要求不适用于这里。保持程序集/插件名 `JDI-DDEN`、GUID `com.dden.jdi`、版本 **1.6.1**。不得为接管配置而强制引入 DDEN 公共层。
 
 ## 文件入口
 
@@ -35,3 +35,4 @@ dotnet build JDI-DDEN.csproj -c Release -m:1 -nodeReuse:false -p:DeployOnBuild=f
 暂无离线测试项目；真实游戏验收需覆盖：单机撬石果、主机撬石果、客机撬石果（主机在线）、无 Together 时降级。
 
 本文件保留独立模组的技术约束。协作方式见 [根目录 agent.md](../../../agent.md)，个人工作约定按协作者身份选择 `agent/` 中的对应文件。
+
