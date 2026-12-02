@@ -46,7 +46,7 @@ namespace DDEN.LoongNova
             };
             disposable.AddSpawnComponent<DisposableSupplyCrate>();
             ItemRegistry.Register(DisposableSupplyRules.Id, (ItemInfo)disposable,
-                LoadSprite("disposable-supply-crate.png", "duffelbag", pixelWidth: 32, worldLength: 2, preserveFrame: true), 0);
+                LoadSprite("supply-crate-onetimes.png", "duffelbag", pixelWidth: 32, worldLength: 2, preserveFrame: true), 0);
         }
     }
 }

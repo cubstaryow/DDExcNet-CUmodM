@@ -2,6 +2,12 @@ using DDEN.LoongNova;
 using Newtonsoft.Json.Linq;
 
 if (args.Length == 2 && args[0] == "--relay-preview") { RelicPlanPreview.Write(args[1]); return; }
+if (args.Length == 1 && args[0] == "--relay-layer-checks")
+{
+    int layerChecks=0;
+    RelicLayerChecks.Run((ok,message)=>{layerChecks++;if(!ok)throw new Exception(message);});
+    Console.WriteLine("PASS "+layerChecks+" automatic relay layer checks");return;
+}
 
 int checks = 0;
 void Check(bool valid, string message)
@@ -9,6 +15,8 @@ void Check(bool valid, string message)
     checks++;
     if (!valid) throw new Exception(message);
 }
+if(args.Length==1&&args[0]=="--relay-material-checks")
+{RelayMaterialChecks.Run(Check);Console.WriteLine("PASS "+checks+" relay material checks");return;}
 
 float pickCondition = 1;
 for (int swingIndex = 1; swingIndex <= 3000; swingIndex++)
@@ -54,6 +62,9 @@ JiahaoChecks.Run(Check);
 EquipmentStatusChecks.Run(Check);
 DisposableSupplyChecks.Run(Check);
 RelicPlanChecks.Run(Check);
+RelicInteriorTemplateChecks.Run(Check);
+RelayMaterialChecks.Run(Check);
+RelicLayerChecks.Run(Check);
 RegrowthChecks.Run(Check);
 EconomyChecks.Run(Check);
 RevivalChecks.Run(Check);
@@ -754,13 +765,9 @@ LootRateChecks.Run(Check);
 SupplyCrateChecks.Run(Check);
 int crateDragons=0;for(int rollIndex=0;rollIndex<100000;rollIndex++)if(LootRules.Select(8,"tool",(rollIndex+0.5)/100000)==Registration.DragonId)crateDragons++;
 Check(crateDragons==500,"Supply-crate dragon chance must be exactly 0.5 percent per tool-category draw");
-var bossWon = new BossDropGate();
-Check(bossWon.TryRoll(0.249999) && !bossWon.TryRoll(0), "A winning boss may drop only once");
-var bossLost = new BossDropGate();
-Check(!bossLost.TryRoll(0.25) && !bossLost.TryRoll(0), "A failed boss roll must never be rerolled on repeated death callbacks");
-int bossWins = 0;
-for (int i = 0; i < 10000; i++) if (new BossDropGate().TryRoll((i + 0.5) / 10000)) bossWins++;
-Check(bossWins == 2500, "Elder dragon reward must have exactly a 25 percent roll window");
+var bossClaim = new BossDropGate();
+Check(bossClaim.TryClaim() && !bossClaim.TryClaim(), "One defeated elder can award its sealed crates only once");
+Check(new BossDropGate().TryClaim(), "A second elder has its own independent sealed-crate claim");
 string root = args.Length == 0 ? Path.GetFullPath(".") : args[0];
 using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.LoongNova/bin/Release/DDEN.LoongNova.dll")))
 {
@@ -998,11 +1005,11 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     var page = types.Single(t => t.Name == "ModuleItemPage");
     var cards = page.Methods.Single(m => m.Name == ".cctor");
     var catalogIds = cards.Body.Instructions.Where(i => i.Operand is string s && s.StartsWith("dden.loongnova.")).Select(i => (string)i.Operand).ToList();
-    Check(catalogIds.Count == 38 && catalogIds.Contains(DisposableSupplyRules.Id) && catalogIds.Contains(SupplyCrateRules.SealedId) && catalogIds.Contains(SupplyCrateRules.OpenId)
+    Check(catalogIds.Count == 39 && catalogIds.Contains(Registration.SupplyAccessCardId) && catalogIds.Contains(DisposableSupplyRules.Id) && catalogIds.Contains(SupplyCrateRules.SealedId) && catalogIds.Contains(SupplyCrateRules.OpenId)
         && catalogIds.Contains(Registration.ComputeChipId) && catalogIds.Contains(Registration.EnergyComponentId)
         && catalogIds.Contains(Registration.QuantumRegisterId) && catalogIds.Contains(Registration.ElectromagneticDriveId)
         && catalogIds.Contains(CannonAmmoState.RevivalId) && catalogIds.Contains(MedicalCatalog.EmptyId) && !catalogIds.Contains("dden.loongnova.dragon-claw-refitted-wrench"),
-        "Catalog must include the disposable crate among 38 active items and exclude the deferred wrench");
+        "Catalog must include the access card and disposable crate among 39 active items and exclude the deferred wrench");
     var drawing = page.Methods.Single(m => m.Name == "Draw");
     Check(drawing.Body.ExceptionHandlers.Any(h => h.HandlerType == Mono.Cecil.Cil.ExceptionHandlerType.Finally),
         "Module page must always close its scroll view even if drawing fails");
@@ -1132,7 +1139,13 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     Check(equipment.Body.Instructions.Any(instruction => instruction.Operand is string text && text == "cutting")
         && equipment.Body.Instructions.Any(instruction => instruction.Operand is string text && text == "hammering")
         && equipment.Body.Instructions.Any(instruction => instruction.Operand is string text && text == "loongnova.dragonization"), "Wrench must provide cutting, hammering and dragonization");
-    Check(assembly.MainModule.Resources.Count(resource => resource.Name.EndsWith(".png")) == 53, "Embedded sprites include editable material, disposable crate and hoodie PNGs");
+    string spriteRoot=Path.Combine(root,"src/DDEN.LoongNova/images");
+    var sourceSprites=Directory.EnumerateFiles(spriteRoot,"*.png")
+        .Concat(Directory.EnumerateFiles(Path.Combine(spriteRoot,"hoodie"),"*.png"))
+        .Select(file=>"DDEN.LoongNova.images."+Path.GetRelativePath(spriteRoot,file).Replace('\\','.').Replace('/','.'));
+    var embeddedSprites=assembly.MainModule.Resources.Where(resource=>resource.Name.EndsWith(".png",StringComparison.OrdinalIgnoreCase)).Select(resource=>resource.Name);
+    Check(new HashSet<string>(sourceSprites,StringComparer.Ordinal).SetEquals(embeddedSprites),
+        "Embedded sprite names must match all current root and hoodie source PNGs without missing or obsolete assets");
     Check(assembly.MainModule.Resources.Any(r => r.Name.EndsWith("dragon-scorch-rifle-v2.png"))
         && definition.Body.Instructions.Any(i => i.Operand is string s && s == "dragon-scorch-rifle-v2.png"),
         "Gun registration must use the new sprite without an external magazine");
@@ -1219,7 +1232,12 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
         "Both death observation and spawning must reject multiplayer clients");
     Check(bossDrop.Methods.Single(m => m.Name == "Spawn").Body.Instructions.Count(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "InstantiateReturn") == 1
         && bossDrop.Methods.Single(m => m.Name == "AfterDeath").Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "TryClaim"),
-        "Boss rewards must use the normal CCL factory and one shared death claim, independently of the optional dragon roll");
+        "Boss sealed-crate rewards must use the normal CCL factory and one shared death claim");
+    var afterElderDeath=bossDrop.Methods.Single(m=>m.Name=="AfterDeath");
+    Check(!afterElderDeath.Body.Instructions.Any(i=>i.Operand as string==Registration.DragonId)
+        && afterElderDeath.Body.Instructions.Any(i=>i.Operand as string==SupplyCrateRules.SealedId)
+        && afterElderDeath.Body.Instructions.Any(i=>i.Operand is Mono.Cecil.MethodReference m&&m.Name=="DropCount"),
+        "Elders no longer award a dragon directly, while player-count sealed-crate drops remain installed");
     Check(!assembly.MainModule.Resources.Any(r => r.Name.EndsWith("dragon-wing-back-side.png"))
         && assembly.MainModule.Resources.Any(r => r.Name.EndsWith("dragon-wing-open-side.png")), "Only the newly redrawn single visible open wing must ship");
     using var ccl = Mono.Cecil.AssemblyDefinition.ReadAssembly(File.Exists(@"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\CUCoreLib.dll") ? @"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\CUCoreLib.dll" : @"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\Together\CUCoreLib.dll");

@@ -12,6 +12,7 @@ namespace DDEN.LoongNova
         }
         private static readonly Card[] Cards =
         {
+            new Card(Registration.SupplyAccessCardId, "supplyAccessCard"),
             new Card(Registration.NutritionId,"nutrition"), new Card(Registration.ShieldId, "shield"), new Card(Registration.SmelterId,"smelter"), new Card(Registration.TacticalGogglesId, "tacticalGoggles"), new Card(SpatialCatalog.ChargerId, "recharger"), new Card(SpatialCatalog.CrateId, "spatialCrate"), new Card(SpatialCatalog.MembraneId, "membrane"), new Card(SpatialCatalog.ComponentId, "spatialComponent"),
             new Card(SupplyCrateRules.SealedId, "supplySealed"), new Card(SupplyCrateRules.OpenId, "supplyOpen"), new Card(DisposableSupplyRules.Id, "disposableSupply"),
             new Card(Registration.ComputeChipId, "computeChip"), new Card(Registration.EnergyComponentId, "energyComponent"),

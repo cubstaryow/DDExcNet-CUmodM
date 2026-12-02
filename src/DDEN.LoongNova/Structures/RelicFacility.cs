@@ -15,6 +15,81 @@ namespace DDEN.LoongNova
     {
         private JObject _templates;
         private bool _busy;
+        private readonly RelicLayerLease _layerLease=new RelicLayerLease();
+        private object _observedBlocks;
+        private WorldGeneration _observedWorld;
+        private float _checkAt,_readyAt;
+
+        private void Update()
+        {
+            if(_templates==null || _busy || Time.unscaledTime<_checkAt)return;
+            _checkAt=Time.unscaledTime+0.5f;
+            if(Mp.IsRunning&&(!Mp.IsServer||!Mp.CoreReady))return;
+            var world=WorldGeneration.world;
+            if(world==null||!world.worldExists||world.generatingWorld||world.biomeOverride!=WorldGeneration.OverrideSceneType.None)return;
+            var blocks=Reflect.GetInstance(world,"worldBlocks");
+            if(blocks==null)return;
+            if(world!=_observedWorld||!ReferenceEquals(blocks,_observedBlocks))
+            { _observedWorld=world;_observedBlocks=blocks;_readyAt=Time.unscaledTime+1;return; }
+            if(Time.unscaledTime<_readyAt||!_layerLease.Claim(blocks))return;
+            _busy=true;StartCoroutine(Guarded(GenerateLayer(world,blocks)));
+        }
+
+        private IEnumerator GenerateLayer(WorldGeneration world,object blocks)
+        {
+            bool network=Mp.IsRunning;int layer=world.biomeDepth;
+            object connection=NetworkAccess.Connection;
+            Func<bool> current=()=>Current(world,blocks,connection,network,layer);
+            int seed=UnityEngine.Random.Range(0,int.MaxValue),wanted=RelicLayerSites.Count(seed),placed=0;
+            var random=new System.Random(seed);
+            var occupied=new RelicOccupancy(world);
+            var discovery=Discover(world,occupied,current);
+            while(discovery.MoveNext())yield return discovery.Current;
+            if(!current())yield break;
+            var compact=(JObject)_templates.DeepClone();
+            foreach(var module in (JArray)compact["modules"])module["chance"]=0;
+            for(int n=0;n<wanted;n++)
+            {
+                bool completed=false;
+                for(int attempt=0;attempt<2&&!completed;attempt++)
+                {
+                    if(!current())yield break;
+                    var plan=new RelicPlan(attempt==0?_templates:compact,random.Next());
+                    var work=Build(world,null,plan,occupied,true,attempt==0?8:4,done=>completed=done);
+                    try {while(work.MoveNext())yield return work.Current;}
+                    finally {(work as IDisposable)?.Dispose();}
+                }
+                if(!current())yield break;
+                if(!completed)
+                {
+                    LoongNovaPlugin.Log.Warn("Automatic relay placement found no safe site even for the compact core; layer="+layer+" completed="+placed+" requested="+wanted);
+                    break;
+                }
+                placed++;
+            }
+            LoongNovaPlugin.Log.Info("Automatic relay layer="+layer+" seed="+seed+" completed="+placed+" requested="+wanted);
+        }
+
+        private static bool Current(WorldGeneration world,object blocks,object connection,bool network,int layer)
+            => world!=null&&world==WorldGeneration.world&&world.worldExists&&!world.generatingWorld
+                &&world.biomeDepth==layer&&ReferenceEquals(blocks,Reflect.GetInstance(world,"worldBlocks"))
+                &&ReferenceEquals(connection,NetworkAccess.Connection)&&network==Mp.IsRunning
+                &&(!network||Mp.IsServer&&Mp.CoreReady);
+
+        private static IEnumerator Discover(WorldGeneration world,RelicOccupancy occupied,Func<bool> current)
+        {
+            RelicInteriorSync.MarkOccupied(world,occupied.MarkCell);
+            var obstacles=new List<Component>();
+            obstacles.AddRange(UnityEngine.Object.FindObjectsByType<BuildingEntity>(FindObjectsInactive.Include,FindObjectsSortMode.None));
+            obstacles.AddRange(UnityEngine.Object.FindObjectsByType<Body>(FindObjectsInactive.Include,FindObjectsSortMode.None));
+            obstacles.AddRange(UnityEngine.Object.FindObjectsByType<Item>(FindObjectsInactive.Include,FindObjectsSortMode.None));
+            for(int i=0;i<obstacles.Count;i++)
+            {
+                if(!current())yield break;
+                occupied.Observe(obstacles[i]);
+                if(i%64==63)yield return null;
+            }
+        }
 
         internal void Register()
         {
@@ -25,11 +100,17 @@ namespace DDEN.LoongNova
             BuildingEntityRegistry.Register(RelicPlan.BeaconId, new CustomBuildingEntityDefinition
             {
                 Name = Registration.Text("relicRelayName"), Description = Registration.Text("relicRelayDescription"),
-                RenderReferenceId = "rechargingstation", Sprite = Resources.Load<GameObject>("rechargingstation").GetComponent<SpriteRenderer>().sprite,
-                RequireGround = false, ColliderIsTrigger = true, CantHit = true, Health = 10000,
+                RenderReferenceId = "rechargingstation", Sprite = RelicCoreSprite.Load(Resources.Load<GameObject>("rechargingstation").GetComponent<SpriteRenderer>().sprite),
+                RequireGround = false, ColliderIsTrigger = false, Layer = LayerMask.NameToLayer("Descriptor"), CantHit = true, Health = 10000,
                 RandomFlip = false, SpawnMinPerChunk = 0, SpawnMaxPerChunk = 0,
-                Components = new[] { typeof(RelicBeacon) },
-                ConfigurePrefab = obj => obj.GetComponent<BuildingEntity>().indestructible = true
+                GenerationStyle = BuildingGenerationStyle.None,
+                Components = new[] { typeof(RelicBeacon), typeof(RelicCoreSalvage), typeof(UsableObject) },
+                ConfigurePrefab = obj =>
+                {
+                    obj.GetComponent<BuildingEntity>().indestructible = true;
+                    var use=obj.GetComponent<UsableObject>();
+                    use.didLangString=true;use.toggleString=Registration.Text("relayClaimUse");use.rangeMultiplier=1;
+                }
             });
             ConsoleCommandRegistry.Register("dden-relic", Registration.Text("relicRelayCommand"), args =>
             {
@@ -67,13 +148,13 @@ namespace DDEN.LoongNova
             finally { (work as IDisposable)?.Dispose(); _busy = false; }
         }
 
-        private IEnumerator Build(WorldGeneration world, Body body, RelicPlan plan)
+        private IEnumerator Build(WorldGeneration world, Body body, RelicPlan plan, RelicOccupancy occupied=null, bool automatic=false, int gridStep=8, Action<bool> completed=null)
         {
             bool network = Mp.IsRunning; int layer = world.biomeDepth;
-            Func<bool> current = () => body != null && world != null && world == WorldGeneration.world && world.worldExists
-                && !world.generatingWorld && world.biomeDepth == layer && network == Mp.IsRunning
-                && (!network || Mp.IsServer && Mp.CoreReady);
+            object blocks=Reflect.GetInstance(world,"worldBlocks"),connection=NetworkAccess.Connection;
+            Func<bool> current=()=> (automatic||body!=null)&&Current(world,blocks,connection,network,layer);
             RelicBeacon.CheckNetwork();
+            RelicInteriorSync.CheckReady(world);
             // Resolve every resource before any terrain edits; native crates retain native rewards and opening behavior.
             foreach (var entity in plan.Entities)
             {
@@ -82,47 +163,54 @@ namespace DDEN.LoongNova
                 if (entity.Id == "ladder" && prefab.GetComponent<Climbable>() == null)
                     throw new InvalidOperationException("Native ladder has no Climbable");
             }
-            var origin = world.WorldToBlockPos(body.transform.position);
+            var origin = body!=null?world.WorldToBlockPos(body.transform.position):default;
             Vector2Int corner = default;
             bool found = false;
-            // One snapshot for a user-requested generation, never a repeating world scan.
-            var buildings = UnityEngine.Object.FindObjectsByType<BuildingEntity>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-            foreach (int vertical in new[] { -3, -23, 17 })
-            foreach (int side in new[] { 1, -1 })
+            if(!automatic)Alert("relicRelaySearching");
+            if(occupied==null)
             {
-                if (found) break;
-                int x = side > 0 ? origin.x + 20 : origin.x - plan.Width - 20;
-                int y = Mathf.Clamp(origin.y + vertical, RelicPlan.Margin, (int)world.height - plan.Height - RelicPlan.Margin);
-                if (!plan.Fits(x, y, (int)world.width, (int)world.height)) continue;
-                bool clear = true;
-                foreach (var building in buildings)
-                {
-                    if (building == null) continue;
-                    var support = building.blockPlacedOn;
-                    if (support.x >= x - 4 && support.x < x + plan.Width + 4 && support.y >= y - 4 && support.y < y + plan.Height + 4)
-                    { clear = false; break; }
-                }
-                if (!clear) continue;
-                // Do not excavate beneath existing traps, structures, players or dropped possessions.
-                var min = world.BlockToWorldPos(new Vector2Int(x - 8, y - 8));
-                var max = world.BlockToWorldPos(new Vector2Int(x + plan.Width + 8, y + plan.Height + 8));
-                foreach (var hit in Physics2D.OverlapAreaAll(min, max))
-                    if (hit.GetComponentInParent<Body>() != null || hit.GetComponentInParent<BuildingEntity>() != null || hit.GetComponentInParent<Item>() != null)
-                    { clear = false; break; }
-                if (!clear) continue;
-                for (int i = 0; i < plan.Tiles.Length; i++)
-                {
-                    if (!current()) yield break;
-                    var cell = new Vector2Int(x + i % plan.Width, y + i / plan.Width);
-                    if (world.GetBlock(cell) == 14 || FluidManager.main != null && FluidManager.main.GetLiquid(cell) != 0)
-                    { clear = false; break; }
-                    if (i % 512 == 511) yield return null;
-                }
-                if (clear) { corner = new Vector2Int(x, y); found = true; }
+                occupied=new RelicOccupancy(world);
+                var discovery=Discover(world,occupied,current);
+                while(discovery.MoveNext())yield return discovery.Current;
             }
-            if (!found) { Alert("relicRelayNoRoom"); yield break; }
+            if(!current())yield break;
+            IEnumerable<RelicSites.Site> candidates=automatic
+                ?RelicLayerSites.Candidates(plan,(int)world.width,(int)world.height,plan.Seed,gridStep)
+                :RelicSites.Candidates(plan,origin.x,origin.y,(int)world.width,(int)world.height);
+            int checkedSites=0,budget=0,objects=0,rock=0,water=0;
+            foreach(var site in candidates)
+            {
+                if(!current()) yield break;
+                checkedSites++;bool clear=true;
+                foreach(int i in plan.Footprint)
+                {
+                    if(++budget>=2048) {budget=0;yield return null;if(!current()) yield break;}
+                    var cell=new Vector2Int(site.X+i%plan.Width,site.Y+i/plan.Width);
+                    if(occupied.Blocked(cell.x,cell.y)) {objects++;clear=false;break;}
+                    ushort existing=world.GetBlock(cell);
+                    if(existing==14 || existing==42 || automatic&&RelicLayerSites.ProtectedTile(existing)) {rock++;clear=false;break;}
+                    if(FluidManager.main!=null&&FluidManager.main.GetLiquid(cell)!=0) {water++;clear=false;break;}
+                }
+                if(clear)
+                {
+                    // Recheck physical occupants after yielding, but only where the schematic actually writes.
+                    var min=world.BlockToWorldPos(new Vector2Int(site.X,site.Y));
+                    var max=world.BlockToWorldPos(new Vector2Int(site.X+plan.Width,site.Y+plan.Height));
+                    foreach(var hit in Physics2D.OverlapAreaAll(min,max))
+                    {
+                        Component occupant=hit.GetComponentInParent<Body>();
+                        if(occupant==null) occupant=hit.GetComponentInParent<BuildingEntity>();
+                        if(occupant==null) occupant=hit.GetComponentInParent<Item>();
+                        if(occupant!=null) occupied.Observe(occupant);
+                    }
+                    foreach(int i in plan.Footprint) if(occupied.Blocked(site.X+i%plan.Width,site.Y+i/plan.Width)) {clear=false;objects++;break;}
+                }
+                if(clear) {corner=new Vector2Int(site.X,site.Y);found=true;break;}
+            }
+            LoongNovaPlugin.Log.Info("Relay survey seed="+plan.Seed+" candidates="+checkedSites+" occupied="+objects+" infinirock="+rock+" liquid="+water+" found="+found);
+            if (!found) { if(!automatic)Alert("relicRelayNoRoom");completed?.Invoke(false);yield break; }
             if (!current()) yield break;
-            Alert("relicRelayBuilding");
+            if(!automatic)Alert("relicRelayBuilding");
             // Pass 0 installs the final support shell.
             // Pass 1 carves rooms. Pass 2 opens entrances only after all native entities are placed.
             // Every cell has exactly one final write: native reliable-unordered packets cannot undo a newer phase.
@@ -152,7 +240,7 @@ namespace DDEN.LoongNova
                 if (++spawned % 2 == 0) yield return null;
             }
             if (!current()) yield break;
-            for (int start = 0; start < plan.Width * 15; start += RelicPlan.CellsPerFrame)
+            for (int start = 0; start < plan.Tiles.Length; start += RelicPlan.CellsPerFrame)
             {
                 if (!current()) yield break;
                 RelicPlacementBatch.Begin(world);
@@ -167,16 +255,32 @@ namespace DDEN.LoongNova
                 finally { RelicPlacementBatch.End(); }
                 yield return null;
             }
+            // Advertise only a completed structure, even if another plugin rejected a terrain write.
+            for (int n = 0; n < plan.Footprint.Count; n++)
+            {
+                if (!current()) yield break;
+                int i = plan.Footprint[n];
+                var cell = corner + new Vector2Int(i % plan.Width, i / plan.Width);
+                if (world.GetBlock(cell) != plan.Tiles[i])
+                    throw new InvalidOperationException("Relay terrain verification failed at " + cell);
+                if (n % 512 == 511) yield return null;
+            }
             if (!current()) yield break;
+            RelicInteriorSync.Publish(world, corner, plan);
             Spawn(world, corner, plan.Entities[plan.Entities.Count - 1]);
             LoongNovaPlugin.Log.Info("Relay station seed=" + plan.Seed + " size=" + plan.Width + "x" + plan.Height + " corner=" + corner);
-            Alert("relicRelayPlaced");
+            if(automatic)
+                for(int y=corner.y-12;y<corner.y+plan.Height+12;y++)
+                for(int x=corner.x-12;x<corner.x+plan.Width+12;x++)occupied.MarkCell(x,y);
+            completed?.Invoke(true);
+            if(!automatic)Alert("relicRelayPlaced");
         }
 
         private static void Spawn(WorldGeneration world, Vector2Int corner, RelicPlan.Entity entry)
         {
             Vector2 position = world.BlockToWorldPos(corner + new Vector2Int(entry.X, entry.Y));
-            var made = CustomInstantiate.InstantiateReturn(entry.Id, position, Quaternion.identity, 1);
+            var rotation = entry.Id == "LifePodLight" ? Quaternion.Euler(0, 0, 180) : Quaternion.identity;
+            var made = CustomInstantiate.InstantiateReturn(entry.Id, position, rotation, 1);
             if (made == null) throw new InvalidOperationException("Relay entity creation failed: " + entry.Id);
             var building = made.GetComponent<BuildingEntity>();
             if (building != null) building.blockPlacedOn = corner + new Vector2Int(entry.X, entry.Floor);
@@ -192,9 +296,15 @@ namespace DDEN.LoongNova
                 if (collider != null) collider.size = new Vector2(1.5f, entry.LadderHeight);
                 if (building != null) building.requireGround = false;
             }
-            else if (entry.Id == "lightbulb")
+            else if (entry.Id == "LifePodLight")
             {
-                if (building != null) building.requireGround = false;
+                if (building != null) building.requireGround = true;
+                var sprite = made.GetComponentInChildren<SpriteRenderer>();
+                if (sprite != null)
+                {
+                    float ceiling = world.BlockToWorldPos(corner + new Vector2Int(entry.X, entry.Floor)).y - 0.5f;
+                    made.transform.position += Vector3.up * (ceiling - sprite.bounds.max.y);
+                }
             }
             else
             {

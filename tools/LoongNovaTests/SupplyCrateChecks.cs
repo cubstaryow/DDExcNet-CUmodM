@@ -120,7 +120,7 @@ internal static class SupplyCrateChecks
         foreach (int extra in new[] { 0, 1, 2 })
             check(SupplyCrateRules.DropCount(players, extra) == players + extra, "Every elder must drop between player count and player count plus two sealed crates");
         var gate = new BossDropGate();
-        check(gate.TryClaim() && !gate.TryClaim() && !gate.TryRoll(0), "The crate reward must claim each actual boss death once independently of dragon probability");
+        check(gate.TryClaim() && !gate.TryClaim(), "The sealed-crate reward must claim each actual boss death exactly once");
         foreach (int variant in new[] { -1, SupplyCrateRules.VariantCount })
         {
             bool rejected = false;

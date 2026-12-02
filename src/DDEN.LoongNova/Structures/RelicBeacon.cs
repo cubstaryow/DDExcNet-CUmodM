@@ -9,6 +9,12 @@ namespace DDEN.LoongNova
     // One stationary beacon per station; no coordinate polling or custom packet stream.
     public sealed class RelicBeacon : MonoBehaviour
     {
+        internal static bool IsWorldInstance(BuildingEntity building,WorldGeneration world)
+        {
+            if(building==null || world==null) return false;
+            return RelicSites.IsWorldInstance(building.gameObject.scene==world.gameObject.scene,
+                CUCoreLib.Registries.BuildingEntityRegistry.TryGetPrefab(RelicPlan.BeaconId,out var template) && template==building.gameObject);
+        }
         private static Type _placed, _keep;
         private static MethodInfo _register;
         internal static void CheckNetwork()

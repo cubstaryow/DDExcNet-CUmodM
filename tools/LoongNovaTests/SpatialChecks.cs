@@ -1,5 +1,6 @@
 using DDEN.LoongNova;
 using Mono.Cecil;
+using Mono.Cecil.Cil;
 using Newtonsoft.Json.Linq;
 
 internal static class SpatialChecks
@@ -109,8 +110,8 @@ internal static class SpatialChecks
         var spatialItems = registration.Methods.Single(m => m.Name == "RegisterSpatialItems").Body.Instructions;
         foreach (float weight in new[] { 0.01f, 0.1f, 2.4f, 1.5f })
             check(spatialItems.Any(i => i.Operand is float value && value == weight), "Spatial registration must retain the requested item weight: " + weight);
-        check(types.Single(t => t.Name == "SpatialTradePatches").Methods.Single(m => m.Name == "Keep").Body.Instructions.Any(i => i.Operand is FieldReference f && f.Name == "preference"),
-            "Merchant reluctance must use the native trader preference field");
+        check(!types.Single(t => t.Name == "SpatialTradePatches").Methods.Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions).Any(i => i.OpCode == OpCodes.Stfld && i.Operand is FieldReference f && f.Name == "preference"),
+            "Spatial items retain native sale preferences without late mutation");
         var notice = types.Single(t => t.Name == "EnergyCellNotice").Methods.Single(m => m.Name == "Display").Body.Instructions;
         check(notice.Any(i => i.Operand is string value && value == "watch") && notice.Any(i => i.Operand is MethodReference m && m.Name == "TalkDelayed"),
             "Low-energy installation errors must use the native electronic-watch Talker presentation");

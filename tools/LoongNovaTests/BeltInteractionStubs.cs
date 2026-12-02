@@ -97,6 +97,7 @@ namespace DDEN.LoongNova
 {
     internal static class Registration
     {
+        internal const string SupplyAccessCardId = "dden.loongnova.supply-access-card";
         internal static UnityEngine.Sprite ShieldItemSprite = new UnityEngine.Sprite("shield");
         internal static UnityEngine.Sprite WingFoldedSprite = new UnityEngine.Sprite("folded");
         internal static UnityEngine.Sprite WingOpenSprite = new UnityEngine.Sprite("open");

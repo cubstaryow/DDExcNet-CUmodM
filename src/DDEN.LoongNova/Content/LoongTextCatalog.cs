@@ -21,6 +21,7 @@ namespace DDEN.LoongNova
             ["circulation"] = MedicalCatalog.CirculationId, ["awakening"] = MedicalCatalog.AwakeningId, ["resilience"] = MedicalCatalog.ResilienceId,
             ["regeneration"] = MedicalCatalog.RegenerationId, ["emptyAmpoule"] = MedicalCatalog.EmptyId,
             ["disposableSupply"] = DisposableSupplyRules.Id,
+            ["supplyAccessCard"] = Registration.SupplyAccessCardId,
             ["supplySealed"] = SupplyCrateRules.SealedId, ["supplyOpen"] = SupplyCrateRules.OpenId,
             ["recharger"] = SpatialCatalog.ChargerId, ["membrane"] = SpatialCatalog.MembraneId, ["spatialComponent"] = SpatialCatalog.ComponentId, ["spatialCrate"] = SpatialCatalog.CrateId,
             ["computeChip"] = Registration.ComputeChipId, ["energyComponent"] = Registration.EnergyComponentId,

@@ -101,6 +101,44 @@ internal static class LootRateChecks
                 "Invalid randomness must not manufacture an extra-pool item");
         check(ArsenalLootPool.Pick(8, "battery", 0) == null && LootRules.Select(8, "battery", 0) == null,
             "Battery-specific handling was explicitly declined");
+        var replaceable = new[] { Registration.WrenchId, Registration.NutritionId, SpatialCatalog.ChargerId, Registration.SmelterId };
+        var preserved = new[]
+        {
+            Registration.DragonId, Registration.CellId, Registration.BeltId, Registration.GunId, Registration.ChargeGunId,
+            Registration.ShieldId, Registration.PickaxeId, Registration.SupplyAccessCardId, Registration.TacticalGogglesId,
+            MedicalCatalog.InjectorId, MedicalCatalog.MedicalId, MedicalCatalog.RegenerationId,
+            MedicalCatalog.CirculationId, MedicalCatalog.AwakeningId, MedicalCatalog.ResilienceId,
+            MedicalCatalog.EmptyId, Registration.MatterId, "unknown-item"
+        }.Concat(Enumerable.Range(0,LootRules.RoundCount).Select(LootRules.BonusRound)).ToArray();
+        foreach (int source in new[] { 0, 1, 2, 4, 8, 16, 32, 64, 112, 128, 256, 511 })
+        {
+            foreach (string selected in replaceable)
+            {
+                check(ArsenalLootPool.PermissionCardCandidate(source,selected)==LootRules.IsTrader(source),
+                    "Only the four requested items in trader sources are permission replacement candidates");
+                int cards = 0;
+                for (int i = 0; i < 1000; i++)
+                    if (ArsenalLootPool.UsePermissionCard(source, selected, (i + 0.5) / 1000)) cards++;
+                check(cards == (LootRules.IsTrader(source) ? 600 : 0),
+                    "Eligible trader awards retain exactly sixty-percent conversion; container and unsupported sources never convert");
+            }
+            foreach (string selected in preserved)
+            {
+                check(!ArsenalLootPool.PermissionCardCandidate(source,selected),
+                    "Ampoules, dedicated rounds, Dragon and all other awards stay outside the explicit replacement list");
+                foreach(double roll in new[]{0d,0.25,0.59999,0.6,1})
+                    check(!ArsenalLootPool.UsePermissionCard(source,selected,roll),
+                        "Nonmatching awards keep their original item regardless of conversion random value");
+            }
+        }
+        check(!ArsenalLootPool.UsePermissionCard(16, null, 0) && !ArsenalLootPool.UsePermissionCard(16, "", 0)
+            && !ArsenalLootPool.UsePermissionCard(16, Registration.WrenchId, double.NaN)
+            && !ArsenalLootPool.UsePermissionCard(16, Registration.WrenchId, double.PositiveInfinity)
+            && !ArsenalLootPool.UsePermissionCard(16, Registration.WrenchId, -1)
+            && !ArsenalLootPool.UsePermissionCard(16, Registration.WrenchId, 0.6)
+            && ArsenalLootPool.UsePermissionCard(16, Registration.WrenchId, 0)
+            && ArsenalLootPool.UsePermissionCard(16, Registration.WrenchId, 0.59999),
+            "Permission replacement cannot bypass a failed award or its exact sixty-percent boundary");
     }
 
     internal static void Inspect(AssemblyDefinition assembly, Action<bool, string> check)
@@ -112,6 +150,17 @@ internal static class LootRateChecks
             && calls.Any(m => m.DeclaringType.Name == "ArsenalLootPool" && m.Name == "EntryChance")
             && prefix.Parameters.Any(p => p.Name == "__state" && p.IsOut),
             "The installed CCL prefix must actually sample and resolve the extra entry and pass its outcome to the postfix");
+        check(!calls.Any(m => m.Name == "UsePermissionCard"),
+            "CCL awards no longer execute the obsolete per-item card replacement");
+        var cardTrade=assembly.MainModule.Types.Single(t=>t.Name=="PermissionCardTrade");
+        var before=cardTrade.Methods.Single(m=>m.Name=="Prefix");
+        var after=cardTrade.Methods.Single(m=>m.Name=="Postfix");
+        check(before.Body.Instructions.Any(i=>i.Operand is float f && f==0.04f)
+            && after.Body.Instructions.Any(i=>i.Operand is float f && f==0.06f),
+            "Trader-only permission card uses a four-percent initial roll and six-percent empty-arsenal fallback");
+        check(after.Body.Instructions.Count(i=>i.Operand is MethodReference m && m.Name=="RemoveAt")==1
+            && after.Body.Instructions.Count(i=>i.Operand is MethodReference m && m.Name=="Add")==1,
+            "Permission card removes at most one selected common equipment entry and appends one card");
         check(prefix.Body.Instructions.Any(i => i.Operand is FieldReference f && f.Name == "pool")
             && prefix.Body.Instructions.Any(i => i.Operand is FieldReference f && f.Name == "_sourcePools")
             && calls.Any(m => m.Name == "get_IsServer"),

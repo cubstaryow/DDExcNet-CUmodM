@@ -80,6 +80,7 @@ namespace DDEN.LoongNova
                 RegisterChargeGun(originalGun);
                 RegisterMedical();
                 RegisterSupplyCrates();
+                RegisterSupplyAccessCard();
                 RegisterSpatialItems();
                 RegisterMaterials();
                 RegisterTacticalGoggles();

@@ -70,7 +70,8 @@ namespace DDEN.LoongNova
                 _harmony.PatchAll(typeof(NutritionMoodleFrame));
                 _harmony.PatchAll(typeof(SupplyCratePatches));
                 _harmony.PatchAll(typeof(RelicPlacementBatch));
-                RelicTestSite.Register();
+                _harmony.PatchAll(typeof(RelicInteriorColors));
+                gameObject.AddComponent<RelicInteriorSync>();
                 gameObject.AddComponent<RelicFacility>().Register();
                 _harmony.PatchAll(typeof(MedicalTradePatch));
                 _harmony.PatchAll(typeof(InjectorGrip));

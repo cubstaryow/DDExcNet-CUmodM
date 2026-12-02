@@ -102,6 +102,11 @@ namespace DDEN.LoongNova
                     var reply=SmelterRepair.Execute(NetworkAccess.Body(sender),NetworkAccess.Item(packet.Value<int>("gun")),NetworkAccess.Item(packet.Value<int>("cell")));
                     reply["request"]=request;Remember(peer,request,reply);return reply;
                 }
+                if(packet.Value<string>("operation")=="relay-salvage")
+                {
+                    var reply=RelicCoreSalvage.Execute(NetworkAccess.Body(sender),PodSalvage.Building(packet.Value<int>("building")),NetworkAccess.Item(packet.Value<int>("card")));
+                    reply["request"]=request;Remember(peer,request,reply);return reply;
+                }
                 var item = NetworkAccess.Item(packet.Value<int>("gun"));
                 if (item == null || !Registration.IsGun(item.id) && item.id != Registration.BeltId && item.id != MedicalCatalog.InjectorId && item.id != Registration.NutritionId && !SpatialCatalog.IsDevice(item.id))
                     return new JObject { ["ok"] = false, ["request"] = request };

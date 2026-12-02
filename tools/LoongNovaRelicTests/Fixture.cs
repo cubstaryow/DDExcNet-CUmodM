@@ -64,13 +64,14 @@ internal static class Fixture
             }
             UtilityNativeSync.FlushBlocks();
             bool identical = true;
-            for (int i = 0; i < plan.Tiles.Length; i++)
+            foreach (int i in plan.Footprint)
             {
                 var cell = new Vector2Int(i % plan.Width,i / plan.Width);
                 identical &= UtilityNativeSync.Replica.TryGetValue(cell,out var tile) && tile == plan.Tiles[i];
             }
             Check(identical && UtilityNativeSync.Dropped == 0,"Client replica receives every solid/air cell of the complete large schematic, including interleaved frames");
-            Check(UtilityNativeSync.MaxPending <= 32 && UtilityNativeSync.Delivered-before >= plan.Tiles.Length,"Large station cannot overflow the native 96-entry queue");
+            Check(writes.Count == plan.Footprint.Count, "Untouched terrain outside the modules is never sent");
+            Check(UtilityNativeSync.MaxPending <= 32 && UtilityNativeSync.Delivered-before >= plan.Footprint.Count,"Station cannot overflow the native 96-entry queue");
             harmony.UnpatchSelf();Console.WriteLine("PASS "+_checks+" real HarmonyX relic placement batching checks");return 0;
         }
         catch(Exception error){Console.Error.WriteLine(error);return 1;}

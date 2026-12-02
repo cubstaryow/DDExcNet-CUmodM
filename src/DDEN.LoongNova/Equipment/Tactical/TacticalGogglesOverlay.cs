@@ -53,6 +53,7 @@ namespace DDEN.LoongNova
             if(SoundAlerts.Count<8)SoundAlerts.Add(new SoundAlert{Position=position,Until=Time.unscaledTime+5.5f});
         }
         private Camera _camera;
+        private bool _locatorOnly;
         private Rect _view;
         private Vector2 _player;
         private static readonly Color TerrainColor = new Color(0.3f,0.95f,1,0.95f), DangerColor = new Color(1,0.3f,0.12f,0.95f);
@@ -63,6 +64,7 @@ namespace DDEN.LoongNova
             var drone = building.GetComponent<LaserDroneScript>(); var guard = building.GetComponent<GuardScript>();
             bool elder = building.GetComponent<ElderThornbackBehaviour>() != null;
             bool relic = building.id == RelicPlan.BeaconId;
+            if(relic && !RelicBeacon.IsWorldInstance(building,WorldGeneration.world)) return;
             var trader=building.GetComponentInChildren<TraderScript>(true);
             bool stationary=BreachTargets.IsTrapId(building.id);
             foreach(var script in building.GetComponentsInChildren<MonoBehaviour>(true))
@@ -79,7 +81,7 @@ namespace DDEN.LoongNova
             }
             else {Known.Add(building,fresh);Targets.Add(fresh);}
         }
-        private bool VisibleOverlay() => _camera != null && TacticalGogglesPatches.Active(PlayerCamera.main) && !PauseHandler.paused
+        private bool VisibleOverlay() => _camera != null && (TacticalGogglesPatches.Active(PlayerCamera.main)||SupplyAccessCard.Active(PlayerCamera.main)) && !PauseHandler.paused
             && PlayerCamera.main.mainCanvas!=null && !DdenHub.AnyPanelVisible && (PlayerCamera.main.craftingPanel==null || !PlayerCamera.main.craftingPanel.activeSelf) && !PlayerCamera.main.radialOpen && !PlayerCamera.main.woundView.activeSelf && !PlayerCamera.main.tradeMenu.activeSelf;
         private void LateUpdate()
         {
@@ -96,7 +98,13 @@ namespace DDEN.LoongNova
                 _nextTerrain = _nextTargets = 0; _scanningTerrain = false; _warnings.Clear(); _bosses.Clear(); _traders.Clear(); _relics.Clear(); _belowWarning = false;
             }
             if (_terrain == null) { _terrain = new TacticalLineMesh("LoongNova local terrain",94,transform); _hazards = new TacticalLineMesh("LoongNova local warnings",96,transform); }
-            _terrain.Show(true); _hazards.Show(true);
+            bool locatorOnly=!TacticalGogglesPatches.Active(PlayerCamera.main);
+            if(_locatorOnly!=locatorOnly)
+            {
+                _locatorOnly=locatorOnly;_targetIndex=0;_nextTargets=0;_nextTerrain=0;_scanningTerrain=false;
+                _warnings.Clear();_bosses.Clear();_traders.Clear();_relics.Clear();_belowWarning=false;
+            }
+            _terrain.Show(!_locatorOnly); _hazards.Show(!_locatorOnly);
             // MP can enable or rebuild a region without calling native Start again. Reconcile locally.
             if(_seed==null && (Time.unscaledTime>=_nextDiscovery || Time.unscaledTime>=_nextMoveDiscovery && ((Vector2)PlayerCamera.main.body.transform.position-_discoveryPosition).sqrMagnitude>=32*32))
             {
@@ -109,7 +117,7 @@ namespace DDEN.LoongNova
             var a = _camera.ViewportToWorldPoint(new Vector3(0,0,0)); var b = _camera.ViewportToWorldPoint(new Vector3(1,1,0));
             _view = Rect.MinMaxRect(Mathf.Min(a.x,b.x),Mathf.Min(a.y,b.y),Mathf.Max(a.x,b.x),Mathf.Max(a.y,b.y));
             _player = PlayerCamera.main.body.transform.position;
-            ScanTerrain(); ScanTargets(); DrawHud();
+            if(!_locatorOnly)ScanTerrain(); ScanTargets(); DrawHud();
         }
         private void ScanTargets()
         {
@@ -129,6 +137,7 @@ namespace DDEN.LoongNova
                 Vector2 position = building.transform.position;
                 if (target.Relic)
                 {
+                    if(!RelicBeacon.IsWorldInstance(building,_world)) continue;
                     float distance = (position - _player).sqrMagnitude;
                     if (distance <= 1000 * 1000)
                     {
@@ -136,10 +145,12 @@ namespace DDEN.LoongNova
                             Label = string.Format(Registration.Text("tacticalRelicSignal"), Mathf.Sqrt(distance)) };
                         int index = 0;
                         while (index < _nextRelics.Count && _nextRelics[index].Range < distance) index++;
-                        if (index < 3) { _nextRelics.Insert(index, mark); if (_nextRelics.Count > 3) _nextRelics.RemoveAt(3); }
+                        int limit=_locatorOnly?1:3;
+                        if (index < limit) { _nextRelics.Insert(index, mark); if (_nextRelics.Count > limit) _nextRelics.RemoveAt(limit); }
                     }
                     continue;
                 }
+                if(_locatorOnly)continue;
                 var bounds=new Bounds(position,new Vector3(1,1,0)); bool hasBounds=false;
                 foreach(var renderer in target.Renderers)
                 {
@@ -250,7 +261,7 @@ namespace DDEN.LoongNova
         private void DrawHud()
         {
             if(!VisibleOverlay())return;
-            _terrain?.Draw(_camera);_hazards?.Draw(_camera);_labelCount=0;
+            if(!_locatorOnly){_terrain?.Draw(_camera);_hazards?.Draw(_camera);}_labelCount=0;
             if(_markers==null)_markers=new TacticalCanvasSurface("LoongNova direction markers");
             _markers.Begin();
                 for(int i=0;i<_warnings.Count+_bosses.Count+_traders.Count+_relics.Count+(_belowWarning?1:0);i++)
@@ -278,7 +289,7 @@ namespace DDEN.LoongNova
                     Arrow(point,direction,color,labelled?25:18);
                     if(labelled)Plate(point-direction.normalized*38,warning.Label,color);
                 }
-                for(int i=SoundAlerts.Count-1;i>=0;i--)
+                for(int i=_locatorOnly?-1:SoundAlerts.Count-1;i>=0;i--)
                 {
                     var alert=SoundAlerts[i];if(Time.unscaledTime>alert.Until){SoundAlerts.RemoveAt(i);continue;}
                     var v=_camera.WorldToScreenPoint(alert.Position);var center=new Vector2(v.x,Screen.height-v.y);
