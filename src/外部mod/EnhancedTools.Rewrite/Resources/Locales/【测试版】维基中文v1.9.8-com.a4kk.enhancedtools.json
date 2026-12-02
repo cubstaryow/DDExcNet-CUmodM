@@ -1,0 +1,20 @@
+{
+  "item": {
+    "dden.et.structuredsc": "通用合成材料。组合面板、管材、钉子与塑料，用于 ET 装备制作。",
+    "dden.et.precisiondsc": "高级合成材料。组合钛板、钛杆、加工铜和透明板，用于 ET 高级装备制作。",
+    "dden.et.textile": "ET-缝制组件",
+    "dden.et.electricaldsc": "通用合成材料。组合一块电路板与两束导线，用于 ET 装备制作。",
+    "dden.et.textiledsc": "通用合成材料。组合帆布、细绳与绳索，用于 ET 装备制作。",
+    "dden.et.precision": "ET-精密组件",
+    "dden.et.electrical": "ET-电气组件",
+    "dden.et.structure": "ET-结构组件",
+    "dden.et.structure.mk2": "ET-结构组件 MKII",
+    "dden.et.structure.mk2dsc": "加固合成组件。由基础结构组件、废料块和大型骨架制成。",
+    "dden.et.textile.mk2": "ET-缝制组件 MKII",
+    "dden.et.textile.mk2dsc": "加固合成组件。由基础缝制组件、大型骨架和帆布制成。",
+    "dden.et.electrical.mk2": "ET-电气组件 MKII",
+    "dden.et.electrical.mk2dsc": "强化电气组件。由基础电气组件、加工铜和小电池制成。",
+    "dden.et.precision.mk2": "ET-精密组件 MKII",
+    "dden.et.precision.mk2dsc": "高级精密组件。由基础精密组件、电气组件 MKII 和钛锭制成。"
+  }
+}

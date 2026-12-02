@@ -125,7 +125,9 @@ internal static class RegrowthChecks
         check(!restore.Any(i=>i.Operand is MethodReference m&&m.Name=="Reattach")&&restore.Any(i=>i.Operand as string=="RestoreDetachedLimb")
             &&restore.Any(i=>i.Operand as string=="RebindLimbHinges"),"Partial growth must avoid whole-arm recovery and reuse native MP physics repairs");
         var hint=types.Single(t=>t.Name=="MedicalPatches").Methods.Single(m=>m.Name=="SlotHint").Body.Instructions;
-        check(hint.Any(i=>i.Operand is string text&&text.Contains("<color=#5eff00><sprite index=")),"Injector ammunition hints must use the same green battery-icon style as guns");
+        check(hint.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="EquipmentStatusText"&&m.Name=="Line")
+            && hint.Any(i=>i.Operand is FieldReference f&&f.Name=="Known"),
+            "Injector ammunition hints must use shared status colors and distinguish unknown MP state");
         var text=LocaleChecks.Chinese(assembly);
         foreach(var pair in new[]{("growthBuffName","安瓿-肢体生长"),("comaBuffName","安瓿-再生过程"),
             ("treatmentBuffName","安瓿-快速治疗"),("blessingBuffName","安瓿-治疗后效")})

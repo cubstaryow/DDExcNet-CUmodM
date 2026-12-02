@@ -33,6 +33,8 @@ public sealed partial class Body
     public float brainHealth=100,bloodOxygen,bloodPressure,heartRate,respiratoryRate,bloodVesselSize,bloodViscosity,heartRatePressureOffset;
     public float fibrillationProgress,strokeAmount,internalBleeding,hemothorax,shock,painShock,traumaAmount,averagePain,totalBleedSpeed;
     public float temperature,septicShock,venomCurrent,venomTotal,radiationSickness,sicknessAmount,hunger,thirst,energy,stamina;
+    public bool eyeGone,bothEyesGone,disfigured,usedNeuralBooster;
+    public float brainGrowSickness,maxSpeed=1,moveForce=1,jumpSpeed=1,happiness;
     public bool breathing,fibrillationForced,hasPulmonaryEmbolism,sleeping;
     public Painkillers Opioids;
     public SleepingPills Sedatives;
@@ -43,6 +45,7 @@ public sealed partial class Body
     public readonly System.Collections.Generic.Dictionary<System.Type,object> Statuses=new();
     public int Ragdolls;
     public void Ragdoll(){Ragdolls++;}
+    public void WakeUp(){sleeping=false;}
     public OfflineNetBody NetworkBody;
 }
 public sealed class Limb
@@ -120,7 +123,7 @@ namespace UnityEngine
         public static readonly System.Collections.Generic.List<object> Destroyed=new();
         public static void Destroy(object target){Destroyed.Add(target);}
     }
-    public static class Time {public static float deltaTime;}
+    public static class Time {public static float deltaTime,unscaledTime;}
     public static class Resources {public static T Load<T>(string name) where T:class=>null;}
 }
 namespace HarmonyLib {public sealed class HarmonyPostfix:System.Attribute { }}

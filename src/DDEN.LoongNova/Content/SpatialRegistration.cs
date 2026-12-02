@@ -32,7 +32,7 @@ namespace DDEN.LoongNova
                 DropPool = DropPool.None, WorldSpawnPerChunk = 0,
                 Container = new ContainerProperties
                 {
-                    Capacity = 20, MaxWeightPerItem = SupplyCrateRules.MaxItemWeight,
+                    Capacity = 50, MaxWeightPerItem = SupplyCrateRules.MaxItemWeight,
                     EncumbranceReduction = 0.9f, ItemsVisible = false, TagRestriction = Array.Empty<string>()
                 }
             };

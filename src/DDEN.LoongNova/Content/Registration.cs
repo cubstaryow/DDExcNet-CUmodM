@@ -85,6 +85,8 @@ namespace DDEN.LoongNova
                 RegisterTacticalGoggles();
                 RegisterShield();
                 RegisterSmelter();
+                RegisterNutrition();
+                RegisterJiahao();
             }
             using (RecipeRegistry.BeginOwnerRegistration(LoongNovaPlugin.Guid)) RegisterRecipes();
         }

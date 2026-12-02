@@ -97,8 +97,8 @@ namespace DDEN.LoongNova
             _striker = body;
             try { body.Attack(new AttackInfo
             {
-                damage = 5, structuralDamage = 0, distance = 3.2f, knockBack = 100,
-                cooldown = 0.8f, attackCooldownMult = 1f/3.5f, staminaUse = 2,
+                damage = 35, structuralDamage = 10, distance = 3.2f, knockBack = 100,
+                cooldown = 1f, attackCooldownMult = 1f/3.5f, staminaUse = 2,
                 doAttackAnim = true, physicalSwing = true, rotateAmount = 0,
                 swingSounds = new[] { "BSSwing1" }, volume = 0.45f
             }, body.handSlot); }

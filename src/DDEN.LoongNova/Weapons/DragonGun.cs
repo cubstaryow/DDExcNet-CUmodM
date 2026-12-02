@@ -235,14 +235,12 @@ namespace DDEN.LoongNova
                     _nextRead = Time.unscaledTime + 1;
                     Request("read", body);
                 }
-                if (!Known) return Registration.Text("waiting");
+                if (!Known) return EquipmentStatusText.Line(Registration.Text("waiting"), EquipmentStatusText.Tone.Neutral, 16);
             }
             if (IsChargeGun)
-                return Ammo.Loaded ? string.Format(Registration.Text("cannonLoaded"), Registration.RoundName(Ammo.Id))
-                    : State.Loaded ? Registration.Text("legacyCannonCell") : Registration.Text("cannonEmpty");
-            return State.Loaded
-                ? string.Format(Registration.Text("beltSocketLoaded"), State.Energy, State.Energy / EnergyState.Capacity * 100)
-                : Registration.Text("beltSocketEmpty");
+                return EquipmentStatusText.Cannon(Ammo, Registration.Text, Registration.RoundName)
+                    + (State.Loaded ? "\n" + EquipmentStatusText.Line(Registration.Text("legacyCannonCell"), EquipmentStatusText.Tone.Low) : "");
+            return EquipmentStatusText.Card(true, State.Loaded, State.Energy, Registration.Text, EnergyState.ShotCost);
         }
 
         internal long StateRevision => IsChargeGun ? Ammo.Revision + State.Revision : State.Revision;

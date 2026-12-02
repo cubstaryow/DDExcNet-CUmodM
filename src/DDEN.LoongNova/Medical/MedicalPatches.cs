@@ -39,10 +39,14 @@ namespace DDEN.LoongNova
         [HarmonyPatch(typeof(PlayerCamera), nameof(PlayerCamera.ItemHoverDescription)), HarmonyPostfix]
         private static void SlotHint(Item item, ref (string, string) __result)
         {
-            if (item?.id != MedicalCatalog.InjectorId) return;
+            if (item?.id != MedicalCatalog.InjectorId || !item.Stats.rec.recognizable) return;
             var injector = MedicalInjector.For(item);
-            __result.Item2 = "<color=#5eff00><sprite index=" + (injector.State.Ready ? "15" : "16")
-                + " tint=1>" + injector.Hint() + "</color>\n\n" + __result.Item2;
+            string hint = injector.Hint(); // Keep the existing throttled read path.
+            bool known = !DDEN.Shared.Mp.IsRunning || DDEN.Shared.Mp.IsServer || injector.Known;
+            var tone = !known ? EquipmentStatusText.Tone.Neutral : injector.State.Ready ? EquipmentStatusText.Tone.Ready
+                : injector.State.Spent ? EquipmentStatusText.Tone.Low : EquipmentStatusText.Tone.Neutral;
+            __result.Item2 = EquipmentStatusText.Line(known ? hint : Registration.Text("waiting"), tone,
+                known && injector.State.Ready ? 15 : 16) + "\n\n" + __result.Item2;
         }
     }
 }

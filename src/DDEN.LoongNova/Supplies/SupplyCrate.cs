@@ -96,6 +96,7 @@ namespace DDEN.LoongNova
         private static void Postfix(string id, ref ItemInfo __result)
         {
             if (id == SupplyCrateRules.SealedId && __result != null) __result.useAction = SupplyCrate.Open;
+            if (id == DisposableSupplyRules.Id && __result != null) __result.useAction = DisposableSupplyCrate.Open;
         }
     }
 }

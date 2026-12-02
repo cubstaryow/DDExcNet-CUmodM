@@ -64,6 +64,9 @@ namespace DDEN.LoongNova
                 yield return new Entry(MedicalCatalog.InjectorId, LootRules.InjectorChance);
                 if (source == 2 || LootRules.IsTrader(source)) yield return new Entry(MedicalCatalog.RegenerationId, LootRules.RegenerationChance);
                 yield return new Entry(MedicalCatalog.MedicalId, LootRules.MedicalChance);
+                yield return new Entry(MedicalCatalog.CirculationId,LootRules.MedicalChance);
+                yield return new Entry(MedicalCatalog.AwakeningId,LootRules.MedicalChance);
+                if(source==2 || LootRules.IsTrader(source))yield return new Entry(MedicalCatalog.ResilienceId,LootRules.RegenerationChance);
                 yield return new Entry(CannonAmmoState.RevivalId, LootRules.RevivalMedicalChance);
             }
             else
@@ -74,6 +77,7 @@ namespace DDEN.LoongNova
                     yield return new Entry(Registration.ChargeGunId, LootRules.GunChance);
                     yield return new Entry(Registration.CellId, LootRules.CellChance);
                     yield return new Entry(SpatialCatalog.ChargerId, LootRules.ChargerChance);
+                    yield return new Entry(Registration.NutritionId, 0.008);
                 }
                 for (int i = 0; i < 6; i++) yield return new Entry(LootRules.BonusRound(i), LootRules.AmmoChance);
                 yield return new Entry(CannonAmmoState.RevivalId, LootRules.RevivalAmmoChance);

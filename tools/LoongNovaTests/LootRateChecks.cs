@@ -43,6 +43,12 @@ internal static class LootRateChecks
                 }
             }
             var effective = expected.ToDictionary(p=>p.Key, p=>p.Value*10);
+            if(LootRules.Eligible(source,category) && category=="utility")effective[Registration.NutritionId]=8000;
+            if(LootRules.Eligible(source,category) && category=="medical")
+            {
+                effective[MedicalCatalog.CirculationId]=8000;effective[MedicalCatalog.AwakeningId]=8000;
+                if(source==2 || LootRules.IsTrader(source))effective[MedicalCatalog.ResilienceId]=4000;
+            }
             double chance = ArsenalLootPool.EntryChance(source, category);
             double totalWeight = ArsenalLootPool.Entries(source, category).Sum(e=>e.Chance);
             check(Math.Abs(chance * ArsenalLootPool.AwardChance - effective.Values.Sum()/1000000d)<1e-12,
@@ -73,7 +79,7 @@ internal static class LootRateChecks
                 string id = ArsenalLootPool.Pick(source, category, (i + 0.5) / samples);
                 bonus[id] = bonus.GetValueOrDefault(id) + 1;
             }
-            check(bonus.Count == expected.Count && effective.All(p => bonus.GetValueOrDefault(p.Key) == p.Value * 20),
+            check(bonus.Count == effective.Count && effective.All(p => bonus.GetValueOrDefault(p.Key) == p.Value * 20),
                 $"The extra pool must normalize existing probabilities into weights without a second rarity roll: {source}/{category}");
             check(ArsenalLootPool.Pick(source, category, 0) == (expected.Count == 0 ? null : expected.Keys.First())
                 && (expected.Count == 0 || expected.ContainsKey(ArsenalLootPool.Pick(source, category, 1))),

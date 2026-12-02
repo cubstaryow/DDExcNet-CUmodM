@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "rooms": [
+    { "name": "medical", "panels": [[5,13,10,2,7],[22,12,3,5,6]], "entities": [{"id":"medcrate","x":10}] },
+    { "name": "stores", "panels": [[3,12,3,5,6],[13,12,3,5,6],[24,12,3,5,6]], "entities": [{"id":"containercrate","x":22}] },
+    { "name": "canteen", "panels": [[4,14,24,2,7]], "entities": [{"id":"foodbox","x":10}] },
+    { "name": "engineering", "panels": [[3,12,5,5,6],[11,14,18,2,5]], "entities": [{"id":"rechargingstation","x":23}] },
+    { "name": "archive", "panels": [[4,12,6,5,5],[12,12,6,5,6],[20,12,6,5,5]], "entities": [{"id":"containercrate","x":10}] },
+    { "name": "core", "panels": [[5,12,4,5,6],[11,14,10,2,7],[23,12,4,5,6]], "entities": [{"id":"dden.loongnova.disposable-supply-crate","x":16}] }
+  ]
+}

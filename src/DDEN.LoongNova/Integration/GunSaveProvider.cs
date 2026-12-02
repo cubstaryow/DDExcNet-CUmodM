@@ -9,6 +9,7 @@ namespace DDEN.LoongNova
         public JToken Capture(Item item, string key)
         {
             if (item == null) return null;
+            if (item.id == Registration.NutritionId) return NutritionConverter.For(item).State.Capture();
             if (Registration.IsGun(item.id)) return DragonGun.For(item).CaptureState();
             if (item.id == MedicalCatalog.InjectorId) return MedicalInjector.For(item).State.Capture();
             if (item.id == Registration.BeltId) return GravityBelt.For(item).State.Capture();
@@ -18,6 +19,7 @@ namespace DDEN.LoongNova
         public void Restore(Item item, string key, JToken payload, int version, SaveRestoreContext context)
         {
             if (item == null || version != 1) return;
+            if (item.id == Registration.NutritionId) { var device=NutritionConverter.For(item);device.Known=device.State.Restore(payload);device.Refresh();return; }
             if (SpatialCatalog.IsDevice(item.id))
             {
                 var box = MicroSpaceCrate.For(item); box.Known = box.State.Restore(payload); box.Refresh(); return;

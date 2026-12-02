@@ -5,7 +5,7 @@ using System.Collections.Generic;
 namespace DDEN.LoongNova
 {
     [Flags]
-    internal enum SupplyPool { None = 0, Medical = 1, Equipment = 2, Container = 4, Tool = 8, Material = 16 }
+    internal enum SupplyPool { None = 0, Medical = 1, Equipment = 2, Container = 4, Tool = 8, Material = 16, Bandage = 32 }
     internal readonly struct SupplyCandidate
     {
         internal readonly string Id;
@@ -49,12 +49,15 @@ namespace DDEN.LoongNova
             switch (variant)
             {
                 case 0:
-                    Add(MedicalCatalog.InjectorId, 2); Add(MedicalCatalog.MedicalId, 2); Add(MedicalCatalog.RegenerationId, 2);
-                    for (int i = 0; i < 6; i++) randomPools.Add(SupplyPool.Medical);
+                    Add(MedicalCatalog.InjectorId, 2); Add(MedicalCatalog.MedicalId, 2); Add(MedicalCatalog.ResilienceId);
+                    var ampoules = new[] {MedicalCatalog.MedicalId,MedicalCatalog.RegenerationId,MedicalCatalog.CirculationId,MedicalCatalog.AwakeningId};
+                    for(int i=0;i<5;i++)Add(ampoules[randomIndex(ampoules.Length)]);
+                    randomPools.Add(SupplyPool.Bandage);randomPools.Add(SupplyPool.Bandage);
+                    randomPools.Add(SupplyPool.Medical);randomPools.Add(SupplyPool.Medical);
                     break;
                 case 1:
                     Add(Registration.CellId, 2); Add("largebattery", 2); Add("mediumbattery", 2);
-                    Add("nutrientbar", 6); Add("waterbottle", 4); Add("scaffoldingpack");
+                    Add("nutrientbar", 6); Add("waterbottle", 4); Add("scaffoldingpack"); Add(Registration.NutritionId);
                     break;
                 case 2:
                     Add(Registration.ChargeGunId);

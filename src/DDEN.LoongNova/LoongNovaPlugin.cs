@@ -47,7 +47,10 @@ namespace DDEN.LoongNova
                 DdenLocalization.Changed += LoongLocalization.RefreshItems;
                 SaveRegistry.RegisterItemProvider(Guid + ".energy.v1", new GunSaveProvider());
                 SaveRegistry.RegisterBodyProvider(Guid + ".recipes.v1", new RecipeUnlocks.SaveProvider());
+                SaveRegistry.RegisterBodyProvider(Guid + ".jiahao.v1", new JiahaoCommands.SaveProvider());
                 _harmony = new Harmony(Guid);
+                _harmony.PatchAll(typeof(JiahaoItemAlias));
+                _harmony.PatchAll(typeof(JiahaoCommands));
                 _harmony.PatchAll(typeof(WeaponPatches));
                 _harmony.PatchAll(typeof(ChargeHudPatch));
                 _harmony.PatchAll(typeof(CannonRackControls));
@@ -60,9 +63,15 @@ namespace DDEN.LoongNova
                 _harmony.PatchAll(typeof(LoongLocalePatches));
                 _harmony.PatchAll(typeof(SmeltingRecipePatches));
                 _harmony.PatchAll(typeof(SmelterComfortPatch));
+                _harmony.PatchAll(typeof(SmelterRepair));
                 _harmony.PatchAll(typeof(RecipeUnlockPatches));
                 _harmony.PatchAll(typeof(MedicalPatches));
+                _harmony.PatchAll(typeof(NutritionPatches));
+                _harmony.PatchAll(typeof(NutritionMoodleFrame));
                 _harmony.PatchAll(typeof(SupplyCratePatches));
+                _harmony.PatchAll(typeof(RelicPlacementBatch));
+                RelicTestSite.Register();
+                gameObject.AddComponent<RelicFacility>().Register();
                 _harmony.PatchAll(typeof(MedicalTradePatch));
                 _harmony.PatchAll(typeof(InjectorGrip));
                 ShieldProtection.Install(_harmony);
@@ -73,6 +82,8 @@ namespace DDEN.LoongNova
                 _harmony.PatchAll(typeof(SpatialPatches));
                 _harmony.PatchAll(typeof(SpatialTradePatches));
                 _harmony.PatchAll(typeof(RegenerationComaPatch));
+                _harmony.PatchAll(typeof(SupportMedicalPatch));
+                _harmony.PatchAll(typeof(NeuralBoosterTolerance));
                 _harmony.PatchAll(typeof(LimbGrowthPatch));
                 _harmony.PatchAll(typeof(MedicalTreatmentPatch));
                 _harmony.PatchAll(typeof(DragonLifeBlessingPatch));
@@ -121,12 +132,14 @@ namespace DDEN.LoongNova
             RecipeUnlocks.ResetView();
             MicroSpaceCrate.ClearRegistry();
             _harmony?.UnpatchSelf();
+            NutritionMoodleFrame.Dispose();
             new Harmony(Guid + ".mp").UnpatchSelf();
             PulseVisual.Dispose();
             HealingFields.Clear();
             CannonUtility.Clear();
             CannonBreach.ClearDoors();
             CannonChargeAudio.Dispose();
+            JiahaoOutfit.Dispose();
             DdenHub.SetPanelVisible(Id, false);
         }
     }

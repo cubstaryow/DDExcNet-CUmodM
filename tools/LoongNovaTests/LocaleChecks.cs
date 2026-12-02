@@ -43,7 +43,7 @@ internal static class LocaleChecks
             }
         }
         foreach (var item in LoongTextCatalog.Items)
-        foreach (string suffix in item.Key == "refitted" ? new[] { "Name", "Description" } : new[] { "Name", "Description", "Card", "Recipe" })
+        foreach (string suffix in item.Key == "refitted" || item.Key == "jiahao" ? new[] { "Name", "Description" } : new[] { "Name", "Description", "Card", "Recipe" })
         foreach (string language in new[] { "EN", "zh-CN" })
         {
             string key = item.Key + suffix;

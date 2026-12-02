@@ -11,6 +11,10 @@ internal static class EconomyChecks
             var actual=recipes[id].items.Where(i=>i.specific&&!i.isLiquid).GroupBy(i=>i.specificId).ToDictionary(g=>g.Key,g=>g.Count());
             check(actual.Count==expected.Length&&expected.All(p=>actual.GetValueOrDefault(p.Id)==p.Count),"Exact physical crafting ingredients: "+id);
         }
+        Physical(Registration.NutritionId,(Registration.ComputeChipId,1),(Registration.QuantumRegisterId,1),(Registration.MatterId,2),("flexiglass",2),("titaniumsheet",2),("charcoal",1),("bundleofwires",2));
+        check(recipes[Registration.NutritionId].result.resultCondition==0 && recipes[Registration.NutritionId].INT==18
+            && recipes[Registration.NutritionId].items.Single(i=>!i.specific).quality.amount==100,"Converter recipe produces an empty device and requires 100 dragonization");
+        Physical(Registration.SmelterId,(Registration.EnergyComponentId,1),(Registration.ElectromagneticDriveId,1),("titaniumslab",1),("processedcopper",1),(Registration.ComputeChipId,1),(Registration.MatterId,2));
         Physical(Registration.ShieldId,("titaniumslab",3),(SpatialCatalog.ComponentId,1),(Registration.ElectromagneticDriveId,1),(Registration.ComputeChipId,1));
         check(recipes[Registration.ShieldId].items.Single(i=>!i.specific).quality.amount==200, "Shield requires 200 dragonization and no installed energy card");
         Physical(CannonAmmoState.DrillId,(Registration.PickaxeId,1),(CannonAmmoState.CarrierId,4),(Registration.ComputeChipId,1));

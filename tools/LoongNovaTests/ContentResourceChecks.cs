@@ -7,14 +7,15 @@ internal static class ContentResourceChecks
     internal static void Inspect(AssemblyDefinition module, Action<bool,string> check, string root)
     {
         var actual=System.Reflection.Assembly.Load(File.ReadAllBytes(Path.Combine(root,"src/DDEN.LoongNova/bin/Release/DDEN.LoongNova.dll")));
-        // The original suffix predicate fails on these three real resources. Run the production opener against the actual DLL.
-        check(actual.GetManifestResourceNames().Count(n=>n.EndsWith("ampoule.png",StringComparison.Ordinal))==3,
+        // The original suffix predicate fails on these six real resources. Run the production opener against the actual DLL.
+        check(actual.GetManifestResourceNames().Count(n=>n.EndsWith("ampoule.png",StringComparison.Ordinal))==6,
             "The regression fixture must include the real empty/medical/regeneration suffix collision");
         foreach(string name in actual.GetManifestResourceNames().Where(n=>n.EndsWith(".png",StringComparison.Ordinal)))
         {
             const string prefix="DDEN.LoongNova.images.";
             check(name.StartsWith(prefix,StringComparison.Ordinal),"Runtime artwork must retain its exact resource namespace");
             string file=name.Substring(prefix.Length);
+            if(file.StartsWith("hoodie.",StringComparison.Ordinal)) file="hoodie/"+file.Substring("hoodie.".Length);
             using var stream=ContentResources.Open(actual,"images/"+file);
             using var bytes=new MemoryStream();stream.CopyTo(bytes);
             check(bytes.ToArray().SequenceEqual(File.ReadAllBytes(Path.Combine(root,"src/DDEN.LoongNova/images",file))),
@@ -49,7 +50,7 @@ internal static class ContentResourceChecks
         foreach(string file in registration.Methods.Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions)
             .Select(i=>i.Operand as string).Where(s=>s!=null&&s.EndsWith(".png",StringComparison.Ordinal)).Distinct())
         {
-            using var stream=ContentResources.Open(actual,"images/"+file);
+            using var stream=ContentResources.Open(actual,file.StartsWith("images/",StringComparison.Ordinal)?file:"images/"+file);
             check(stream.Length>0,"Every image requested by registration must be readable through the production opener: "+file);
         }
     }

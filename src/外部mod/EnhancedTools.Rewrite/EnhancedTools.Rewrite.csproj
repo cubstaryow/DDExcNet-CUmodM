@@ -1,0 +1,177 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>EnhancedTools.Rewrite</AssemblyName>
+    <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
+    <TargetFramework>netstandard2.1</TargetFramework>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LangVersion>14.0</LangVersion>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    <CheckForOverflowUnderflow>False</CheckForOverflowUnderflow>
+  </PropertyGroup>
+  <PropertyGroup>
+    <RootNamespace />
+  </PropertyGroup>
+  <ItemGroup>
+    <None Remove="Template.images.advmapouch.png" />
+    <None Remove="Template.images.advtourniquet.png" />
+    <None Remove="Template.images.aru.png" />
+    <None Remove="Template.images.autocharger.png" />
+    <None Remove="Template.images.bathtowel.png" />
+    <None Remove="Template.images.bushwhacker.png" />
+    <None Remove="Template.images.camolegpouch.png" />
+    <None Remove="Template.images.clothslipones.png" />
+    <None Remove="Template.images.diverope.png" />
+    <None Remove="Template.images.doublewrapfoot.png" />
+    <None Remove="Template.images.doublewraphandb.png" />
+    <None Remove="Template.images.doublewraphandf.png" />
+    <None Remove="Template.images.doublewrapsarm.png" />
+    <None Remove="Template.images.enhancedmachete.png" />
+    <None Remove="Template.images.enhancedpickaxe.png" />
+    <None Remove="Template.images.expandbelt.png" />
+    <None Remove="Template.images.explopack.png" />
+    <None Remove="Template.images.gravbagv2.png" />
+    <None Remove="Template.images.hardwrapfoot.png" />
+    <None Remove="Template.images.hardwraphandb.png" />
+    <None Remove="Template.images.hardwraphandf.png" />
+    <None Remove="Template.images.hardwrapsarm.png" />
+    <None Remove="Template.images.heatingcage.png" />
+    <None Remove="Template.images.impromapouch.png" />
+    <None Remove="Template.images.ivlegpouch.png" />
+    <None Remove="Template.images.ivlegpouchfilled.png" />
+    <None Remove="Template.images.labbelt.png" />
+    <None Remove="Template.images.labmapouch.png" />
+    <None Remove="Template.images.lightarmorbelt.png" />
+    <None Remove="Template.images.liquidcentrifugev2.png" />
+    <None Remove="Template.images.liquidcentrifugev2alt.png" />
+    <None Remove="Template.images.liquidcentrifugev2filled.png" />
+    <None Remove="Template.images.liquidcentrifugev2lights.png" />
+    <None Remove="Template.images.mattock.png" />
+    <None Remove="Template.images.medfanny.png" />
+    <None Remove="Template.images.milimapouch.png" />
+    <None Remove="Template.images.motorcyclehelmet.png" />
+    <None Remove="Template.images.operpack.png" />
+    <None Remove="Template.images.opslegpouch.png" />
+    <None Remove="Template.images.opsliquidlegpouch.png" />
+    <None Remove="Template.images.rapidchestdrain.png" />
+    <None Remove="Template.images.refittedwrench.png" />
+    <None Remove="Template.images.rehabicepack.png" />
+    <None Remove="Template.images.reinforcedmedpack.png" />
+    <None Remove="Template.images.schematic.png" />
+    <None Remove="Template.images.standardcanteen.png" />
+    <None Remove="Template.images.surgicalrig.png" />
+    <None Remove="Template.images.surgicalrigUpTorso.png" />
+    <None Remove="Template.images.trailrunners.png" />
+    <None Remove="Template.images.trailrunnersFootB.png" />
+    <None Remove="Template.images.wovenpack.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.advmapouch.png" LogicalName="Template.images.advmapouch.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.advtourniquet.png" LogicalName="Template.images.advtourniquet.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.aru.png" LogicalName="Template.images.aru.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.autocharger.png" LogicalName="Template.images.autocharger.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.bathtowel.png" LogicalName="Template.images.bathtowel.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.bushwhacker.png" LogicalName="Template.images.bushwhacker.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.camolegpouch.png" LogicalName="Template.images.camolegpouch.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.clothslipones.png" LogicalName="Template.images.clothslipones.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.diverope.png" LogicalName="Template.images.diverope.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.doublewrapfoot.png" LogicalName="Template.images.doublewrapfoot.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.doublewraphandb.png" LogicalName="Template.images.doublewraphandb.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.doublewraphandf.png" LogicalName="Template.images.doublewraphandf.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.doublewrapsarm.png" LogicalName="Template.images.doublewrapsarm.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.enhancedmachete.png" LogicalName="Template.images.enhancedmachete.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.enhancedpickaxe.png" LogicalName="Template.images.enhancedpickaxe.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.expandbelt.png" LogicalName="Template.images.expandbelt.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.explopack.png" LogicalName="Template.images.explopack.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.gravbagv2.png" LogicalName="Template.images.gravbagv2.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.hardwrapfoot.png" LogicalName="Template.images.hardwrapfoot.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.hardwraphandb.png" LogicalName="Template.images.hardwraphandb.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.hardwraphandf.png" LogicalName="Template.images.hardwraphandf.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.hardwrapsarm.png" LogicalName="Template.images.hardwrapsarm.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.heatingcage.png" LogicalName="Template.images.heatingcage.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.impromapouch.png" LogicalName="Template.images.impromapouch.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.ivlegpouch.png" LogicalName="Template.images.ivlegpouch.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.ivlegpouchfilled.png" LogicalName="Template.images.ivlegpouchfilled.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.labbelt.png" LogicalName="Template.images.labbelt.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.labmapouch.png" LogicalName="Template.images.labmapouch.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.lightarmorbelt.png" LogicalName="Template.images.lightarmorbelt.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.liquidcentrifugev2.png" LogicalName="Template.images.liquidcentrifugev2.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.liquidcentrifugev2alt.png" LogicalName="Template.images.liquidcentrifugev2alt.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.liquidcentrifugev2filled.png" LogicalName="Template.images.liquidcentrifugev2filled.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.liquidcentrifugev2lights.png" LogicalName="Template.images.liquidcentrifugev2lights.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.mattock.png" LogicalName="Template.images.mattock.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.medfanny.png" LogicalName="Template.images.medfanny.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.milimapouch.png" LogicalName="Template.images.milimapouch.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.motorcyclehelmet.png" LogicalName="Template.images.motorcyclehelmet.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.operpack.png" LogicalName="Template.images.operpack.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.opslegpouch.png" LogicalName="Template.images.opslegpouch.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.opsliquidlegpouch.png" LogicalName="Template.images.opsliquidlegpouch.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.rapidchestdrain.png" LogicalName="Template.images.rapidchestdrain.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.refittedwrench.png" LogicalName="Template.images.refittedwrench.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.rehabicepack.png" LogicalName="Template.images.rehabicepack.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.reinforcedmedpack.png" LogicalName="Template.images.reinforcedmedpack.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.schematic.png" LogicalName="Template.images.schematic.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.standardcanteen.png" LogicalName="Template.images.standardcanteen.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.surgicalrig.png" LogicalName="Template.images.surgicalrig.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.surgicalrigUpTorso.png" LogicalName="Template.images.surgicalrigUpTorso.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.trailrunners.png" LogicalName="Template.images.trailrunners.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.trailrunnersFootB.png" LogicalName="Template.images.trailrunnersFootB.png" />
+    <EmbeddedResource Include="Resources/Embedded/Template.images.wovenpack.png" LogicalName="Template.images.wovenpack.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(ManagedDir)/Assembly-CSharp.dll</HintPath>
+    </Reference>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(ManagedDir)/Newtonsoft.Json.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(ManagedDir)/UnityEngine.CoreModule.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>$(ManagedDir)/UnityEngine.UI.dll</HintPath>
+    </Reference>
+    <Reference Include="Unity.RenderPipelines.Universal.Runtime">
+      <HintPath>$(ManagedDir)/Unity.RenderPipelines.Universal.Runtime.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.AudioModule">
+      <HintPath>$(ManagedDir)/UnityEngine.AudioModule.dll</HintPath>
+    </Reference>
+    <Reference Include="CUCoreLib">
+      <HintPath>$(BepInExPluginsDir)/Together/CUCoreLib.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.Physics2DModule">
+      <HintPath>$(ManagedDir)/UnityEngine.Physics2DModule.dll</HintPath>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(BepInExCoreDir)/0Harmony.dll</HintPath>
+    </Reference>
+    <Reference Include="BepInEx">
+      <HintPath>$(BepInExCoreDir)/BepInEx.dll</HintPath>
+    </Reference>
+    
+    <Reference Include="Unity.TextMeshPro">
+      <HintPath>$(ManagedDir)/Unity.TextMeshPro.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.AnimationModule">
+      <HintPath>$(ManagedDir)/UnityEngine.AnimationModule.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+<PropertyGroup><OriginalToolsDir Condition="'$(OriginalToolsDir)' == ''">$(MSBuildProjectDirectory)/Resources/Original</OriginalToolsDir></PropertyGroup><ItemGroup Condition="'$(SingleFile)' != 'true'"><Content Include="$(OriginalToolsDir)/images/**/*"><Link>images/%(RecursiveDir)%(Filename)%(Extension)</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content><Content Include="$(OriginalToolsDir)/assets/**/*"><Link>assets/%(RecursiveDir)%(Filename)%(Extension)</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content><Content Include="$(OriginalToolsDir)/*.json"><Link>%(Filename)%(Extension)</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content></ItemGroup><ItemGroup><EmbeddedResource Include="Resources/Components/ET-*.png"><LogicalName>EnhancedTools.Components.%(Filename)%(Extension)</LogicalName></EmbeddedResource></ItemGroup>  <PropertyGroup Condition="'$(SingleFile)' == 'true'">
+    <AssemblyName>EnhancedTools.Rewrite</AssemblyName>
+    <DefineConstants>$(DefineConstants);ET_SINGLE_FILE</DefineConstants>
+    <OutputPath>bin/SingleFile/</OutputPath>
+    <IntermediateOutputPath>obj/SingleFile/</IntermediateOutputPath>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(SingleFile)' == 'true'">
+    <EmbeddedResource Include="$(OriginalToolsDir)/images/**/*">
+      <LogicalName>EnhancedTools.Files/images/%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="$(OriginalToolsDir)/assets/**/*">
+      <LogicalName>EnhancedTools.Files/assets/%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="$(OriginalToolsDir)/*.json">
+      <LogicalName>EnhancedTools.Files/%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+<ItemGroup><EmbeddedResource Include="Resources/Locales/*.json"><LogicalName>EnhancedTools.Locales.%(Filename)%(Extension)</LogicalName></EmbeddedResource></ItemGroup><ItemGroup><Compile Remove="Checks/**/*.cs" /><Reference Update="@(Reference)"><Private>false</Private></Reference></ItemGroup></Project>
+
+

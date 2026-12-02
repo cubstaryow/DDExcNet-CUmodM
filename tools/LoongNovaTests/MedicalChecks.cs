@@ -20,7 +20,7 @@ internal static class MedicalChecks
         check(!emptyFactoryRestored.Restore(badGrant)&&emptyFactoryRestored.Spent,"Malformed one-time spawn markers must preserve the retained empty ampoule atomically");
         var legacyMedical=emptyFactorySave.DeepClone();((JObject)legacyMedical).Remove("spawnDoseGranted");
         check(new AmpouleState().Restore(legacyMedical),"Pre-grant medical saves must remain readable without a refill");
-        foreach(string id in new[]{MedicalCatalog.RegenerationId,MedicalCatalog.MedicalId})
+        foreach(string id in new[]{MedicalCatalog.RegenerationId,MedicalCatalog.MedicalId,MedicalCatalog.CirculationId,MedicalCatalog.AwakeningId,MedicalCatalog.ResilienceId})
         {
             check(!CannonAmmoState.IsRound(id)&&!new CannonAmmoState().Load(id,1,false),"Medical ampoules must never enter a cannon magazine");
             var slot=new AmpouleState();check(slot.Load(id,0.75f,true)&&!slot.Load(id,1,false),"A medical injector must hold exactly one ampoule");
@@ -157,9 +157,9 @@ internal static class MedicalChecks
         var effects=types.Single(t=>t.Name=="MedicalEffects");
         var apply=effects.Methods.Single(m=>m.Name=="Apply");
         check(apply.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="Schedule")
-            &&apply.Body.Instructions.Count(i=>i.Operand is FieldReference f&&f.Name=="bloodVolume"&&i.OpCode==Mono.Cecil.Cil.OpCodes.Stfld)==1,
-            "The real regeneration path must schedule delayed reconstruction; only regeneration may change blood volume");
-        foreach(var name in new[]{"RegenerationComa","MedicalTreatment","DragonLifeBlessing","LimbGrowth"})
+            &&apply.Body.Instructions.Count(i=>i.Operand is FieldReference f&&f.Name=="bloodVolume"&&i.OpCode==Mono.Cecil.Cil.OpCodes.Stfld)==2,
+            "The real regeneration path schedules delayed reconstruction and has distinct limb/facial blood costs");
+        foreach(var name in new[]{"RegenerationComa","MedicalTreatment","DragonLifeBlessing","LimbGrowth","CirculationSupport","NeuralAwakening","NeuralResilience"})
         {
             var status=types.Single(t=>t.Name==name);
             var options=status.CustomAttributes.Single(a=>a.AttributeType.Name=="StatusOptionsAttribute");
@@ -175,7 +175,7 @@ internal static class MedicalChecks
         check(spriteCalls.Where((i,index)=>i.Operand is MethodReference m&&m.Name=="LoadSprite"
             &&index>0&&spriteCalls[index-1].OpCode==Mono.Cecil.Cil.OpCodes.Ldc_I4_1).Count()==3,
             "Both injector sprites must retain their common frame so the gun body stays still during loading");
-        check(medicalRegister.Body.Instructions.Count(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="MoodleRegistry")==5,
+        check(medicalRegister.Body.Instructions.Count(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="MoodleRegistry")==8,
             "Coma, local treatment, Dragon Life Blessing and healing fields must all have native-style status displays");
         check(register.Methods.Single(m=>m.Name=="RegisterAmpoule").Body.Instructions.Any(i=>i.Operand as string==MedicalCatalog.DataKey)
             &&!register.Methods.Single(m=>m.Name=="RegisterAmpoule").Body.Instructions.Any(i=>i.Operand as string==CannonRoundRegistry.DataKey),

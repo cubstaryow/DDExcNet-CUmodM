@@ -83,9 +83,22 @@ namespace DDEN.LoongNova
             var box = MicroSpaceCrate.For(item); box.Settle();
             var body = PlayerCamera.main != null ? PlayerCamera.main.body : null;
             if (DDEN.Shared.Mp.IsRunning && !DDEN.Shared.Mp.IsServer && body != null) box.Request("read", body);
-            string hint = box.State.Cell.Loaded ? string.Format(Registration.Text("beltSocketLoaded"), box.State.Energy, box.State.Energy / 10)
-                : Registration.Text("beltSocketEmpty");
-            __result.Item2 = "<color=#5eff00><sprite index=" + (box.State.Cell.Loaded ? "15" : "16") + " tint=1>" + hint + "</color>\n\n" + __result.Item2;
+            bool known = !DDEN.Shared.Mp.IsRunning || DDEN.Shared.Mp.IsServer || box.Known;
+            string hint = EquipmentStatusText.Card(known, box.State.Cell.Loaded, box.State.Energy, Registration.Text,
+                item.id == Registration.ShieldId ? ShieldRules.GuardCost : 0);
+            if (known)
+            {
+                bool active = box.State.Powered;
+                string key;
+                if (item.id == SpatialCatalog.ChargerId)
+                { active = box.State.Cell.Loaded && box.State.Activated; key = active ? "statusRechargerActive" : "statusRechargerInactive"; }
+                else if (item.id == SpatialCatalog.CrateId) key = active ? "statusSpaceActive" : "statusSpaceInactive";
+                else if (item.id == Registration.ShieldId)
+                { active = ShieldResources.Powered(item); key = active ? "statusGuardAvailable" : "statusGuardUnavailable"; }
+                else key = active ? "statusScanAvailable" : "statusScanUnavailable";
+                hint += "\n" + EquipmentStatusText.Line(Registration.Text(key), active ? EquipmentStatusText.Tone.Ready : EquipmentStatusText.Tone.Low);
+            }
+            __result.Item2 = hint + "\n\n" + __result.Item2;
         }
         [HarmonyPatch(typeof(Container), nameof(Container.CanHoldItem)), HarmonyPrefix]
         private static bool BatteriesOnly(Container __instance, Item item, ref bool __result)

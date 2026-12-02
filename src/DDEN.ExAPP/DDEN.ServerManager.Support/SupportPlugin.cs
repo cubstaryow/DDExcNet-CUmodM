@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace DDEN.ServerManager.Support
 {
-    [BepInPlugin(Guid, "DDEN ServerManager Support", "0.1.4")]
+    [BepInPlugin(Guid, "DDEN ServerManager Support", "0.1.5")]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("org.bepinex.plugins.qol_unknown", BepInDependency.DependencyFlags.SoftDependency)]
     public sealed partial class SupportPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion
@@ -21,6 +21,8 @@ namespace DDEN.ServerManager.Support
         private static readonly DdenTextCatalog Texts = new DdenTextCatalog(typeof(SupportPlugin).Assembly, "DDEN.ServerManager.Support.en.json");
         private static string T(string text) => Texts.Text(text);
         private ConfigEntry<bool> _enabled;
+        private ConfigEntry<bool> _lesOrder;
+        private Harmony _lesHarmony;
         private ConfigEntry<ulong> _ownerId;
         private Harmony _harmony;
         private Type _net, _player;
@@ -28,7 +30,7 @@ namespace DDEN.ServerManager.Support
         private string _status = "等待初始化";
         public string Id => "serversupport";
         public string DisplayName => T("专服存档适配");
-        public string Version => "0.1.4-alpha";
+        public string Version => "0.1.5-alpha";
         public string Summary => T(_status);
         public bool Ready { get; private set; }
         public string MinimumManagerVersion => "2.0.0";
@@ -47,6 +49,22 @@ namespace DDEN.ServerManager.Support
             _enabled = Config.Bind("QoL", "Enabled", true, "专服多存档适配；使用原 QoL 槽位界面和多人存档格式。");
             _ownerId = Config.Bind("QoL", "OwnerSteamId", 0UL, "0 从 Steam 转接自动取得游玩账号；仅用于单机档导入归属。专服保存不要求该账号在线、存活或站立。");
             DdenHub.Register(this);
+            _lesOrder = Config.Bind("LES", "DedicatedInitializationOrder", true, "专服修复物品资源名先于实体创建发送；关闭恢复原逻辑。 / Dedicated server: order item initialization after entity creation. Disable to restore original behavior.");
+            try
+            {
+                var net = Reflect.Type("Together.Net");
+                var server = Reflect.Type("LiteEntitySystem.ServerEntityManager");
+                if (net?.Assembly.ManifestModule.ModuleVersionId.ToString("D") == "bc7fb9ce-a635-410e-87b8-006459d9580a"
+                    && server?.Assembly.ManifestModule.ModuleVersionId.ToString("D") == "fe6734cb-c5e6-48d3-aca3-4fc9130a5a27")
+                {
+                    DedicatedLesOrder.Active = () => _lesOrder.Value && (bool)net.GetProperty("IsDedicatedServer").GetValue(null);
+                    _lesHarmony = new Harmony(Guid + ".les-order");
+                    DedicatedLesOrder.Install(_lesHarmony, server, Reflect.Type("LiteEntitySystem.Internal.InternalEntity"),
+                        Reflect.Type("Together.SyncInfo"), Reflect.Type("LiteEntitySystem.SyncableField"));
+                    _log.Info("Dedicated LES initialization order guard installed (Together 5.5.6).");
+                }
+            }
+            catch (Exception error) { _lesHarmony?.UnpatchSelf(); _log.Exception(error, "Dedicated LES order guard unavailable; original behavior retained"); }
             try
             {
                 Type menu = Reflect.Type("QoL_Unknown.SaveSaveMenuPatcher");
@@ -84,6 +102,6 @@ namespace DDEN.ServerManager.Support
                 + "\n" + T("只支持已核对的 QoL 1.1.5／MP 5.5.5、5.5.6；不新增自动存档。"), DdenUI.Wrap);
         }
         public bool DrawSettings(Rect area) => false;
-        private void OnDestroy() { _harmony?.UnpatchSelf(); DdenLocalization.Unregister(Config); }
+        private void OnDestroy() { _lesHarmony?.UnpatchSelf(); _harmony?.UnpatchSelf(); DdenLocalization.Unregister(Config); }
     }
 }

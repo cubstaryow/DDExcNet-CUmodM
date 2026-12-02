@@ -29,30 +29,25 @@ namespace DDEN.LoongNova
         {
             if (item == null || !item.Stats.rec.recognizable) return;
             string hint;
-            bool loaded;
             if (item.id == Registration.BeltId)
             {
-                var state = GravityBelt.For(item).State;
-                loaded = state.Cell.Loaded;
-                hint = loaded
-                    ? string.Format(Registration.Text("beltSocketLoaded"), state.Remaining, state.ChargeFraction * 100)
-                    : Registration.Text("beltSocketEmpty");
+                var belt = GravityBelt.For(item);
+                hint = EquipmentStatusText.Card(!Mp.IsRunning || Mp.IsServer || belt.Known,
+                    belt.State.Cell.Loaded, belt.State.Remaining, Registration.Text);
             }
             else if (Registration.IsGun(item.id))
             {
                 var gun = DragonGun.For(item);
                 hint = gun.CellHint();
-                loaded = gun.IsChargeGun ? gun.Ammo.Loaded : gun.State.Loaded;
             }
             else if (item.id == Registration.CellId)
             {
                 // A loose cell's native condition is its charge; the gun's condition is weapon wear.
                 float charge = Mathf.Clamp01(item.condition);
-                hint = string.Format(Registration.Text("cellEnergy"), charge * EnergyState.Capacity, charge * 100);
-                loaded = true;
+                hint = EquipmentStatusText.Card(true, true, charge * EnergyState.Capacity, Registration.Text, loose: true);
             }
             else return;
-            __result.Item2 = "<color=#5eff00><sprite index=" + (loaded ? "15" : "16") + " tint=1>" + hint + "</color>\n\n" + __result.Item2;
+            __result.Item2 = hint + "\n\n" + __result.Item2;
         }
 
         [HarmonyPatch(typeof(Body), nameof(Body.Jump)), HarmonyPrefix]
