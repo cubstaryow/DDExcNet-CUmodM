@@ -5,7 +5,7 @@ using Newtonsoft.Json.Linq;
 namespace DDEN.LoongNova
 {
     // Host builds a small connected graph of chamber sockets, then freezes it into a final template.
-    internal sealed class RelicPlan
+    internal sealed partial class RelicPlan
     {
         internal const string BeaconId = "dden.loongnova.relay-beacon";
         internal const ushort Keep = ushort.MaxValue;

@@ -40,7 +40,17 @@ internal static class Fixture
             Check(world.Refreshes==4,"Failure cleanup releases batching; later normal edits rebuild immediately");
             Check(UtilityNativeSync.MaxPending<=32,"Structure packets stay bounded well below native capacity");
             UtilityNativeSync.FlushBlocks();
-            var plan = new RelicPlan(JObject.Parse(File.ReadAllText("src/DDEN.LoongNova/Structures/relay-rooms.json")), 17);
+            var plans = new List<RelicPlan> { new RelicPlan(JObject.Parse(File.ReadAllText("src/DDEN.LoongNova/Structures/relay-rooms.json")), 17) };
+            var connections = new HashSet<string>();
+            for (int seed = 0; seed < 64; seed++)
+            {
+                var candidate = RelicPlan.Maintenance(seed);
+                string connection = candidate.Rooms.Count + ":" + candidate.Entities.Exists(e => e.Id == "ladder");
+                if (connections.Add(connection)) plans.Add(candidate);
+            }
+            Check(connections.Count == 3, "All three module connection graphs are exercised through the real batching patches");
+            foreach (var plan in plans)
+            {
             int before = UtilityNativeSync.Delivered;
             var writes = new HashSet<Vector2Int>();
             for (int phase = 0; phase < 3; phase++)
@@ -72,6 +82,7 @@ internal static class Fixture
             Check(identical && UtilityNativeSync.Dropped == 0,"Client replica receives every solid/air cell of the complete large schematic, including interleaved frames");
             Check(writes.Count == plan.Footprint.Count, "Untouched terrain outside the modules is never sent");
             Check(UtilityNativeSync.MaxPending <= 32 && UtilityNativeSync.Delivered-before >= plan.Footprint.Count,"Station cannot overflow the native 96-entry queue");
+            }
             harmony.UnpatchSelf();Console.WriteLine("PASS "+_checks+" real HarmonyX relic placement batching checks");return 0;
         }
         catch(Exception error){Console.Error.WriteLine(error);return 1;}

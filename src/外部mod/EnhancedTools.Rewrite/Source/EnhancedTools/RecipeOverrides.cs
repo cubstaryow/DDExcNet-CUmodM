@@ -45,7 +45,7 @@ internal static class RecipeOverrides
     internal const string Owner = "com.a4kk.enhancedtools";
     internal static void Initialize(bool enabled, bool deep = false)
     {
-        Applied = enabled; DeepRequested = deep; ChangedRecipes = 0; kitRecipesRegistered = false; DeepRecipes.Reset();
+        Applied = enabled; DeepRequested = deep; ChangedRecipes = 0; kitRecipesRegistered = false; DeepRecipes.Reset(); RecipeIntCompatibility.Reset();
         foreach (Kit kit in Kits) ResultIds.Add(kit.Id);
     }
 
@@ -55,7 +55,7 @@ internal static class RecipeOverrides
         if (DeepApplied) DeepRecipes.Track(recipe);
         Recipe replacement = DeepApplied ? DeepRecipes.Build(recipe) : Applied ? Compact(recipe) : recipe;
         if (!ReferenceEquals(replacement, recipe)) ChangedRecipes++;
-        using (RecipeRegistry.BeginOwnerRegistration(Owner)) RecipeRegistry.Register(replacement);
+        using (RecipeRegistry.BeginOwnerRegistration(Owner)) RegisterTracked(replacement);
     }
 
     // Replace only long groups in ET manufacturing recipes. Repairs and existing equipment inputs stay intact.
@@ -79,6 +79,11 @@ internal static class RecipeOverrides
             specialKnown = original.specialKnown, hasMadeBefore = original.hasMadeBefore, isRepair = original.isRepair,
             index = original.index, result = original.result, items = items };
     }
+    private static void RegisterTracked(Recipe recipe)
+    {
+        RecipeIntCompatibility.Track(recipe);
+        RecipeRegistry.Register(recipe);
+    }
     private static RecipeItem Ingredient(string id) => new RecipeItem(0f) { specific = true, specificId = id };
     internal static void RegisterKitRecipes()
     {
@@ -93,13 +98,13 @@ internal static class RecipeOverrides
                 inputs.Add(new RecipeItem(0f) { quality = new CraftingQuality("modification", kit.Intelligence >= 15 ? 4f : 2f), destroyItem = false });
                 if (kit.Id == "dden.et.precision.mk2") inputs.Add(new RecipeItem(0f) { quality = new CraftingQuality("engineering", 0.5f), destroyItem = false });
             }
-            RecipeRegistry.Register(new Recipe { INT = kit.Intelligence, category = Recipes.RecipeCategory.Materials,
+            RegisterTracked(new Recipe { INT = kit.Intelligence, category = Recipes.RecipeCategory.Materials,
                 result = new RecipeResult { id = kit.Id, amount = 1, resultCondition = 1f },
                 items = inputs });
         }
         if (DeepApplied)
             using (RecipeRegistry.BeginOwnerRegistration(Owner))
-                foreach (Recipe route in DeepRecipes.DirectRoutes()) RecipeRegistry.Register(route);
+                foreach (Recipe route in DeepRecipes.DirectRoutes()) RegisterTracked(route);
         kitRecipesRegistered = true;
     }
 }

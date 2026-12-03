@@ -172,6 +172,22 @@ Check(!EnhancedTools.Rewrite.HostRecipeAuthority.TryRead(bad,out _,out _),"Strin
 bad=(Newtonsoft.Json.Linq.JObject)hostRules.DeepClone(); bad["revision"]="old";
 Check(!EnhancedTools.Rewrite.HostRecipeAuthority.TryRead(bad,out _,out _),"Old protocol accepted");
 Console.WriteLine("PASS experimental MKII/INT, host authority, unchanged local config, menu restoration, reconnect/stale-cache isolation, strict protocol");
+var intBefore=RecipeRegistry.All.Where(r=>r!=foreign).ToDictionary(r=>r,r=>r.INT);
+foreach(var r in intBefore.Keys) {r.INT=18;r.hasMadeBefore=true;}
+foreign.INT=88;
+Check(RecipeIntCompatibility.Repair()==intBefore.Count,"Did not repair all elevated ET INT values");
+foreach(var entry in intBefore) Check(entry.Key.INT==entry.Value && entry.Key.hasMadeBefore,"Repair changed history or wrong INT");
+Check(foreign.INT==88,"Touched foreign recipe");
+var learned=intBefore.Keys.First(r=>r.INT>1);learned.INT--;
+var hostInt=RecipeIntCompatibility.Capture();
+int expectedLearned=learned.INT;learned.INT=0;
+RecipeRegistry.All.Reverse();
+RecipeIntCompatibility.Apply(hostInt);
+Check(learned.INT==expectedLearned,"Host INT did not match after reorder");
+Check(RecipeIntCompatibility.Repair()==0,"Legal learned INT discarded");
+var savedInt=learned.INT;hostInt[RecipeIntCompatibility.Key(learned)]=999;
+RecipeIntCompatibility.Apply(hostInt);Check(learned.INT==savedInt,"Invalid host INT accepted");
+Console.WriteLine("PASS old positional INT=18 repair, foreign recipes/history preserved, learned INT retained, host INT matched after reorder");
 public class Recipe { public bool specialKnown, isRepair, hasMadeBefore; public int INT, index; public List<RecipeItem> items; public RecipeResult result; public Recipes.RecipeCategory category; }
 public class RecipeResult { public string id; public int amount; public bool isLiquid; public float resultCondition; }
 public static class Recipes { public static List<Recipe> recipes => RecipeRegistry.All; public enum RecipeCategory { Utilities, Tools, Medicine, Materials } }

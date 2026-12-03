@@ -12,7 +12,7 @@ namespace EnhancedTools.Rewrite;
 internal static class HostRecipeAuthority
 {
     internal const string Module = "enhancedtools.recipe-rules.v1";
-    internal const string Revision = "20261203-precision-engineering05";
+    internal const string Revision = "20261203-recipe-int-sync";
     private static PropertyInfo transportProperty;
     private static object transport;
     private static bool restorePending, confirmed;
@@ -33,7 +33,7 @@ internal static class HostRecipeAuthority
 
     internal static JObject Capture() => new JObject
     {
-        ["revision"] = Revision, ["override"] = RecipeOverrides.Applied, ["deep"] = RecipeOverrides.DeepRequested
+        ["revision"] = Revision, ["override"] = RecipeOverrides.Applied, ["deep"] = RecipeOverrides.DeepRequested, ["recipeInt"] = RecipeIntCompatibility.Capture()
     };
 
     internal static void Tick()

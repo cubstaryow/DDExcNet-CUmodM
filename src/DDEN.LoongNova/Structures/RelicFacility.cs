@@ -115,7 +115,13 @@ namespace DDEN.LoongNova
                     use.didLangString=true;use.toggleString=Registration.Text("relayClaimUse");use.rangeMultiplier=1;
                 }
             });
-            ConsoleCommandRegistry.Register("dden-relic", Registration.Text("relicRelayCommand"), args =>
+            RegisterManualCommand("dden-relic", "relicRelayCommand", seed => new RelicPlan(_templates, seed));
+            RegisterManualCommand("dden-maintenance", "maintenanceTestCommand", RelicPlan.Maintenance);
+        }
+
+        private void RegisterManualCommand(string command, string helpKey, Func<int, RelicPlan> createPlan)
+        {
+            ConsoleCommandRegistry.Register(command, Registration.Text(helpKey), args =>
             {
                 if (_busy) { Alert("relicRelayBusy"); return; }
                 if (Mp.IsRunning && (!Mp.IsServer || !Mp.CoreReady)) { Alert("relicHostOnly"); return; }
@@ -124,8 +130,8 @@ namespace DDEN.LoongNova
                 if (world == null || !world.worldExists || world.generatingWorld || body == null || !body.conscious)
                 { Alert("jiahaoNeedsPlayer"); return; }
                 int seed = UnityEngine.Random.Range(0, int.MaxValue);
-                if (args.Length > 1 && !int.TryParse(args[1], out seed)) { Alert("relicRelayCommand"); return; }
-                var plan = new RelicPlan(_templates, seed);
+                if (args.Length > 2 || args.Length > 1 && !int.TryParse(args[1], out seed)) { Alert(helpKey); return; }
+                var plan = createPlan(seed);
                 _busy = true;
                 StartCoroutine(Guarded(Build(world, body, plan)));
             });

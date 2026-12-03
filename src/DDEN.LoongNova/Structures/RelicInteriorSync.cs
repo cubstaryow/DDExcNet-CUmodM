@@ -85,8 +85,13 @@ namespace DDEN.LoongNova
                     ||plan.At(x-1,y)==RelicPlan.Keep||plan.At(x+1,y)==RelicPlan.Keep||plan.At(x,y-1)==RelicPlan.Keep||plan.At(x,y+1)==RelicPlan.Keep);
                 if(!opening && plan.Tiles[i]!=7)template.Background[i]=6;
             }
-            foreach(var room in plan.Rooms)template.Rooms.Add(new JObject { ["name"]=room.Name,["x"]=room.X,["y"]=room.Y,
-                ["width"]=room.Width,["height"]=room.Height,["damaged"]=room.Damaged });
+            foreach(var room in plan.Rooms)
+            {
+                var roomData=new JObject { ["name"]=room.Name,["x"]=room.X,["y"]=room.Y,
+                    ["width"]=room.Width,["height"]=room.Height,["damaged"]=room.Damaged };
+                if(plan.IsMaintenance) {roomData["style"]="maintenance";roomData["mirrored"]=plan.Mirrored;}
+                template.Rooms.Add(roomData);
+            }
             foreach(var entity in plan.Entities)template.Entities.Add(new JObject { ["id"]=entity.Id,["x"]=entity.X,["y"]=entity.Y,
                 ["support"]=entity.Floor,["ladderHeight"]=entity.LadderHeight });
             if(!RelicInteriorTemplate.TryRead(template.Pack(),out _))throw new InvalidOperationException("Invalid completed relay template");
@@ -120,46 +125,56 @@ namespace DDEN.LoongNova
         {
             if(_templates.Count>=32)throw new InvalidOperationException("Relay layout limit for this layer reached");
             var root=new GameObject("LoongNova relay interior");
-            root.transform.SetParent(_world.worldGrid.transform,false);
-            root.transform.position=(Vector3)_world.BlockToWorldPos(new Vector2Int(template.X,template.Y))-new Vector3(0.5f,0.5f,0);
-            var map=root.AddComponent<Tilemap>();var renderer=root.AddComponent<TilemapRenderer>();
-            renderer.sharedMaterial=_world.defaultMat;renderer.sortingOrder=-998;map.color=_world.GetBackgroundColor();
-            var cells=new List<Vector3Int>();var tiles=new List<TileBase>();
-            for(int i=0;i<template.Background.Length;i++)
+            try
             {
-                ushort id=template.Background[i];if(id==0||id>=_world.tiles.Length)continue;
-                cells.Add(new Vector3Int(i%template.Width,i/template.Width,0));tiles.Add(_world.tiles[id]);
-            }
-            map.SetTiles(cells.ToArray(),tiles.ToArray());
-            // Local per-cell tint only: restrained panel bands, no extra entities, lights or network updates.
-            foreach(var entry in template.Rooms)
-            {
-                if(!(entry is JObject room))continue;
-                int x=room.Value<int>("x"),y=room.Value<int>("y"),w=room.Value<int>("width"),h=room.Value<int>("height");
-                Color accent;
-                switch(room.Value<string>("name"))
+                root.transform.SetParent(_world.worldGrid.transform,false);
+                root.transform.position=(Vector3)_world.BlockToWorldPos(new Vector2Int(template.X,template.Y))-new Vector3(0.5f,0.5f,0);
+                var map=root.AddComponent<Tilemap>();var renderer=root.AddComponent<TilemapRenderer>();
+                renderer.sharedMaterial=_world.defaultMat;renderer.sortingOrder=-998;map.color=_world.GetBackgroundColor();
+                var cells=new List<Vector3Int>();var tiles=new List<TileBase>();
+                for(int i=0;i<template.Background.Length;i++)
                 {
-                    case "core": accent=new Color(0.92f,0.79f,0.60f);break;
-                    case "medical": accent=new Color(0.70f,0.88f,0.77f);break;
-                    case "engineering": accent=new Color(0.87f,0.77f,0.64f);break;
-                    case "archive": accent=new Color(0.73f,0.80f,0.91f);break;
-                    default: accent=new Color(0.78f,0.85f,0.88f);break;
+                    ushort id=template.Background[i];if(id==0||id>=_world.tiles.Length)continue;
+                    cells.Add(new Vector3Int(i%template.Width,i/template.Width,0));tiles.Add(_world.tiles[id]);
                 }
-                for(int yy=Math.Max(0,y);yy<Math.Min(template.Height,y+h);yy++)
-                for(int xx=Math.Max(0,x);xx<Math.Min(template.Width,x+w);xx++)
+                map.SetTiles(cells.ToArray(),tiles.ToArray());
+                // Local per-cell tint only: restrained panel bands, no extra entities, lights or network updates.
+                foreach(var entry in template.Rooms)
                 {
-                    var cell=new Vector3Int(xx,yy,0);
-                    float shade=yy==y?0.62f:yy==y+h-1?0.76f:(xx-x)%4==0?0.82f:1;
-                    map.SetTileFlags(cell,TileFlags.None);
-                    map.SetColor(cell,new Color(accent.r*shade,accent.g*shade,accent.b*shade,1));
+                    if(!(entry is JObject room))continue;
+                    if(room.Value<string>("style")=="maintenance")continue;
+                    int x=room.Value<int>("x"),y=room.Value<int>("y"),w=room.Value<int>("width"),h=room.Value<int>("height");
+                    Color accent;
+                    switch(room.Value<string>("name"))
+                    {
+                        case "core": accent=new Color(0.92f,0.79f,0.60f);break;
+                        case "medical": accent=new Color(0.70f,0.88f,0.77f);break;
+                        case "engineering": accent=new Color(0.87f,0.77f,0.64f);break;
+                        case "archive": accent=new Color(0.73f,0.80f,0.91f);break;
+                        default: accent=new Color(0.78f,0.85f,0.88f);break;
+                    }
+                    for(int yy=Math.Max(0,y);yy<Math.Min(template.Height,y+h);yy++)
+                    for(int xx=Math.Max(0,x);xx<Math.Min(template.Width,x+w);xx++)
+                    {
+                        var cell=new Vector3Int(xx,yy,0);
+                        float shade=yy==y?0.62f:yy==y+h-1?0.76f:(xx-x)%4==0?0.82f:1;
+                        map.SetTileFlags(cell,TileFlags.None);
+                        map.SetColor(cell,new Color(accent.r*shade,accent.g*shade,accent.b*shade,1));
+                    }
                 }
+                RelicMaintenanceDecor.Attach(root,_world,template);
+                _templates.Add(template.Id,template);_walls.Add(template.Id,root);
             }
-            _templates.Add(template.Id,template);_walls.Add(template.Id,root);
+            catch { Destroy(root);throw; }
         }
         internal static void RefreshColors(WorldGeneration world)
         {
             if(_instance==null||_instance._world!=world)return;
-            foreach(var root in _instance._walls.Values)if(root!=null)root.GetComponent<Tilemap>().color=world.GetBackgroundColor();
+            foreach(var root in _instance._walls.Values)if(root!=null)
+            {
+                root.GetComponent<Tilemap>().color=world.GetBackgroundColor();
+                root.GetComponentInChildren<RelicMaintenanceDecor>()?.RefreshColor(world.GetBackgroundColor());
+            }
         }
         private void Clear()
         {

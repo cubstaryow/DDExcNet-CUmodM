@@ -100,6 +100,7 @@
     "dden.loongnova.relicRelayName": "Dragon Domain Relay Station",
     "dden.loongnova.relicRelayDescription": "A Dragon Domain Arsenal relay core. Perhaps there is a way to recover some materials? Verified access may also preserve special rewards intact.",
     "dden.loongnova.relicRelayCommand": "dden-relic [integer seed]: place a modular relay station nearby, replacing terrain within its modules. Solo/host only.",
+    "dden.loongnova.maintenanceTestCommand": "dden-maintenance [integer seed]: place a compact maintenance-station test layout nearby, replacing terrain within its footprint. Solo/host only.",
     "dden.loongnova.relicRelayBusy": "A station is being built. Please wait.",
     "dden.loongnova.relicRelaySearching": "Searching within 256 tiles for a relay site. Please wait.",
     "dden.loongnova.relicRelayBuilding": "A clear site was found. Building the relay station.",

@@ -2,6 +2,16 @@ using DDEN.LoongNova;
 using Newtonsoft.Json.Linq;
 
 if (args.Length == 2 && args[0] == "--relay-preview") { RelicPlanPreview.Write(args[1]); return; }
+if (args.Length == 2 && args[0] == "--maintenance-preview") { MaintenancePlanPreview.Write(args[1]); return; }
+if (args.Length == 1 && args[0] == "--maintenance-checks")
+{
+    int maintenanceChecks=0;
+    MaintenancePlanChecks.Run((ok,message)=>{maintenanceChecks++;if(!ok)throw new Exception(message);});
+    Console.WriteLine("PASS "+maintenanceChecks+" maintenance station layout checks");
+    int artChecks=0;
+    MaintenanceArtChecks.Run((ok,message)=>{artChecks++;if(!ok)throw new Exception(message);});
+    Console.WriteLine("PASS "+artChecks+" maintenance station pixel/mask checks");return;
+}
 if (args.Length == 1 && args[0] == "--relay-layer-checks")
 {
     int layerChecks=0;
@@ -62,6 +72,8 @@ JiahaoChecks.Run(Check);
 EquipmentStatusChecks.Run(Check);
 DisposableSupplyChecks.Run(Check);
 RelicPlanChecks.Run(Check);
+MaintenancePlanChecks.Run(Check);
+MaintenanceArtChecks.Run(Check);
 RelicInteriorTemplateChecks.Run(Check);
 RelayMaterialChecks.Run(Check);
 RelicLayerChecks.Run(Check);
@@ -801,6 +813,8 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     RegrowthChecks.Inspect(assembly,Check);
     EconomyChecks.Inspect(assembly,Check);
     LootRateChecks.Inspect(assembly,Check);
+    MaintenancePlanChecks.Inspect(assembly,Check);
+    MaintenanceArtChecks.Inspect(assembly,Check);
     SupplyCrateChecks.Inspect(assembly,Check,root);
     ContentResourceChecks.Inspect(assembly,Check,root);
     JiahaoChecks.Inspect(assembly,Check);

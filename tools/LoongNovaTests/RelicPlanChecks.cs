@@ -111,7 +111,7 @@ internal static class RelicPlanChecks
         check(!RelicSites.IsWorldInstance(false,false) && !RelicSites.IsWorldInstance(true,true)
             && RelicSites.IsWorldInstance(true,false),"Prefab scenes/templates are excluded while real sleeping layer entities remain eligible");
     }
-    private static HashSet<int> Reachable(RelicPlan plan)
+    internal static HashSet<int> Reachable(RelicPlan plan)
     {
         bool Clear(int x,int y)
         {

@@ -17,6 +17,7 @@ $common = @('/nologo', '/noconfig', '/langversion:10', '/optimize+', '/determini
 $executable = Join-Path $outputPath 'LoongNovaRelicTests.exe'
 $sources = @((Join-Path $PSScriptRoot 'Fixture.cs'),
     (Join-Path $repoRoot 'src/DDEN.LoongNova/Structures/RelicPlan.cs'),
+    (Join-Path $repoRoot 'src/DDEN.LoongNova/Structures/RelicPlan.Maintenance.cs'),
     (Join-Path $repoRoot 'src/DDEN.LoongNova/Structures/RelicPlacementBatch.cs'))
 & $dotnetPath $compiler @common '/target:exe' "/out:$executable" "/reference:$core/0Harmony.dll" "/reference:$facades/Newtonsoft.Json.dll" @sources
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
