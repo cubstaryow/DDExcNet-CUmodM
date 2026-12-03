@@ -15,6 +15,7 @@ namespace DsToolExtension
         internal const double LegPackChance = 0.0025;
         internal const double AutoBeltChance = 0.0025;
         internal const double IceChance = 0.005;
+        internal const double FoldableBoxChance = 0.005;
 
         // 入口命中后的出货门槛（同 DDEN.LoongNova 的 AwardChance）。
         internal const double AwardChance = 0.4;
@@ -97,7 +98,8 @@ namespace DsToolExtension
         private static readonly Entry[] ContainerEntries =
         {
             new Entry(Plugin.LegPackItemId, DsLootRules.LegPackChance),
-            new Entry(Plugin.AutoBeltItemId, DsLootRules.AutoBeltChance)
+            new Entry(Plugin.AutoBeltItemId, DsLootRules.AutoBeltChance),
+            new Entry(Plugin.FoldableBoxItemId, DsLootRules.FoldableBoxChance)
         };
         private static readonly Entry[] UtilityEntries =
         {
