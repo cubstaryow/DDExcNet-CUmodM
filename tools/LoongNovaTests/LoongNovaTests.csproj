@@ -5,6 +5,7 @@
     <Compile Include="../../src/DDEN.LoongNova/Structures/RelicPlan.Maintenance.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Structures/RelicMaintenanceArt.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Structures/RelicMaintenanceShellArt.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Structures/RelicMaintenanceShellIndex.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Structures/RelicSites.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Structures/RelicLayerSites.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Structures/RelicInteriorTemplate.cs" />

@@ -41,14 +41,15 @@ internal static class Fixture
             Check(UtilityNativeSync.MaxPending<=32,"Structure packets stay bounded well below native capacity");
             UtilityNativeSync.FlushBlocks();
             var plans = new List<RelicPlan> { new RelicPlan(JObject.Parse(File.ReadAllText("src/DDEN.LoongNova/Structures/relay-rooms.json")), 17) };
-            var connections = new HashSet<string>();
-            for (int seed = 0; seed < 64; seed++)
+            var scales = new Dictionary<int, RelicPlan>();
+            for (int seed = 0; seed < 256; seed++)
             {
                 var candidate = RelicPlan.Maintenance(seed);
-                string connection = candidate.Rooms.Count + ":" + candidate.Entities.Exists(e => e.Id == "ladder");
-                if (connections.Add(connection)) plans.Add(candidate);
+                if (!scales.ContainsKey(candidate.Rooms.Count)) scales.Add(candidate.Rooms.Count, candidate);
             }
-            Check(connections.Count == 3, "All three module connection graphs are exercised through the real batching patches");
+            Check(scales.ContainsKey(6) && scales.ContainsKey(10) && scales.ContainsKey(15),
+                "Minimum, medium and maximum chamber counts are available to the real batching checks");
+            foreach (int count in new[] { 6, 10, 15 }) plans.Add(scales[count]);
             foreach (var plan in plans)
             {
             int before = UtilityNativeSync.Delivered;

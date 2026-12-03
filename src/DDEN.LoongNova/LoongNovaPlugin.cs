@@ -28,8 +28,9 @@ namespace DDEN.LoongNova
         public string Version => ReleaseVersion;
         public string Summary => Registration.Text("summary");
         public bool Ready => _problem == null && (!Mp.IsRunning || Service.Ready && RecipeUnlocks.MultiplayerReady);
-        public DdenHealth Health => _problem != null ? DdenHealth.Severe : Ready ? DdenHealth.Ok : DdenHealth.Warn;
-        public string HealthNote => _problem != null ? Registration.Text("loadFailed") : (Ready ? "" : Registration.Text("unavailable"));
+        public DdenHealth Health => _problem != null ? DdenHealth.Severe : Ready && !ExoFeature.Faulted ? DdenHealth.Ok : DdenHealth.Warn;
+        public string HealthNote => _problem != null ? Registration.Text("loadFailed") : ExoFeature.Faulted
+            ? ExoFeature.FailureNote : (Ready ? "" : Registration.Text("unavailable"));
         public string MinimumManagerVersion => "2.0.0";
         public string TestedManagerVersion => "2.1.2";
         public string MinimumSharedVersion => "2.0.1";
@@ -98,6 +99,7 @@ namespace DDEN.LoongNova
                 _harmony.PatchAll(typeof(CannonPurchaseAmmoPatch));
                 _harmony.PatchAll(typeof(CannonDropAmmoPatch));
                 _harmony.PatchAll(typeof(ElderDragonDrop));
+                ExoFeature.Initialize(Config);
             }
             catch (Exception error)
             {
@@ -113,6 +115,7 @@ namespace DDEN.LoongNova
         {
             if (_problem != null) return;
             Service.Tick();
+            ExoFeature.Tick();
             RecipeUnlocks.Tick();
             MicroSpaceCrate.Tick();
             PulseVisual.Tick();
@@ -129,6 +132,7 @@ namespace DDEN.LoongNova
         private void OnDestroy()
         {
             DdenLocalization.Changed -= LoongLocalization.RefreshItems;
+            ExoFeature.Stop();
             SpatialDecayGuard.Stop();
             RecipeUnlockPatches.Stop();
             RecipeUnlocks.ResetView();

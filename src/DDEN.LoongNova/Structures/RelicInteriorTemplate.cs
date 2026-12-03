@@ -6,7 +6,8 @@ namespace DDEN.LoongNova
     // An authoritative manifest, not a seed that guests must reroll with their local templates.
     internal sealed class RelicInteriorTemplate
     {
-        internal const int MaximumWidth = 64, MaximumHeight = 40;
+        internal const int MaximumWidth = 128, MaximumHeight = 96;
+        internal const int MaximumRooms = 15, MaximumEntities = 96;
         internal string Id;
         internal int Layer, X, Y, Width, Height, Seed;
         internal ushort[] Foreground, Background;
@@ -32,8 +33,8 @@ namespace DDEN.LoongNova
                 if (x < 0 || y < 0 || x > 100000 || y > 100000) return false;
                 var fg = Decode(token.Value<string>("foreground"),width * height);
                 var bg = Decode(token.Value<string>("background"),width * height);
-                if (fg == null || bg == null || !(token["rooms"] is JArray rooms) || rooms.Count > 8
-                    || !(token["entities"] is JArray entities) || entities.Count > 32) return false;
+                if (fg == null || bg == null || !(token["rooms"] is JArray rooms) || rooms.Count > MaximumRooms
+                    || !(token["entities"] is JArray entities) || entities.Count > MaximumEntities) return false;
                 for (int i = 0; i < fg.Length; i++)
                     if ((fg[i] != 0 && fg[i] != 6 && fg[i] != 7 && fg[i] != ushort.MaxValue)
                         || (bg[i] != 0 && bg[i] != 6 && bg[i] != 7) || fg[i] == ushort.MaxValue && bg[i] != 0) return false;

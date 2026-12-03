@@ -65,6 +65,8 @@ public class Plugin : BaseUnityPlugin
 		RecipeOverrides.Initialize(FixSettings.DdenOverride.Value, FixSettings.DeepRecipeOptimization.Value);
 		CustomRecipes.RegisterCustomRecipes();
 		RecipeOverrides.RegisterKitRecipes();
+		CUCoreLib.Registries.SaveRegistry.RegisterBodyProvider(EnhancedTools.Rewrite.RecipeProgressSaveProvider.Key,
+			new EnhancedTools.Rewrite.RecipeProgressSaveProvider());
 		EnhancedTools.Rewrite.HostRecipeAuthority.Install();
 	}
 

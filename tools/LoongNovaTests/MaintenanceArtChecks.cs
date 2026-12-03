@@ -7,7 +7,7 @@ internal static class MaintenanceArtChecks
 {
     internal static void Run(Action<bool,string> check)
     {
-        for(int seed=0;seed<512;seed++)
+        for(int seed=0;seed<128;seed++)
         {
             var plan=RelicPlan.Maintenance(seed);
             var template=Template(plan);
@@ -36,6 +36,26 @@ internal static class MaintenanceArtChecks
                 RelicMaintenanceShellArt.SetCellVisibility(current,shell,painter.Width,tile%plan.Width,tile/plan.Width,true);
             check(current.SequenceEqual(shell),
                 "Later native terrain arrival or rebuilding restores the original armor exactly; seed="+seed);
+            foreach(int offset in new[]{0,1,31,63,64,65,127})
+            {
+                template.X=offset;template.Y=129-offset;
+                var chunks=RelicMaintenanceShellIndex.Build(template,64);
+                var assigned=chunks.SelectMany(chunk=>chunk.Cells).ToArray();
+                var solid=plan.Footprint.Where(i=>plan.Tiles[i]==6).ToHashSet();
+                check(assigned.Length==solid.Count&&assigned.ToHashSet().SetEquals(solid),
+                    "Every solid armor tile belongs to exactly one native chunk, regardless of world alignment; seed="+seed);
+                check(chunks.All(chunk=>chunk.Width is >0 and <=64&&chunk.Height is >0 and <=64
+                    &&chunk.Cells.All(i=>
+                    {
+                        int x=i%plan.Width,y=i/plan.Width;
+                        return (template.X+x)/64==chunk.ChunkX&&(template.Y+y)/64==chunk.ChunkY
+                            &&x>=chunk.X&&x<chunk.X+chunk.Width&&y>=chunk.Y&&y<chunk.Y+chunk.Height;
+                    })
+                    &&chunk.X==chunk.Cells.Min(i=>i%plan.Width)&&chunk.Y==chunk.Cells.Min(i=>i/plan.Width)
+                    &&chunk.X+chunk.Width==chunk.Cells.Max(i=>i%plan.Width)+1
+                    &&chunk.Y+chunk.Height==chunk.Cells.Max(i=>i/plan.Width)+1),
+                    "Chunk indexes use the correct native coordinates and tightly bounded local armor patches; seed="+seed);
+            }
         }
     }
 

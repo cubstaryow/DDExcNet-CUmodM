@@ -13,12 +13,15 @@ internal static class ContentResourceChecks
         foreach(string name in actual.GetManifestResourceNames().Where(n=>n.EndsWith(".png",StringComparison.Ordinal)))
         {
             const string prefix="DDEN.LoongNova.images.";
-            check(name.StartsWith(prefix,StringComparison.Ordinal),"Runtime artwork must retain its exact resource namespace");
-            string file=name.Substring(prefix.Length);
+            const string exoPrefix="DDEN.LoongNova.nova.PoweredExoskeleton.images.";
+            bool exo=name.StartsWith(exoPrefix,StringComparison.Ordinal);
+            check(exo || name.StartsWith(prefix,StringComparison.Ordinal),"Runtime artwork must retain its exact resource namespace");
+            string file=name.Substring(exo ? exoPrefix.Length : prefix.Length);
             if(file.StartsWith("hoodie.",StringComparison.Ordinal)) file="hoodie/"+file.Substring("hoodie.".Length);
-            using var stream=ContentResources.Open(actual,"images/"+file);
+            string relative=(exo ? "nova/PoweredExoskeleton/images/" : "images/")+file;
+            using var stream=ContentResources.Open(actual,relative);
             using var bytes=new MemoryStream();stream.CopyTo(bytes);
-            check(bytes.ToArray().SequenceEqual(File.ReadAllBytes(Path.Combine(root,"src/DDEN.LoongNova/images",file))),
+            check(bytes.ToArray().SequenceEqual(File.ReadAllBytes(Path.Combine(root,"src/DDEN.LoongNova",relative))),
                 "The real resource loader must read the exact requested image bytes: "+file);
         }
         using(var stream=ContentResources.Open(actual,"Locales/zh-CN.json"))

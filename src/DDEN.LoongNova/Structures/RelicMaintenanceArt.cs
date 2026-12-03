@@ -27,6 +27,7 @@ namespace DDEN.LoongNova
                 if((x%32==3||x%32==29)&&(y%24==3||y%24==21))color=Edge;
                 Pixel(x,y,color);
             }
+            PaintPassages();
             foreach(var entry in _plan.Rooms)
             {
                 if(!(entry is JObject room)||room.Value<string>("style")!="maintenance")continue;
@@ -38,10 +39,51 @@ namespace DDEN.LoongNova
             }
             return _pixels;
         }
+        private void PaintPassages()
+        {
+            var passage=new bool[_plan.Foreground.Length];
+            for(int i=0;i<passage.Length;i++)passage[i]=_plan.Background[i]!=0&&_plan.Foreground[i]==0;
+            foreach(var entry in _plan.Rooms)
+            {
+                if(!(entry is JObject room))continue;
+                int x=room.Value<int>("x"),y=room.Value<int>("y"),w=room.Value<int>("width"),h=room.Value<int>("height");
+                for(int yy=Math.Max(0,y);yy<Math.Min(_plan.Height,y+h);yy++)
+                for(int xx=Math.Max(0,x);xx<Math.Min(_plan.Width,x+w);xx++)passage[yy*_plan.Width+xx]=false;
+            }
+            bool At(int x,int y)=>x>=0&&y>=0&&x<_plan.Width&&y<_plan.Height&&passage[y*_plan.Width+x];
+            int Run(int x,int y,int dx,int dy)
+            {int n=0;for(;n<12&&At(x+(n+1)*dx,y+(n+1)*dy);n++){}return n;}
+            for(int ty=0;ty<_plan.Height;ty++)for(int tx=0;tx<_plan.Width;tx++)
+            {
+                if(!At(tx,ty))continue;
+                int x=tx*Scale,y=ty*Scale;
+                // A cooler, darker wall distinguishes circulation space from occupied chambers.
+                for(int yy=0;yy<Scale;yy++)for(int xx=0;xx<Scale;xx++)
+                    Pixel(x+xx,y+yy,(x+xx)%32==0||(y+yy)%24==0?C(38,50,58):C(52,64,72));
+                int horizontal=1+Run(tx,ty,-1,0)+Run(tx,ty,1,0),vertical=1+Run(tx,ty,0,-1)+Run(tx,ty,0,1);
+                if(horizontal>=8&&horizontal>=vertical)
+                {
+                    if(!At(tx,ty-1))
+                    {
+                        Rect(x,y+2,8,3,C(32,44,52));Rect(x,y+3,8,1,C(90,117,123));
+                        if(tx%6==0){Pixel(x+3,y+2,Orange);Pixel(x+4,y+3,Orange);Pixel(x+3,y+4,Orange);}
+                    }
+                    if(!At(tx,ty+1))
+                    {Rect(x,y+5,8,2,Dark);Rect(x,y+6,8,1,C(83,99,109));if(tx%4==0)Rect(x+3,y+4,2,4,Seam);}
+                    if(tx%8==0){Rect(x+1,y,2,8,C(42,54,63));Rect(x+3,y,1,8,C(74,91,103));}
+                }
+                else if(vertical>=5)
+                {
+                    if(!At(tx-1,ty))
+                    {Rect(x+1,y,3,8,Dark);Rect(x+2,y,1,8,C(91,113,119));if(ty%4==0)Rect(x,y+3,5,2,Seam);}
+                    if(!At(tx+1,ty)&&ty%5==0){Rect(x+5,y+2,2,4,C(74,91,103));Pixel(x+6,y+3,Orange);}
+                }
+            }
+        }
         private void PaintRoom(int x,int y,int w,int h,JObject room)
         {
             string name=room.Value<string>("name");bool mirror=room.Value<bool>("mirrored");
-            Color32 accent=name=="medical"?Green:name=="canteen"?Warm:Orange;
+            Color32 accent=name=="medical"?Green:name=="canteen"?Warm:name=="archive"?C(105,131,153):Orange;
             // Low kick plates, a continuous service rail, and a small identifying strip above it.
             Rect(x,y,w,12,Dark);Rect(x,y+11,w,1,Edge);Rect(x,y+3,w,1,Seam);
             for(int xx=x+5;xx<x+w-2;xx+=16){Rect(xx,y+3,1,5,Edge);Pixel(xx+1,y+8,Metal);}
@@ -58,6 +100,8 @@ namespace DDEN.LoongNova
                 case "medical": Medical(x,y,w,h,mirror);break;
                 case "canteen": Canteen(x,y,w,h,mirror);break;
                 case "stores": Stores(x,y,w,h,mirror);break;
+                case "archive": Archive(x,y,w,h,mirror);break;
+                case "reactor": Reactor(x,y,w,h,mirror);break;
             }
             if(room.Value<bool>("damaged"))Damage(x,y,w,h,mirror);
         }
@@ -139,6 +183,37 @@ namespace DDEN.LoongNova
             int tag=mirror?x+w-17:x+6;
             Frame(tag,y+h-28,11,12,Dark);
             Rect(tag+3,y+h-25,5,1,Orange);Rect(tag+3,y+h-22,5,1,Edge);
+        }
+        private void Archive(int x,int y,int w,int h,bool mirror)
+        {
+            int shelf=mirror?x+w-45:x+7;
+            Frame(shelf,y+16,38,31,Seam);
+            for(int row=0;row<4;row++)for(int column=0;column<3;column++)
+            {
+                int sx=shelf+3+column*11,sy=y+19+row*6;
+                Rect(sx,sy,9,4,Dark);Rect(sx+3,sy+2,3,1,C(105,131,153));
+            }
+            int display=mirror?x+6:x+w-25;
+            Frame(display,y+h-31,19,16,Dark);
+            for(int row=0;row<4;row++)Rect(display+3,y+h-19-row*3,12-row*2,1,C(106,138,155));
+            Rect(display+8,y+15,2,12,Edge);
+        }
+        private void Reactor(int x,int y,int w,int h,bool mirror)
+        {
+            int unit=mirror?x+w-42:x+8;
+            Frame(unit,y+15,34,34,Dark);Rect(unit+4,y+19,26,26,Seam);
+            for(int column=0;column<3;column++)
+            {
+                int sx=unit+6+column*8;
+                Rect(sx,y+21,6,21,Dark);Rect(sx+2,y+23,2,17,Orange);
+                for(int yy=y+25;yy<y+41;yy+=5)Rect(sx-1,yy,8,2,Edge);
+            }
+            Pipe(unit+13,y+49,Math.Max(0,h-58),true);
+            int breakers=mirror?x+7:x+w-22;
+            Frame(breakers,y+21,15,25,Seam);
+            for(int row=0;row<3;row++)
+            {Rect(breakers+3,y+25+row*6,9,3,Dark);Pixel(breakers+10,y+26+row*6,Orange);}
+            for(int xx=unit+3;xx<unit+31;xx+=4)Rect(xx,y+16,2,1,Orange);
         }
         private void Damage(int x,int y,int w,int h,bool mirror)
         {

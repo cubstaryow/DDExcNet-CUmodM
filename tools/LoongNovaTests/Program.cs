@@ -3,6 +3,25 @@ using Newtonsoft.Json.Linq;
 
 if (args.Length == 2 && args[0] == "--relay-preview") { RelicPlanPreview.Write(args[1]); return; }
 if (args.Length == 2 && args[0] == "--maintenance-preview") { MaintenancePlanPreview.Write(args[1]); return; }
+if (args.Length == 2 && args[0] == "--maintenance-diagnostic") { MaintenancePlanChecks.Diagnose(int.Parse(args[1])); return; }
+if (args.Length == 1 && args[0] == "--maintenance-audit")
+{
+    int auditChecks=0;var failures=new List<string>();
+    MaintenancePlanChecks.Run((ok,message)=>{auditChecks++;if(!ok)failures.Add(message);},true);
+    foreach(var category in failures.GroupBy(message=>message.Contains("seed=")?message.Substring(0,message.IndexOf("seed=")):message))
+        Console.WriteLine(category.Key+" failures="+category.Count()+"; examples: "+string.Join(" | ",category.Take(5)));
+    Console.WriteLine("Maintenance audit: "+auditChecks+" checks, "+failures.Count+" failures");
+    Directory.CreateDirectory("artifacts");
+    File.WriteAllLines("artifacts/maintenance-test-audit.txt",failures.Append("Maintenance audit: "+auditChecks+" checks, "+failures.Count+" failures"));
+    Console.WriteLine("Audit details: "+Path.GetFullPath("artifacts/maintenance-test-audit.txt"));
+    Environment.ExitCode=failures.Count==0?0:1;return;
+}
+if (args.Length == 1 && args[0] == "--relic-template-checks")
+{
+    int templateChecks=0;
+    RelicInteriorTemplateChecks.Run((ok,message)=>{templateChecks++;if(!ok)throw new Exception(message);});
+    Console.WriteLine("PASS "+templateChecks+" facility manifest boundary checks");return;
+}
 if (args.Length == 1 && args[0] == "--maintenance-checks")
 {
     int maintenanceChecks=0;
@@ -10,7 +29,10 @@ if (args.Length == 1 && args[0] == "--maintenance-checks")
     Console.WriteLine("PASS "+maintenanceChecks+" maintenance station layout checks");
     int artChecks=0;
     MaintenanceArtChecks.Run((ok,message)=>{artChecks++;if(!ok)throw new Exception(message);});
-    Console.WriteLine("PASS "+artChecks+" maintenance station pixel/mask checks");return;
+    Console.WriteLine("PASS "+artChecks+" maintenance station pixel/mask checks");
+    int manifestChecks=0;
+    RelicInteriorTemplateChecks.Run((ok,message)=>{manifestChecks++;if(!ok)throw new Exception(message);});
+    Console.WriteLine("PASS "+manifestChecks+" facility manifest boundary checks");return;
 }
 if (args.Length == 1 && args[0] == "--relay-layer-checks")
 {
@@ -1019,11 +1041,12 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     var page = types.Single(t => t.Name == "ModuleItemPage");
     var cards = page.Methods.Single(m => m.Name == ".cctor");
     var catalogIds = cards.Body.Instructions.Where(i => i.Operand is string s && s.StartsWith("dden.loongnova.")).Select(i => (string)i.Operand).ToList();
-    Check(catalogIds.Count == 39 && catalogIds.Contains(Registration.SupplyAccessCardId) && catalogIds.Contains(DisposableSupplyRules.Id) && catalogIds.Contains(SupplyCrateRules.SealedId) && catalogIds.Contains(SupplyCrateRules.OpenId)
+    Check(catalogIds.Count == 40 && catalogIds.Contains("dden.loongnova.powered-exoskeleton")
+        && catalogIds.Contains(Registration.SupplyAccessCardId) && catalogIds.Contains(DisposableSupplyRules.Id) && catalogIds.Contains(SupplyCrateRules.SealedId) && catalogIds.Contains(SupplyCrateRules.OpenId)
         && catalogIds.Contains(Registration.ComputeChipId) && catalogIds.Contains(Registration.EnergyComponentId)
         && catalogIds.Contains(Registration.QuantumRegisterId) && catalogIds.Contains(Registration.ElectromagneticDriveId)
         && catalogIds.Contains(CannonAmmoState.RevivalId) && catalogIds.Contains(MedicalCatalog.EmptyId) && !catalogIds.Contains("dden.loongnova.dragon-claw-refitted-wrench"),
-        "Catalog must include the access card and disposable crate among 39 active items and exclude the deferred wrench");
+        "Catalog must include the exoskeleton, access card and disposable crate among 40 active items and exclude the deferred wrench");
     var drawing = page.Methods.Single(m => m.Name == "Draw");
     Check(drawing.Body.ExceptionHandlers.Any(h => h.HandlerType == Mono.Cecil.Cil.ExceptionHandlerType.Finally),
         "Module page must always close its scroll view even if drawing fails");
@@ -1157,9 +1180,11 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     var sourceSprites=Directory.EnumerateFiles(spriteRoot,"*.png")
         .Concat(Directory.EnumerateFiles(Path.Combine(spriteRoot,"hoodie"),"*.png"))
         .Select(file=>"DDEN.LoongNova.images."+Path.GetRelativePath(spriteRoot,file).Replace('\\','.').Replace('/','.'));
+    sourceSprites=sourceSprites.Concat(Directory.EnumerateFiles(Path.Combine(root,"src/DDEN.LoongNova/nova/PoweredExoskeleton/images"),"*.png")
+        .Select(file=>"DDEN.LoongNova.nova.PoweredExoskeleton.images."+Path.GetFileName(file)));
     var embeddedSprites=assembly.MainModule.Resources.Where(resource=>resource.Name.EndsWith(".png",StringComparison.OrdinalIgnoreCase)).Select(resource=>resource.Name);
     Check(new HashSet<string>(sourceSprites,StringComparer.Ordinal).SetEquals(embeddedSprites),
-        "Embedded sprite names must match all current root and hoodie source PNGs without missing or obsolete assets");
+        "Embedded sprite names must match root, hoodie and exoskeleton source PNGs without missing or obsolete assets");
     Check(assembly.MainModule.Resources.Any(r => r.Name.EndsWith("dragon-scorch-rifle-v2.png"))
         && definition.Body.Instructions.Any(i => i.Operand is string s && s == "dragon-scorch-rifle-v2.png"),
         "Gun registration must use the new sprite without an external magazine");

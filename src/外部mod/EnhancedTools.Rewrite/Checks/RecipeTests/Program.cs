@@ -9,7 +9,7 @@ var snapshots = before.Select(Snapshot).ToArray();
 void Check(bool ok, string name) { if (!ok) throw new Exception(name); }
 RecipeOverrides.RegisterKitRecipes();
 Check(RecipeRegistry.All.Count == before.Length, "Default off changed recipes");
-RecipeRegistry.All.Clear();
+RecipeRegistry.Reset();
 RecipeOverrides.Initialize(true);
 CustomRecipes.RegisterCustomRecipes();
 Check(RecipeRegistry.All.Count == before.Length, "Existing recipe indices shifted");
@@ -188,6 +188,7 @@ Check(RecipeIntCompatibility.Repair()==0,"Legal learned INT discarded");
 var savedInt=learned.INT;hostInt[RecipeIntCompatibility.Key(learned)]=999;
 RecipeIntCompatibility.Apply(hostInt);Check(learned.INT==savedInt,"Invalid host INT accepted");
 Console.WriteLine("PASS old positional INT=18 repair, foreign recipes/history preserved, learned INT retained, host INT matched after reorder");
+RoundtripChecks.Run(Check);
 public class Recipe { public bool specialKnown, isRepair, hasMadeBefore; public int INT, index; public List<RecipeItem> items; public RecipeResult result; public Recipes.RecipeCategory category; }
 public class RecipeResult { public string id; public int amount; public bool isLiquid; public float resultCondition; }
 public static class Recipes { public static List<Recipe> recipes => RecipeRegistry.All; public enum RecipeCategory { Utilities, Tools, Medicine, Materials } }
@@ -200,10 +201,14 @@ public class CraftingQuality { public string id; public float amount; public Cra
 namespace CUCoreLib.Registries {
  public static class RecipeRegistry {
   public static List<Recipe> All = new();
+  internal static List<Recipe> RegisteredRecipes = new();
+  internal static bool FailNextRegistration;
   static Dictionary<Recipe,string> owners = new(); static string owner;
-  public static void Register(Recipe r) { All.Add(r); owners[r]=owner; }
+  public static void Register(Recipe r) { if(FailNextRegistration) {FailNextRegistration=false; throw new InvalidOperationException("Injected first-registration failure");} if(All!=null) {r.index=All.Count; All.Add(r);} RegisteredRecipes.Add(r); owners[r]=owner; }
+  public static bool TryGetOwnerModGuid(Recipe recipe, out string modGuid) => owners.TryGetValue(recipe,out modGuid) && !string.IsNullOrEmpty(modGuid);
+  public static void Reset() { All=new(); RegisteredRecipes=new(); owners.Clear(); owner=null; FailNextRegistration=false; }
   public static IDisposable BeginOwnerRegistration(string id) { var prior=owner; owner=id; return new Scope(()=>owner=prior); }
-  public static void ClearOwnerEntries(string id, object unused) { All.RemoveAll(r=>owners.TryGetValue(r,out var who)&&who==id); }
+  public static void ClearOwnerEntries(string id, object unused) { All?.RemoveAll(r=>owners.TryGetValue(r,out var who)&&who==id); RegisteredRecipes.RemoveAll(r=>owners.TryGetValue(r,out var who)&&who==id); }
   class Scope : IDisposable { Action end; public Scope(Action a){end=a;} public void Dispose()=>end(); }
  }
 }
@@ -215,7 +220,7 @@ namespace UnityEngine.SceneManagement {
 }
 namespace EnhancedTools.Rewrite { public static class MultiplayerAuthority { public static bool IsRunning; } }
 namespace EnhancedTools.Fixes { public static class FixSettings { public static Switch DdenOverride=new(); public static Switch DeepRecipeOptimization=new(); public class Switch { public bool Value; } } }
-namespace EnhancedTools { public class Plugin { public static Log Logger=new(); public class Log { public void LogError(string x)=>Console.WriteLine(x); public void LogInfo(string x)=>Console.WriteLine(x); } } }namespace CUCoreLib.Networking {
+namespace EnhancedTools { public class Plugin { public static Log Logger=new(); public class Log { public void LogError(string x)=>Console.WriteLine(x); public void LogInfo(string x)=>Console.WriteLine(x); public void LogWarning(string x)=>Console.WriteLine(x); } } }namespace CUCoreLib.Networking {
  public static class MultiplayerBridge { public static bool IsRunning,IsClient,IsServer; }
  public static class MultiplayerSyncRegistry {
   public static Dictionary<string,Func<Newtonsoft.Json.Linq.JObject>> Modules=new();

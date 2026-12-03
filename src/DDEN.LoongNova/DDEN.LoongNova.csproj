@@ -18,5 +18,6 @@
     <EmbeddedResource Include="Structures/*.json" WithCulture="false" />
     <EmbeddedResource Include="images/*.png" />
     <EmbeddedResource Include="images/hoodie/*.png" />
+    <EmbeddedResource Include="nova/PoweredExoskeleton/images/*.png" />
   </ItemGroup>
 </Project>

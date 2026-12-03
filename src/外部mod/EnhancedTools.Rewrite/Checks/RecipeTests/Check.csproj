@@ -3,6 +3,8 @@
   <ItemGroup>
     <Reference Remove="@(Reference)" />
     <Compile Include="../../Source/EnhancedTools/CustomRecipes.cs" Link="CustomRecipes.cs" />
+    <Compile Include="../../Runtime/Integration/RecipeRegistrationOrder.cs" />
+    <Compile Include="../../Source/EnhancedTools/RecipeProgressState.cs" />
     <Compile Include="../../Source/EnhancedTools/RecipeIntCompatibility.cs" /><Compile Include="../../Source/EnhancedTools/RecipeOverrides.cs" Link="RecipeOverrides.cs" />
   <Compile Include="../../Runtime/Integration/RecipeMenuControl.cs" Link="RecipeMenuControl.cs" /><Compile Include="../../Source/EnhancedTools/DeepRecipes.cs" Link="DeepRecipes.cs" /><Compile Include="../../Runtime/Integration/HostRecipeAuthority.cs" Link="HostRecipeAuthority.cs" /><Reference Include="Newtonsoft.Json"><HintPath>$(ManagedDir)/Newtonsoft.Json.dll</HintPath></Reference></ItemGroup>
 </Project>

@@ -26,14 +26,33 @@ internal static class RelicInteriorTemplateChecks
             var bad=(JObject)wire.DeepClone();mutate(bad);
             check(!RelicInteriorTemplate.TryRead(bad,out _),label);
         }
-        Reject(t=>t["width"]=65,"Oversized layouts cannot allocate an unlimited tilemap");
+        Reject(t=>t["width"]=RelicInteriorTemplate.MaximumWidth+1,"Oversized layouts cannot allocate an unlimited tilemap");
         Reject(t=>t["height"]=int.MaxValue,"Height overflow is rejected before cell-array allocation");
         Reject(t=>t["x"]=-1,"Negative world placement is invalid");
         Reject(t=>t["schema"]=2,"Unknown template schema is not guessed");
         Reject(t=>t["foreground"]=t.Value<string>("foreground").Substring(4),"Truncated foreground is rejected");
         Reject(t=>t["background"]=new string('!',32),"Invalid base64 is rejected without escaping the packet handler");
-        Reject(t=>t["rooms"]=new JArray(Enumerable.Range(0,9).Select(i=>(JToken)new JObject())),"Room count is bounded");
-        Reject(t=>t["entities"]=new JArray(Enumerable.Range(0,33).Select(i=>(JToken)new JObject())),"Entity manifest count is bounded");
+        Reject(t=>t["rooms"]=new JArray(Enumerable.Range(0,RelicInteriorTemplate.MaximumRooms+1).Select(i=>(JToken)new JObject())),"Room count is bounded");
+        Reject(t=>t["entities"]=new JArray(Enumerable.Range(0,RelicInteriorTemplate.MaximumEntities+1).Select(i=>(JToken)new JObject())),"Entity manifest count is bounded");
+        var maximum=new RelicInteriorTemplate{Id=Guid.NewGuid().ToString("N"),Layer=4,X=100,Y=200,Seed=512,
+            Width=RelicInteriorTemplate.MaximumWidth,Height=RelicInteriorTemplate.MaximumHeight};
+        maximum.Foreground=Enumerable.Repeat((ushort)6,maximum.Width*maximum.Height).ToArray();
+        maximum.Background=Enumerable.Repeat((ushort)6,maximum.Foreground.Length).ToArray();
+        for(int i=0;i<RelicInteriorTemplate.MaximumRooms;i++)maximum.Rooms.Add(new JObject{["name"]="stores",["x"]=i,["y"]=1,
+            ["width"]=8,["height"]=8,["style"]="maintenance",["mirrored"]=true,["damaged"]=false});
+        for(int i=0;i<RelicInteriorTemplate.MaximumEntities;i++)maximum.Entities.Add(new JObject{["id"]="containercrate",["x"]=i,["y"]=1,["support"]=0});
+        var maximumWire=maximum.Pack().ToString(Newtonsoft.Json.Formatting.None);
+        check(RelicInteriorTemplate.TryRead(JObject.Parse(maximumWire),out var largest)
+            &&largest.Foreground.SequenceEqual(maximum.Foreground)&&largest.Background.SequenceEqual(maximum.Background)
+            &&JToken.DeepEquals(largest.Rooms,maximum.Rooms)&&JToken.DeepEquals(largest.Entities,maximum.Entities),
+            "The full maximum width, height, room count and entity count fit together and retain every cell and metadata entry");
+        check(System.Text.Encoding.UTF8.GetByteCount(maximumWire)<=96*1024,
+            "Even a maximally populated facility manifest stays within the 96KiB JSON serialization budget");
+        RelicInteriorTemplate Oversized(int width,int height)=>new RelicInteriorTemplate{Id=maximum.Id,Width=width,Height=height,
+            Foreground=new ushort[width*height],Background=new ushort[width*height]};
+        check(!RelicInteriorTemplate.TryRead(Oversized(maximum.Width+1,maximum.Height).Pack(),out _)
+            &&!RelicInteriorTemplate.TryRead(Oversized(maximum.Width,maximum.Height+1).Pack(),out _),
+            "Width and height limits reject otherwise correctly sized cell arrays just beyond the boundary");
         var outside=new RelicInteriorTemplate { Id=original.Id,Layer=0,Width=3,Height=3,Foreground=new ushort[9],Background=new ushort[9] };
         outside.Foreground[0]=65535;outside.Background[0]=6;
         check(!RelicInteriorTemplate.TryRead(outside.Pack(),out _),"Background cannot spill into terrain outside the declared module footprint");

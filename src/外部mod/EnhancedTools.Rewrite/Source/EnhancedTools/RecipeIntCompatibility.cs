@@ -18,6 +18,12 @@ internal static class RecipeIntCompatibility
             i.quality?.id ?? "", N(i.quality?.amount ?? 0f))).OrderBy(x => x.ToString(Newtonsoft.Json.Formatting.None), StringComparer.Ordinal))
     ).ToString(Newtonsoft.Json.Formatting.None);
     internal static void Track(Recipe recipe) => ceilings[Key(recipe)] = recipe.INT;
+    internal static bool TryGetLimit(Recipe recipe, out int limit)
+    {
+        var key = Key(recipe);
+        limit = 0;
+        return key != null && ceilings.TryGetValue(key, out limit);
+    }
     internal static int Repair()
     {
         int changed = 0;

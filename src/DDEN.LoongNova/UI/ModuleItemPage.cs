@@ -12,6 +12,7 @@ namespace DDEN.LoongNova
         }
         private static readonly Card[] Cards =
         {
+            new Card(PoweredExoskeleton.ItemId, "exo"),
             new Card(Registration.SupplyAccessCardId, "supplyAccessCard"),
             new Card(Registration.NutritionId,"nutrition"), new Card(Registration.ShieldId, "shield"), new Card(Registration.SmelterId,"smelter"), new Card(Registration.TacticalGogglesId, "tacticalGoggles"), new Card(SpatialCatalog.ChargerId, "recharger"), new Card(SpatialCatalog.CrateId, "spatialCrate"), new Card(SpatialCatalog.MembraneId, "membrane"), new Card(SpatialCatalog.ComponentId, "spatialComponent"),
             new Card(SupplyCrateRules.SealedId, "supplySealed"), new Card(SupplyCrateRules.OpenId, "supplyOpen"), new Card(DisposableSupplyRules.Id, "disposableSupply"),
@@ -31,7 +32,7 @@ namespace DDEN.LoongNova
         {
             float width = Mathf.Max(1, area.width - 20);
             var selected = Cards[_selected];
-            string detail = Registration.Text(selected.Key + (_recipe ? "Recipe" : "Description"));
+            string detail = Text(selected, _recipe ? "Recipe" : "Description");
             if (_recipe) detail = RecipeUnlocks.CatalogDetail(selected.Id, detail);
             float textHeight = DdenUI.Wrap.CalcHeight(new GUIContent(detail), Mathf.Max(1, width - 32));
             float gridHeight = ItemCardLayout.GridHeight(width, Cards.Length);
@@ -58,7 +59,7 @@ namespace DDEN.LoongNova
             var panel = new Rect(0, y, width, detailHeight);
             DdenUI.Fill(panel, DdenUI.Panel);
             DdenUI.Fill(new Rect(0, y, 3, detailHeight), _copper);
-            DdenUI.Label(new Rect(16, y + 10, width - 32, 24), Registration.Text(selected.Key + "Name"), DdenUI.Title);
+            DdenUI.Label(new Rect(16, y + 10, width - 32, 24), Text(selected, "Name"), DdenUI.Title);
             float tabWidth = Mathf.Min(110, (width - 42) * 0.5f);
             if (DdenUI.Button(new Rect(16, y + 36, tabWidth, 24), Registration.Text("infoTab"), !_recipe)) _recipe = false;
             if (DdenUI.Button(new Rect(26 + tabWidth, y + 36, tabWidth, 24), Registration.Text("recipeTab"), _recipe)) _recipe = true;
@@ -85,14 +86,17 @@ namespace DDEN.LoongNova
             }
             float textX = box.x + 66;
             float textWidth = Mathf.Max(1, box.width - 76);
-            string name = Registration.Text(card.Key + "Name");
+            string name = Text(card, "Name");
             DdenUI.Label(new Rect(textX, box.y + 5, textWidth, 22), DdenUI.ElideToWidth(name, textWidth, DdenUI.Row), DdenUI.Row);
-            DdenUI.Label(new Rect(textX, box.y + 29, textWidth, 38), Registration.Text(card.Key + "Card"), DdenUI.Wrap);
-            DdenUI.Hover(box, name + "\n" + Registration.Text(card.Key + "Description"));
+            DdenUI.Label(new Rect(textX, box.y + 29, textWidth, 38), Text(card, "Card"), DdenUI.Wrap);
+            DdenUI.Hover(box, name + "\n" + Text(card, "Description"));
             if (GUI.Button(box, GUIContent.none, GUIStyle.none)) _selected = index;
         }
 
         // Catalog artwork shows the complete item rather than a live instance's load state.
+        private static string Text(Card card, string suffix) => card.Id == PoweredExoskeleton.ItemId
+            ? ExoRegistration.Text(suffix.ToLowerInvariant()) : Registration.Text(card.Key + suffix);
+
         private static Sprite PreviewSprite(string id)
         {
             if (id == SpatialCatalog.ChargerId) return Registration.RechargerActiveSprite;

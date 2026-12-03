@@ -30,6 +30,7 @@ internal static class WaitForHostRecipeSettingsPatch
 }
 
 [HarmonyPatch(typeof(SaveSystem), "TryLoadGame")]
+[HarmonyAfter("net.cucorelib", "CasualtiesMP")]
 internal static class RestoreRecipeIntAfterLoadPatch
 {
     [HarmonyPostfix]
