@@ -160,8 +160,8 @@ internal static class LootRateChecks
         var before=cardTrade.Methods.Single(m=>m.Name=="Prefix");
         var after=cardTrade.Methods.Single(m=>m.Name=="Postfix");
         check(before.Body.Instructions.Any(i=>i.Operand is float f && f==0.04f)
-            && after.Body.Instructions.Any(i=>i.Operand is float f && f==0.06f),
-            "Trader-only permission card uses a four-percent initial roll and six-percent empty-arsenal fallback");
+            && after.Body.Instructions.Any(i=>i.Operand is float f && f==0.10f),
+            "Trader-only permission card uses a four-percent initial roll and ten-percent empty-arsenal fallback");
         check(after.Body.Instructions.Count(i=>i.Operand is MethodReference m && m.Name=="RemoveAt")==1
             && after.Body.Instructions.Count(i=>i.Operand is MethodReference m && m.Name=="Add")==1,
             "Permission card removes at most one selected common equipment entry and appends one card");

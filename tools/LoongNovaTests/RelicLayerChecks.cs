@@ -8,6 +8,8 @@ internal static class RelicLayerChecks
         var lease=new RelicLayerLease();var terrain=new object();
         check(!lease.Claim(null)&&lease.Claim(terrain)&&!lease.Claim(terrain),"A live map can start automatic placement only once");
         check(lease.Claim(new object())&&!lease.Claim(terrain),"A regenerated terrain array gets a new budget; reconnecting the old map does not");
+        check(lease.Claim(terrain,1)&&!lease.Claim(terrain,1)&&lease.Claim(terrain,3)&&!lease.Claim(terrain,0),
+            "Reused terrain buffers grant separate layer budgets while repeated visits cannot reroll a layer");
         var counts=Enumerable.Range(0,100).Select(RelicLayerSites.Count).ToArray();
         check(counts.All(c=>c>=1&&c<=3)&&counts.Distinct().Count()==3,"Automatic budget varies from one through three");
         var templates=JObject.Parse(File.ReadAllText("src/DDEN.LoongNova/Structures/relay-rooms.json"));

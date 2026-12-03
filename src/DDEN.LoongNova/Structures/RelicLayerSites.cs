@@ -7,14 +7,13 @@ namespace DDEN.LoongNova
     // A lease belongs to a terrain array, not to a biome number. Reconnection cannot reroll the same map.
     internal sealed class RelicLayerLease
     {
-        private sealed class Stamp { internal bool Started; }
+        private sealed class Stamp { internal readonly HashSet<int> Layers=new HashSet<int>(); }
         private readonly ConditionalWeakTable<object,Stamp> _maps=new ConditionalWeakTable<object,Stamp>();
-        internal bool Claim(object terrain)
+        internal bool Claim(object terrain,int layer=0)
         {
             if(terrain==null)return false;
             var stamp=_maps.GetValue(terrain,_=>new Stamp());
-            if(stamp.Started)return false;
-            stamp.Started=true;return true;
+            return stamp.Layers.Add(layer);
         }
     }
 

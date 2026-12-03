@@ -18,6 +18,7 @@ namespace DDEN.LoongNova
         private readonly RelicLayerLease _layerLease=new RelicLayerLease();
         private object _observedBlocks;
         private WorldGeneration _observedWorld;
+        private int _observedLayer=int.MinValue;
         private float _checkAt,_readyAt;
 
         private void Update()
@@ -26,12 +27,14 @@ namespace DDEN.LoongNova
             _checkAt=Time.unscaledTime+0.5f;
             if(Mp.IsRunning&&(!Mp.IsServer||!Mp.CoreReady))return;
             var world=WorldGeneration.world;
-            if(world==null||!world.worldExists||world.generatingWorld||world.biomeOverride!=WorldGeneration.OverrideSceneType.None)return;
+            if(world==null||!world.worldExists||world.generatingWorld||(Reflect.GetInstance(world,"doingRegen") is bool regenerating && regenerating)||world.biomeOverride!=WorldGeneration.OverrideSceneType.None)
+            { _readyAt=Time.unscaledTime+1;return; }
             var blocks=Reflect.GetInstance(world,"worldBlocks");
             if(blocks==null)return;
-            if(world!=_observedWorld||!ReferenceEquals(blocks,_observedBlocks))
-            { _observedWorld=world;_observedBlocks=blocks;_readyAt=Time.unscaledTime+1;return; }
-            if(Time.unscaledTime<_readyAt||!_layerLease.Claim(blocks))return;
+            if(world!=_observedWorld||!ReferenceEquals(blocks,_observedBlocks)||world.biomeDepth!=_observedLayer)
+            { _observedWorld=world;_observedBlocks=blocks;_observedLayer=world.biomeDepth;_readyAt=Time.unscaledTime+1;return; }
+            if(Time.unscaledTime<_readyAt||!_layerLease.Claim(blocks,world.biomeDepth))return;
+            LoongNovaPlugin.Log.Info("Automatic relay starting layer="+world.biomeDepth);
             _busy=true;StartCoroutine(Guarded(GenerateLayer(world,blocks)));
         }
 
@@ -71,7 +74,7 @@ namespace DDEN.LoongNova
         }
 
         private static bool Current(WorldGeneration world,object blocks,object connection,bool network,int layer)
-            => world!=null&&world==WorldGeneration.world&&world.worldExists&&!world.generatingWorld
+            => world!=null&&world==WorldGeneration.world&&world.worldExists&&!world.generatingWorld&&!(Reflect.GetInstance(world,"doingRegen") is bool regenerating && regenerating)
                 &&world.biomeDepth==layer&&ReferenceEquals(blocks,Reflect.GetInstance(world,"worldBlocks"))
                 &&ReferenceEquals(connection,NetworkAccess.Connection)&&network==Mp.IsRunning
                 &&(!network||Mp.IsServer&&Mp.CoreReady);

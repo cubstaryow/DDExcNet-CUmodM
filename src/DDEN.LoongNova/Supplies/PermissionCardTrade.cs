@@ -33,7 +33,7 @@ namespace DDEN.LoongNova
             else
             {
                 if (items.Any(i => i != null && i.id != null && i.id.StartsWith("dden.loongnova.", StringComparison.Ordinal))) return;
-                if (UnityEngine.Random.value >= 0.06f) return;
+                if (UnityEngine.Random.value >= 0.10f) return;
             }
             items.Add(new TraderItem { id = Registration.SupplyAccessCardId, value = 20,
                 preference = TraderScript.TraderItemPreference.WantsKeep, bought = false });
