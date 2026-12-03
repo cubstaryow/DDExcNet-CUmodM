@@ -27,10 +27,10 @@ internal static class RecipeOverrides
             new[] { "circuitboard", "bundleofwires", "bundleofwires" }, new[] { "circuitboard", "bundleofwires" }),
         new Kit("dden.et.precision", "ET-Precision Kit", "Crafting material for advanced ET equipment. Combines titanium sheet, titanium rod, processed copper and flexiglass.", "ET-precision.png", 15, .75f,
             new[] { "titaniumsheet", "titaniumrod", "processedcopper", "flexiglass" }, new[] { "titaniumsheet", "titaniumrod", "processedcopper", "flexiglass" }),
-        new Kit("dden.et.structure.mk2", "ET-Structural Kit MKII", "Reinforced crafting kit. Combines a structural kit and scrap cube.", "ET-structure.png", 11, .425f,
-            new[] { "dden.et.structure", "scrapcube" }, new string[0]),
-        new Kit("dden.et.textile.mk2", "ET-Sewing Kit MKII", "Reinforced crafting kit. Combines a sewing kit, large carcass and canvas.", "ET-textile.png", 11, .4725f,
-            new[] { "dden.et.textile", "largecarcass", "canvas" }, new string[0]),
+        new Kit("dden.et.structure.mk2", "ET-Structural Kit MKII", "Reinforced crafting kit. Combines a structural kit, scrap cube, nails and plastic.", "ET-structure.png", 11, .625f,
+            new[] { "dden.et.structure", "scrapcube", "nails", "plasticchunk" }, new string[0]),
+        new Kit("dden.et.textile.mk2", "ET-Sewing Kit MKII", "Reinforced crafting kit. Combines two sewing kits and canvas.", "ET-textile.png", 11, .355f,
+            new[] { "dden.et.textile", "dden.et.textile", "canvas" }, new string[0]),
         new Kit("dden.et.electrical.mk2", "ET-Electrical Kit MKII", "Powered crafting kit. Combines an electrical kit, processed copper and a small battery.", "ET-electrical.png", 11, .49f,
             new[] { "dden.et.electrical", "processedcopper", "smallbattery" }, new string[0]),
         new Kit("dden.et.precision.mk2", "ET-Precision Kit MKII", "Advanced assembly. Combines a precision kit, an electrical kit MKII and a titanium slab.", "ET-precision.png", 15, 1.12f,
@@ -91,7 +91,7 @@ internal static class RecipeOverrides
             if (kit.IsMkII)
             {
                 inputs.Add(new RecipeItem(0f) { quality = new CraftingQuality("modification", kit.Intelligence >= 15 ? 4f : 2f), destroyItem = false });
-                if (kit.Id == "dden.et.precision.mk2") inputs.Add(new RecipeItem(0f) { quality = new CraftingQuality("engineering", 1f), destroyItem = false });
+                if (kit.Id == "dden.et.precision.mk2") inputs.Add(new RecipeItem(0f) { quality = new CraftingQuality("engineering", 0.5f), destroyItem = false });
             }
             RecipeRegistry.Register(new Recipe { INT = kit.Intelligence, category = Recipes.RecipeCategory.Materials,
                 result = new RecipeResult { id = kit.Id, amount = 1, resultCondition = 1f },

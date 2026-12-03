@@ -12,6 +12,7 @@ namespace DDEN.LoongNova
 
         private static void RegisterMaterials()
         {
+            RegisterMaterial("dden.loongnova.heavy-engineering-component", "heavyEngineering", "heavy-engineering-component.png", "titaniumsheet", 1f);
             RegisterMaterial(ComputeChipId, "computeChip", "compute-chip.png", "circuitboard", 0.05f);
             RegisterMaterial(EnergyComponentId, "energyComponent", "energy-component.png", "riflemagazine", 0.2f);
             RegisterMaterial(QuantumRegisterId, "quantumRegister", "quantum-data-register.png", "circuitboard", 0.1f);

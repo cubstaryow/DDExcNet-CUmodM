@@ -28,6 +28,8 @@ public class CustomAutoPump : MonoBehaviour
 
 	private float wearCheckTime;
 
+	private float pumpCooldown;
+
 	private bool worn;
 
 	private float defibTimer;
@@ -81,6 +83,7 @@ public class CustomAutoPump : MonoBehaviour
 		{
 			return;
 		}
+		pumpCooldown = Mathf.Max(0f, pumpCooldown - Time.deltaTime);
 		wearCheckTime -= Time.deltaTime;
 		if (observedParent != transform.parent || wearCheckTime <= 0f)
 		{
@@ -179,10 +182,11 @@ public class CustomAutoPump : MonoBehaviour
 			defibTimer = 5f;
 			Emit(PumpEvent.Critical);
 		}
-		if (body.bloodPressure < 85f)
+		if (body.bloodPressure < 85f && pumpCooldown <= 0f)
 		{
+			pumpCooldown = 0.3f;
 			body.bloodPressure += 44f;
-			item.battery.DrainCharge(0.01f);
+			item.battery.DrainCharge(0.002f);
 			Emit(PumpEvent.Pump);
 		}
 	}

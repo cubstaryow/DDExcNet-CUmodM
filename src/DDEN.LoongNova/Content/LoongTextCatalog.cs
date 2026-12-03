@@ -10,6 +10,7 @@ namespace DDEN.LoongNova
         internal const string Prefix = "dden.loongnova.";
         internal static readonly IReadOnlyDictionary<string, string> Items = new Dictionary<string, string>
         {
+            ["heavyEngineering"] = "dden.loongnova.heavy-engineering-component",
             ["nutrition"] = Registration.NutritionId, ["jiahao"] = Registration.JiahaoId,
             ["shield"] = Registration.ShieldId, ["smelter"] = Registration.SmelterId, ["tacticalGoggles"] = Registration.TacticalGogglesId, ["gun"] = Registration.GunId, ["cell"] = Registration.CellId, ["belt"] = Registration.BeltId,
             ["matter"] = Registration.MatterId, ["dragon"] = Registration.DragonId, ["wrench"] = Registration.WrenchId,

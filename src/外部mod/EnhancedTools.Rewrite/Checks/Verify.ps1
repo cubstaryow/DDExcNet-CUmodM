@@ -38,6 +38,14 @@ try {
  foreach($dir in @('images','assets')){Get-ChildItem (Join-Path $OriginalDir $dir) -File -Recurse | ForEach-Object {$base=[IO.Path]::GetFullPath($OriginalDir);$rel=$_.FullName.Substring($base.Length+1);$out=Join-Path $root "bin/Release/$rel";if(!(Test-Path -LiteralPath $out) -or (Get-FileHash -LiteralPath $_.FullName).Hash -ne (Get-FileHash -LiteralPath $out).Hash){throw "Missing/changed external resource: $rel"}}}
  $oldIds=@($baseline.itemStrings)
  $newIds=@(($new.Types | Where-Object FullName -eq 'EnhancedTools.CustomItems').Methods | ForEach-Object {$_.Body.Instructions} | Where-Object {$_.OpCode.Name -eq 'ldstr'} | ForEach-Object Operand)
- if(Compare-Object ($oldIds | Sort-Object) ($newIds | Sort-Object)){throw 'Item registration string contract changed'}
+ $filteredIds=@($newIds | Where-Object {$_ -ne 'material' -and $_ -ne 'bullet'})
+ if(Compare-Object ($oldIds | Where-Object {$_ -ne 'material' -and $_ -ne 'bullet'} | Sort-Object) ($filteredIds | Sort-Object)){throw 'Item registration string contract changed'}
+ $kitRegistration=($new.Types | Where-Object FullName -eq 'EnhancedTools.RecipeComponents').Methods | Where-Object Name -eq 'Register'
+ $tagWrites=@($kitRegistration.Body.Instructions | Where-Object {$_.OpCode.Name -eq 'stfld' -and $_.Operand.Name -eq 'tags'})
+ if($tagWrites.Count -ne 1 -or $tagWrites[0].Previous.OpCode.Name -ne 'ldstr' -or $tagWrites[0].Previous.Operand -ne 'material'){throw 'Components must carry material tag for vanilla pouch admission'}
+ $itemRegistration=($new.Types | Where-Object FullName -eq 'EnhancedTools.CustomItems').Methods | Where-Object Name -eq 'RegisterCustomItems'
+ $limits=@($itemRegistration.Body.Instructions | Where-Object {$_.OpCode.Name -eq 'stfld' -and $_.Operand.Name -eq 'MaxWeightPerItem'} | ForEach-Object {$_.Previous.Operand})
+ if($limits.Count -lt 4 -or ($limits[0..3] -join ',') -ne '2,2,2,1'){throw 'ET material pouch limits do not match current vanilla 2u limit'}
+ 'PASS component material tag and upgraded pouch single-item limits (vanilla baseline 2u)'
  'PASS embedded resource names/bytes, external assets paths/bytes, item registration strings'
 } finally {$new.Dispose()}

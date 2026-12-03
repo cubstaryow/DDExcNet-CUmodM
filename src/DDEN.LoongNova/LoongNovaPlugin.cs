@@ -82,6 +82,7 @@ namespace DDEN.LoongNova
                 _harmony.PatchAll(typeof(CapsuleMembraneSource));
                 _harmony.PatchAll(typeof(SpatialPatches));
                 _harmony.PatchAll(typeof(SpatialTradePatches));
+                _harmony.PatchAll(typeof(PermissionCardTrade));
                 _harmony.PatchAll(typeof(RegenerationComaPatch));
                 _harmony.PatchAll(typeof(SupportMedicalPatch));
                 _harmony.PatchAll(typeof(NeuralBoosterTolerance));

@@ -327,13 +327,13 @@ public static class CustomItems
 			usableOnLimb = true,
 			useLimbAction = (Limb limb, Item item) =>
 			{
-				if (item.condition > 0.5f && limb == limb.body.limbs[1])
+				if (item.condition >= 0.5f && limb == limb.body.limbs[1])
 				{
 					WoundView.view.AddImageToLimb(limb, Resources.Load<Sprite>("Special/injectionWound"), flip: false);
 					item.condition -= 0.5f;
-					limb.bleedAmount += 4f;
-					limb.pain += 2f;
-					limb.body.hemothorax -= 20f;
+					limb.bleedAmount += 2f;
+					limb.pain += 1f;
+					limb.body.hemothorax -= 30f;
 					Sound.Play("syringe", limb.body.transform.position);
 				}
 			},
@@ -375,14 +375,15 @@ public static class CustomItems
 			rec = new Recognition(9),
 			weight = 0.78f,
 			value = 22,
-			decayMinutes = 240f,
+			decayMinutes = 300f,
 			decayInfo = 5,
 			destroyAtZeroCondition = true,
 			usable = false,
 			Container = new ContainerProperties
 			{
 				Capacity = 6.5f,
-				MaxWeightPerItem = 0.35f,
+				MaxWeightPerItem = 2f,
+				TagRestriction = new string[] { "material", "bullet" },
 				EncumbranceReduction = 0.175f
 			},
 			wearable = true,
@@ -405,14 +406,15 @@ public static class CustomItems
 			rec = new Recognition(10),
 			weight = 0.8f,
 			value = 24,
-			decayMinutes = 300f,
+			decayMinutes = 360f,
 			decayInfo = 5,
 			destroyAtZeroCondition = true,
 			usable = false,
 			Container = new ContainerProperties
 			{
 				Capacity = 8f,
-				MaxWeightPerItem = 0.45f,
+				MaxWeightPerItem = 2f,
+				TagRestriction = new string[] { "material", "bullet" },
 				EncumbranceReduction = 0.15f
 			},
 			wearable = true,
@@ -443,7 +445,8 @@ public static class CustomItems
 			Container = new ContainerProperties
 			{
 				Capacity = 10f,
-				MaxWeightPerItem = 0.65f,
+				MaxWeightPerItem = 2f,
+				TagRestriction = new string[] { "material", "bullet" },
 				EncumbranceReduction = 0.1f
 			},
 			wearable = true,
@@ -537,7 +540,7 @@ public static class CustomItems
 			Container = new ContainerProperties
 			{
 				Capacity = 12.5f,
-				MaxWeightPerItem = 4.8f,
+				MaxWeightPerItem = 5f,
 				EncumbranceReduction = 0.5f
 			},
 			wearable = true,
@@ -598,7 +601,7 @@ public static class CustomItems
 			rec = new Recognition(10),
 			weight = 0.4f,
 			value = 16,
-			decayMinutes = 360f,
+			decayMinutes = 1440f,
 			decayInfo = 5,
 			usable = false,
 			Container = new ContainerProperties
@@ -626,7 +629,7 @@ public static class CustomItems
 			rec = new Recognition(11),
 			weight = 0.6f,
 			value = 18,
-			decayMinutes = 420f,
+			decayMinutes = 1440f,
 			decayInfo = 5,
 			usable = false,
 			Container = new ContainerProperties
@@ -671,6 +674,7 @@ public static class CustomItems
 			},
 			CustomData = { ["batteryWeightMultiplier"] = 0.2f },
 			wearable = true,
+			wearableArmor = 0.2f,
 			desiredWearLimb = "DownTorso",
 			wearSlotId = "belt",
 			wearableHitDurabilityLossMultiplier = 0.15f,
@@ -784,6 +788,7 @@ public static class CustomItems
 			scaleWeightWithCondition = true,
 			scaleConditionToward = 0.1f,
 			wearable = true,
+			wearableArmor = 0.3f,
 			desiredWearLimb = "ThighF",
 			wearSlotId = "thigh",
 			wearableHitDurabilityLossMultiplier = 0.05f,
@@ -1136,7 +1141,7 @@ public static class CustomItems
 				float structuralDamage = 60f * num;
 				float staminaUse = 0.6f * num2;
 				float cooldown = 0.28f * num2;
-				float knockBack = 250f * num2;
+				float knockBack = item.condition > 0f ? 250f : 150f;
 				float attackCooldownMult = 0.4f * num2;
 				if (body.Attack(new AttackInfo
 				{
@@ -1215,7 +1220,7 @@ public static class CustomItems
 				float structuralDamage = 200f * num;
 				float staminaUse = 1.1f * num2;
 				float cooldown = 0.4f * num2;
-				float knockBack = 250f * num2;
+				float knockBack = item.condition > 0f ? 250f : 150f;
 				float attackCooldownMult = 0.55f * num2;
 				if (body.Attack(new AttackInfo
 				{

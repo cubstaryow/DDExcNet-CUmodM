@@ -107,8 +107,12 @@ Console.WriteLine("PASS deep modes, 37 curated recipes, 5 direct routes, baselin
 foreach(var id in new[]{"militarymaterialpouch","labmaterialpouch","labbelt","surgicalrig","liquidcentrifugev2","aru"}) {
  var recipe=deepPrimary.First(r=>r.result.id==id); Console.WriteLine($"DEEP {id}: {recipe.items.Count} rows");
 }
+foreach(var recipe in RecipeRegistry.All.Where(r=>r.items.Any(i=>i.specificId=="dden.et.textile.mk2"))) {
+ Check(recipe.items.Count(i=>i.specificId=="dden.et.textile.mk2")==1,"Duplicate sewing MKII charge");
+ Check(!recipe.items.Any(i=>i.specificId=="dden.et.textile"),"Redundant base sewing kit alongside MKII");
+}
 var kitMap=RecipeOverrides.Kits.ToDictionary(k=>k.Id);
-var rawWeights=new Dictionary<string,float>{["scrapcube"]=.5f,["largecarcass"]=.5f,["canvas"]=.18f,["processedcopper"]=.8f,["smallbattery"]=.1f,["titaniumslab"]=1f};
+var rawWeights=new Dictionary<string,float>{["nails"]=.1f,["plasticchunk"]=.3f,["scrapcube"]=.5f,["largecarcass"]=.5f,["canvas"]=.18f,["processedcopper"]=.8f,["smallbattery"]=.1f,["titaniumslab"]=1f};
 void WalkKit(string id, HashSet<string> path) {
  Check(path.Add(id),"Component cycle");
  foreach(var child in kitMap[id].Ingredients.Where(kitMap.ContainsKey)) WalkKit(child,path);
@@ -125,7 +129,7 @@ foreach(var kit in RecipeOverrides.Kits.Where(k=>k.IsMkII)) {
 foreach(var original in before.Where(r=>!r.items.Any(i=>i.quality?.id=="modification")))
  foreach(var recipe in RecipeRegistry.All.Where(r=>r.result.id==original.result.id && r.isRepair==original.isRepair))
   Check(!recipe.items.Any(i=>i.quality?.id=="modification"),"Deep route introduced modification requirement");
-Check(kitMap["dden.et.structure.mk2"].Ingredients.SequenceEqual(new[]{"dden.et.structure","scrapcube"}),"Structural MKII materials changed");
+Check(kitMap["dden.et.structure.mk2"].Ingredients.SequenceEqual(new[]{"dden.et.structure","scrapcube","nails","plasticchunk"}),"Structural MKII materials changed");
 var gravityRecipe=deepPrimary.First(r=>r.result.id=="gravbagv2");
 Check(gravityRecipe.items.Where(i=>i.destroyItem).Select(i=>i.specificId).SequenceEqual(new[]{"gravbag","largebattery","dden.et.electrical","flexiglass","flexiglass","flexiglass","plasticchunk","plasticchunk","nails"}),"Gravity bag original material balance lost");
 Check(!deepPrimary.First(r=>r.result.id=="refittedwrench1" && !r.isRepair).items.Any(i=>i.quality?.id=="modification"),"Wrench requires itself");

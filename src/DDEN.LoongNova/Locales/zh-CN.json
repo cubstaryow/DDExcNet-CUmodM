@@ -6,6 +6,8 @@
     "dden.loongnova.disposable-supply-cratedsc": "一个没有什么特别的箱子，年代久远已经无法正常使用了，但是应该还是可以取出里面的物品的。",
     "dden.loongnova.magic-beeper": "龙域武库-魔法哔哔机",
     "dden.loongnova.magic-beeperdsc": "一件装有神秘指令终端的连帽装束。穿着时会不定期接收指令。",
+    "dden.loongnova.heavy-engineering-component": "LN-重型工程组件",
+    "dden.loongnova.heavy-engineering-componentdsc": "从钻探舱龙化回收的重型工程材料。",
     "dden.loongnova.compute-chip": "LN-计算芯片",
     "dden.loongnova.compute-chipdsc": "用于控制与运算的龙域电子材料。",
     "dden.loongnova.energy-component": "LN-能源组件",
@@ -25,7 +27,7 @@
     "dden.loongnova.dragon": "龙",
     "dden.loongnova.dragondsc": "凝结成微小龙形的实验性物质，是制作龙爪扳手的材料。可由商人、物资箱或脊背兽长老获得。获得后为当前角色解锁龙爪扳手配方。",
     "dden.loongnova.dragon-claw-wrench": "龙爪扳手",
-    "dden.loongnova.dragon-claw-wrenchdsc": "近战与挖掘工具，提供可切割、可捶打、可龙化性质。获得后为当前角色解锁其余龙域武库基础配方。\n右键钻探舱可为弹壳填充4发钻地弹\n右键{0}可将其龙化为LN-空间膜片\n<color=#ffd54f>龙影响了汝之思维...</color>",
+    "dden.loongnova.dragon-claw-wrenchdsc": "近战与挖掘工具，提供可切割、可捶打、可龙化性质。获得后为当前角色解锁其余龙域武库基础配方。\n右键钻探舱可将其龙化为LN-重型工程组件\n右键{0}可将其龙化为LN-空间膜片\n<color=#ffd54f>龙影响了汝之思维...</color>",
     "dden.loongnova.rock-dragon-pickaxe": "岩龙破拆镐",
     "dden.loongnova.rock-dragon-pickaxedsc": "挖掘与破拆工具。基础挖掘伤害375，生物伤害10，基础挥动间隔0.1秒。耐久3000，每次成功挥击消耗1点，耗尽损坏。",
     "dden.loongnova.charge-prototype": "龙域武库-蓄能狙击炮",
@@ -84,6 +86,9 @@
     "dden.loongnova.neural-resilience-ampouledsc": "强化你的神经韧性，使其可以承受住一次神经性药物冲击。"
   },
   "other": {
+    "dden.loongnova.heavyEngineeringCard": "重型工程材料",
+    "dden.loongnova.heavyEngineeringRecipe": "使用龙爪扳手右键钻探舱回收。",
+
     "dden.loongnova.supplyAccessCardCard": "手持定位 · 最近中继站\n一次权限 · 核心回收",
     "dden.loongnova.supplyAccessCardRecipe": "暂无配方；可从商人处购买。使用后权限卡与中继站核心一并消耗。",
     "dden.loongnova.supplyAccessCardNeeded": "请手持补给定位权限卡或龙爪扳手。",
@@ -238,8 +243,8 @@
     "dden.loongnova.emptyAmpouleRecipe": "生化流体10ml、柔性玻璃×2、LN-龙息物质×1，需要可龙化100单位。产出1支，不会自然刷新或交易。",
     "dden.loongnova.drillMissingCases": "缺少弹壳：需要4个未收藏的龙域武库弹壳。",
     "dden.loongnova.drillMissingQuality": "可龙化性质不足：需要400单位。",
-    "dden.loongnova.drillExchangeFailed": "钻地弹生成失败，材料未消耗。",
-    "dden.loongnova.drillExchangeDone": "已取得钻地弹×4。",
+    "dden.loongnova.drillExchangeFailed": "工程组件生成失败，材料未消耗。",
+    "dden.loongnova.drillExchangeDone": "已取得LN-重型工程组件×1。",
     "dden.loongnova.supplySealedCard": "长老掉落 · 不可出售\n中央“使用”开箱",
     "dden.loongnova.supplySealedRecipe": "仅击败脊背兽长老获得，每只掉落当前玩家数至玩家数＋2个；单人为1～3个，联机按当前连接人数计算，包含死亡玩家。无制造配方，不进入箱子或商人刷新池。",
     "dden.loongnova.supplyOpenCard": "容量20u · 单件上限5u\n减重10% · 载物移动约4小时",

@@ -20,7 +20,8 @@ internal static class RecipeComponents
             ItemRegistry.Register(kit.Id, new CustomItemInfo
             {
                 fullName = kit.Name, description = kit.Description,
-                category = "material", tags = "", weight = kit.Weight, value = 5,
+                // Vanilla material pouches filter tags, not the inventory category.
+                category = "material", tags = "material", weight = kit.Weight, value = 5,
                 rec = new Recognition(kit.Intelligence), destroyAtZeroCondition = false,
                 rotSpeed = 0f, decayMinutes = 0f, decayInfo = 0, scaleWeightWithCondition = false,
                 DropPool = DropPool.None, WorldSpawnPerChunk = 0, SpawnFrequency = 0

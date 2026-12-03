@@ -153,6 +153,10 @@ internal static class LootRateChecks
         check(!calls.Any(m => m.Name == "UsePermissionCard"),
             "CCL awards no longer execute the obsolete per-item card replacement");
         var cardTrade=assembly.MainModule.Types.Single(t=>t.Name=="PermissionCardTrade");
+        var awake=assembly.MainModule.Types.Single(t=>t.Name=="LoongNovaPlugin").Methods.Single(m=>m.Name=="Awake");
+        foreach(var patchName in new[]{"PermissionCardTrade","LootPoolPatches"})
+            check(awake.Body.Instructions.Count(i=>i.Operand is TypeReference t && t.Name==patchName)==1,
+                "Trader card and CCL entry patches must each be installed exactly once: "+patchName);
         var before=cardTrade.Methods.Single(m=>m.Name=="Prefix");
         var after=cardTrade.Methods.Single(m=>m.Name=="Postfix");
         check(before.Body.Instructions.Any(i=>i.Operand is float f && f==0.04f)

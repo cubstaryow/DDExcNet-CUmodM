@@ -35,7 +35,7 @@ internal static class DeepRecipes
         ["militarymaterialpouch"] = new[] { "materialpouchadvanced", S2, T2 },
         ["labmaterialpouch"] = new[] { "militarymaterialpouch", S2, P2, "titaniumrod", "flexiglass" },
         ["wovenpack"] = new[] { "slingbag", T, T },
-        ["explopack"] = new[] { "bigpack", S2, T2, T },
+        ["explopack"] = new[] { "bigpack", S2, T2 },
         ["operpack"] = new[] { "explopack", "gravbag", "mediumbattery", E2, P2, "titaniumslab" },
         ["expandedbelt"] = new[] { "belt", S, T },
         ["lightarmordbelt"] = new[] { "expandedbelt", "largecarcass", S2 },
@@ -65,10 +65,10 @@ internal static class DeepRecipes
     // Optional direct routes skip repetitive storage tiers. Existing equipment retains its cheaper upgrade route.
     private static readonly Dictionary<string, string[]> Routes = new Dictionary<string, string[]>
     {
-        ["militarymaterialpouch"] = new[] { "materialpouch", S, T, "largecarcass" },
+        ["militarymaterialpouch"] = new[] { "materialpouch", S, "largecarcass" },
         ["lightarmordbelt"] = new[] { "belt", S, T },
-        ["opslegpouch"] = new[] { "legpouch", T, S, "foliagebag" },
-        ["reinforcedmedpack"] = new[] { "fannypack", T, S, "medkit" },
+        ["opslegpouch"] = new[] { "legpouch", S, "foliagebag" },
+        ["reinforcedmedpack"] = new[] { "fannypack", S, "medkit" },
         ["hardwraps"] = new[] { "limbwraps", T }
     };
     private static readonly Dictionary<string, string[]> Skipped = new Dictionary<string, string[]>
