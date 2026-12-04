@@ -16,7 +16,7 @@ namespace DDEN.LoongNova
     public sealed class LoongNovaPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion, IDdenModuleHealth
     {
         public const string Guid = "com.dden.loongnova";
-        public const string ReleaseVersion = "1.2.0";
+        public const string ReleaseVersion = "1.2.5";
         internal static LogChannel Log;
         internal static readonly WeaponService Service = new WeaponService();
         private Harmony _harmony;

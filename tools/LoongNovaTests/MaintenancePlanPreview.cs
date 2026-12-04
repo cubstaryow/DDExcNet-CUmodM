@@ -17,8 +17,8 @@ internal static class MaintenancePlanPreview
         svg.Append($"<rect width='{width}' height='{height}' fill='#101820'/>");
         svg.Append("<text x='28' y='37' font-size='25'>龙域遗留检修站 · 十字主干测试布局</text>");
         svg.Append("<text x='28' y='65' font-size='14' class='note'>侧视 · 同一比例 · 下方来自实际生成代码；背景配色与实体符号为示意，不是游戏截图。</text>");
-        var names=new Dictionary<string,string>{{"core","核心控制舱"},{"medical","医疗舱"},{"stores","储备仓"},{"canteen","生活舱"},{"engineering","工程舱"},{"archive","档案舱"},{"reactor","能源舱"},{"ore","矿石舱"},{"capsule","密码胶囊舱"},{"trader","商人舱"},{"airdrop","空降补给舱"}};
-        var colors=new Dictionary<string,string>{{"core","#514339"},{"medical","#344e43"},{"stores","#354450"},{"canteen","#51473d"},{"engineering","#4b4235"},{"archive","#374559"},{"reactor","#3c514e"},{"ore","#4f4435"},{"capsule","#463952"},{"trader","#3e4d38"},{"airdrop","#384951"}};
+        var names=new Dictionary<string,string>{{"core","核心控制舱"},{"medical","医疗舱"},{"stores","储备仓"},{"canteen","生活舱"},{"engineering","工程舱"},{"archive","档案舱"},{"reactor","能源舱"},{"ore","矿石舱"},{"capsule","密码胶囊舱"},{"trader","商人舱"},{"airdrop","空降补给舱"},{"rest","橡胶休息舱"}};
+        var colors=new Dictionary<string,string>{{"core","#514339"},{"medical","#344e43"},{"stores","#354450"},{"canteen","#51473d"},{"engineering","#4b4235"},{"archive","#374559"},{"reactor","#3c514e"},{"ore","#4f4435"},{"capsule","#463952"},{"trader","#3e4d38"},{"airdrop","#384951"},{"rest","#3b4358"}};
         for(int p=0;p<plans.Length;p++)
         {
             var plan=plans[p];int left=margin+p*panelWidth;
@@ -30,7 +30,7 @@ internal static class MaintenancePlanPreview
             for(int y=0;y<plan.Height;y++)for(int x=0;x<plan.Width;x++)
             {
                 ushort tile=plan.At(x,y);if(tile==RelicPlan.Keep)continue;
-                string color=tile switch{0=>"#23333d",7=>"#72c4ce",3=>"#766a59",34=>"#b77e4e",35=>"#bcc1c3",_=>"#8b9aa5"};
+                string color=tile switch{0=>"#23333d",7=>"#72c4ce",3=>"#766a59",34=>"#b77e4e",35=>"#bcc1c3",RelicPlan.Rubber=>"#3f7a86",_=>"#8b9aa5"};
                 if(tile==0)
                 {
                     var room=plan.Rooms.FirstOrDefault(r=>x>=r.X&&x<r.X+r.Width&&y>=r.Y&&y<r.Y+r.Height);

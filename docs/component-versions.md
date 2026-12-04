@@ -16,7 +16,7 @@
 | 性能跟踪器增强 | 0.2.2-alpha | 增加默认关闭的10个客机负担计时槽；需基础跟踪器≥2.3.1的64行能力声明，完整标签配2.3.2，Shared≥2.0.1、API v1；不加入六组件包 |
 | 减速器（DDEN.reducer） | 0.4.0-alpha | 仅 ModLoader 查看／控制及 CPU 线程观察，无 MP 版本闸门； 目录按模组来源分组折叠、紧凑显示；区分目录覆盖限制与运行故障；旧GUID／cfg不变，管理器≥2.0.0、Shared≥2.0.1、API v1，不加入六组件包 |
 | ModLoader | 0.1.2-alpha | 单程序集入口上限128、总256，准确报告实际截断；保留延后安装与独立加载提示；固定核对本机5.4.23.6加载器与Unity核心MVID；安装在patchers，无Shared依赖，不加入六组件包；反射控制桥API v1 |
-| LoongNova | 1.1.0 | 龙域武库（龙化装备包：龙灼线束、龙翼腰带与龙化工具）；独立于六组件发布包，声明管理器≥2.0.0、Shared≥2.0.1、API v1 |
+| LoongNova | 1.2.5 | 龙域武库（龙化装备包：龙灼线束、龙翼腰带与龙化工具）；独立于六组件发布包，声明管理器≥2.0.0、Shared≥2.0.1、API v1 |
 
 版本由各组件自己的csproj和插件声明维护。程序集数字版本采用四段数字，例如`2.0.0.0`。当前BepInEx加载器不接受`2.0.0-alpha`作为BepInPlugin版本，其Version会为空；因此当前编辑器插件加载声明使用`2.0.1`，csproj发行版本、AssemblyInformationalVersion和IDdenModule.Version保留`2.0.1-alpha`。管理器总览及模块页展示含alpha的发行版本，不能仅根据加载器的数字版号称其为正式版。
 
@@ -44,7 +44,7 @@ public int RequiredSharedApiVersion => 1;
 
 ## 管理器如何显示
 
-管理器自身的`ModuleVersionCatalog`记录当前已知最新版本：mpfix=1.9.1、perf=2.3.2、perfdeep=0.2.2-alpha、saveeditor=2.0.1-alpha、unitlistmgr=0.1.2-alpha、loongnova=1.1.0，Shared记录版本为2.0.2。目录随管理器源码／发布更新，不联网查询，也不会把安装中的未知新版本反过来写成“已知最新”。
+管理器自身的`ModuleVersionCatalog`记录当前已知最新版本：mpfix=1.9.1、perf=2.3.2、perfdeep=0.2.2-alpha、saveeditor=2.0.1-alpha、unitlistmgr=0.1.2-alpha、loongnova=1.2.5，Shared记录版本为2.0.2。目录随管理器源码／发布更新，不联网查询，也不会把安装中的未知新版本反过来写成“已知最新”。
 
 | 结果 | 显示 |
 | --- | --- |

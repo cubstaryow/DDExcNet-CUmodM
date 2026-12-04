@@ -36,8 +36,9 @@ internal static class MaintenancePlanChecks
                 "Omitted modules leave no all-Keep border in the final cropped footprint");
             foreach(var room in plan.Rooms){functions.Add(room.Name);damaged|=room.Damaged;}
             check(plan.Rooms.Count is >=6 and <=15 && plan.Rooms.Count(r=>r.Name=="core")==1
+                && plan.Rooms.Count(r=>r.Name=="rest")==1
                 && plan.Rooms.All(r=>r.Height>=8) && !plan.Rooms.Single(r=>r.Name=="core").Damaged,
-                "A protected standing-height core anchors six to fifteen real functional chambers");
+                "A protected standing-height core and exactly one rubber rest chamber anchor six to fifteen real functional chambers");
             CheckSpines(plan,check);
             check(plan.Entities.Count(e=>e.Id==RelicPlan.BeaconId)==1 && plan.Entities.Last().Id==RelicPlan.BeaconId,
                 "Core is placed only once and after the rest of the test station");
@@ -70,6 +71,7 @@ internal static class MaintenancePlanChecks
                     "capsule"=>roomEntities.Count(e=>e.Id=="dropcapsule")==2&&room.Height==9,
                     "trader"=>roomEntities.Count(e=>IsTrader(e.Id)) is >=1 and <=2,
                     "airdrop"=>roomEntities.Count(e=>e.Id=="lifepodchest") is >=3 and <=4,
+                    "rest"=>supplies==0&&RestDeck(plan,room),
                     _=>supplies is >=3 and <=6
                 };
                 check(contents,"Each functional chamber contains the appropriate native rewards rather than a fixed box count: seed="+seed+", room="+RoomKey(room));
@@ -96,7 +98,7 @@ internal static class MaintenancePlanChecks
                     "Fixture sockets occupy clear cells: seed="+seed+", socket="+EntityKey(e));
                 if(e.Id=="LifePodLight")
                 {
-                    check(e.Floor==e.Y+1 && e.Floor<plan.Height && plan.At(e.X,e.Floor)==6,
+                    check(e.Floor==e.Y+1 && e.Floor<plan.Height && plan.At(e.X,e.Floor) is 6 or RelicPlan.Rubber,
                         "Each fixed light has real ceiling support");
                     continue;
                 }
@@ -247,6 +249,19 @@ internal static class MaintenancePlanChecks
     private static bool IsBox(string id)=>id is "medcrate" or "containercrate" or "foodbox" or "lifepodchest";
     private static bool IsTrader(string id)=>id is "trader1" or "trader2" or "trader3";
     private static bool InsideRoom(RelicPlan.Room room,float x,float y)=>x>=room.X&&x<room.X+room.Width&&y>=room.Y&&y<room.Y+room.Height;
+    // The rest bay keeps the native two-rubber-layer pad but leaves a flat three-wide
+    // landing at its shaft-side doorway; the lower layer is the bay's own floor slab.
+    private static bool RestDeck(RelicPlan plan,RelicPlan.Room room)
+    {
+        bool left=room.X+room.Width<=plan.MaintenanceShaftX;
+        int padFrom=left?room.X:room.X+3,padTo=left?room.X+room.Width-4:room.X+room.Width-1;
+        int landFrom=left?room.X+room.Width-3:room.X,landTo=left?room.X+room.Width-1:room.X+2;
+        return Enumerable.Range(room.X,room.Width).All(x=>plan.At(x,room.Y-1)==RelicPlan.Rubber)
+            &&Enumerable.Range(padFrom,padTo-padFrom+1).All(x=>plan.At(x,room.Y)==RelicPlan.Rubber)
+            &&Enumerable.Range(landFrom,landTo-landFrom+1).All(x=>plan.At(x,room.Y)==0)
+            &&Enumerable.Range(room.Y+1,room.Height-1).All(y=>Enumerable.Range(room.X,room.Width)
+                .All(x=>plan.At(x,y)==0));
+    }
     private static int OreCount(RelicPlan plan,RelicPlan.Room room,ushort tile)
         =>Enumerable.Range(room.Y,room.Height).Sum(y=>Enumerable.Range(room.X,room.Width).Count(x=>plan.At(x,y)==tile));
     internal static (float Width,float Height) FixtureSize(RelicPlan.Entity e)=>e.Id switch
@@ -313,7 +328,7 @@ internal static class MaintenancePlanChecks
         {
             check(e.Rotation==0&&Math.Abs(e.Elevation+0.55f)<0.001f,
                 "Upright native capsules recess equally into their own floor and roof walls without enlarging a standard chamber; seed="+plan.Seed);
-            check(Enumerable.Range(e.X-2,5).All(x=>plan.At(x,e.Floor)==6&&plan.At(x,e.Floor+10)==6)
+            check(Enumerable.Range(e.X-2,5).All(x=>plan.At(x,e.Floor)==6&&plan.At(x,e.Floor+10) is 6 or RelicPlan.Rubber)
                 &&Enumerable.Range(e.Floor+1,9).All(y=>Enumerable.Range(e.X-2,5).All(x=>plan.At(x,y)==0)),
                 "Capsule recesses overlap only their own solid floor/roof tiles; all nine intervening rows remain clear; seed="+plan.Seed);
         }
@@ -389,7 +404,7 @@ internal static class MaintenancePlanChecks
         var ladders=plan.Entities.Where(e=>e.Id=="ladder").ToArray();
         bool OnLadder(int x,int y)=>ladders.Any(e=>Math.Abs(e.X-x)<=1&&y>=e.Y-e.LadderHeight/2-1&&y<=e.Y+e.LadderHeight/2+1);
         bool Supported(int x,int y)=>OnLadder(x,y)||y>0&&Enumerable.Range(-1,3)
-            .Any(dx=>x+dx>=0&&x+dx<plan.Width&&plan.At(x+dx,y-1) is 6 or 7)
+            .Any(dx=>x+dx>=0&&x+dx<plan.Width&&plan.At(x+dx,y-1) is 6 or 7 or RelicPlan.Rubber)
             ||obstacles.Any(box=>Math.Abs(y-box.Top)<0.6f&&Math.Abs(x-box.Entity.X)<(3+box.Width)/2f);
         bool Clear(int x,int y)=>x>=0&&x<plan.Width&&y>=0&&y<plan.Height&&clear.Contains(y*plan.Width+x)
             &&obstacles.All(box=>Math.Abs(x-box.Entity.X)>=(ActorWidth+box.Width)/2f||y>=box.Top||y+CrouchingHeight<=box.Bottom);

@@ -1,3 +1,19 @@
+## 2026-12-04 · LoongNova 1.2.5 打包与 C# 工作区修复
+
+- 龙域武库独立升到 **1.2.5**：`DDEN.LoongNova.csproj` 的 Version、`LoongNovaPlugin.ReleaseVersion`（BepInPlugin 与 `Version` 属性共用）同步；管理器 `ModuleVersionCatalog` 的 `loongnova=1.2.5` 一并更新，否则“记录版本=实际发行版”检查会失败，面板也会把新版误标为待核对。其余模块版本、GUID、存档与网络字段不变。
+- 文档版本同步：`docs/component-versions.md` 的组件表与管理器记录清单、`docs/development.md` 的组件版本枚举改为 1.2.5。
+- 修 C# 体验降级：`.vscode/settings.json` 的 `dotnet.defaultSolution` 从 `DDExcNet.slnf` 改回整仓 `CUmod.slnx`。筛选器只载入 8 个发布项目，reducer／ModLoader／ExAPP／外部模组都拿不到项目上下文；`tools/` 下测试项目仍不在任何解决方案中，需要 IDE 覆盖时再单独加。
+- 重打 `dist/`：`scripts/package-suite.ps1 -Version 1.2.5` 重新编译 9 个项目并生成 `DDEN-Suite-v1.2.5.zip`、`DDEN-Perf-v1.2.5.zip`、`DDEN-ServerManager-v1.2.5.zip`、`DDEN-Suite-v1.2.5-Nexus.zip`、`DDEN-LoongNova-v1.2.5-Nexus.zip` 与 `MANIFEST-v1.2.5.txt`；旧 1.9.1 包未删除。
+- 校验：包内 `DDEN.LoongNova.dll` 与 `bin/Release` 产物 SHA256 完全一致，程序集 1.2.5.0、产品版本 `1.2.5+<commit>`；LoongNovaTests 347269 项、ManagerLocalizationTests 1501 项、真实 HarmonyX 1066 项通过，打包内 9 个项目 Release 零警告零错误。`dist/LoongNova-v1.2.0/` 的外观／摆放 PNG 是旧布局截图，本次未重出，文件夹原样保留；未部署、未启动游戏。
+
+## 2026-12-04 · 遗留设施橡胶休息舱
+
+- 遗留设施新增 `rest`（橡胶休息舱）房型，**每座设施必有一间且只有一间**，在随机房间位置中抽取并避开核心舱；其余房型仍按原 10 类轮转。整间地板铺原版橡胶块，靠里侧再抬高一层橡胶，形成两层橡胶垫；门侧保留 3 格齐平落客区，只能一格台阶上垫，不占用六格门洞净高。舱内不放物资箱，保留顶灯与损坏/开窗随机。
+- 依据原版数据而非拍脑袋：`WorldGeneration.GetBlockInfo(8)` 为 `rubber`，`BlockInfo.sleep = Good`（四档中最高，Bad→Mediocre→Okay→Good）；`Body` 只在脚下最高一格方块上取 `curSleep`，站位用睡袋再加一档；原生 `Structures/RestSpot` 的 Tilemap 正是两行 `Rubber`（14×2），与本次两层橡胶垫一致。
+- 为什么不是满宽抬高两层：舱室只有一层共享地板，抬高两层会吃掉 2 格行走净高，并把第二层写进相邻舱室的顶棚（同时顶掉其顶灯挂点与胶囊舱 9 格净空）。当前做法只动本舱：下层是本舱地板格（相邻舱顶棚材质变为橡胶，仍为实体），上层为抬高一格的床垫，房间可走内部仍为 8 格。
+- 模板白名单新增方块 8（橡胶），主机完成模板、客机按原样接收，不重随机；装甲壳仍只覆盖 6 号钢格，橡胶垫由原版瓦片绘制。休息舱不产生新实体，实体白名单不变。
+- Release 编译零警告零错误；完整离线回归 347269 项、512 种布局 288321 项（新增“必有且仅有一间休息舱”与地板/床垫/落客区断言）、绘制遮罩 3104 项、模板 20 项、真实 HarmonyX 分帧 1066 项通过。未部署或启动游戏，也未重打 `dist/` 产物；实际睡眠档位、抬高一格上垫的手感与 MP 双端仍待游戏内验收。
+
 ## 2026-12-04 · ETR 1.0.1 固定配方与存档模式
 
 - ETR 启动固定注册三模式配方全集，共121个位置；原始／覆写／深度分别启用41／45／54条，切换不清除或追加列表，不移动 LoongNova 等外部条目。相同配方共享条目；标准水壶覆写／深度按用户选择统一INT10，原始定义不改。

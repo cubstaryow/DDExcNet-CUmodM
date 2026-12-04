@@ -108,6 +108,7 @@ namespace DDEN.LoongNova
                 case "capsule": Capsule(x,y,w,h);break;
                 case "trader": Trader(x,y,w,h);break;
                 case "airdrop": Stores(x,y,w,h,mirror);break;
+                case "rest": Rest(x,y,w,h,mirror);break;
             }
             if(room.Value<bool>("damaged"))Damage(x,y,w,h,mirror);
         }
@@ -256,6 +257,25 @@ namespace DDEN.LoongNova
             Rect(display+28,y+h-22,6,5,Seam);Pixel(display+30,y+h-20,Orange);
             Rect(x+8,y+20,w-16,3,Dark);Rect(x+8,y+22,w-16,1,Edge);
             for(int xx=x+12;xx<x+w-9;xx+=24)Rect(xx,y+15,2,5,Seam);
+        }
+        private void Rest(int x,int y,int w,int h,bool mirror)
+        {
+            // Two made berths and a soft-goods locker behind the raised rubber deck;
+            // the deck itself is real terrain, so nothing here imitates a sleeping surface.
+            int berth=mirror?x+w-40:x+8;
+            for(int i=0;i<2;i++)
+            {
+                int frame=berth+i*16;
+                Frame(frame,y+h-32,14,10,Dark);
+                Rect(frame+2,y+h-30,10,3,Warm);
+                Rect(frame+2,y+h-27,10,1,Seam);
+                Pixel(frame+11,y+h-31,Metal);
+            }
+            int locker=mirror?x+8:x+w-24;
+            Frame(locker,y+16,16,24,Seam);
+            Rect(locker+3,y+19,10,2,Green);
+            for(int line=0;line<4;line++)Rect(locker+3,y+23+line*4,10,1,Dark);
+            Rect(x+5,y+14,w-10,1,C(96,112,118));
         }
         private void Damage(int x,int y,int w,int h,bool mirror)
         {

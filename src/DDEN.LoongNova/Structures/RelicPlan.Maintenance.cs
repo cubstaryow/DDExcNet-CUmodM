@@ -70,6 +70,9 @@ namespace DDEN.LoongNova
             // One facade per wing. Only the optional top bay may step back.
             int leftWidth = random.Next(19, 24), rightWidth = random.Next(19, 24);
             int coreIndex = random.Next(count);
+            // Exactly one rest chamber per facility, never the core bay.
+            int restIndex = random.Next(count);
+            if (restIndex == coreIndex) restIndex = (restIndex + 1) % count;
             var bays = new List<MaintenanceBay>();
             var kinds = new[] { "medical", "stores", "canteen", "engineering", "archive", "reactor",
                 "ore", "capsule", "trader", "airdrop" };
@@ -89,8 +92,9 @@ namespace DDEN.LoongNova
                     int width = side == 0 ? leftWidth : rightWidth;
                     int floor = nextFloor;
                     bool left = side == 0, core = bays.Count == coreIndex;
+                    bool rest = !core && bays.Count == restIndex;
                     int near = left ? shaftX - 2 : shaftX + 2;
-                    var room = new Room { Name = core ? "core" : kinds[(bays.Count + kindOffset) % kinds.Length],
+                    var room = new Room { Name = core ? "core" : rest ? "rest" : kinds[(bays.Count + kindOffset) % kinds.Length],
                         X = left ? near - width : near + 1, Y = floor + 1, Width = width, Height = 9,
                         Damaged = !core && random.NextDouble() < 0.2 };
                     var bay = new MaintenanceBay { Left = room.X - 1, Right = room.X + width,
@@ -182,6 +186,20 @@ namespace DDEN.LoongNova
                     for (int i = 0; i < chests; i++)
                         Entities.Add(new Entity { Id = "lifepodchest", X = FromWall(3 + 4 * i),
                             Y = bay.Floor + 1, Floor = bay.Floor });
+                }
+                else if (bay.Room.Name == "rest")
+                {
+                    // Native RestSpot pattern: two rubber layers, the only block whose
+                    // BlockInfo.sleep is Good. The lower layer is this chamber's own floor
+                    // slab; the upper one is a raised pad that stops three columns short of
+                    // the doorway, so the six-high door keeps a flat three-wide landing.
+                    for (int offset = 1; offset <= bay.Room.Width; offset++)
+                    {
+                        int x = FromWall(offset);
+                        source[bay.Floor * MaintenanceCanvas.W + x] = RelicPlan.Rubber;
+                        if (offset <= bay.Room.Width - 3)
+                            source[(bay.Floor + 1) * MaintenanceCanvas.W + x] = RelicPlan.Rubber;
+                    }
                 }
                 else
                 {

@@ -9,6 +9,8 @@ namespace DDEN.LoongNova
     {
         internal const string BeaconId = "dden.loongnova.relay-beacon";
         internal const ushort Keep = ushort.MaxValue;
+        // Native block id 8 is rubber, the only material whose BlockInfo.sleep is Good.
+        internal const ushort Rubber = 8;
         internal const int Margin = 16, CellsPerFrame = 96;
         private const int CanvasWidth = 45, CanvasHeight = 21;
         internal sealed class Entity
