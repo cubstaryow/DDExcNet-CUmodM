@@ -13,6 +13,8 @@
     "ice": "冰",
     "icedsc": "冰冰冰！",
     "Foldabletoolbox": "可折叠工具箱",
-    "Foldabletoolboxdsc": "将工具箱拆分成三段，并使用铰链连接在一起"
+    "Foldabletoolboxdsc": "将工具箱拆分成三段，并使用铰链连接在一起",
+    "Portablecollapsiblebox": "便携折叠箱",
+    "Portablecollapsibleboxdsc": "重新拼接扩容了空间，容量更大的同时更好携带"
   }
 }
