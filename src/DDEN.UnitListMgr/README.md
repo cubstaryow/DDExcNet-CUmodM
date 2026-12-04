@@ -19,7 +19,7 @@ CCL 工厂只调用一次；在原 Item.Start 前消费 CCL 电池初始化，�
 
 ## 验证
 
-执行 tools/UnitListTests 的离线策略检查和 DDExcNet.slnx Release 构建。未启动游戏；中文搜索、实际默认内容、物理落点、快捷键输入隔离和真实主客机同步仍须游戏内验收。构建默认 DeployOnBuild=false；发布、打包及部署由负责发布的协作者执行。
+执行 tools/UnitListTests 的离线策略检查和 DDExcNet.slnf Release 构建。未启动游戏；中文搜索、实际默认内容、物理落点、快捷键输入隔离和真实主客机同步仍须游戏内验收。构建默认 DeployOnBuild=false；发布、打包及部署由负责发布的协作者执行。
 
 ## 网格筛选与结果提示（2026-11-23）
 

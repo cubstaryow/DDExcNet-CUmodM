@@ -26,7 +26,7 @@ namespace DDEN.LoongNova
         }
         private static void RegisterSmeltingRecipes()
         {
-            Smelt("woodcube","charcoal",4);Smelt("rawcopper","processedcopper");Smelt("ilmenitechunk","titaniumslab");
+            Smelt("woodcube","charcoal",1);Smelt("rawcopper","processedcopper");Smelt("ilmenitechunk","titaniumslab");
         }
         private static void Smelt(string ore,string metal,int amount=1)
         {

@@ -34,7 +34,7 @@ docs/history/                     明确过时的历史记录
 
 - 游戏：`L:\SteamLibrary\steamapps\common\Casualties Unknown`；路径可通过 `Directory.Build.props`或 `-p:GameDir=...`覆盖。
 - Unity 2022.3.62f3／Mono是引擎与运行时信息，不是游戏产品版本号。目标netstandard2.1，BepInEx 5、游戏自带HarmonyX和Newtonsoft.Json。
-- .NET SDK 10使用 `DDExcNet.slnx` 构建六个发布组件；`CUmod.slnx` 是包含外部模组的整仓开发入口。Shared以外的插件不得硬引用Together或QoL；ET-Fix、JDI-DDEN还不得硬引用DDEN公共层；外部模组的具体依赖由各自项目说明维护，本次不作校对。
+- .NET SDK 10使用 `DDExcNet.slnf`（`CUmod.slnx` 的筛选器）构建发布组件；`CUmod.slnx` 是包含外部模组的整仓开发入口，项目清单只在该处维护。Shared以外的插件不得硬引用Together或QoL；ET-Fix、JDI-DDEN还不得硬引用DDEN公共层；外部模组的具体依赖由各自项目说明维护，本次不作校对。
 - 当前联机核对目标为Together 5.5.5、CUCoreLib 1.1。只有对本机安装文件及明确测试过的接口作结论，更新后重新检查。
 
 ## 只构建
@@ -42,10 +42,10 @@ docs/history/                     明确过时的历史记录
 从仓库根目录执行：
 
 ```powershell
-dotnet build DDExcNet.slnx -c Release -m:1 -nodeReuse:false -p:DeployOnBuild=false
+dotnet build DDExcNet.slnf -c Release -m:1 -nodeReuse:false -p:DeployOnBuild=false
 ```
 
-独立MPreducer不加入上述六组件发布包；单独构建使用`dotnet build src/DDEN.MPreducer/DDEN.MPreducer.csproj -c Release -m:1 -nodeReuse:false -p:DeployOnBuild=false`，开发解决方案`CUmod.slnx`也已同步新项目路径。
+独立MPreducer不加入上述发布包；单独构建使用`dotnet build src/DDEN.MPreducer/DDEN.MPreducer.csproj -c Release -m:1 -nodeReuse:false -p:DeployOnBuild=false`，开发解决方案`CUmod.slnx`也已同步新项目路径。
 
 可选前置单独构建`src/DDEN.ModLoader/DDEN.ModLoader.csproj`，同样使用Release和`DeployOnBuild=false`。它只包含自有代码，交付DLL应放`BepInEx/patchers`；MPreducer与管理器仍放plugins。默认不自动部署或修改真实配置。0.1.1改用Cecil在已核对Unity核心的Application初始化中、BepInEx Initialize成功后注入入口；禁止在预加载Initialize／Finish触发RuntimeHooks或Harmony。加载器／Unity MVID或IL形状不符时跳过接管，保持原加载；实际Unity原生绑定与冷启动必须另行实机验收，托管Unity夹具不能证明此项。独立Win32加载提示不访问Unity，不修改游戏进程的DPI设置，batchmode／nographics不显示。
 
@@ -61,7 +61,7 @@ dotnet build DDExcNet.slnx -c Release -m:1 -nodeReuse:false -p:DeployOnBuild=fal
 ./scripts/build.sh Release --deploy --no-saveeditor
 ```
 
-`scripts/build.sh` 使用 Git Bash，默认只构建 `DDEN.Build.slnf` 的14个自有项目，不部署。`CUmod.slnx` 仍保留独立外部模组；它们未纳入默认构建，避免外部项目硬编码依赖路径阻塞自有组件。`GAME_DIR` 环境变量可覆盖游戏依赖位置。`--servermanager-only` 只构建独立工具及四个依赖；工具自动输出 `dist/ServerManager-v1.0.1-beta/`，包含 exe、工具 DLL、deps/runtimeconfig 和 SteamBridge、Shared、Isolation、ServerManager.Support 四个自有 DLL，共8个文件，不包含第三方 DLL。
+`scripts/build.sh` 使用 Git Bash，默认只构建 `DDEN.Build.slnf` 的14个自有项目，不部署。`DDEN.Build.slnf` 与 `DDExcNet.slnf` 都是 `CUmod.slnx` 的筛选器，项目清单只在 `CUmod.slnx` 维护；外部模组保留在 `CUmod.slnx` 中但未纳入默认构建，避免外部项目硬编码依赖路径阻塞自有组件。`GAME_DIR` 环境变量可覆盖游戏依赖位置。`--servermanager-only` 只构建独立工具及四个依赖；工具自动输出 `dist/ServerManager-v1.0.1-beta/`，包含 exe、工具 DLL、deps/runtimeconfig 和 SteamBridge、Shared、Isolation、ServerManager.Support 四个自有 DLL，共8个文件，不包含第三方 DLL。
 
 显式 `--deploy` 才部署 Shared、管理器、MPfix、性能跟踪器、存档编辑器五个核心产物；`--no-saveeditor` 跳过编辑器部署，保留已安装文件。独立工具与转接插件通过服务器管理器配置，不混入核心部署。**等待用户游戏退出后再部署，不为部署强制结束进程**。部署目录为 `BepInEx/plugins/DDEN/`，不删除旧文件，不操作其它作者插件。
 

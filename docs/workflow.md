@@ -9,10 +9,10 @@
 ## 只构建、不部署
 
 ```powershell
-dotnet build DDExcNet.slnx -c Release -m:1 -nodeReuse:false -p:DeployOnBuild=false
+dotnet build DDExcNet.slnf -c Release -m:1 -nodeReuse:false -p:DeployOnBuild=false
 ```
 
-`DDExcNet.slnx`只含六个自有发布组件；`CUmod.slnx`还含独立ET-Fix与JDI-DDEN。外部模组保持各自版本，不因DDExcNet版本提升而重发。
+`DDExcNet.slnf`是`CUmod.slnx`的筛选器，只含DDExcNet发布包用到的自有组件（清单以`scripts/release.ps1`的产物表为准）；`CUmod.slnx`本身还含独立ET-Fix与JDI-DDEN。项目清单只在`CUmod.slnx`维护，筛选器不重复列出的项目也不会被单独构建。外部模组保持各自版本，不因DDExcNet版本提升而重发。
 
 `scripts/build.sh`会部署五个DDEN组件以及 ET-Fix、JDI-DDEN 和 DS Tool Extension，不能用于本轮“游戏不动、不部署”的任务。本轮不启动／停止游戏，不改插件、配置、存档或自检标记。检查程序只使用模拟输入和临时样本。
 
