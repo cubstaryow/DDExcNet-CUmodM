@@ -40,6 +40,16 @@ namespace DDEN.LoongNova
         }
         internal static bool ProtectedTile(ushort tile) => tile==14 || tile==42 || tile>=5&&tile<=11 || tile==20 || tile==21;
         internal static int Count(int seed) => new Random(seed).Next(1,4);
+        // A separate, once-per-layer roll. Placement retries must not reroll this budget.
+        internal static int MaintenanceCount(int seed)
+        {
+            // Mix all seed bits rather than taking another Random's first sample,
+            // which correlates with the ordinary relay-count draw for nearby seeds.
+            uint roll=unchecked((uint)seed ^ 0x4d719ac3u);
+            roll^=roll>>16;roll=unchecked(roll*0x85ebca6bu);
+            roll^=roll>>13;roll=unchecked(roll*0xc2b2ae35u);roll^=roll>>16;
+            return roll/4294967296d<0.20 ? 1 : 0;
+        }
         private static long Gcd(long a,long b) {while(b!=0){long t=a%b;a=b;b=t;}return a;}
     }
 }

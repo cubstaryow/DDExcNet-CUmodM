@@ -1,10 +1,10 @@
 using System;
-using Newtonsoft.Json.Linq;
 using UnityEngine;
 
 namespace DDEN.LoongNova
 {
-    // One static background sprite per test facility. No colliders, lights, Update or network identity.
+    // Shared relay/facility finish: one static background sprite, without additional
+    // colliders, lights, Update or network identity. Facility kind stays independent of this skin.
     // Its source is the host's completed manifest; joiners draw the same pixels without rerolling rooms.
     public sealed class RelicMaintenanceDecor : MonoBehaviour
     {
@@ -13,11 +13,7 @@ namespace DDEN.LoongNova
         private SpriteRenderer _renderer;
         internal static void Attach(GameObject root,WorldGeneration world,RelicInteriorTemplate template)
         {
-            bool active=false;
-            foreach(var entry in template.Rooms)
-                if(entry is JObject room && room.Value<string>("style")=="maintenance") {active=true;break;}
-            if(!active)return;
-            var child=new GameObject("Maintenance wall panels");
+            var child=new GameObject("Relay wall panels");
             child.transform.SetParent(root.transform,false);
             var decor=child.AddComponent<RelicMaintenanceDecor>();
             try

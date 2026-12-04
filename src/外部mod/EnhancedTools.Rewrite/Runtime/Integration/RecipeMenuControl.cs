@@ -1,5 +1,4 @@
 using System;
-using CUCoreLib.Registries;
 using EnhancedTools.Fixes;
 using UnityEngine.SceneManagement;
 
@@ -15,6 +14,8 @@ internal static class RecipeMenuControl
     {
         HostRecipeAuthority.Tick();
         if (HostRecipeAuthority.ControlsRecipes) return;
+        SavedRecipeMode.Tick();
+        if (SavedRecipeMode.ControlsRecipes) return;
         if (FixSettings.DdenOverride == null || FixSettings.DeepRecipeOptimization == null ||
             (FixSettings.DdenOverride.Value == RecipeOverrides.Applied && FixSettings.DeepRecipeOptimization.Value == RecipeOverrides.DeepRequested)) return;
         bool previous = RecipeOverrides.Applied;
@@ -32,28 +33,6 @@ internal static class RecipeMenuControl
 
     internal static void Rebuild(bool enabled, bool deep = false)
     {
-        var order = RecipeRegistrationOrder.Capture();
-        bool previous = RecipeOverrides.Applied, previousDeep = RecipeOverrides.DeepRequested;
-        try { RegisterMode(enabled, deep); }
-        catch (Exception changeError)
-        {
-            // Reuse the captured anchors even when registration failed before its
-            // first recipe. A fresh capture would find no ET block to put back.
-            try { RegisterMode(previous, previousDeep); }
-            catch (Exception rollbackError)
-            {
-                throw new AggregateException("ET recipe switch and rollback failed.", changeError, rollbackError);
-            }
-            throw;
-        }
-        finally { order.Restore(); }
-    }
-
-    private static void RegisterMode(bool enabled, bool deep)
-    {
-        RecipeRegistry.ClearOwnerEntries(RecipeOverrides.Owner, null);
-        RecipeOverrides.Initialize(enabled, deep);
-        CustomRecipes.RegisterCustomRecipes();
-        RecipeOverrides.RegisterKitRecipes();
+        FixedRecipeCatalog.Switch(enabled, deep);
     }
 }

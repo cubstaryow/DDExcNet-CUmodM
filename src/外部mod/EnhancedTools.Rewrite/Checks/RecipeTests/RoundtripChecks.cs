@@ -1,190 +1,184 @@
 using CUCoreLib.Registries;
 using EnhancedTools;
+using EnhancedTools.Fixes;
 using EnhancedTools.Rewrite;
 using Newtonsoft.Json.Linq;
 
 internal static class RoundtripChecks
 {
     private static Action<bool, string> Check;
-    private static bool IsEt(Recipe recipe) => RecipeRegistry.TryGetOwnerModGuid(recipe, out var owner) && owner == RecipeOverrides.Owner;
-    private static Recipe[] Et() => Recipes.recipes.Where(IsEt).ToArray();
-    private static string Identity(Recipe recipe) => RecipeIntCompatibility.Key(recipe);
-    private static Recipe Foreign(string id, int intelligence) => new Recipe
-    {
+    private static readonly (bool Enabled, bool Deep)[] Modes = { (false, false), (true, false), (true, true) };
+    private static bool IsEt(Recipe r) => RecipeRegistry.TryGetOwnerModGuid(r, out var owner) && owner == RecipeOverrides.Owner;
+    private static string Key(Recipe r) => RecipeRegistry.BuildRecipeKey(r);
+    private static Recipe Foreign(string id, int level) => new Recipe {
         result = new RecipeResult { id = id, amount = 1, resultCondition = 1 },
-        items = new List<RecipeItem> { new RecipeItem(0) { specific = true, specificId = "nails" } },
-        INT = intelligence
-    };
+        items = new List<RecipeItem> { new(0) { specific = true, specificId = "nails" } }, INT = level };
+    private static void Reset()
+    {
+        CUCoreLib.Networking.MultiplayerBridge.IsRunning = CUCoreLib.Networking.MultiplayerBridge.IsClient = CUCoreLib.Networking.MultiplayerBridge.IsServer = false;
+        MultiplayerAuthority.IsRunning = false; WorldGeneration.world = null;
+        UnityEngine.SceneManagement.SceneManager.Current.name = "PreGen";
+        HostRecipeAuthority.Tick(); SavedRecipeMode.ResetForTests(); FixedRecipeCatalog.ResetForTests(); RecipeRegistry.Reset();
+    }
+    private static void AddForeign()
+    {
+        using (RecipeRegistry.BeginOwnerRegistration("com.dden.loongnova"))
+            for (int i = 0; i < 30; i++) RecipeRegistry.Register(Foreign("ln-" + i, i < 20 ? 18 : 10 + i));
+        using (RecipeRegistry.BeginOwnerRegistration("foreign.mod")) RecipeRegistry.Register(Foreign("foreign-tail", 6));
+    }
     private static void Boot(bool enabled, bool deep)
     {
-        RecipeRegistry.Reset();
-        // Native recipes precede CCL registration and are not in RegisteredRecipes.
-        Recipes.recipes.Add(Foreign("vanilla-a", 3));
-        Recipes.recipes.Add(Foreign("vanilla-b", 7));
-        RecipeOverrides.Initialize(enabled, deep);
-        CustomRecipes.RegisterCustomRecipes();
-        RecipeOverrides.RegisterKitRecipes();
-        // The real log loads ETR before LoongNova. Its balanced/arsenal catalog contains a long INT=18 block.
-        using (RecipeRegistry.BeginOwnerRegistration("com.dden.loongnova"))
-            for (int i = 0; i < 30; i++) RecipeRegistry.Register(Foreign("ln-" + i, 18));
-        using (RecipeRegistry.BeginOwnerRegistration("foreign.mod")) RecipeRegistry.Register(Foreign("foreign-tail", 6));
-        Reindex();
+        Reset(); Recipes.recipes.Add(Foreign("vanilla-a", 3)); Recipes.recipes.Add(Foreign("vanilla-b", 7));
+        FixedRecipeCatalog.Initialize(enabled, deep);
+        FixSettings.DdenOverride.Value = enabled; FixSettings.DeepRecipeOptimization.Value = deep;
+        AddForeign(); Reindex();
     }
-    private static void Reindex()
-    {
-        for (int i = 0; i < Recipes.recipes.Count; i++) Recipes.recipes[i].index = i;
-    }
-    private static void LegacyRebuild(bool enabled, bool deep)
-    {
-        RecipeRegistry.ClearOwnerEntries(RecipeOverrides.Owner, null);
-        RecipeOverrides.Initialize(enabled, deep);
-        CustomRecipes.RegisterCustomRecipes();
-        RecipeOverrides.RegisterKitRecipes();
-        Reindex();
-    }
-    // Exercise the documented native on-disk shape and position-based restore, not a blanket INT assignment.
-    private static JArray SavePositions() => new JArray(Recipes.recipes.Select(r => new JObject
-        { ["Item1"] = r.hasMadeBefore, ["Item2"] = r.INT }));
+    private static void Reindex() { for (int i = 0; i < Recipes.recipes.Count; i++) Recipes.recipes[i].index = i; }
+    // Native save shape intentionally has no identity map. A mode switch alone
+    // must preserve every position, including inactive variants and foreign mods.
+    private static JArray SavePositions() => new(Recipes.recipes.Select(r => new JObject { ["Item1"] = r.hasMadeBefore, ["Item2"] = r.INT }));
     private static void LoadPositions(JArray rows)
     {
-        for (int i = 0; i < rows.Count; i++)
-        {
-            Recipes.recipes[i].hasMadeBefore = rows[i].Value<bool>("Item1");
-            Recipes.recipes[i].INT = rows[i].Value<int>("Item2");
-        }
+        for (int i = 0; i < rows.Count; i++) { Recipes.recipes[i].hasMadeBefore = rows[i].Value<bool>("Item1"); Recipes.recipes[i].INT = rows[i].Value<int>("Item2"); }
     }
-    private static Dictionary<string, (int Level, bool Made)> Progress() => Et().ToDictionary(Identity, r => (r.INT, r.hasMadeBefore));
-    private static void ExpectProgress(Dictionary<string, (int Level, bool Made)> expected, string context)
+    private static Dictionary<string, (int Level, bool Made)> Progress(bool etOnly = false) =>
+        Recipes.recipes.Where(r => !etOnly || IsEt(r)).ToDictionary(Key, r => (r.INT, r.hasMadeBefore));
+    private static void Expect(Dictionary<string, (int Level, bool Made)> expected, string context, bool etOnly = false)
     {
-        foreach (var recipe in Et())
-        {
-            Check(expected.TryGetValue(Identity(recipe), out var value), context + ": unknown recipe");
-            Check(recipe.INT == value.Level && recipe.hasMadeBefore == value.Made, context + ": progress mismatch for " + recipe.result.id);
-        }
+        foreach (var r in Recipes.recipes.Where(r => !etOnly || IsEt(r))) {
+            Check(expected.TryGetValue(Key(r), out var value), context + ": unknown definition " + r.result.id);
+            Check(r.INT == value.Level && r.hasMadeBefore == value.Made, context + ": progress mismatch " + r.result.id); }
     }
+    private static void Learn() { foreach (var r in Recipes.recipes) { r.INT = Math.Max(0, r.INT - r.index % 3); r.hasMadeBefore = r.index % 2 == 0; } }
     internal static void Run(Action<bool, string> check)
     {
         Check = check;
-        Boot(false, false);
-        LegacyRebuild(true, true);
-        var legacySaved = SavePositions();
-        Boot(true, true);
-        Check(Et().All(r => r.INT < 18), "ET definitions unexpectedly already 18");
-        LoadPositions(legacySaved);
-        int wrong18 = Et().Count(r => r.INT == 18);
-        Check(wrong18 == 30, "Legacy startup/rebuild/save/restart sequence did not reproduce the foreign 18 block");
-        Console.WriteLine($"REPRO old registration sequence: {wrong18} ETR recipes read INT=18 from foreign recipe positions");
-
-        foreach (var mode in new[] { (false, false), (true, false), (true, true) })
+        var variants = Modes.Select(m => RecipeOverrides.CollectMode(m.Enabled, m.Deep).ToArray()).ToArray();
+        var aliases = variants.SelectMany((recipes, mode) => recipes.Select(r => (Recipe: r, Mode: mode)))
+            .GroupBy(p => Key(p.Recipe), StringComparer.OrdinalIgnoreCase).Where(g => g.Select(p => (p.Recipe.INT, p.Recipe.isRepair, p.Recipe.specialKnown, p.Recipe.category)).Distinct().Count() > 1);
+        foreach (var alias in aliases) Console.WriteLine("CCL ALIAS " + alias.First().Recipe.result.id + ": " + string.Join("; ", alias.Select(p => $"mode={p.Mode} INT={p.Recipe.INT} repair={p.Recipe.isRepair} known={p.Recipe.specialKnown} category={p.Recipe.category}")));
+        var definitions = variants.Select(recipes => recipes.Select(RecipeIntCompatibility.Key).ToArray()).ToArray();
+        string[] order = null, registeredOrder = null; int count = 0;
+        foreach (var initial in Modes)
         {
-            Boot(false, false);
-            var outsiders = Recipes.recipes.Where(r => !IsEt(r)).ToArray();
-            var registeredOutsiders = RecipeRegistry.RegisteredRecipes.Where(r => !IsEt(r)).ToArray();
-            RecipeMenuControl.Rebuild(mode.Item1, mode.Item2);
-            Check(Recipes.recipes.Where(r => !IsEt(r)).SequenceEqual(outsiders), "Mode switch changed foreign live order or objects");
-            Check(RecipeRegistry.RegisteredRecipes.Where(r => !IsEt(r)).SequenceEqual(registeredOutsiders), "Mode switch changed foreign registry order or objects");
-            Check(Recipes.recipes.Select((r, i) => r.index == i).All(x => x), "Mode switch left invalid live indices");
-            var liveOrder = Recipes.recipes.Select(Identity).ToArray();
-            var registeredOrder = RecipeRegistry.RegisteredRecipes.Select(Identity).ToArray();
-            var learned = Et().First(r => r.INT > 1);
-            learned.INT--; learned.hasMadeBefore = true;
-            var expected = Progress();
-            for (int cycle = 0; cycle < 2; cycle++)
+            Boot(initial.Enabled, initial.Deep);
+            if (order == null) { order = Recipes.recipes.Select(Key).ToArray(); registeredOrder = RecipeRegistry.RegisteredRecipes.Select(Key).ToArray(); count = FixedRecipeCatalog.Count; }
+            Check(Recipes.recipes.Select(Key).SequenceEqual(order), "Startup configuration changed physical recipe identities");
+            Check(RecipeRegistry.RegisteredRecipes.Select(Key).SequenceEqual(registeredOrder), "Startup configuration changed CCL source order");
+            Check(FixedRecipeCatalog.Count == count && count > definitions[2].Length, "All mode alternatives were not reserved");
+            Check(Recipes.recipes.Select(Key).Distinct(StringComparer.OrdinalIgnoreCase).Count() == Recipes.recipes.Count, "CCL-equivalent duplicates registered");
+            Check(Recipes.recipes.Where(IsEt).Select(RecipeIntCompatibility.Key).Distinct().Count() == FixedRecipeCatalog.Count, "Two fixed slots share legacy progress identity");
+            Learn(); var original = Recipes.recipes.ToArray(); var registered = RecipeRegistry.RegisteredRecipes.ToArray();
+            var progress = Progress(); var indices = original.Select(r => r.index).ToArray(); var ingredientLists = original.Select(r => r.items).ToArray();
+            for (int cycle = 0; cycle < 4; cycle++) for (int mode = 0; mode < Modes.Length; mode++)
             {
-                var rows = SavePositions();
-                var named = RecipeProgressState.Capture();
-                Boot(mode.Item1, mode.Item2);
-                Check(Recipes.recipes.Select(Identity).SequenceEqual(liveOrder), "Restart changed live identities after mode switch");
-                Check(RecipeRegistry.RegisteredRecipes.Select(Identity).SequenceEqual(registeredOrder), "Restart changed registry identities after mode switch");
-                LoadPositions(rows);
-                ExpectProgress(expected, "Positional roundtrip " + cycle);
-                RecipeProgressState.Restore(named);
-                ExpectProgress(expected, "Identity roundtrip " + cycle);
+                FixSettings.DdenOverride.Value = Modes[mode].Enabled; FixSettings.DeepRecipeOptimization.Value = Modes[mode].Deep;
+                RecipeMenuControl.Tick();
+                Check(RecipeOverrides.Applied == Modes[mode].Enabled && RecipeOverrides.DeepApplied == Modes[mode].Deep, "Menu mode not applied");
+                Check(Recipes.recipes.SequenceEqual(original) && RecipeRegistry.RegisteredRecipes.SequenceEqual(registered), "Switch replaced/reordered live or CCL objects");
+                Check(Recipes.recipes.Select(Key).SequenceEqual(order), "Switch mutated content/cache keys");
+                Check(Recipes.recipes.Select(r => r.index).SequenceEqual(indices), "Switch moved absolute recipe indices");
+                Check(Recipes.recipes.Select(r => r.items).SequenceEqual(ingredientLists), "Switch replaced ingredient lists");
+                Expect(progress, "Switch preserves ET/LN progress");
+                Check(Recipes.recipes.Where(r => IsEt(r) && FixedRecipeCatalog.IsEnabled(r)).Select(RecipeIntCompatibility.Key).SequenceEqual(definitions[mode]), "Enabled product order differs from mode semantics");
+                Check(variants[mode].All(FixedRecipeCatalog.IsEnabled), "Equivalent variant content order is not recognized by CCL alias map");
+                foreach (var r in Recipes.recipes.Where(r => !IsEt(r))) Check(FixedRecipeCatalog.IsEnabled(r), "Foreign recipe disabled");
+                foreach (var r in Recipes.recipes.Where(IsEt)) {
+                    var equivalent = new Recipe { result = r.result, items = r.items, isRepair = r.isRepair, category = r.category, INT = r.INT };
+                    Check(FixedRecipeCatalog.IsEnabled(equivalent) == FixedRecipeCatalog.IsEnabled(r), "Reconstructed CCL object bypasses mask"); }
             }
-
-            // Mode matching alone cannot protect against changed registration order of other mods.
-            var identityPayload = RecipeProgressState.Capture();
-            var positions = SavePositions();
-            Recipes.recipes.Reverse(); Reindex();
-            LoadPositions(positions);
-            var foreignBefore = Recipes.recipes.Where(r => !IsEt(r)).ToDictionary(r => r, r => (r.INT, r.hasMadeBefore));
-            RecipeProgressState.Restore(identityPayload);
-            ExpectProgress(expected, "Identity restore after reversed table");
-            Check(foreignBefore.All(p => p.Key.INT == p.Value.INT && p.Key.hasMadeBefore == p.Value.hasMadeBefore), "ET identity restore changed foreign recipes");
-            var beforeMissing = Progress();
-            RecipeProgressState.Restore(null);
-            ExpectProgress(beforeMissing, "Missing legacy payload invented a match");
-
-            // Malformed or out-of-range state must not partially overwrite a recipe's history.
-            var target = Et().First(r => r.INT > 0);
-            var key = Identity(target);
-            foreach (JToken invalidInt in new JToken[] { new JValue(-1), new JValue(999), new JValue("1"), new JObject() })
-            {
-                var bad = (JObject)identityPayload.DeepClone();
-                bad["entries"][key]["int"] = invalidInt;
-                bad["entries"][key]["made"] = !target.hasMadeBefore;
-                int level = target.INT; bool made = target.hasMadeBefore;
-                RecipeProgressState.Restore(bad);
-                Check(target.INT == level && target.hasMadeBefore == made, "Invalid INT changed one recipe partially");
-            }
-            var unknownVersion = (JObject)identityPayload.DeepClone(); unknownVersion["schema"] = 2;
-            Check(RecipeProgressState.Restore(unknownVersion) == 0, "Unknown schema restored progress");
+            FixedRecipeCatalog.Initialize(false, true);
+            Check(Recipes.recipes.SequenceEqual(original) && RecipeRegistry.RegisteredRecipes.SequenceEqual(registered), "Repeated startup duplicated registration");
+            Check(!RecipeOverrides.Applied && !RecipeOverrides.DeepApplied && RecipeOverrides.DeepRequested, "Disabled parent failed to mask deep mode");
+            Expect(progress, "Repeated initialize");
         }
-
-        Boot(true, true);
-        foreach (var recipe in Et()) { recipe.INT = Math.Max(0, recipe.INT - 1); recipe.hasMadeBefore = true; }
-        var deepState = RecipeProgressState.Capture();
-        var byIdentity = Progress();
-        RecipeMenuControl.Rebuild(false, false);
-        var plainDefaults = Progress();
-        RecipeProgressState.Restore(deepState);
-        foreach (var recipe in Et())
+        Console.WriteLine($"PASS {count} fixed slots: three startup modes, repeated switches, visible product order, immutable CCL keys, LN indices/INT/history, reconstructed objects");
+        foreach (var savedMode in Modes) foreach (var loadedMode in Modes)
         {
-            string key = Identity(recipe);
-            var expected = byIdentity.TryGetValue(key, out var shared) ? shared : plainDefaults[key];
-            Check(recipe.INT == expected.Level && recipe.hasMadeBefore == expected.Made,
-                "Different recipe modes crossed progress by result ID instead of full content");
+            Boot(savedMode.Enabled, savedMode.Deep); Learn(); var expected = Progress(); var rows = SavePositions();
+            for (int cycle = 0; cycle < 2; cycle++) { Boot(loadedMode.Enabled, loadedMode.Deep); LoadPositions(rows); Expect(expected, "Cross-mode native roundtrip"); rows = SavePositions(); }
         }
-
-        // A startup menu can rebuild before Recipes.SetUpRecipes creates the live list.
-        Boot(true, true);
-        var expectedRegistered = RecipeRegistry.RegisteredRecipes.Select(Identity).ToArray();
-        Boot(false, false);
-        RecipeRegistry.All = null;
-        RecipeMenuControl.Rebuild(true, true);
-        Check(RecipeRegistry.RegisteredRecipes.Select(Identity).SequenceEqual(expectedRegistered), "Deferred setup changed registry order");
+        Console.WriteLine("PASS all nine cross-mode save/restart/load pairs twice; dormant variants and LoongNova progress preserved");
+        Boot(true, true); var expectedTable = Recipes.recipes.Select(Key).ToArray();
+        Reset(); RecipeRegistry.All = null; FixedRecipeCatalog.Initialize(false); AddForeign(); RecipeMenuControl.Rebuild(true, true);
         RecipeRegistry.All = new List<Recipe> { Foreign("vanilla-a", 3), Foreign("vanilla-b", 7) };
         RecipeRegistry.All.AddRange(RecipeRegistry.RegisteredRecipes); Reindex();
-        var deferredLive = Recipes.recipes.Select(Identity).ToArray();
+        Check(Recipes.recipes.Select(Key).SequenceEqual(expectedTable), "Deferred native setup changed ordering");
+        RecipeRegistry.FailNextRegistration = true; RecipeMenuControl.Rebuild(false);
+        Check(RecipeRegistry.FailNextRegistration && Recipes.recipes.Select(Key).SequenceEqual(expectedTable), "Switch attempted CCL registration");
+        RecipeRegistry.FailNextRegistration = false;
+        CheckMenuLocks(); CheckHostAuthority(); CheckIdentityProgress();
+    }
+    private static void CheckMenuLocks()
+    {
         Boot(true, true);
-        Check(Recipes.recipes.Select(Identity).SequenceEqual(deferredLive), "Deferred native injection differs from fresh boot");
-
-        // Failure after ClearOwnerEntries but before the first new registration must retain the old anchor.
-        Boot(true, true);
-        var beforeFailedLive = Recipes.recipes.Select(Identity).ToArray();
-        var beforeFailedRegistry = RecipeRegistry.RegisteredRecipes.Select(Identity).ToArray();
-        var beforeFailedForeign = Recipes.recipes.Where(r => !IsEt(r)).ToArray();
-        RecipeRegistry.FailNextRegistration = true;
-        bool failed = false;
-        try { RecipeMenuControl.Rebuild(false, false); }
-        catch (InvalidOperationException) { failed = true; }
-        Check(failed && RecipeOverrides.DeepApplied, "Registration failure did not restore the previous recipe mode");
-        Check(Recipes.recipes.Select(Identity).SequenceEqual(beforeFailedLive), "Rollback shifted the original live recipe anchor");
-        Check(RecipeRegistry.RegisteredRecipes.Select(Identity).SequenceEqual(beforeFailedRegistry), "Rollback shifted the original CCL recipe anchor");
-        Check(Recipes.recipes.Where(r => !IsEt(r)).SequenceEqual(beforeFailedForeign), "Rollback replaced or reordered foreign recipes");
-        Check(Recipes.recipes.Select((r, i) => r.index == i).All(x => x), "Rollback left stale numerical indices");
-
-        // A changed CCL API must refuse a rebuild before deleting any active recipes.
-        var retainedLive = Recipes.recipes.ToArray();
-        var retainedRegistry = RecipeRegistry.RegisteredRecipes;
-        RecipeRegistry.RegisteredRecipes = null;
-        bool refused = false;
-        try { RecipeMenuControl.Rebuild(false, false); }
-        catch (InvalidOperationException) { refused = true; }
-        finally { RecipeRegistry.RegisteredRecipes = retainedRegistry; }
-        Check(refused && RecipeOverrides.DeepApplied && Recipes.recipes.SequenceEqual(retainedLive), "Missing CCL list destroyed active recipes");
-        Console.WriteLine("PASS three recipe modes; two save/restart cycles each; live and registry order; learned INT/history; identity restore after reorder; foreign isolation; absent-payload behavior");
-        Console.WriteLine("PASS malformed progress; mode identity isolation; deferred native setup; unavailable CCL registry leaves active recipes intact");
-        Console.WriteLine("PASS first-registration failure rolls back mode, counts, both recipe anchors and live indices without touching foreign recipes");
+        foreach (var state in new[] { "world", "loading", "connected", "scene" })
+        {
+            WorldGeneration.world = state == "world" ? new WorldGeneration { worldExists = true } : state == "loading" ? new WorldGeneration { generatingWorld = true } : null;
+            MultiplayerAuthority.IsRunning = state == "connected";
+            UnityEngine.SceneManagement.SceneManager.Current.name = state == "scene" ? "SampleScene" : "PreGen";
+            FixSettings.DdenOverride.Value = false; FixSettings.DeepRecipeOptimization.Value = false; RecipeMenuControl.Tick();
+            Check(RecipeOverrides.DeepApplied && FixSettings.DdenOverride.Value && FixSettings.DeepRecipeOptimization.Value, "Unsafe switch allowed: " + state);
+        }
+        WorldGeneration.world = null; MultiplayerAuthority.IsRunning = false; UnityEngine.SceneManagement.SceneManager.Current.name = "PreGen";
+        Console.WriteLine("PASS menu controls lock world/loading/connected/non-menu transitions");
+    }
+    private static void CheckHostAuthority()
+    {
+        Boot(true, true); HostRecipeAuthority.Install(); var rules = HostRecipeAuthority.Capture();
+        var snapshot = new JObject { ["modules"] = new JObject { [HostRecipeAuthority.Module] = rules } }; var table = Recipes.recipes.ToArray();
+        FixSettings.DdenOverride.Value = false; FixSettings.DeepRecipeOptimization.Value = false; RecipeMenuControl.Rebuild(false);
+        CUCoreLib.Networking.MultiplayerBridge.IsRunning = CUCoreLib.Networking.MultiplayerBridge.IsClient = true; Together.Net.Transport = new object();
+        HostRecipeAuthority.Tick();
+        Check(Recipes.recipes.Where(IsEt).All(r => !FixedRecipeCatalog.IsEnabled(r)), "Unconfirmed client can use ET recipes");
+        Check(Recipes.recipes.Where(r => !IsEt(r)).All(FixedRecipeCatalog.IsEnabled), "Unconfirmed client locked foreign recipes");
+        Check(HostRecipeAuthority.BeforeSnapshot(snapshot) && HostRecipeAuthority.Confirmed && RecipeOverrides.DeepApplied, "Host mode not applied before recipe import");
+        Check(Recipes.recipes.Where(IsEt).Any(FixedRecipeCatalog.IsEnabled), "Confirmed host failed to unlock current ET mode");
+        RecipeMenuControl.Tick(); Check(!FixSettings.DdenOverride.Value && !FixSettings.DeepRecipeOptimization.Value, "Host changed local config");
+        Check(Recipes.recipes.SequenceEqual(table), "Host settings rebuilt physical table");
+        Check(HostRecipeAuthority.Status(true).Contains("Host controlled"), "Host status missing");
+        CUCoreLib.Networking.MultiplayerBridge.IsRunning = false; UnityEngine.SceneManagement.SceneManager.Current.name = "SampleScene"; HostRecipeAuthority.Tick();
+        Check(RecipeOverrides.DeepApplied, "Local mode restored during world teardown");
+        UnityEngine.SceneManagement.SceneManager.Current.name = "PreGen"; HostRecipeAuthority.Tick();
+        Check(!RecipeOverrides.Applied && !HostRecipeAuthority.ControlsRecipes && Recipes.recipes.SequenceEqual(table), "Local mode restore changed table");
+        CUCoreLib.Networking.MultiplayerBridge.IsRunning = true; Together.Net.Transport = new object();
+        Check(!HostRecipeAuthority.BeforeSnapshot(snapshot) && !HostRecipeAuthority.Confirmed, "Old connection snapshot reused");
+        Check(HostRecipeAuthority.BeforeSnapshot((JObject)snapshot.DeepClone()) && HostRecipeAuthority.Confirmed, "Reconnect failed");
+        Check(Recipes.recipes.SequenceEqual(table), "Reconnect rebuilt recipes");
+        var bad = (JObject)rules.DeepClone(); bad["override"] = "true"; Check(!HostRecipeAuthority.TryRead(bad, out _, out _), "Malformed boolean accepted");
+        bad = (JObject)rules.DeepClone(); bad["revision"] = "old"; Check(!HostRecipeAuthority.TryRead(bad, out _, out _), "Old protocol accepted");
+        var incompatible = new JObject { ["modules"] = new JObject { [HostRecipeAuthority.Module] = bad } };
+        HostRecipeAuthority.BeforeSnapshot(incompatible);
+        Check(!HostRecipeAuthority.Confirmed && Recipes.recipes.Where(IsEt).All(r => !FixedRecipeCatalog.IsEnabled(r)), "Incompatible host left ET recipes unlocked");
+        Check(Recipes.recipes.Where(r => !IsEt(r)).All(FixedRecipeCatalog.IsEnabled), "Incompatible host locked foreign recipes");
+        Console.WriteLine("PASS host mask, unchanged local config/table, disconnect restore, reconnect and stale snapshot rejection");
+    }
+    private static void CheckIdentityProgress()
+    {
+        Boot(true, true); var defaults = Recipes.recipes.Where(IsEt).ToDictionary(r => r, r => r.INT);
+        Check(defaults.Keys.Select(RecipeIntCompatibility.Key).Distinct().Count() == defaults.Count, "Progress identity aliases can merge learned requirements");
+        foreach (var r in defaults.Keys) { r.INT += 100; r.hasMadeBefore = true; }
+        var foreign = Recipes.recipes.First(r => r.result.id == "ln-0"); foreign.INT = 88;
+        Check(RecipeIntCompatibility.Repair() == defaults.Count, "Impossible ET requirements not repaired");
+        foreach (var pair in defaults) Check(pair.Key.INT == pair.Value && pair.Key.hasMadeBefore, "Repair damaged definition/history");
+        Check(foreign.INT == 88, "ET repair touched LN requirement");
+        Learn(); var expected = Progress(true); var payload = RecipeProgressState.Capture(); var rows = SavePositions();
+        Recipes.recipes.Reverse(); Reindex(); LoadPositions(rows);
+        var foreignBefore = Recipes.recipes.Where(r => !IsEt(r)).ToDictionary(r => r, r => (r.INT, r.hasMadeBefore));
+        RecipeProgressState.Restore(payload); Expect(expected, "ET identity restore after reorder", true);
+        Check(foreignBefore.All(p => p.Key.INT == p.Value.INT && p.Key.hasMadeBefore == p.Value.hasMadeBefore), "ET identity restore changed foreign recipes");
+        RecipeProgressState.Restore(null); Expect(expected, "Missing payload", true);
+        var target = Recipes.recipes.First(r => IsEt(r) && r.INT > 0); var key = RecipeIntCompatibility.Key(target);
+        foreach (JToken invalid in new JToken[] { new JValue(-1), new JValue(999), new JValue("1"), new JObject() })
+        {
+            var malformed = (JObject)payload.DeepClone(); malformed["entries"][key]["int"] = invalid; malformed["entries"][key]["made"] = !target.hasMadeBefore;
+            int level = target.INT; bool made = target.hasMadeBefore; RecipeProgressState.Restore(malformed);
+            Check(target.INT == level && target.hasMadeBefore == made, "Malformed progress partially overwrote recipe");
+        }
+        var unknown = (JObject)payload.DeepClone(); unknown["schema"] = 2; Check(RecipeProgressState.Restore(unknown) == 0, "Unknown schema restored");
+        var host = RecipeIntCompatibility.Capture(); int learned = target.INT; target.INT = 0; RecipeIntCompatibility.Apply(host);
+        Check(target.INT == learned, "Host learned INT not applied by identity"); host[key] = 999; RecipeIntCompatibility.Apply(host);
+        Check(target.INT == learned, "Invalid host INT accepted");
+        Console.WriteLine("PASS ET ceilings, full-catalog identity progress, learned INT/history, malformed/absent payloads and foreign isolation");
     }
 }

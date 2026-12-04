@@ -7,16 +7,16 @@ internal static class RelicInteriorTemplateChecks
     {
         var original=new RelicInteriorTemplate
         {
-            Id=Guid.NewGuid().ToString("N"),Layer=4,X=200,Y=300,Width=4,Height=3,Seed=445,
+            Id=Guid.NewGuid().ToString("N"),IsMaintenance=true,Layer=4,X=200,Y=300,Width=4,Height=3,Seed=445,
             Foreground=new ushort[]{65535,6,7,0,6,3,34,35,6,6,6,6},
             Background=new ushort[]{0,6,0,0,6,6,6,6,6,6,6,6},
             Rooms=new JArray(new JObject{["name"]="core",["x"]=1,["y"]=1,["width"]=2,["height"]=1,["damaged"]=false}),
             Entities=new JArray(new JObject{["id"]="containercrate",["x"]=2,["y"]=1,["support"]=0,["elevation"]=3.25f,["rotation"]=0},
-                new JObject{["id"]="dropcapsule",["x"]=2,["y"]=1,["support"]=0,["elevation"]=0,["rotation"]=90})
+                new JObject{["id"]="dropcapsule",["x"]=2,["y"]=1,["support"]=0,["elevation"]=0,["rotation"]=0})
         };
         var wire=JObject.Parse(original.Pack().ToString());
         check(RelicInteriorTemplate.TryRead(wire,out var received),"A completed host template can cross JSON/network serialization");
-        check(received.Id==original.Id&&received.X==200&&received.Y==300&&received.Layer==4&&received.Seed==445
+        check(received.Id==original.Id&&received.IsMaintenance&&received.X==200&&received.Y==300&&received.Layer==4&&received.Seed==445
             &&received.Foreground.SequenceEqual(original.Foreground)&&received.Background.SequenceEqual(original.Background)
             &&JToken.DeepEquals(received.Rooms,original.Rooms)&&JToken.DeepEquals(received.Entities,original.Entities),
             "Guests receive exact foreground/background and entity sockets without rerolling a seed or requiring local module definitions");
@@ -31,6 +31,16 @@ internal static class RelicInteriorTemplateChecks
         Reject(t=>t["height"]=int.MaxValue,"Height overflow is rejected before cell-array allocation");
         Reject(t=>t["x"]=-1,"Negative world placement is invalid");
         Reject(t=>t["schema"]=2,"Unknown template schema is not guessed");
+        Reject(t=>t["kind"]="unknown","Unknown facility kind is rejected instead of being silently relabeled");
+        var legacy=(JObject)wire.DeepClone();legacy.Remove("kind");
+        check(RelicInteriorTemplate.TryRead(legacy,out var legacyRelay)&&!legacyRelay.IsMaintenance,
+            "An old normal-relay manifest remains a relay when no explicit facility kind was saved");
+        legacy["rooms"][0]["style"]="maintenance";
+        check(RelicInteriorTemplate.TryRead(legacy,out var legacyFacility)&&legacyFacility.IsMaintenance,
+            "An old command-generated maintenance manifest recovers its identity from the saved art style");
+        legacy["kind"]="relay";
+        check(RelicInteriorTemplate.TryRead(legacy,out var reskinnedRelay)&&!reskinnedRelay.IsMaintenance,
+            "A normal relay can reuse maintenance wall art without becoming a large facility marker");
         Reject(t=>t["foreground"]=t.Value<string>("foreground").Substring(4),"Truncated foreground is rejected");
         Reject(t=>t["background"]=new string('!',32),"Invalid base64 is rejected without escaping the packet handler");
         Reject(t=>t["rooms"]=new JArray(Enumerable.Range(0,RelicInteriorTemplate.MaximumRooms+1).Select(i=>(JToken)new JObject())),"Room count is bounded");

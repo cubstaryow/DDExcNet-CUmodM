@@ -49,6 +49,23 @@ namespace DDEN.LoongNova
             var discovery=Discover(world,occupied,current);
             while(discovery.MoveNext())yield return discovery.Current;
             if(!current())yield break;
+            // Reserve the large footprint before the small relays. This independent
+            // per-layer budget is rolled once, on the authority; retries only refine siting.
+            int maintenanceWanted=RelicLayerSites.MaintenanceCount(seed);
+            if(maintenanceWanted!=0)
+            {
+                var plan=RelicPlan.Maintenance(random.Next());
+                bool completed=false;
+                for(int attempt=0;attempt<2&&!completed;attempt++)
+                {
+                    if(!current())yield break;
+                    var work=Build(world,null,plan,occupied,true,attempt==0?8:4,done=>completed=done);
+                    try {while(work.MoveNext())yield return work.Current;}
+                    finally {(work as IDisposable)?.Dispose();}
+                }
+                if(!current())yield break;
+                LoongNovaPlugin.Log.Info("Automatic abandoned facility layer="+layer+" seed="+plan.Seed+" completed="+completed);
+            }
             var compact=(JObject)_templates.DeepClone();
             foreach(var module in (JArray)compact["modules"])module["chance"]=0;
             for(int n=0;n<wanted;n++)

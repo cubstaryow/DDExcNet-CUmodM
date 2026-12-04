@@ -14,6 +14,7 @@ command -v "$pwsh_bin" >/dev/null || { echo 'Requires PowerShell 7 (pwsh), or se
 project="$module_dir/EnhancedTools.Rewrite.csproj"
 common=(-c Release "-p:GameDir=$game_dir" -p:DeployOnBuild=false -p:NuGetAudit=false)
 dotnet run --project "$module_dir/Checks/RecipeTests/Check.csproj" "${common[@]}"
+"$pwsh_bin" -NoProfile -File "$module_dir/Checks/ActivationTests/run-netfx.ps1" -GameDir "$game_dir"
 
 if [[ "$mode" == all || "$mode" == standard ]]; then
     dotnet build "$project" "${common[@]}" -p:SingleFile=false

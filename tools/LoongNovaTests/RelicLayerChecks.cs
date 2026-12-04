@@ -12,6 +12,18 @@ internal static class RelicLayerChecks
             "Reused terrain buffers grant separate layer budgets while repeated visits cannot reroll a layer");
         var counts=Enumerable.Range(0,100).Select(RelicLayerSites.Count).ToArray();
         check(counts.All(c=>c>=1&&c<=3)&&counts.Distinct().Count()==3,"Automatic budget varies from one through three");
+        var facilityBudgets=Enumerable.Range(0,10000).Select(RelicLayerSites.MaintenanceCount).ToArray();
+        check(facilityBudgets.All(c=>c is 0 or 1)&&facilityBudgets.Sum() is >=1900 and <=2100,
+            "A layer has an approximately twenty-percent chance of one facility, never two or more");
+        check(Enumerable.Range(0,10000).All(seed=>RelicLayerSites.MaintenanceCount(seed)==facilityBudgets[seed]),
+            "Repeated placement attempts cannot reroll the seeded maintenance budget");
+        foreach(int relayBudget in new[]{1,2,3})
+        {
+            var subset=Enumerable.Range(0,10000).Where(seed=>RelicLayerSites.Count(seed)==relayBudget).ToArray();
+            double fraction=subset.Average(seed=>RelicLayerSites.MaintenanceCount(seed));
+            check(fraction is >=0.17 and <=0.23,
+                "The maintenance chance is independent of the existing small-relay budget: relays="+relayBudget+", fraction="+fraction);
+        }
         var templates=JObject.Parse(File.ReadAllText("src/DDEN.LoongNova/Structures/relay-rooms.json"));
         foreach(var module in (JArray)templates["modules"])module["chance"]=0;
         var compact=new RelicPlan(templates,17);

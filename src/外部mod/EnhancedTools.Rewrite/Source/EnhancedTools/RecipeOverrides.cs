@@ -42,11 +42,35 @@ internal static class RecipeOverrides
     internal static bool DeepApplied => Applied && DeepRequested;
     internal static int ChangedRecipes { get; private set; }
     private static bool kitRecipesRegistered;
+    private static List<Recipe> collecting;
     internal const string Owner = "com.a4kk.enhancedtools";
     internal static void Initialize(bool enabled, bool deep = false)
     {
         Applied = enabled; DeepRequested = deep; ChangedRecipes = 0; kitRecipesRegistered = false; DeepRecipes.Reset(); RecipeIntCompatibility.Reset();
         foreach (Kit kit in Kits) ResultIds.Add(kit.Id);
+    }
+
+    // Build each mode without touching CCL or the live recipe table. Startup will
+    // register the union once; changing modes must never clear/reappend entries.
+    internal static List<Recipe> CollectMode(bool enabled, bool deep = false)
+    {
+        if (collecting != null) throw new InvalidOperationException("Nested ET recipe collection.");
+        collecting = new List<Recipe>();
+        try
+        {
+            Initialize(enabled, deep);
+            CustomRecipes.RegisterCustomRecipes();
+            RegisterKitRecipes();
+            return collecting;
+        }
+        finally { collecting = null; }
+    }
+
+    internal static void SetMode(bool enabled, bool deep, int changed)
+    {
+        Applied = enabled;
+        DeepRequested = deep;
+        ChangedRecipes = changed;
     }
 
     internal static void Register(Recipe recipe)
@@ -81,6 +105,7 @@ internal static class RecipeOverrides
     }
     private static void RegisterTracked(Recipe recipe)
     {
+        if (collecting != null) { collecting.Add(recipe); return; }
         RecipeIntCompatibility.Track(recipe);
         RecipeRegistry.Register(recipe);
     }

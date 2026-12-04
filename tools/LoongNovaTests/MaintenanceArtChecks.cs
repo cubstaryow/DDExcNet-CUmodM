@@ -7,14 +7,26 @@ internal static class MaintenanceArtChecks
 {
     internal static void Run(Action<bool,string> check)
     {
-        for(int seed=0;seed<128;seed++)
+        var relayRooms=JObject.Parse("{ 'modules': [ { 'name':'medical','chance':1 }, { 'name':'stores','chance':1 }, { 'name':'canteen','chance':1 }, { 'name':'engineering','chance':1 }, { 'name':'archive','chance':1 } ] }");
+        var plans=Enumerable.Range(0,128).Select(RelicPlan.Maintenance)
+            .Concat(Enumerable.Range(0,32).Select(seed=>new RelicPlan(relayRooms,seed)));
+        foreach(var plan in plans)
         {
-            var plan=RelicPlan.Maintenance(seed);
+            int seed=plan.Seed;
             var template=Template(plan);
             var painter=new RelicMaintenanceArt(template);
             var background=painter.Paint();
             var repeated=new RelicMaintenanceArt(template).Paint();
             var shell=RelicMaintenanceShellArt.Paint(template);
+            if(!plan.IsMaintenance)
+            {
+                check(template.Rooms.All(room=>room["style"]==null),
+                    "Existing relay manifests retain their identity without maintenance tags; seed="+seed);
+                foreach(var room in template.Rooms)room["style"]="maintenance";
+                check(background.SequenceEqual(new RelicMaintenanceArt(template).Paint()),
+                    "Legacy tag-free relays receive the same chamber artwork as the new facility; seed="+seed);
+                foreach(JObject room in template.Rooms)room.Remove("style");
+            }
             check(background.SequenceEqual(repeated)&&shell.SequenceEqual(RelicMaintenanceShellArt.Paint(template)),
                 "The same authoritative template paints identical background and armor pixels; seed="+seed);
             bool wallMask=true,shellMask=true;
@@ -80,8 +92,13 @@ internal static class MaintenanceArtChecks
                 ||plan.At(x,y-1)==RelicPlan.Keep||plan.At(x,y+1)==RelicPlan.Keep);
             if(!opening&&plan.Tiles[i]!=7)template.Background[i]=6;
         }
-        foreach(var room in plan.Rooms)template.Rooms.Add(new JObject{["name"]=room.Name,["x"]=room.X,["y"]=room.Y,
-            ["width"]=room.Width,["height"]=room.Height,["damaged"]=room.Damaged,["style"]="maintenance",["mirrored"]=plan.Mirrored});
+        foreach(var room in plan.Rooms)
+        {
+            var entry=new JObject{["name"]=room.Name,["x"]=room.X,["y"]=room.Y,
+                ["width"]=room.Width,["height"]=room.Height,["damaged"]=room.Damaged};
+            if(plan.IsMaintenance){entry["style"]="maintenance";entry["mirrored"]=plan.Mirrored;}
+            template.Rooms.Add(entry);
+        }
         foreach(var entity in plan.Entities)template.Entities.Add(new JObject{["id"]=entity.Id,["x"]=entity.X,["y"]=entity.Y});
         return template;
     }

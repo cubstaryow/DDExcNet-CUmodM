@@ -107,6 +107,7 @@
     "dden.loongnova.relicRelayNoRoom": "附近没有足够的干燥空闲区域：需要避开层级边缘、无限岩、流体、生物和已有设施。请换一个位置重试。",
     "dden.loongnova.relicRelayPlaced": "龙域遗留中继站已生成。战术护目镜可指引至入口。",
     "dden.loongnova.tacticalRelicSignal": "中继站 · {0:0}m",
+    "dden.loongnova.tacticalFacilitySignal": "遗留设施 · {0:0}m",
     "dden.loongnova.relicHostOnly": "请由联机主机执行设施生成命令。",
     "dden.loongnova.relicFailed": "设施生成未完成，请查看日志；测试区域可能已有部分地形变更。",
     "dden.loongnova.jiahaoCommand": "领取龙域武库-魔法哔哔机；每个存档中的每个角色限领一次。",

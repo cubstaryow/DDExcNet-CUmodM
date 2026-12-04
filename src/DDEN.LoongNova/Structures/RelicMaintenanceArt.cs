@@ -30,7 +30,9 @@ namespace DDEN.LoongNova
             PaintPassages();
             foreach(var entry in _plan.Rooms)
             {
-                if(!(entry is JObject room)||room.Value<string>("style")!="maintenance")continue;
+                // All registered relay layouts use this finish, including older manifests
+                // without a style tag. Appearance must not change their facility identity.
+                if(!(entry is JObject room))continue;
                 int x=room.Value<int>("x"),y=room.Value<int>("y"),w=room.Value<int>("width"),h=room.Value<int>("height");
                 if(x<0||y<0||w<1||h<1||(long)x+w>_plan.Width||(long)y+h>_plan.Height)continue;
                 _clipX=x*Scale;_clipY=y*Scale;_clipRight=(x+w)*Scale;_clipTop=(y+h)*Scale;
@@ -236,7 +238,7 @@ namespace DDEN.LoongNova
         }
         private void Capsule(int x,int y,int w,int h)
         {
-            // A wall service interface above the native horizontal capsule.
+            // A wall service interface behind the native capsule docking area.
             int panel=x+w/2-18;
             Frame(panel,y+h-25,36,13,Dark);
             Rect(panel+4,y+h-21,14,1,Edge);Rect(panel+4,y+h-18,9,1,Seam);

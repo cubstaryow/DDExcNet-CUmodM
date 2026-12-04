@@ -135,6 +135,9 @@ internal static class DeepRecipes
             if (kit != null) intelligence = System.Math.Max(intelligence, kit.Intelligence);
             if (MaterialInt.TryGetValue(item.specificId, out int minimum)) intelligence = System.Math.Max(intelligence, minimum);
         }
+        // Both override modes use the same water-bottle ingredients. Keep their
+        // shared registered recipe at the user-selected INT 10 in either mode.
+        if (source.result.id == "standardcanteen") intelligence = 10;
         return new Recipe { INT = intelligence, category = source.category, specialKnown = source.specialKnown,
             hasMadeBefore = source.hasMadeBefore, isRepair = source.isRepair, result = source.result, items = items };
     }

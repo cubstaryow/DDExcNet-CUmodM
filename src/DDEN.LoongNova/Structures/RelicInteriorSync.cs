@@ -70,13 +70,27 @@ namespace DDEN.LoongNova
                 for(int i=0;i<template.Foreground.Length;i++)
                     if(template.Foreground[i]!=RelicPlan.Keep)mark(template.X+i%template.Width,template.Y+i/template.Width);
         }
+        internal static bool IsMaintenanceAt(WorldGeneration world,Vector2 position)
+        {
+            var service=_instance;
+            if(service==null || !service.Context() || service._world!=world)return false;
+            var cell=world.WorldToBlockPos(position);
+            // At most 32 completed manifests, consulted only by the throttled locator scan.
+            foreach(var template in service._templates.Values)
+            {
+                int x=cell.x-template.X,y=cell.y-template.Y;
+                if(template.IsMaintenance && x>=0 && y>=0 && x<template.Width && y<template.Height
+                    && template.Foreground[y*template.Width+x]!=RelicPlan.Keep)return true;
+            }
+            return false;
+        }
         internal static void Publish(WorldGeneration world,Vector2Int corner,RelicPlan plan)
         {
             CheckReady(world);
             var service=_instance;
             if(service==null || !service.Context() || service._world!=world || Mp.IsRunning&&!Mp.IsServer)
                 throw new InvalidOperationException("Relay layout publication requires the current authoritative world");
-            var template=new RelicInteriorTemplate { Id=Guid.NewGuid().ToString("N"),Layer=world.biomeDepth,X=corner.x,Y=corner.y,
+            var template=new RelicInteriorTemplate { Id=Guid.NewGuid().ToString("N"),IsMaintenance=plan.IsMaintenance,Layer=world.biomeDepth,X=corner.x,Y=corner.y,
                 Width=plan.Width,Height=plan.Height,Seed=plan.Seed,Foreground=(ushort[])plan.Tiles.Clone(),Background=new ushort[plan.Tiles.Length] };
             foreach(int i in plan.Footprint)
             {
@@ -139,30 +153,6 @@ namespace DDEN.LoongNova
                     cells.Add(new Vector3Int(i%template.Width,i/template.Width,0));tiles.Add(_world.tiles[id]);
                 }
                 map.SetTiles(cells.ToArray(),tiles.ToArray());
-                // Local per-cell tint only: restrained panel bands, no extra entities, lights or network updates.
-                foreach(var entry in template.Rooms)
-                {
-                    if(!(entry is JObject room))continue;
-                    if(room.Value<string>("style")=="maintenance")continue;
-                    int x=room.Value<int>("x"),y=room.Value<int>("y"),w=room.Value<int>("width"),h=room.Value<int>("height");
-                    Color accent;
-                    switch(room.Value<string>("name"))
-                    {
-                        case "core": accent=new Color(0.92f,0.79f,0.60f);break;
-                        case "medical": accent=new Color(0.70f,0.88f,0.77f);break;
-                        case "engineering": accent=new Color(0.87f,0.77f,0.64f);break;
-                        case "archive": accent=new Color(0.73f,0.80f,0.91f);break;
-                        default: accent=new Color(0.78f,0.85f,0.88f);break;
-                    }
-                    for(int yy=Math.Max(0,y);yy<Math.Min(template.Height,y+h);yy++)
-                    for(int xx=Math.Max(0,x);xx<Math.Min(template.Width,x+w);xx++)
-                    {
-                        var cell=new Vector3Int(xx,yy,0);
-                        float shade=yy==y?0.62f:yy==y+h-1?0.76f:(xx-x)%4==0?0.82f:1;
-                        map.SetTileFlags(cell,TileFlags.None);
-                        map.SetColor(cell,new Color(accent.r*shade,accent.g*shade,accent.b*shade,1));
-                    }
-                }
                 RelicMaintenanceDecor.Attach(root,_world,template);
                 _templates.Add(template.Id,template);_walls.Add(template.Id,root);
             }

@@ -75,7 +75,7 @@ internal static class MaintenancePlanPreview
         svg.Append($"<text x='28' y='{footer}' font-size='13'>核：回收终端　电：充电站　医／食／物／空：原版奖励箱　舱：密码胶囊　商：商人　白点：双端六格门</text>");
         svg.Append($"<text x='28' y='{footer+27}' font-size='13' class='note'>核心奖励仍通过权限卡／扳手兑换；这里的箱子仅是各功能舱的环境物资。</text>");
         svg.Append($"<text x='28' y='{footer+55}' font-size='14'>测试命令：dden-maintenance {string.Join(" ／ ",plans.Select(p=>p.Seed))}</text>");
-        svg.Append($"<text x='28' y='{footer+79}' font-size='12' class='note'>仅命令生成；单横廊、单竖井；梯子只在井内；箱体按原生占位与堆叠高度绘制，非游戏截图。</text></svg>");
+        svg.Append($"<text x='28' y='{footer+79}' font-size='12' class='note'>每层20%生成，最多一座；也可命令测试。梯子只在井内；箱体按原生占位与堆叠高度绘制，非游戏截图。</text></svg>");
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         File.WriteAllText(path,svg.ToString());
         Console.WriteLine("Wrote maintenance layouts: "+Path.GetFullPath(path)+"; seeds="+string.Join(",",plans.Select(p=>p.Seed)));

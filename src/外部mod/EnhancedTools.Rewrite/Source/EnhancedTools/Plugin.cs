@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace EnhancedTools;
 
-[BepInPlugin("com.a4kk.enhancedtools", "EnhancedTools.Rewrite", "1.0.0")]
+[BepInPlugin("com.a4kk.enhancedtools", "EnhancedTools.Rewrite", "1.0.1")]
 [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
 [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.HardDependency)]
 public class Plugin : BaseUnityPlugin
@@ -17,7 +17,7 @@ public class Plugin : BaseUnityPlugin
 
 	public const string ModName = "EnhancedTools.Rewrite";
 
-	public const string ModVersion = "1.0.0";
+	public const string ModVersion = "1.0.1";
 
 	internal new static ManualLogSource Logger;
 
@@ -42,16 +42,40 @@ public class Plugin : BaseUnityPlugin
 	{
 		Logger = base.Logger;
 		Instance = this;
+		try { InitializePlugin(); }
+		catch
+		{
+			// Never leave global save conversion active after a failed catalog
+			// startup, or expose all reserved recipes without their guards.
+			_harmony.UnpatchSelf();
+			CUCoreLib.Registries.RecipeRegistry.ClearOwnerEntries(RecipeOverrides.Owner, null);
+			throw;
+		}
+	}
+
+	private void InitializePlugin()
+	{
 		FixSettings.Bind(Config);
 		EnhancedTools.Rewrite.MultiplayerAuthority.Initialize();
+		bool recipeGuardsReady = true;
 		foreach (var type in typeof(Plugin).Assembly.GetTypes())
 		{
 			if (type.Namespace != "EnhancedTools" && type.Namespace != "EnhancedTools.Patches" && type.Namespace != "EnhancedTools.Fixes")
 				continue;
-			// 单个补丁目标缺失只停用该补丁，不影响其余补丁与物品注册。
+		// 普通修复可单独失败；固定配方的显示／保存保护必须完整安装。
 			try { _harmony.CreateClassProcessor(type).Patch(); }
-			catch (Exception ex) { Logger.LogWarning("补丁 " + type.Name + " 未能应用：" + ex.Message); }
+			catch (Exception ex)
+			{
+				if (type == typeof(EnhancedTools.Patches.RecipeActivationPatch)) recipeGuardsReady = false;
+				Logger.LogWarning("补丁 " + type.Name + " 未能应用：" + ex.Message);
+			}
 		}
+		if (!recipeGuardsReady) throw new InvalidOperationException("ET recipe visibility/crafting guards failed; fixed recipe registration stopped.");
+		EnhancedTools.Patches.RecipeActivationPatch.InstallMultiplayer(_harmony);
+		if (!EnhancedTools.Patches.RecipeLayoutSavePatch.Install(_harmony))
+			throw new InvalidOperationException("ET recipe layout load guards failed; fixed recipe registration stopped to protect saved recipe progress.");
+		if (!EnhancedTools.Patches.SavedRecipeModePatch.Install(_harmony))
+			throw new InvalidOperationException("ET saved recipe mode guards failed; fixed recipe registration stopped to protect saved configuration.");
 		HeatingCageSync.Install();
 		// 联机消息通道（CUCoreLib MultiplayerBridge）；单机时不会收发。
 		WrenchRepairSync.Install();
@@ -59,12 +83,13 @@ public class Plugin : BaseUnityPlugin
 		LiquidCentrifugeV2Behaviour.Install();
 		CustomAutoPump.Install();
 		FixSettings.Changed += OnFixSettingsChanged;
-		Logger.LogInfo(ModName + " is loaded!");
+		Logger.LogInfo(ModName + " " + ModVersion + " is loaded!");
 		CustomItems.RegisterCustomItems();
 		RecipeComponents.Register();
-		RecipeOverrides.Initialize(FixSettings.DdenOverride.Value, FixSettings.DeepRecipeOptimization.Value);
-		CustomRecipes.RegisterCustomRecipes();
-		RecipeOverrides.RegisterKitRecipes();
+		EnhancedTools.Rewrite.FixedRecipeCatalog.Initialize(FixSettings.DdenOverride.Value, FixSettings.DeepRecipeOptimization.Value);
+		EnhancedTools.Rewrite.RecipeLayoutState.CaptureDefinitions();
+		EnhancedTools.Rewrite.RecipeLayoutState.RegisterProvider();
+		EnhancedTools.Rewrite.SavedRecipeMode.InstallProvider();
 		CUCoreLib.Registries.SaveRegistry.RegisterBodyProvider(EnhancedTools.Rewrite.RecipeProgressSaveProvider.Key,
 			new EnhancedTools.Rewrite.RecipeProgressSaveProvider());
 		EnhancedTools.Rewrite.HostRecipeAuthority.Install();

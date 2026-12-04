@@ -107,6 +107,7 @@
     "dden.loongnova.relicRelayNoRoom": "No suitable dry site nearby: avoid layer edges, infinite rock, liquids, creatures and existing facilities. Try another location.",
     "dden.loongnova.relicRelayPlaced": "Relay station complete. Powered tactical goggles can guide you to its entrance.",
     "dden.loongnova.tacticalRelicSignal": "Relay · {0:0}m",
+    "dden.loongnova.tacticalFacilitySignal": "Abandoned facility · {0:0}m",
     "dden.loongnova.relicHostOnly": "Run the structure command on the multiplayer host.",
     "dden.loongnova.relicFailed": "Placement did not complete; check the log. Some terrain may already have changed.",
     "dden.loongnova.jiahaoCommand": "Claim the DDArsenal-Magic Beeper once per character in each save.",

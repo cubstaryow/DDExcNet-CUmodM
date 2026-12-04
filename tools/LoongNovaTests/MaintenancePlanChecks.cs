@@ -11,6 +11,7 @@ internal static class MaintenancePlanChecks
         var variants=new HashSet<string>();var functions=new HashSet<string>();
         var topologies=new HashSet<string>();var silhouettes=new HashSet<string>();var dimensions=new HashSet<(int,int)>();
         var counts=new HashSet<int>();bool left=false,right=false,damaged=false;
+        var chamberBoxCounts=new Dictionary<string,HashSet<int>>();
         for(int seed=0;seed<512;seed++)
         {
             try
@@ -18,7 +19,7 @@ internal static class MaintenancePlanChecks
             var plan=RelicPlan.Maintenance(seed);var same=RelicPlan.Maintenance(seed);
             check(plan.IsMaintenance && plan.Width>=3&&plan.Width<=RelicInteriorTemplate.MaximumWidth
                 &&plan.Height>=10&&plan.Height<=RelicInteriorTemplate.MaximumHeight,
-                "Manual maintenance station stays inside the bounded manifest footprint; seed="+seed);
+                "Maintenance station stays inside the bounded manifest footprint; seed="+seed);
             check(plan.Width==same.Width && plan.Height==same.Height && plan.Mirrored==same.Mirrored
                 && plan.EntryX==same.EntryX && plan.EntryY==same.EntryY && plan.Tiles.SequenceEqual(same.Tiles)
                 && plan.Entities.Select(EntityKey).SequenceEqual(same.Entities.Select(EntityKey))
@@ -53,15 +54,23 @@ internal static class MaintenancePlanChecks
             {
                 var roomEntities=plan.Entities.Where(e=>InsideRoom(room,e.X,e.Y)).ToArray();
                 int supplies=roomEntities.Count(e=>IsBox(e.Id));
+                foreach(string id in new[]{"medcrate","containercrate","foodbox","lifepodchest"})
+                {
+                    int amount=roomEntities.Count(e=>e.Id==id);
+                    if(amount==0)continue;
+                    if(!chamberBoxCounts.TryGetValue(id,out var observed))chamberBoxCounts[id]=observed=new HashSet<int>();
+                    observed.Add(amount);
+                }
                 bool contents=room.Name switch
                 {
                     "core"=>supplies==0,
-                    "ore"=>supplies==0&&new ushort[]{3,34,35}.All(tile=>Enumerable.Range(room.Y,room.Height)
-                        .Any(y=>Enumerable.Range(room.X,room.Width).Any(x=>plan.At(x,y)==tile))),
-                    "capsule"=>roomEntities.Count(e=>e.Id=="dropcapsule")==1,
+                    "ore"=>supplies==0&&OreCount(plan,room,34)==9&&OreCount(plan,room,3)>=49&&OreCount(plan,room,35)>0
+                        &&Enumerable.Range(room.Y,room.Height-6).Any(y=>Enumerable.Range(room.X,room.Width-6)
+                            .Any(x=>Enumerable.Range(y,7).All(yy=>Enumerable.Range(x,7).All(xx=>plan.At(xx,yy)==3)))),
+                    "capsule"=>roomEntities.Count(e=>e.Id=="dropcapsule")==2&&room.Height==9,
                     "trader"=>roomEntities.Count(e=>IsTrader(e.Id)) is >=1 and <=2,
-                    "airdrop"=>roomEntities.Count(e=>e.Id=="lifepodchest")==3,
-                    _=>supplies==3
+                    "airdrop"=>roomEntities.Count(e=>e.Id=="lifepodchest") is >=3 and <=4,
+                    _=>supplies is >=3 and <=6
                 };
                 check(contents,"Each functional chamber contains the appropriate native rewards rather than a fixed box count: seed="+seed+", room="+RoomKey(room));
             }
@@ -126,7 +135,7 @@ internal static class MaintenancePlanChecks
                 && !plan.Fits(15,16,plan.Width+32,plan.Height+32)
                 && !plan.Fits(16,15,plan.Width+32,plan.Height+32),
                 "Manual test sites retain the native relay map-edge setback");
-            var template=new RelicInteriorTemplate{Id=Guid.NewGuid().ToString("N"),Layer=3,X=100,Y=200,
+            var template=new RelicInteriorTemplate{Id=Guid.NewGuid().ToString("N"),IsMaintenance=true,Layer=3,X=100,Y=200,
                 Width=plan.Width,Height=plan.Height,Seed=seed,Foreground=(ushort[])plan.Tiles.Clone(),Background=new ushort[plan.Tiles.Length]};
             foreach(var room in plan.Rooms)template.Rooms.Add(new JObject{["name"]=room.Name,["x"]=room.X,["y"]=room.Y,
                 ["width"]=room.Width,["height"]=room.Height,["damaged"]=room.Damaged,["style"]="maintenance",["mirrored"]=plan.Mirrored});
@@ -135,9 +144,12 @@ internal static class MaintenancePlanChecks
             check(System.Text.Encoding.UTF8.GetByteCount(packet)<=96*1024,
                 "The complete facility manifest remains below a 96KiB serialization budget");
             check(RelicInteriorTemplate.TryRead(JObject.Parse(packet),out var received)
-                && received.Foreground.SequenceEqual(plan.Tiles)
-                && JToken.DeepEquals(template.Rooms,received.Rooms)&&JToken.DeepEquals(template.Entities,received.Entities),
-                "Authoritative maintenance template preserves exact geometry, fixture placement and visual style on clients");
+                && received.IsMaintenance && received.Foreground.SequenceEqual(plan.Tiles)
+                && JToken.DeepEquals(template.Rooms,received.Rooms)
+                &&JToken.DeepEquals(JArray.Parse(template.Entities.ToString()),received.Entities)
+                &&plan.Entities.Select(e=>e.Elevation).SequenceEqual(received.Entities.Select(e=>e.Value<float>("elevation")))
+                &&plan.Entities.Select(e=>e.Rotation).SequenceEqual(received.Entities.Select(e=>e.Value<float>("rotation"))),
+                "Authoritative maintenance template preserves exact geometry, fixture placement and visual style on clients; seed="+seed);
             }
             catch(Exception error) when(continueAfterErrors&&error is not OutOfMemoryException)
             {
@@ -148,6 +160,10 @@ internal static class MaintenancePlanChecks
             "Test seeds exercise mirrored layouts, optional rooms, distinct functions and damaged variants");
         check(counts.SetEquals(Enumerable.Range(6,10))&&topologies.Count>=64&&silhouettes.Count>=64&&dimensions.Count>=8,
             "Seeds change real module count and horizontal/vertical geometry, not merely room names or a few fixed mirrored skeletons");
+        check(new[]{"medcrate","containercrate","foodbox"}.All(id=>chamberBoxCounts.TryGetValue(id,out var observed)
+                &&observed.SetEquals(new[]{3,4,5,6}))
+            &&chamberBoxCounts.TryGetValue("lifepodchest",out var podAmounts)&&podAmounts.SetEquals(new[]{3,4}),
+            "Seeded loot amounts exercise both endpoints and every intermediate count in each requested chamber range");
     }
     private static void CheckSpines(RelicPlan plan,Action<bool,string> check)
     {
@@ -178,7 +194,7 @@ internal static class MaintenancePlanChecks
             "Every functional room owns exactly one shaft-side entrance; seed="+plan.Seed);
         check(doors.All(d=>d.RoomIndex>=0&&d.RoomIndex<plan.Rooms.Count&&d.Y==plan.Rooms[d.RoomIndex].Y
                 &&d.X>=plan.Rooms[d.RoomIndex].X&&d.X<plan.Rooms[d.RoomIndex].X+plan.Rooms[d.RoomIndex].Width)
-            &&bottom==doors.Min(d=>d.Y)&&top<=doors.Max(d=>d.Y)+9,
+            &&bottom==doors.Min(d=>d.Y)&&top==plan.Rooms.Max(r=>r.Y+r.Height)-1,
             "The shaft starts and ends at occupied room levels instead of leaving unused blind extensions; seed="+plan.Seed);
         check(plan.MaintenanceDoorHeight==CrouchingHeight&&doors.All(d=>
             Enumerable.Range(d.Y,CrouchingHeight).All(y=>plan.At(shaft+(d.X<shaft?-2:2),y)==0)
@@ -231,6 +247,8 @@ internal static class MaintenancePlanChecks
     private static bool IsBox(string id)=>id is "medcrate" or "containercrate" or "foodbox" or "lifepodchest";
     private static bool IsTrader(string id)=>id is "trader1" or "trader2" or "trader3";
     private static bool InsideRoom(RelicPlan.Room room,float x,float y)=>x>=room.X&&x<room.X+room.Width&&y>=room.Y&&y<room.Y+room.Height;
+    private static int OreCount(RelicPlan plan,RelicPlan.Room room,ushort tile)
+        =>Enumerable.Range(room.Y,room.Height).Sum(y=>Enumerable.Range(room.X,room.Width).Count(x=>plan.At(x,y)==tile));
     internal static (float Width,float Height) FixtureSize(RelicPlan.Entity e)=>e.Id switch
     {
         "medcrate"=>(4,4),"containercrate"=>(3,3),"foodbox"=>(1.875f,1.625f),"lifepodchest"=>(3,2),
@@ -255,7 +273,12 @@ internal static class MaintenancePlanChecks
         var fixtures=plan.Entities.Where(e=>IsBox(e.Id)||e.Id=="dropcapsule"||IsTrader(e.Id))
             .Select(e=>new RewardObstacle(e)).ToList();
         bool FitsRoom(RewardObstacle box)=>plan.Rooms.Any(r=>box.Entity.X-box.Width/2>=r.X-0.5f
-            &&box.Entity.X+box.Width/2<=r.X+r.Width-0.5f&&box.Bottom>=r.Y&&box.Top<=r.Y+r.Height);
+            &&box.Entity.X+box.Width/2<=r.X+r.Width-0.5f
+            // Only static capsules recess into their own floor/roof wall tiles.
+            // The coordinate model offsets native floor-centre alignment by .45;
+            // the native collider spans floor-centre..roof-centre, not the next bay.
+            &&box.Bottom>=r.Y-(box.Entity.Id=="dropcapsule"?0.55f:0)
+            &&box.Top<=r.Y+r.Height+(box.Entity.Id=="dropcapsule"?0.451f:0));
         bool FitsHall(RewardObstacle box)=>box.Entity.Id=="foodbox"&&box.Bottom==plan.MaintenanceHallY
             &&box.Entity.X-box.Width/2>=plan.MaintenanceHallLeft-0.5f
             &&box.Entity.X+box.Width/2<=plan.MaintenanceHallRight+0.5f;
@@ -287,7 +310,13 @@ internal static class MaintenancePlanChecks
                 "Merchant chambers preserve an eight-tile separation for native two-tile wandering ranges; seed="+plan.Seed);
         }
         foreach(var e in plan.Entities.Where(e=>e.Id=="dropcapsule"))
-            check(Math.Abs(e.Rotation)==90&&e.Elevation==0,"Ten-high native capsules lie on their side on the real floor; seed="+plan.Seed);
+        {
+            check(e.Rotation==0&&Math.Abs(e.Elevation+0.55f)<0.001f,
+                "Upright native capsules recess equally into their own floor and roof walls without enlarging a standard chamber; seed="+plan.Seed);
+            check(Enumerable.Range(e.X-2,5).All(x=>plan.At(x,e.Floor)==6&&plan.At(x,e.Floor+10)==6)
+                &&Enumerable.Range(e.Floor+1,9).All(y=>Enumerable.Range(e.X-2,5).All(x=>plan.At(x,y)==0)),
+                "Capsule recesses overlap only their own solid floor/roof tiles; all nine intervening rows remain clear; seed="+plan.Seed);
+        }
         foreach(int entrance in new[]{plan.MaintenanceEntranceLeft+1,plan.MaintenanceEntranceRight-1})
             CheckRewardRoute(plan,clear,fixtures.Select(f=>new RewardObstacle(f.Entity)).ToList(),entrance,check);
     }
@@ -306,7 +335,10 @@ internal static class MaintenancePlanChecks
     }
     private static void CheckRewardRoute(RelicPlan plan,HashSet<int> clear,List<RewardObstacle> fixtures,int entrance,Action<bool,string> check)
     {
-        var pending=fixtures.Where(f=>IsBox(f.Entity.Id)).ToList();SettleBoxes(fixtures);
+        // KeypadMinigame.Update sets its target health to zero after a correct code,
+        // just like native box opening. The nearer capsule can therefore be opened
+        // before approaching the second upright capsule behind it.
+        var pending=fixtures.Where(f=>IsBox(f.Entity.Id)||f.Entity.Id=="dropcapsule").ToList();SettleBoxes(fixtures);
         HashSet<int> walking=null,returning=null;
         bool Near(RewardObstacle box,int foot)
         {
@@ -323,7 +355,7 @@ internal static class MaintenancePlanChecks
             if(opened==null)break;
             pending.Remove(opened);fixtures.Remove(opened);SettleBoxes(fixtures);
         }
-        check(pending.Count==0,"Every real supply box can be opened in a supported approach sequence, including stacked boxes falling after lower boxes open: seed="+plan.Seed
+        check(pending.Count==0,"Every real supply box and password capsule can be opened in a supported approach sequence, including stacked boxes falling after lower boxes open: seed="+plan.Seed
             +", entrance="+entrance+", inaccessible="+string.Join(";",pending.Select(b=>EntityKey(b.Entity))));
         foreach(var door in plan.MaintenanceDoors)
             check(walking.Contains(door.Y*plan.Width+door.X)&&returning.Contains(door.Y*plan.Width+door.X),
@@ -452,9 +484,11 @@ internal static class MaintenancePlanChecks
             && register.Body.Instructions.Count(i=>i.Operand is MethodReference m&&m.Name=="Maintenance"&&m.DeclaringType.Name=="RelicPlan")==1,
             "The experimental layout is attached once to a separate manual command while the old command remains registered");
         var automatic=facility.NestedTypes.Single(t=>t.Name.StartsWith("<GenerateLayer>"));
-        check(!automatic.Methods.Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions)
-            .Any(i=>i.Operand is MethodReference m&&m.Name=="Maintenance"&&m.DeclaringType.Name=="RelicPlan"),
-            "Automatic per-layer generation cannot invoke the experimental maintenance factory");
+        var calls=automatic.Methods.Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions)
+            .Select(i=>i.Operand).OfType<MethodReference>().ToArray();
+        check(calls.Count(m=>m.Name=="MaintenanceCount"&&m.DeclaringType.Name=="RelicLayerSites")==1
+            &&calls.Count(m=>m.Name=="Maintenance"&&m.DeclaringType.Name=="RelicPlan")==1,
+            "Natural generation uses one separate maintenance budget roll and one authoritative layout factory");
     }
     private static string EntityKey(RelicPlan.Entity e)=>e.Id+":"+e.X+":"+e.Y+":"+e.Floor+":"+e.LadderHeight+":"+e.Elevation+":"+e.Rotation;
     private static string RoomKey(RelicPlan.Room r)=>r.Name+":"+r.X+":"+r.Y+":"+r.Width+":"+r.Height+":"+r.Damaged;

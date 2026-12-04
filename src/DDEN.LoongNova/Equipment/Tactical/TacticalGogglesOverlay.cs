@@ -142,7 +142,8 @@ namespace DDEN.LoongNova
                     if (distance <= 1000 * 1000)
                     {
                         var mark = new Mark { Position = position, Range = distance,
-                            Label = string.Format(Registration.Text("tacticalRelicSignal"), Mathf.Sqrt(distance)) };
+                            Label = string.Format(Registration.Text(RelicInteriorSync.IsMaintenanceAt(_world,position)
+                                ? "tacticalFacilitySignal" : "tacticalRelicSignal"), Mathf.Sqrt(distance)) };
                         int index = 0;
                         while (index < _nextRelics.Count && _nextRelics[index].Range < distance) index++;
                         int limit=_locatorOnly?1:3;

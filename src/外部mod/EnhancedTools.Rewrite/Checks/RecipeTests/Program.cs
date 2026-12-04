@@ -1,18 +1,15 @@
 using EnhancedTools;
 using CUCoreLib.Registries;
 
-RecipeOverrides.Initialize(false);
-CustomRecipes.RegisterCustomRecipes();
-var before = RecipeRegistry.All.ToArray();
+// Balance checks inspect pure mode definitions; runtime availability is tested separately.
+var before = RecipeOverrides.CollectMode(false).ToArray();
 string Snapshot(Recipe r) => string.Join(";", r.items.Select(i => $"{i.specificId}:{i.minimumCondition}:{i.quality?.id}:{i.quality?.amount}"));
 var snapshots = before.Select(Snapshot).ToArray();
-void Check(bool ok, string name) { if (!ok) throw new Exception(name); }
-RecipeOverrides.RegisterKitRecipes();
-Check(RecipeRegistry.All.Count == before.Length, "Default off changed recipes");
-RecipeRegistry.Reset();
-RecipeOverrides.Initialize(true);
-CustomRecipes.RegisterCustomRecipes();
-Check(RecipeRegistry.All.Count == before.Length, "Existing recipe indices shifted");
+int checkCount = 0;
+void Check(bool ok, string name) { checkCount++; if (!ok) throw new Exception(name); }
+Check(RecipeRegistry.All.Count == 0 && RecipeRegistry.RegisteredRecipes.Count == 0, "Definition collection registered live recipes");
+RecipeRegistry.All = RecipeOverrides.CollectMode(true);
+Check(RecipeRegistry.All.Count == before.Length + 4, "Expected four compact component definitions");
 for(int n = 0; n < before.Length; n++) {
     var original = before[n]; var compact = RecipeRegistry.All[n];
     Check(original.result.id == compact.result.id && original.INT == compact.INT, "Changed result/INT");
@@ -23,10 +20,7 @@ for(int n = 0; n < before.Length; n++) {
     if(compact.items.Count < original.items.Count)
         Console.WriteLine($"{original.result.id}: {original.items.Count} -> {compact.items.Count} rows");
 }
-RecipeOverrides.RegisterKitRecipes();
-Check(RecipeRegistry.All.Count == before.Length + 4, "Expected four kit recipes");
-RecipeOverrides.RegisterKitRecipes();
-Check(RecipeRegistry.All.Count == before.Length + 4, "Duplicate registration");
+Check(RecipeRegistry.RegisteredRecipes.Count == 0, "Compacted definitions reached CCL registration");
 foreach(var kit in RecipeOverrides.Kits.Where(k=>!k.IsMkII)) {
     var r = RecipeRegistry.All.Single(r => r.result.id == kit.Id);
     int requiredInt = kit.Id == "dden.et.structure" ? 6 : kit.Id == "dden.et.textile" ? 5 : kit.Id == "dden.et.electrical" ? 10 : 15;
@@ -42,38 +36,7 @@ Console.WriteLine($"PASS {before.Length} recipes checked; {RecipeOverrides.Chang
 var weightTotals = new Dictionary<string,float> { ["dden.et.structure"]=.7f,["dden.et.textile"]=.53f,["dden.et.electrical"]=.16f,["dden.et.precision"]=1.5f };
 foreach(var kit in RecipeOverrides.Kits.Where(k=>!k.IsMkII)) Check(kit.Weight > 0 && kit.Weight < weightTotals[kit.Id], "Kit too heavy");
 Check(RecipeRegistry.All.SelectMany(r=>r.items).Where(i=>i.specificId?.StartsWith("dden.et.")==true).All(i=>i.minimumCondition==0), "Component condition requirement");
-var foreign=new Recipe{result=new RecipeResult{id="foreign"},items=new()};
-using(RecipeRegistry.BeginOwnerRegistration("foreign.mod")) RecipeRegistry.Register(foreign);
-for(int n=0;n<6;n++) {
-    bool enabled=n%2==1; EnhancedTools.Fixes.FixSettings.DdenOverride.Value=enabled;
-    EnhancedTools.Rewrite.RecipeMenuControl.Tick();
-    Check(RecipeOverrides.Applied==enabled,"Menu toggle failed");
-    Check(RecipeRegistry.All.Count==before.Length+(enabled?4:0)+1,"Recipes leaked");
-    Check(RecipeRegistry.All.Contains(foreign),"Foreign recipe removed");
-    Check(RecipeRegistry.All.Select((r,i)=>r.index==i).All(x=>x),"Stale index");
-}
-UnityEngine.SceneManagement.SceneManager.Current.name="SampleScene";
-EnhancedTools.Fixes.FixSettings.DdenOverride.Value=false;
-EnhancedTools.Rewrite.RecipeMenuControl.Tick();
-Check(RecipeOverrides.Applied && EnhancedTools.Fixes.FixSettings.DdenOverride.Value,"Gameplay switch not blocked");
-UnityEngine.SceneManagement.SceneManager.Current.name="PreGen";
-EnhancedTools.Rewrite.MultiplayerAuthority.IsRunning=true;
-EnhancedTools.Fixes.FixSettings.DdenOverride.Value=false;
-EnhancedTools.Rewrite.RecipeMenuControl.Tick();
-Check(RecipeOverrides.Applied && EnhancedTools.Fixes.FixSettings.DdenOverride.Value,"Connected menu switch not blocked");
-Console.WriteLine("PASS component weight and condition; six menu switches; foreign recipes; indices; gameplay and MP lock");
-UnityEngine.SceneManagement.SceneManager.Current.name="PreGen";
-EnhancedTools.Rewrite.MultiplayerAuthority.IsRunning=false;
-foreach(var mode in new[] { (false,true),(true,true),(true,false),(true,true),(false,false),(true,true) }) {
- EnhancedTools.Fixes.FixSettings.DdenOverride.Value=mode.Item1;
- EnhancedTools.Fixes.FixSettings.DeepRecipeOptimization.Value=mode.Item2;
- EnhancedTools.Rewrite.RecipeMenuControl.Tick();
- Check(RecipeOverrides.DeepApplied==(mode.Item1&&mode.Item2),"Parent-child gating");
- Check(RecipeRegistry.All.Count==before.Length+1+(mode.Item1?4:0)+(mode.Item1&&mode.Item2?9:0),"Mode recipe count");
- Check(RecipeRegistry.All.Contains(foreign),"Mode change removed foreign recipe");
- Check(RecipeRegistry.All.Select((r,i)=>r.index==i).All(x=>x),"Mode recipe indices");
- if(!mode.Item1) Check(RecipeRegistry.All.Where(r=>r!=foreign).Select(Snapshot).SequenceEqual(snapshots),"Original mode changed");
-}
+RecipeRegistry.All = RecipeOverrides.CollectMode(true, true);
 var deepPrimary=new List<Recipe>();
 foreach(var original in before) {
  var target=RecipeRegistry.All.First(r=>r.result.id==original.result.id && r.isRepair==original.isRepair);
@@ -94,16 +57,6 @@ foreach(var pair in new[]{("militarymaterialpouch","materialpouch"),("lightarmor
 }
 var military=RecipeRegistry.All.Last(r=>r.result.id=="militarymaterialpouch");
 Check(military.items.Single(i=>i.specificId=="biochem").minimumCondition==45f,"Skipped liquid stages lost");
-WorldGeneration.world=new WorldGeneration {generatingWorld=true};
-EnhancedTools.Fixes.FixSettings.DeepRecipeOptimization.Value=false;
-EnhancedTools.Rewrite.RecipeMenuControl.Tick();
-Check(RecipeOverrides.DeepApplied && EnhancedTools.Fixes.FixSettings.DeepRecipeOptimization.Value,"Deep toggle during load");
-WorldGeneration.world=null;
-UnityEngine.SceneManagement.SceneManager.Current.name="SampleScene";
-EnhancedTools.Fixes.FixSettings.DeepRecipeOptimization.Value=false;
-EnhancedTools.Rewrite.RecipeMenuControl.Tick();
-Check(RecipeOverrides.DeepApplied && EnhancedTools.Fixes.FixSettings.DeepRecipeOptimization.Value,"Deep toggle during gameplay");
-Console.WriteLine("PASS deep modes, 37 curated recipes, 5 direct routes, baseline restoration, tools/liquids, component INT gates, menu/loading/gameplay locks");
 foreach(var id in new[]{"militarymaterialpouch","labmaterialpouch","labbelt","surgicalrig","liquidcentrifugev2","aru"}) {
  var recipe=deepPrimary.First(r=>r.result.id==id); Console.WriteLine($"DEEP {id}: {recipe.items.Count} rows");
 }
@@ -141,56 +94,18 @@ foreach(var id in DeepRecipes.ExperimentalItems) {
  Check(experimental.items.Any(i=>i.specificId=="dden.et.precision.mk2"),"Experimental recipe missing precision MKII");
  Check(experimental.INT>=15,"Experimental INT below material chain");
 }
-EnhancedTools.Rewrite.HostRecipeAuthority.Install();
-var hostRules=EnhancedTools.Rewrite.HostRecipeAuthority.Capture();
-var snapshot=new Newtonsoft.Json.Linq.JObject { ["modules"] = new Newtonsoft.Json.Linq.JObject { [EnhancedTools.Rewrite.HostRecipeAuthority.Module]=hostRules } };
-EnhancedTools.Fixes.FixSettings.DdenOverride.Value=false;
-EnhancedTools.Fixes.FixSettings.DeepRecipeOptimization.Value=false;
-EnhancedTools.Rewrite.RecipeMenuControl.Rebuild(false,false);
-CUCoreLib.Networking.MultiplayerBridge.IsRunning=true;
-CUCoreLib.Networking.MultiplayerBridge.IsClient=true;
-Together.Net.Transport=new object();
-Check(EnhancedTools.Rewrite.HostRecipeAuthority.BeforeSnapshot(snapshot),"Host snapshot rejected");
-Check(EnhancedTools.Rewrite.HostRecipeAuthority.Confirmed && RecipeOverrides.DeepApplied,"Host settings not applied before recipe import");
-EnhancedTools.Rewrite.RecipeMenuControl.Tick();
-Check(!EnhancedTools.Fixes.FixSettings.DdenOverride.Value && !EnhancedTools.Fixes.FixSettings.DeepRecipeOptimization.Value,"Host wrote local config");
-Check(EnhancedTools.Rewrite.HostRecipeAuthority.Status(true).Contains("Host controlled"),"No host notice");
-CUCoreLib.Networking.MultiplayerBridge.IsRunning=false;
-EnhancedTools.Rewrite.HostRecipeAuthority.Tick();
-Check(RecipeOverrides.DeepApplied,"Restored during world teardown");
-UnityEngine.SceneManagement.SceneManager.Current.name="PreGen";
-EnhancedTools.Rewrite.HostRecipeAuthority.Tick();
-Check(!RecipeOverrides.Applied && !EnhancedTools.Rewrite.HostRecipeAuthority.ControlsRecipes,"Local settings not restored");
-CUCoreLib.Networking.MultiplayerBridge.IsRunning=true;
-Together.Net.Transport=new object();
-Check(!EnhancedTools.Rewrite.HostRecipeAuthority.BeforeSnapshot(snapshot),"Old transport snapshot accepted");
-Check(!EnhancedTools.Rewrite.HostRecipeAuthority.Confirmed,"Old host still confirmed");
-Check(EnhancedTools.Rewrite.HostRecipeAuthority.BeforeSnapshot((Newtonsoft.Json.Linq.JObject)snapshot.DeepClone()),"New host snapshot rejected");
-Check(EnhancedTools.Rewrite.HostRecipeAuthority.Confirmed,"Reconnect failed");
-var bad=(Newtonsoft.Json.Linq.JObject)hostRules.DeepClone(); bad["override"]="true";
-Check(!EnhancedTools.Rewrite.HostRecipeAuthority.TryRead(bad,out _,out _),"String bool accepted");
-bad=(Newtonsoft.Json.Linq.JObject)hostRules.DeepClone(); bad["revision"]="old";
-Check(!EnhancedTools.Rewrite.HostRecipeAuthority.TryRead(bad,out _,out _),"Old protocol accepted");
-Console.WriteLine("PASS experimental MKII/INT, host authority, unchanged local config, menu restoration, reconnect/stale-cache isolation, strict protocol");
-var intBefore=RecipeRegistry.All.Where(r=>r!=foreign).ToDictionary(r=>r,r=>r.INT);
-foreach(var r in intBefore.Keys) {r.INT=18;r.hasMadeBefore=true;}
-foreign.INT=88;
-Check(RecipeIntCompatibility.Repair()==intBefore.Count,"Did not repair all elevated ET INT values");
-foreach(var entry in intBefore) Check(entry.Key.INT==entry.Value && entry.Key.hasMadeBefore,"Repair changed history or wrong INT");
-Check(foreign.INT==88,"Touched foreign recipe");
-var learned=intBefore.Keys.First(r=>r.INT>1);learned.INT--;
-var hostInt=RecipeIntCompatibility.Capture();
-int expectedLearned=learned.INT;learned.INT=0;
-RecipeRegistry.All.Reverse();
-RecipeIntCompatibility.Apply(hostInt);
-Check(learned.INT==expectedLearned,"Host INT did not match after reorder");
-Check(RecipeIntCompatibility.Repair()==0,"Legal learned INT discarded");
-var savedInt=learned.INT;hostInt[RecipeIntCompatibility.Key(learned)]=999;
-RecipeIntCompatibility.Apply(hostInt);Check(learned.INT==savedInt,"Invalid host INT accepted");
-Console.WriteLine("PASS old positional INT=18 repair, foreign recipes/history preserved, learned INT retained, host INT matched after reorder");
+Check(before.Single(r=>r.result.id=="standardcanteen").INT == 10 &&
+ RecipeOverrides.CollectMode(true).Single(r=>r.result.id=="standardcanteen").INT == 10 &&
+ RecipeOverrides.CollectMode(true,true).Single(r=>r.result.id=="standardcanteen").INT == 10,
+ "Standard canteen must retain INT 10 in all three modes");
+RecipeLayoutChecks.Run(Check);
 RoundtripChecks.Run(Check);
+SavedRecipeModeChecks.Run(Check);
+Console.WriteLine($"PASS {checkCount} offline assertions; Unity/Together live execution remains untested");
 public class Recipe { public bool specialKnown, isRepair, hasMadeBefore; public int INT, index; public List<RecipeItem> items; public RecipeResult result; public Recipes.RecipeCategory category; }
-public class RecipeResult { public string id; public int amount; public bool isLiquid; public float resultCondition; }
+public class RecipeResult { public string id; public int amount; public bool isLiquid, dontDrainResultLiquid; public float resultCondition; }
+public class Body { }
+public class SavedRecipeData { public (bool, int)[] saved; }
 public static class Recipes { public static List<Recipe> recipes => RecipeRegistry.All; public enum RecipeCategory { Utilities, Tools, Medicine, Materials } }
 public class RecipeItem {
     public bool specific, isLiquid, noMaxCondition; public bool destroyItem = true;
@@ -199,11 +114,22 @@ public class RecipeItem {
 }
 public class CraftingQuality { public string id; public float amount; public CraftingQuality(string id, float amount) { this.id = id; this.amount = amount; } }
 namespace CUCoreLib.Registries {
+ public static class SaveRegistry {
+  public static void RegisterBodyProvider(string key, CUCoreLib.Saving.IBodySaveProvider provider) { }
+  public static void RegisterWorldProvider(string key, CUCoreLib.Saving.IWorldSaveProvider provider) { }
+ }
  public static class RecipeRegistry {
   public static List<Recipe> All = new();
   internal static List<Recipe> RegisteredRecipes = new();
   internal static bool FailNextRegistration;
   static Dictionary<Recipe,string> owners = new(); static string owner;
+  // Test fixture models CCL's ordered ingredient-key dimensions. This is not
+  // game execution: its structured encoding merely preserves the same identity distinctions.
+  internal static string BuildRecipeKey(Recipe r) => r?.result == null ? "" : new Newtonsoft.Json.Linq.JArray(
+   r.result.id, r.result.amount, r.result.resultCondition, r.result.isLiquid,
+   new Newtonsoft.Json.Linq.JArray((r.items ?? new()).Select(i => i == null ? Newtonsoft.Json.Linq.JValue.CreateNull() : (Newtonsoft.Json.Linq.JToken)new Newtonsoft.Json.Linq.JArray(
+    i.minimumCondition, i.isLiquid, i.specific, i.specificId?.Trim() ?? "", i.destroyItem, i.quality?.id ?? "", i.quality == null ? "" : i.quality.amount.ToString(System.Globalization.CultureInfo.InvariantCulture)))))
+   .ToString(Newtonsoft.Json.Formatting.None);
   public static void Register(Recipe r) { if(FailNextRegistration) {FailNextRegistration=false; throw new InvalidOperationException("Injected first-registration failure");} if(All!=null) {r.index=All.Count; All.Add(r);} RegisteredRecipes.Add(r); owners[r]=owner; }
   public static bool TryGetOwnerModGuid(Recipe recipe, out string modGuid) => owners.TryGetValue(recipe,out modGuid) && !string.IsNullOrEmpty(modGuid);
   public static void Reset() { All=new(); RegisteredRecipes=new(); owners.Clear(); owner=null; FailNextRegistration=false; }
@@ -212,6 +138,13 @@ namespace CUCoreLib.Registries {
   class Scope : IDisposable { Action end; public Scope(Action a){end=a;} public void Dispose()=>end(); }
  }
 }
+namespace CUCoreLib.Saving {
+ public class SaveRestoreContext { }
+ public class WorldSaveContext { }
+ public interface IBodySaveProvider { int GetVersion(); Newtonsoft.Json.Linq.JToken Capture(Body body); void Restore(Body body, Newtonsoft.Json.Linq.JToken payload, int version, SaveRestoreContext context); }
+ public interface IWorldSaveProvider { int GetVersion(); Newtonsoft.Json.Linq.JToken Capture(WorldSaveContext world); void Restore(WorldSaveContext world, Newtonsoft.Json.Linq.JToken payload, int version, SaveRestoreContext context); }
+}
+namespace EnhancedTools.Rewrite { internal static class RecipeProgressSaveProvider { internal const string Key = "com.a4kk.enhancedtools.recipes.v1"; } }
 public class PreRunScript { public static PreRunScript instance = new(); public bool isActiveAndEnabled=true; }
 public class WorldGeneration { public static WorldGeneration world; public bool worldExists,generatingWorld; }
 namespace UnityEngine.SceneManagement {

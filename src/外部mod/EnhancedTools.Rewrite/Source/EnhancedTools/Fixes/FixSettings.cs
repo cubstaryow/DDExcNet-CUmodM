@@ -27,9 +27,9 @@ internal static class FixSettings
 
 	internal static void Bind(ConfigFile config)
 	{
-		DdenOverride = config.Bind("DDEN", "DDEN覆写", false, "用结构、缝制、电气和精密组件归并零散材料，保留装备前置、液体和工具要求。会调整材料配比；仅主界面可切换；联机采用主机设置，不改写本机配置。");
+		DdenOverride = config.Bind("DDEN", "DDEN覆写", false, "仅新建存档生效，不支持修改已有存档的配方模式；切换后需要新建存档。用通用组件归并零散材料。设置随存档保存，读档以存档配置为准；联机以主机本局配置为准，不改写本机偏好。");
 		NoBatteryIds.Add("enhancedmachete");
-		DeepRecipeOptimization = config.Bind("DDEN", "DDEN深度配方优化", false, "需要开启 DDEN覆写。逐条调整组件用量，保留特色材料，并提供跳过重复升级的额外路线。仅主界面可切换；联机采用主机设置，不改写本机配置。");
+		DeepRecipeOptimization = config.Bind("DDEN", "DDEN深度配方优化", false, "仅新建存档生效，不支持修改已有存档的配方模式；切换后需要新建存档。需要开启 DDEN覆写，调整组件用量并增加跨级路线。设置随存档保存，读档以存档配置为准；联机以主机本局配置为准，不改写本机偏好。");
 		NoBatteryIds.Add("enhancedpickaxe");
 	}
 

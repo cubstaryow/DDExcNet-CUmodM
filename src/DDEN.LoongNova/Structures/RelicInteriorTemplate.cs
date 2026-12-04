@@ -7,8 +7,9 @@ namespace DDEN.LoongNova
     internal sealed class RelicInteriorTemplate
     {
         internal const int MaximumWidth = 128, MaximumHeight = 96;
-        internal const int MaximumRooms = 15, MaximumEntities = 96;
+        internal const int MaximumRooms = 15, MaximumEntities = 128;
         internal string Id;
+        internal bool IsMaintenance;
         internal int Layer, X, Y, Width, Height, Seed;
         internal ushort[] Foreground, Background;
         internal JArray Rooms = new JArray(), Entities = new JArray();
@@ -17,6 +18,7 @@ namespace DDEN.LoongNova
         {
             ["schema"] = 1, ["id"] = Id, ["layer"] = Layer, ["x"] = X, ["y"] = Y,
             ["width"] = Width, ["height"] = Height, ["seed"] = Seed,
+            ["kind"] = IsMaintenance ? "maintenance" : "relay",
             ["foreground"] = Encode(Foreground), ["background"] = Encode(Background),
             ["rooms"] = Rooms.DeepClone(), ["entities"] = Entities.DeepClone()
         };
@@ -38,7 +40,13 @@ namespace DDEN.LoongNova
                 for (int i = 0; i < fg.Length; i++)
                     if ((fg[i] != 0 && fg[i] != 3 && fg[i] != 6 && fg[i] != 7 && fg[i] != 34 && fg[i] != 35 && fg[i] != ushort.MaxValue)
                         || (bg[i] != 0 && bg[i] != 6 && bg[i] != 7) || fg[i] == ushort.MaxValue && bg[i] != 0) return false;
-                result = new RelicInteriorTemplate { Id=id, Layer=token.Value<int>("layer"), X=x,Y=y,Width=width,Height=height,
+                string kind=token.Value<string>("kind");
+                if(kind!=null && kind!="maintenance" && kind!="relay")return false;
+                bool maintenance=kind=="maintenance";
+                // Older manifests used the room art style as the only facility discriminator.
+                if(kind==null)foreach(var room in rooms)
+                    if(room is JObject && room.Value<string>("style")=="maintenance") {maintenance=true;break;}
+                result = new RelicInteriorTemplate { Id=id, IsMaintenance=maintenance, Layer=token.Value<int>("layer"), X=x,Y=y,Width=width,Height=height,
                     Seed=token.Value<int>("seed"), Foreground=fg,Background=bg,Rooms=(JArray)rooms.DeepClone(),Entities=(JArray)entities.DeepClone() };
                 return true;
             }
