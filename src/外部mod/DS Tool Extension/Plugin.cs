@@ -20,7 +20,7 @@ namespace DsToolExtension
     /// 第二件：实验性等离子束发射器（Experimentalplasmaemitter）——等离子切割器升级版。
     /// CCL 前置、多人兼容、DDEN L1 软接入（实验性 + 中英双语）。
     /// </summary>
-    [BepInPlugin(Guid, "DS Tool Extension", "1.5.1")]
+    [BepInPlugin(Guid, "DS Tool Extension", "1.6.1")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("com.a4kk.enhancedtools", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
@@ -33,6 +33,7 @@ namespace DsToolExtension
         public const string BlastHelmetItemId = "Modifiedblasthelmet";
         public const string IceItemId = "ice";
         public const string FoldableBoxItemId = "Foldabletoolbox";
+        public const string PortableBoxItemId = "Portablecollapsiblebox";
 
         internal const string DrillFallbackName = "实验性钛合金钻机";
         internal const string DrillFallbackDescription = "重型钻机的钛合金升级版本，钻头自加热，效率更高";
@@ -44,10 +45,12 @@ namespace DsToolExtension
         internal const string BlastHelmetFallbackName = "改装防爆头盔";
         internal const string IceFallbackName = "冰";
         internal const string FoldableBoxFallbackName = "可折叠工具箱";
+        internal const string PortableBoxFallbackName = "便携折叠箱";
         internal const string AutoBeltFallbackDescription = "一款先进的实验性子弹带，容量经过扩展变得更大，且可以自动装填里面的弹夹";
         internal const string BlastHelmetFallbackDescription = "在防暴头盔的基础上改造而来，防御更好的同时还加强了耐用性，顶部额外安装了一盏头灯";
         internal const string IceFallbackDescription = "冰冰冰！";
         internal const string FoldableBoxFallbackDescription = "将工具箱拆分成三段，并使用铰链连接在一起";
+        internal const string PortableBoxFallbackDescription = "重新拼接扩容了空间，容量更大的同时更好携带";
 
         internal static Plugin Instance;
         internal static ManualLogSource Log;
@@ -82,7 +85,9 @@ namespace DsToolExtension
                     RegisterBlastHelmet();
                     RegisterIce();
                     RegisterFoldableToolbox();
+                    RegisterPortableBox();
                     RegisterFoldableBoxRecipe();
+                    RegisterPortableBoxRecipe(hasET);
                     RegisterDrillRecipe(hasET);
                     RegisterPlasmaRecipe(hasET);
                     RegisterLegPackRecipe(hasET);
@@ -469,6 +474,86 @@ namespace DsToolExtension
             });
         }
 
+
+        /// <summary>便携折叠箱：折叠工具箱的扩容版，容量更大、负重更低，可放背部。</summary>
+        private void RegisterPortableBox()
+        {
+            Sprite sprite = AssetLoader.LoadSpriteFromPluginFolder(this, "figure/Portable collapsible box.png", 8f);
+            if (sprite == null)
+                Logger.LogWarning("[DS Tool Extension] 未找到图标 'figure/Portable collapsible box.png'（应与 DLL 同目录）。");
+
+            var info = new CustomItemInfo
+            {
+                fullName = PortableBoxFallbackName,
+                description = PortableBoxFallbackDescription,
+                category = "container",
+                slotRotation = 0f,
+                usable = false,
+                usableOnLimb = false,
+                destroyAtZeroCondition = true,
+                onlyHoldInHands = false,
+                decayMinutes = 600f,
+                decayInfo = 5,
+                weight = 3.5f,
+                value = 45,
+                rec = new Recognition(9),
+                Container = new ContainerProperties
+                {
+                    Capacity = 12f,
+                    MaxWeightPerItem = 5.5f,
+                    EncumbranceReduction = 0.25f,
+                    TagRestriction = Array.Empty<string>()
+                },
+                SpriteScale = 1f,
+                DropPool = DropPool.None
+            };
+
+            ItemRegistry.Register(PortableBoxItemId, info, sprite);
+        }
+
+
+        /// <summary>
+        /// 便携折叠箱双配方（INT 14）：
+        /// ET 版：可改造 2；普通版：可捶打 2。材料：可折叠工具箱、废料块、废料管 x2、
+        /// 废料板 x3、细绳 x2、木板 x2、生化流体 25mL、可切割 2。
+        /// </summary>
+        private static void RegisterPortableBoxRecipe(bool hasET)
+        {
+            var items = new List<RecipeItem>
+            {
+                new RecipeItem(0f) { specific = true, specificId = FoldableBoxItemId },
+                new RecipeItem(0f) { specific = true, specificId = "scrapcube" },
+                new RecipeItem(0f) { specific = true, specificId = "scraptube" },
+                new RecipeItem(0f) { specific = true, specificId = "scraptube" },
+                new RecipeItem(0f) { specific = true, specificId = "scrappanel" },
+                new RecipeItem(0f) { specific = true, specificId = "scrappanel" },
+                new RecipeItem(0f) { specific = true, specificId = "scrappanel" },
+                new RecipeItem(0f) { specific = true, specificId = "string" },
+                new RecipeItem(0f) { specific = true, specificId = "string" },
+                new RecipeItem(0f) { specific = true, specificId = "woodpanel" },
+                new RecipeItem(0f) { specific = true, specificId = "woodpanel" },
+                new RecipeItem(25f) { specific = true, specificId = "biochem", isLiquid = true },
+                new RecipeItem(0f) { quality = new CraftingQuality("cutting", 2f), destroyItem = false }
+            };
+            items.Add(hasET
+                ? new RecipeItem(0f) { quality = new CraftingQuality("modification", 2f), destroyItem = false }
+                : new RecipeItem(0f) { quality = new CraftingQuality("hammering", 2f), destroyItem = false });
+
+            RecipeRegistry.Register(new Recipe
+            {
+                INT = 14,
+                category = (Recipes.RecipeCategory)3,
+                result = new RecipeResult
+                {
+                    id = PortableBoxItemId,
+                    amount = 1,
+                    isLiquid = false,
+                    resultCondition = 1f
+                },
+                items = items
+            });
+        }
+
         /// <summary>加载插件目录下的音频（相对 DLL 所在文件夹）。</summary>
         internal static AudioClip LoadAudio(string relativePath)
         {
@@ -792,6 +877,7 @@ namespace DsToolExtension
                 UpdateItemText(BlastHelmetItemId, BlastHelmetFallbackName, BlastHelmetFallbackDescription);
                 UpdateItemText(IceItemId, IceFallbackName, IceFallbackDescription);
                 UpdateItemText(FoldableBoxItemId, FoldableBoxFallbackName, FoldableBoxFallbackDescription);
+                UpdateItemText(PortableBoxItemId, PortableBoxFallbackName, PortableBoxFallbackDescription);
             }
             catch (Exception ex)
             {
