@@ -288,7 +288,7 @@ namespace DDEN.LoongNova
         private static void Spawn(WorldGeneration world, Vector2Int corner, RelicPlan.Entity entry)
         {
             Vector2 position = world.BlockToWorldPos(corner + new Vector2Int(entry.X, entry.Y));
-            var rotation = entry.Id == "LifePodLight" ? Quaternion.Euler(0, 0, 180) : Quaternion.identity;
+            var rotation = Quaternion.Euler(0, 0, entry.Id == "LifePodLight" ? 180 : entry.Rotation);
             var made = CustomInstantiate.InstantiateReturn(entry.Id, position, rotation, 1);
             if (made == null) throw new InvalidOperationException("Relay entity creation failed: " + entry.Id);
             var building = made.GetComponent<BuildingEntity>();
@@ -315,12 +315,24 @@ namespace DDEN.LoongNova
                     made.transform.position += Vector3.up * (ceiling - sprite.bounds.max.y);
                 }
             }
+            else if (made.TryGetComponent<TraderScript>(out var trader))
+            {
+                // Native traders have a large debug sprite at the root. Their collider,
+                // not that sprite, defines the feet; keep their native movement in this bay.
+                float surface = world.BlockToWorldPos(corner + new Vector2Int(entry.X, entry.Floor)).y + 0.55f;
+                var collider = made.GetComponent<BoxCollider2D>();
+                float bottom = collider != null ? collider.bounds.min.y : made.transform.position.y;
+                made.transform.position += Vector3.up * (surface - bottom);
+                trader.MoveRange = new RangeF(made.transform.position.x - 2, made.transform.position.x + 2);
+            }
             else
             {
                 var sprite = made.GetComponentInChildren<SpriteRenderer>();
                 if (sprite != null)
                 {
-                    float surface = world.BlockToWorldPos(corner + new Vector2Int(entry.X, entry.Floor)).y + 0.55f;
+                    // Elevated boxes share the ground support coordinate. A small initial
+                    // gap leaves native gravity to settle the stack without intersecting it.
+                    float surface = world.BlockToWorldPos(corner + new Vector2Int(entry.X, entry.Floor)).y + 0.55f + entry.Elevation;
                     made.transform.position += Vector3.up * (surface - sprite.bounds.min.y);
                 }
             }

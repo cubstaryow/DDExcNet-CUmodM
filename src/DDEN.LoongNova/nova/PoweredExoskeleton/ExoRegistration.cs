@@ -12,6 +12,14 @@ namespace DDEN.LoongNova
     {
         private const string ResourceRoot = "nova/PoweredExoskeleton/images/";
         private static bool _registered;
+        private static Sprite _helmet, _helmetMilky, _helmetDune;
+
+        internal static Sprite HelmetFor(string nativeName)
+        {
+            if (nativeName != null && nativeName.StartsWith("milky", StringComparison.OrdinalIgnoreCase)) return _helmetMilky;
+            if (nativeName != null && nativeName.StartsWith("dune", StringComparison.OrdinalIgnoreCase)) return _helmetDune;
+            return _helmet;
+        }
 
         internal static void Register()
         {
@@ -21,7 +29,7 @@ namespace DDEN.LoongNova
             if (native == null) throw new InvalidOperationException("Exoskeleton: native wearable geometry is unavailable.");
             var character = Resources.Load<GameObject>("Special/Characters/Experiment");
             var nativeBody = character != null ? character.GetComponentInChildren<Body>(true) : null;
-            if (nativeBody == null) throw new InvalidOperationException("Exoskeleton: native leg geometry is unavailable.");
+            if (nativeBody == null) throw new InvalidOperationException("Exoskeleton: native body geometry is unavailable.");
 
             var textures = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
             var info = new CustomItemInfo
@@ -47,6 +55,16 @@ namespace DDEN.LoongNova
             AddBodyLimb(info, nativeBody, textures, "ThighB", "exo-thigh.png");
             AddBodyLimb(info, nativeBody, textures, "CrusF", "exo-shin.png");
             AddBodyLimb(info, nativeBody, textures, "CrusB", "exo-shin.png");
+            var headReference = FindBodyReference(nativeBody, "Head");
+            _helmet = LoadWorn("exo-helmet.png", headReference, textures);
+            _helmetMilky = LoadWorn("exo-helmet-milky.png", headReference, textures);
+            _helmetDune = LoadWorn("exo-helmet-dune.png", headReference, textures);
+            info.MultiWornSprites.Add("Head", _helmet);
+            // Claws belong to the native hand/foot limbs; there are no separate claw nodes.
+            AddBodyLimb(info, nativeBody, textures, "HandF", "exo-claw.png");
+            AddBodyLimb(info, nativeBody, textures, "HandB", "exo-claw.png");
+            AddBodyLimb(info, nativeBody, textures, "FootF", "exo-boot.png");
+            AddBodyLimb(info, nativeBody, textures, "FootB", "exo-boot.png");
             // One native item owns all extensions, so armor damage uses one shared durability.
             // UpTorso must not also appear in MultiWornSprites, which would count its armor twice.
             info.AddSpawnComponent<PoweredExoskeleton>();
@@ -68,11 +86,16 @@ namespace DDEN.LoongNova
         private static void AddBodyLimb(CustomItemInfo info, Body native, Dictionary<string, Texture2D> textures,
             string limb, string file)
         {
+            info.MultiWornSprites.Add(limb, LoadWorn(file, FindBodyReference(native, limb), textures));
+        }
+
+        private static Sprite FindBodyReference(Body native, string limb)
+        {
             var part = native.LimbByName(limb);
             var renderer = part != null ? part.GetComponent<SpriteRenderer>() : null;
             if (renderer == null || renderer.sprite == null)
                 throw new InvalidOperationException("Exoskeleton: missing native body frame for " + limb);
-            info.MultiWornSprites.Add(limb, LoadWorn(file, renderer.sprite, textures));
+            return renderer.sprite;
         }
 
         private static Sprite FindReference(Wearable native, string limb)
@@ -132,9 +155,10 @@ namespace DDEN.LoongNova
             {
                 case "name": return en ? "Powered Exoskeleton Prototype" : "动力外骨骼原型";
                 case "description": return en
-                    ? "Outer-body equipment, 4u. Protects the torso, arms and legs. With power: 8u carrying assistance and +15% movement assistance. Armor remains when unpowered. Accepts Dragonheart Energy Cards only. Energy use: 0.1/s while idle, 0.8/s while moving."
-                    : "外衣槽装备，自重4u。保护躯干、手臂与腿部。有电时提供8u承重助力及15%运动助力；断电保留护甲。仅接受龙域-龙源心量卡。待机每秒消耗0.1单位能源，移动每秒0.8单位。";
-                case "card": return en ? "8u carrying assistance · +15% movement" : "8u承重助力 · 移动+15%";
+                    ? "Outer-body equipment, 4u. Protects the whole body, including the head, hands, feet and claws. With power: 20u carrying assistance, +15% movement, +20% takeoff speed and +25% muscle output for melee and tools. While intact, takes claw wear from unarmed hits (0.3% durability per hit). Armor and claw protection remain when unpowered. Accepts Dragonheart Energy Cards only. Energy use: 0.1/s while idle, 0.8/s while moving."
+                    : "外衣槽装备，自重4u。全身防护，覆盖头部、手足与爪。有电时提供20u承重助力、15%运动助力、20%起跳速度与25%近战及工具肌肉出力。完好时承担徒手命中的爪磨损，每次消耗0.3%耐久；断电仍保留护甲与爪防护。仅接受龙域-龙源心量卡。待机每秒消耗0.1单位能源，移动每秒0.8单位。";
+                case "card": return en ? "20u assist · full armor\nJump & muscle assist"
+                    : "20u承重 · 全身防护\n跳跃与力量助力";
                 case "recipe": return en
                     ? "Prototype equipment; generate it with the item tool. Install a Dragonheart Energy Card; drag a tool onto it to eject the card. No natural drops or crafting recipe yet."
                     : "原型测试装备，使用物品工具生成；安装龙源心量卡，拖入工具卸下能源卡。暂无自然掉落或合成配方。";

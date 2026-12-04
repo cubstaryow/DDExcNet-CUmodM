@@ -5,6 +5,7 @@ namespace UnityEngine
 {
     public class Object
     {
+        public string name;
         public static int Destroyed;
         public static void Destroy(Object obj) { Destroyed++; }
     }
@@ -14,6 +15,7 @@ namespace UnityEngine
         public readonly Transform transform;
         public GameObject() { transform = new Transform { gameObject = this }; }
         public T GetComponent<T>() where T : Component => _components.Values.OfType<T>().FirstOrDefault();
+        public bool TryGetComponent<T>(out T component) where T : Component { component=GetComponent<T>(); return component!=null; }
         public T AddComponent<T>() where T : Component, new()
         {
             var component = new T { gameObject = this }; _components[typeof(T)] = component;
@@ -28,17 +30,46 @@ namespace UnityEngine
         public T GetComponent<T>() where T : Component => gameObject.GetComponent<T>();
     }
     public class MonoBehaviour : Component { public bool isActiveAndEnabled = true; }
-    public class Transform : Component { public Transform parent; public Vector3 position; }
-    public struct Vector2 { public float x,y; public float sqrMagnitude => x*x+y*y; }
-    public struct Vector3 { public float x,y,z; }
+    public class Transform : Component { public Transform parent; public Vector3 position,localScale,localPosition; }
+    public struct Vector2
+    {
+        public float x,y; public Vector2(float x,float y) { this.x=x;this.y=y; } public float sqrMagnitude => x*x+y*y;
+        public static Vector2 operator /(Vector2 v,float n)=>new(v.x/n,v.y/n);
+        public static Vector2 operator *(Vector2 v,float n)=>new(v.x*n,v.y*n);
+        public static Vector2 operator -(Vector2 a,Vector2 b)=>new(a.x-b.x,a.y-b.y);
+    }
+    public struct Vector3 { public float x,y,z; public Vector3(float x,float y,float z) { this.x=x;this.y=y;this.z=z; } }
+    public struct Rect { public Vector2 size; public Rect(float width,float height) { size=new(width,height); } }
+    public class Sprite : Object { public Rect rect; public Vector2 pivot; public float pixelsPerUnit; }
+    public class SpriteRenderer : Component { public Sprite sprite; }
     public struct Quaternion { public static Quaternion identity => default; }
     public class Rigidbody2D { public Vector2 velocity; }
     public static class Mathf { public static float Clamp01(float value) => Math.Clamp(value,0,1); }
     public static class Time { public static float unscaledTime, deltaTime; public static int frameCount; }
 }
-public class Item : UnityEngine.Component { public string id; public float condition=1; public bool favourited; }
-public class PlayerCamera { public static PlayerCamera main; public Body body; }
-public class Limb : UnityEngine.Component { public Body body; public bool dismembered; }
+public class ItemInfo { public string fullName,description; public Recognition rec=new(); public float wearableArmor=1; }
+public class Recognition { public bool recognizable=true; }
+public class Item : UnityEngine.Component
+{
+    public string id; public float condition=1; public bool favourited;
+    public ItemInfo Stats=new(); public static ItemInfo GetItem(string id)=>new();
+}
+public class PlayerCamera { public static PlayerCamera main; public Body body; public Item dragItem; public (string,string) ItemHoverDescription(Item item)=>default; }
+public class Limb : UnityEngine.Component
+{
+    public Body body; public bool dismembered;
+    public readonly List<Item> Wearables=new();
+    public List<Item> GetLimbWearables()=>Wearables;
+    public float GetArmorReduction()=>1;
+}
+public class InventorySlot { public Limb limb; }
+public class Wearable : UnityEngine.Component
+{
+    public UnityEngine.GameObject[] secondaryObjects; public string[] secondaryLimbs;
+    public void CreateSprites(Body body) { }
+}
+public class Locale { public static void LoadLanguage() { } }
+public class InvButton : UnityEngine.Component { public Item GetItem()=>null; public bool Overlaps(List<UnityEngine.EventSystems.RaycastResult> casts)=>true; }
 public class Body : UnityEngine.Component
 {
     public enum LimbNum { UpTorso }
@@ -50,6 +81,23 @@ public class Body : UnityEngine.Component
     public bool HasWearable(Item item) => Worn.Contains(item);
     public Item GetWearableBySlotID(string slot, Limb limb) => Worn.FirstOrDefault();
     public void AutoPickUpItem(Item item) { }
+    public float GetTotalEncumberance()=>0;
+    public bool CanCombine(Item it1,Item it2)=>false;
+    public void CombineItems(Item it1,Item it2) { }
+    public void Jump() { }
+    public Limb LimbByName(string name)=>limbs?.FirstOrDefault(l=>l.name==name);
+    public void WearWearable(Item item) { }
+}
+namespace UnityEngine.EventSystems { public struct RaycastResult { public UnityEngine.GameObject gameObject; } }
+namespace HarmonyLib
+{
+    [AttributeUsage(AttributeTargets.Class|AttributeTargets.Method,AllowMultiple=true)]
+    public class HarmonyPatch : Attribute { public HarmonyPatch() { } public HarmonyPatch(Type type,string name) { } }
+    public class HarmonyPostfix : Attribute { }
+    public class HarmonyPrefix : Attribute { }
+    public class HarmonyPriority : Attribute { public HarmonyPriority(int priority) { } }
+    public class HarmonyAfter : Attribute { public HarmonyAfter(string id) { } }
+    public static class Priority { public const int First=0,Last=1; }
 }
 namespace CUCoreLib.Helpers
 {
@@ -94,7 +142,16 @@ namespace DDEN.Shared
 }
 namespace DDEN.LoongNova
 {
-    internal static class Registration { internal const string CellId="test-energy-card"; }
+    internal static class Registration { internal const string CellId="test-energy-card"; internal static string Text(string key)=>key; }
+    internal static class ExoFeature { internal static bool Available=true; internal static void Fail(Exception error) { Available=false; } }
+    internal static class ExoRegistration
+    {
+        internal static string Text(string key)=>key; internal static void RefreshText() { }
+        internal static readonly Dictionary<string,UnityEngine.Sprite> Helmets=new();
+        internal static UnityEngine.Sprite HelmetFor(string name)=>Helmets.GetValueOrDefault(name);
+    }
+    internal static class WeaponPatches { internal static bool IsTool(Item item)=>false; }
+    internal static class EquipmentStatusText { internal static string Card(bool known,bool loaded,float energy,Func<string,string> text)=>""; }
     internal static class GravityBelt { internal static Body LocalBody; internal static bool Local(Body body) => !DDEN.Shared.Mp.IsRunning || body==LocalBody; }
     internal static class NetworkAccess
     {

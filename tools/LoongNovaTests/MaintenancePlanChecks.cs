@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 
 internal static class MaintenancePlanChecks
 {
+    private const int ActorWidth=3,StandingHeight=8,CrouchingHeight=6;
     internal static void Run(Action<bool,string> check,bool continueAfterErrors=false)
     {
         var variants=new HashSet<string>();var functions=new HashSet<string>();
@@ -18,10 +19,6 @@ internal static class MaintenancePlanChecks
             check(plan.IsMaintenance && plan.Width>=3&&plan.Width<=RelicInteriorTemplate.MaximumWidth
                 &&plan.Height>=10&&plan.Height<=RelicInteriorTemplate.MaximumHeight,
                 "Manual maintenance station stays inside the bounded manifest footprint; seed="+seed);
-            var rowSpans=Enumerable.Range(0,plan.Height).Select(y=>Enumerable.Range(0,plan.Width).Count(x=>plan.At(x,y)!=RelicPlan.Keep));
-            var columnSpans=Enumerable.Range(0,plan.Width).Select(x=>Enumerable.Range(0,plan.Height).Count(y=>plan.At(x,y)!=RelicPlan.Keep));
-            check(rowSpans.Distinct().Count()>=4&&columnSpans.Distinct().Count()>=4,
-                "The full facility silhouette varies horizontally and vertically instead of filling one rectangular outline; seed="+seed);
             check(plan.Width==same.Width && plan.Height==same.Height && plan.Mirrored==same.Mirrored
                 && plan.EntryX==same.EntryX && plan.EntryY==same.EntryY && plan.Tiles.SequenceEqual(same.Tiles)
                 && plan.Entities.Select(EntityKey).SequenceEqual(same.Entities.Select(EntityKey))
@@ -40,60 +37,50 @@ internal static class MaintenancePlanChecks
             check(plan.Rooms.Count is >=6 and <=15 && plan.Rooms.Count(r=>r.Name=="core")==1
                 && plan.Rooms.All(r=>r.Height>=8) && !plan.Rooms.Single(r=>r.Name=="core").Damaged,
                 "A protected standing-height core anchors six to fifteen real functional chambers");
-            var links=plan.MaintenanceConnections;
-            var degrees=new int[plan.Rooms.Count];var connected=new HashSet<int>{0};
-            bool validLinks=links.All(e=>e.A>=0&&e.B>=0&&e.A<plan.Rooms.Count&&e.B<plan.Rooms.Count&&e.A!=e.B);
-            if(validLinks)
-            {
-                foreach(var connection in links){degrees[connection.A]++;degrees[connection.B]++;}
-                bool more=true;
-                while(more){more=false;foreach(var connection in links)
-                    if(connected.Contains(connection.A)||connected.Contains(connection.B)){more|=connected.Add(connection.A);more|=connected.Add(connection.B);}}
-            }
-            check(validLinks&&connected.Count==plan.Rooms.Count&&degrees.All(d=>d<=4)&&degrees.Any(d=>d>=3)
-                &&links.Select(e=>Math.Min(e.A,e.B)*32+Math.Max(e.A,e.B)).Distinct().Count()==links.Count
-                &&plan.MaintenanceModuleCount==plan.Rooms.Count&&plan.MaintenanceLoopCount==links.Count-plan.Rooms.Count+1&&plan.MaintenanceLoopCount>=1,
-                "The random module graph has real branches and a connected loop without duplicate or invalid connections; seed="+seed);
+            CheckSpines(plan,check);
             check(plan.Entities.Count(e=>e.Id==RelicPlan.BeaconId)==1 && plan.Entities.Last().Id==RelicPlan.BeaconId,
                 "Core is placed only once and after the rest of the test station");
             check(plan.Entities.All(e=>e.Id is "ladder" or "LifePodLight" or "medcrate" or "foodbox"
-                or "containercrate" or "rechargingstation" || e.Id==RelicPlan.BeaconId),
+                or "containercrate" or "rechargingstation" or "dropcapsule" or "lifepodchest"
+                or "trader1" or "trader2" or "trader3" || e.Id==RelicPlan.BeaconId),
                 "Environment uses existing utility fixtures and native rewards without a second core-reward payout");
-            var rewards=plan.Entities.Where(e=>e.Id is "medcrate" or "foodbox" or "containercrate" or "rechargingstation").ToArray();
-            check(rewards.Length is >=8 and <=22,"Native environmental resources stay within the eight-to-twenty-two point budget");
-            check(plan.Entities.Count(e=>e.Id=="LifePodLight")<=15 && plan.Entities.Count<=RelicInteriorTemplate.MaximumEntities,
+            var rewards=plan.Entities.Where(e=>IsBox(e.Id)).ToArray();
+            check(plan.Entities.Count(e=>e.Id=="rechargingstation")<=1,
+                "A whole facility contains at most one charging station; seed="+seed);
+            check(plan.Entities.Count(e=>e.Id=="LifePodLight")<=plan.Rooms.Count+2 && plan.Entities.Count<=RelicInteriorTemplate.MaximumEntities,
                 "Lights and entities stay inside a fixed per-facility budget");
             foreach(var room in plan.Rooms)
             {
-                int supplies=rewards.Count(e=>e.X>=room.X&&e.X<room.X+room.Width&&e.Y>=room.Y&&e.Y<room.Y+room.Height);
-                check(room.Name=="core"?supplies==0:supplies is >=1 and <=2,
-                    "Supplies are distributed among functional rooms while the core remains reserved for redemption: seed="+seed+", room="+RoomKey(room));
+                var roomEntities=plan.Entities.Where(e=>InsideRoom(room,e.X,e.Y)).ToArray();
+                int supplies=roomEntities.Count(e=>IsBox(e.Id));
+                bool contents=room.Name switch
+                {
+                    "core"=>supplies==0,
+                    "ore"=>supplies==0&&new ushort[]{3,34,35}.All(tile=>Enumerable.Range(room.Y,room.Height)
+                        .Any(y=>Enumerable.Range(room.X,room.Width).Any(x=>plan.At(x,y)==tile))),
+                    "capsule"=>roomEntities.Count(e=>e.Id=="dropcapsule")==1,
+                    "trader"=>roomEntities.Count(e=>IsTrader(e.Id)) is >=1 and <=2,
+                    "airdrop"=>roomEntities.Count(e=>e.Id=="lifepodchest")==3,
+                    _=>supplies==3
+                };
+                check(contents,"Each functional chamber contains the appropriate native rewards rather than a fixed box count: seed="+seed+", room="+RoomKey(room));
             }
+            check(plan.Rooms.Count(r=>r.Name=="trader")<=2,"A facility has at most two native merchant chambers; seed="+seed);
             check(plan.Footprint.Count<plan.Tiles.Length,
                 "Missing modules and staggered corridors retain native terrain inside the outer bounding rectangle; seed="+seed);
-            var reachable=RelicPlanChecks.Reachable(plan);
-            check(reachable.Count>0,"Test station entrance admits a three-wide eight-high actor");
+            var reachable=TerrainReachable(plan);
+            check(reachable.Count>0,"Test station entrance admits a three-wide actor crouching to six tiles");
             var walking=MovementReachable(plan,reachable);
             foreach(var room in plan.Rooms)
             {
-                check(reachable.Contains(room.Y*plan.Width+room.X+room.Width/2),
-                    "Every chamber has a three-wide eight-high route: seed="+seed+", room="+RoomKey(room));
-                check(walking.Contains(room.Y*plan.Width+room.X+room.Width/2),
+                check(Enumerable.Range(room.X+1,room.Width-2).Any(x=>reachable.Contains(room.Y*plan.Width+x)
+                    &&TerrainClear(plan,x,room.Y,StandingHeight)),
+                    "Every chamber has a three-wide crouching entry and eight-high standing space inside: seed="+seed+", room="+RoomKey(room));
+                check(Enumerable.Range(room.X+1,room.Width-2).Any(x=>walking.Contains(room.Y*plan.Width+x)),
                     "Every chamber is reachable by supported walking, installed ladders or a one-tile step, without flying up empty shafts: seed="+seed+", room="+RoomKey(room));
             }
             CheckRewardObstacles(plan,reachable,check);
-            var entranceRoom=plan.Rooms.Where(r=>r.Y==plan.EntryY)
-                .OrderBy(r=>Math.Max(r.X-plan.EntryX,Math.Max(0,plan.EntryX-(r.X+r.Width-1)))).First();
-            int edge=plan.EntryX<plan.Width/2?0:plan.Width-1;
-            int inner=edge==0?entranceRoom.X:entranceRoom.X+entranceRoom.Width-1;
-            for(int x=Math.Min(edge,inner);x<=Math.Max(edge,inner);x++)
-            {
-                check(Enumerable.Range(plan.EntryY,8).All(y=>plan.At(x,y)==0)
-                    &&plan.At(x,plan.EntryY-1)==6,
-                    "Recessed doorway has eight-high cleared access and a supported landing all the way to the outer edge; seed="+seed);
-            }
-            check(Enumerable.Range(plan.EntryY,8).All(y=>plan.Entrance(edge,y)),
-                "The final entrance-opening pass addresses the actual outside edge instead of an interior recess");
+            CheckExteriorDoors(plan,check);
             foreach(var e in plan.Entities)
             {
                 check(e.X>=0&&e.X<plan.Width&&e.Y>=0&&e.Y<plan.Height&&plan.At(e.X,e.Y)==0,
@@ -106,7 +93,7 @@ internal static class MaintenancePlanChecks
                 }
                 if(e.Id=="ladder")
                 {
-                    check(e.LadderHeight>0 && e.LadderHeight<=40,
+                    check(e.LadderHeight>0 && e.LadderHeight<=23,
                         "Each individual ladder remains bounded rather than spanning the whole facility");
                     continue;
                 }
@@ -114,7 +101,7 @@ internal static class MaintenancePlanChecks
                     && Enumerable.Range(-2,5).All(dx=>plan.At(e.X+dx,e.Floor)==6),
                     "Core and resource fixtures have five continuous floor tiles: seed="+seed+", socket="+EntityKey(e));
                 check(reachable.Contains(e.Y*plan.Width+e.X),
-                    "Core and resources are accessible through standing-height paths: seed="+seed+", socket="+EntityKey(e));
+                    "Core and resources are accessible through crouching doorways and standing-height rooms: seed="+seed+", socket="+EntityKey(e));
                 check(walking.Contains(e.Y*plan.Width+e.X),
                     "Core and resources have walking/climbing access using the installed ladder spans: seed="+seed+", socket="+EntityKey(e));
             }
@@ -143,7 +130,7 @@ internal static class MaintenancePlanChecks
                 Width=plan.Width,Height=plan.Height,Seed=seed,Foreground=(ushort[])plan.Tiles.Clone(),Background=new ushort[plan.Tiles.Length]};
             foreach(var room in plan.Rooms)template.Rooms.Add(new JObject{["name"]=room.Name,["x"]=room.X,["y"]=room.Y,
                 ["width"]=room.Width,["height"]=room.Height,["damaged"]=room.Damaged,["style"]="maintenance",["mirrored"]=plan.Mirrored});
-            foreach(var e in plan.Entities)template.Entities.Add(new JObject{["id"]=e.Id,["x"]=e.X,["y"]=e.Y,["support"]=e.Floor,["ladderHeight"]=e.LadderHeight});
+            foreach(var e in plan.Entities)template.Entities.Add(new JObject{["id"]=e.Id,["x"]=e.X,["y"]=e.Y,["support"]=e.Floor,["ladderHeight"]=e.LadderHeight,["elevation"]=e.Elevation,["rotation"]=e.Rotation});
             var packet=template.Pack().ToString(Newtonsoft.Json.Formatting.None);
             check(System.Text.Encoding.UTF8.GetByteCount(packet)<=96*1024,
                 "The complete facility manifest remains below a 96KiB serialization budget");
@@ -162,63 +149,218 @@ internal static class MaintenancePlanChecks
         check(counts.SetEquals(Enumerable.Range(6,10))&&topologies.Count>=64&&silhouettes.Count>=64&&dimensions.Count>=8,
             "Seeds change real module count and horizontal/vertical geometry, not merely room names or a few fixed mirrored skeletons");
     }
-    private sealed record RewardObstacle(RelicPlan.Entity Entity,int Width,int Height);
+    private static void CheckSpines(RelicPlan plan,Action<bool,string> check)
+    {
+        int shaft=plan.MaintenanceShaftX,bottom=plan.MaintenanceShaftBottom,top=plan.MaintenanceShaftTop;
+        int hallY=plan.MaintenanceHallY,hallHeight=plan.MaintenanceHallHeight;
+        bool bounds=shaft>=2&&shaft<plan.Width-2&&bottom>=1&&top<plan.Height-1&&bottom<top
+            &&plan.MaintenanceHallLeft>=0&&plan.MaintenanceHallRight<plan.Width
+            &&plan.MaintenanceHallLeft<shaft&&plan.MaintenanceHallRight>shaft
+            &&hallY>=bottom&&hallY+hallHeight-1<=top&&hallHeight>=8;
+        check(bounds,"The plan declares one bounded horizontal hall intersecting one vertical shaft; seed="+plan.Seed);
+        if(!bounds)return;
+        check(Enumerable.Range(bottom,top-bottom+1).All(y=>Enumerable.Range(shaft-1,3).All(x=>plan.At(x,y)==0)),
+            "The only shaft retains three uninterrupted clear columns through every stacked floor; seed="+plan.Seed);
+        check(Enumerable.Range(hallY,hallHeight).All(y=>Enumerable.Range(plan.MaintenanceHallLeft,
+                plan.MaintenanceHallRight-plan.MaintenanceHallLeft+1).All(x=>plan.At(x,y)==0)),
+            "The horizontal main hall remains one clear continuous passage; seed="+plan.Seed);
+        var ladders=plan.Entities.Where(e=>e.Id=="ladder").ToArray();
+        check(ladders.Length>0&&ladders.All(e=>e.X==shaft
+                &&e.Y-e.LadderHeight/2>=bottom-0.5f&&e.Y+e.LadderHeight/2<=top+0.5f)
+            &&Enumerable.Range(bottom,plan.Rooms.Max(r=>r.Y)-bottom+1).All(y=>ladders.Any(e=>y>=e.Y-e.LadderHeight/2&&y<=e.Y+e.LadderHeight/2)),
+            "All ladder segments form a single continuous column strictly inside the useful shaft; seed="+plan.Seed);
+        check(ladders.All(e=>plan.Rooms.All(r=>e.X<r.X||e.X>=r.X+r.Width))
+            &&plan.Rooms.All(r=>r.X+r.Width<=shaft-1||r.X>=shaft+2),
+            "There are no room, doorway or crate-crossing ladders outside the single shaft; seed="+plan.Seed);
+        var doors=plan.MaintenanceDoors;
+        check(doors.Count==plan.Rooms.Count&&doors.Select(d=>d.RoomIndex).OrderBy(i=>i)
+                .SequenceEqual(Enumerable.Range(0,plan.Rooms.Count)),
+            "Every functional room owns exactly one shaft-side entrance; seed="+plan.Seed);
+        check(doors.All(d=>d.RoomIndex>=0&&d.RoomIndex<plan.Rooms.Count&&d.Y==plan.Rooms[d.RoomIndex].Y
+                &&d.X>=plan.Rooms[d.RoomIndex].X&&d.X<plan.Rooms[d.RoomIndex].X+plan.Rooms[d.RoomIndex].Width)
+            &&bottom==doors.Min(d=>d.Y)&&top<=doors.Max(d=>d.Y)+9,
+            "The shaft starts and ends at occupied room levels instead of leaving unused blind extensions; seed="+plan.Seed);
+        check(plan.MaintenanceDoorHeight==CrouchingHeight&&doors.All(d=>
+            Enumerable.Range(d.Y,CrouchingHeight).All(y=>plan.At(shaft+(d.X<shaft?-2:2),y)==0)
+            &&Enumerable.Range(d.Y+CrouchingHeight,3).All(y=>plan.At(shaft+(d.X<shaft?-2:2),y)==6)),
+            "Every chamber doorway has exactly six clear tiles below a solid three-tile lintel; seed="+plan.Seed);
+        var leftRooms=plan.Rooms.Where(r=>r.X<shaft).ToArray();
+        var rightRooms=plan.Rooms.Where(r=>r.X>shaft).ToArray();
+        check(leftRooms.Select(r=>(r.X,r.Width)).Distinct().Count()==1
+            &&rightRooms.Select(r=>(r.X,r.Width)).Distinct().Count()==1,
+            "Each wing has one uniform room width and one uninterrupted outer facade; seed="+plan.Seed);
+        var rows=plan.Rooms.GroupBy(r=>r.Y).OrderBy(g=>g.Key).ToArray();
+        check(rows.Take(rows.Length-1).All(g=>g.Count()==2)&&rows.Last().Count()==(plan.Rooms.Count%2==0?2:1),
+            "Only the top floor may omit one chamber; lower floors never leave gaps in the tower; seed="+plan.Seed);
+    }
+    private static void CheckExteriorDoors(RelicPlan plan,Action<bool,string> check)
+    {
+        int y=plan.MaintenanceHallY,left=plan.MaintenanceEntranceLeft,right=plan.MaintenanceEntranceRight;
+        check(left==0&&right==plan.Width-1&&left+3==plan.MaintenanceHallLeft
+            &&right-3==plan.MaintenanceHallRight&&plan.EntryY==y
+            &&(plan.EntryX==left+1||plan.EntryX==right-1),
+            "Both exterior portals reach the true footprint edges and the start lies inside a supported apron; seed="+plan.Seed);
+        foreach(int x in Enumerable.Range(left,3).Concat(Enumerable.Range(right-2,3)))
+            check(plan.At(x,y-1)==6
+                &&Enumerable.Range(y,CrouchingHeight).All(yy=>plan.At(x,yy)==0&&plan.Entrance(x,yy))
+                &&Enumerable.Range(y+CrouchingHeight,2).All(yy=>plan.At(x,yy)==6&&!plan.Entrance(x,yy)),
+                "Each projecting exterior portal has a six-tile opening, a real floor and a two-tile solid lintel; seed="+plan.Seed+", x="+x);
+        check(Enumerable.Range(0,plan.Tiles.Length).Count(i=>plan.Entrance(i%plan.Width,i/plan.Width))==2*3*CrouchingHeight,
+            "The last construction phase opens only the two six-high three-deep portals; seed="+plan.Seed);
+    }
+    private static bool TerrainClear(RelicPlan plan,int x,int y,int height)
+    {
+        if(x<1||x>=plan.Width-1||y<0||y+height>plan.Height)return false;
+        for(int dx=-1;dx<=1;dx++)for(int dy=0;dy<height;dy++)if(plan.At(x+dx,y+dy)!=0)return false;
+        return true;
+    }
+    private static HashSet<int> TerrainReachable(RelicPlan plan)
+    {
+        // Standing actors may lower their posture at a six-high doorway. Testing the
+        // crouched envelope is conservative for passage; standing clearance is checked
+        // separately inside the rooms, never substituted for the three-tile body width.
+        var found=new HashSet<int>();var queue=new Queue<(int X,int Y)>();
+        void Visit(int x,int y)
+        {
+            if(TerrainClear(plan,x,y,CrouchingHeight)&&found.Add(y*plan.Width+x))queue.Enqueue((x,y));
+        }
+        Visit(plan.EntryX,plan.EntryY);
+        while(queue.TryDequeue(out var p))foreach(var (dx,dy) in new[]{(-1,0),(1,0),(0,-1),(0,1)})Visit(p.X+dx,p.Y+dy);
+        return found;
+    }
+    private static bool IsBox(string id)=>id is "medcrate" or "containercrate" or "foodbox" or "lifepodchest";
+    private static bool IsTrader(string id)=>id is "trader1" or "trader2" or "trader3";
+    private static bool InsideRoom(RelicPlan.Room room,float x,float y)=>x>=room.X&&x<room.X+room.Width&&y>=room.Y&&y<room.Y+room.Height;
+    internal static (float Width,float Height) FixtureSize(RelicPlan.Entity e)=>e.Id switch
+    {
+        "medcrate"=>(4,4),"containercrate"=>(3,3),"foodbox"=>(1.875f,1.625f),"lifepodchest"=>(3,2),
+        "dropcapsule"=>Math.Abs(e.Rotation)%180==90?(10,5):(5,10),
+        "trader1" or "trader2" or "trader3"=>(3.375f,5.199f),_=>(3,3)
+    };
+    private sealed class RewardObstacle
+    {
+        internal readonly RelicPlan.Entity Entity;
+        internal readonly float Width,Height;
+        internal float Bottom;
+        internal float Top=>Bottom+Height;
+        internal RewardObstacle(RelicPlan.Entity e)
+        {
+            Entity=e;(Width,Height)=FixtureSize(e);Bottom=e.Floor+1+e.Elevation;
+        }
+    }
     private static void CheckRewardObstacles(RelicPlan plan,HashSet<int> clear,Action<bool,string> check)
     {
-        // Food crates round upward to 2x2. This is a conservative offline clearance model,
-        // not a substitute for the game's character controller or exact sprite colliders.
-        var boxes=plan.Entities.Where(e=>e.Id is "medcrate" or "containercrate" or "foodbox")
-            .Select(e=>new RewardObstacle(e,e.Id=="medcrate"?4:e.Id=="containercrate"?3:2,e.Id=="medcrate"?4:e.Id=="containercrate"?3:2)).ToList();
-        var walking=MovementReachable(plan,clear,boxes,out var returning);
-        foreach(var room in plan.Rooms)
-            check(Enumerable.Range(room.Y,room.Height-7).Any(y=>Enumerable.Range(room.X+1,room.Width-2)
-                .Any(x=>walking.Contains(y*plan.Width+x))),
-                "Native reward colliders do not prevent entry to any functional room before opening boxes: seed="+plan.Seed+", room="+RoomKey(room));
-        foreach(var room in plan.Rooms)
-            check(Enumerable.Range(room.Y,room.Height-7).Any(y=>Enumerable.Range(room.X+1,room.Width-2)
-                .Any(x=>returning.Contains(y*plan.Width+x))),
-                "Every room has a usable route back to the entrance, without a one-way fall behind reward boxes: seed="+plan.Seed+", room="+RoomKey(room));
-        bool CanApproach(RelicPlan.Entity fixture)=>Enumerable.Range(-3,7)
-            .Any(dx=>walking.Contains(fixture.Y*plan.Width+fixture.X+dx));
-        foreach(var fixture in plan.Entities.Where(e=>e.Id==RelicPlan.BeaconId))
+        // Physical sizes are from native colliders, including the rotated capsule.
+        // The movement envelope remains three tiles wide and six high when crouching.
+        var fixtures=plan.Entities.Where(e=>IsBox(e.Id)||e.Id=="dropcapsule"||IsTrader(e.Id))
+            .Select(e=>new RewardObstacle(e)).ToList();
+        bool FitsRoom(RewardObstacle box)=>plan.Rooms.Any(r=>box.Entity.X-box.Width/2>=r.X-0.5f
+            &&box.Entity.X+box.Width/2<=r.X+r.Width-0.5f&&box.Bottom>=r.Y&&box.Top<=r.Y+r.Height);
+        bool FitsHall(RewardObstacle box)=>box.Entity.Id=="foodbox"&&box.Bottom==plan.MaintenanceHallY
+            &&box.Entity.X-box.Width/2>=plan.MaintenanceHallLeft-0.5f
+            &&box.Entity.X+box.Width/2<=plan.MaintenanceHallRight+0.5f;
+        check(fixtures.All(box=>FitsRoom(box)||FitsHall(box)),
+            "Native fixture collider bounds fit their room, or a permitted low food-cache socket in the hall; seed="+plan.Seed);
+        check(fixtures.SelectMany((box,i)=>fixtures.Skip(i+1).Select(other=>(box,other)))
+            .All(pair=>Math.Abs(pair.box.Entity.X-pair.other.Entity.X)>=(pair.box.Width+pair.other.Width)/2
+                ||pair.box.Top<=pair.other.Bottom||pair.other.Top<=pair.box.Bottom),
+            "Native fixture colliders never overlap, including stacked boxes and merchant pairs; seed="+plan.Seed);
+        foreach(var box in fixtures)
         {
-            check(CanApproach(fixture),
-                "Reward boxes leave an open approach to the core before any boxes are opened: seed="+plan.Seed+", fixture="+EntityKey(fixture));
-            check(Enumerable.Range(-3,7).Any(dx=>returning.Contains(fixture.Y*plan.Width+fixture.X+dx)),
-                "The core can be approached and left again with boxes intact: seed="+plan.Seed);
+            if(box.Entity.Elevation>0)
+                check(box.Entity.Id is "medcrate" or "containercrate" or "foodbox"
+                    &&fixtures.Any(lower=>lower!=box&&lower.Entity.X==box.Entity.X&&lower.Entity.Floor==box.Entity.Floor
+                        &&lower.Entity.Elevation==0&&Math.Abs(box.Bottom-lower.Top-0.25f)<0.001f&&lower.Width>=box.Width),
+                    "Every raised box has a matching native rigidbody box directly below with exactly a quarter-tile settling gap; seed="+plan.Seed+", fixture="+EntityKey(box.Entity));
+            else
+                check(Enumerable.Range((int)Math.Floor(box.Entity.X-box.Width/2+0.5f),
+                    (int)Math.Ceiling(box.Entity.X+box.Width/2-0.5f)-(int)Math.Floor(box.Entity.X-box.Width/2+0.5f)+1)
+                    .All(x=>plan.At(x,box.Entity.Floor)==6),
+                    "Every ground fixture has a continuous real floor across its full native width; seed="+plan.Seed+", fixture="+EntityKey(box.Entity));
+            check(Math.Abs(box.Entity.X-plan.MaintenanceShaftX)>=(ActorWidth+box.Width)/2,
+                "All native fixture colliders stay clear of the only ladder shaft; seed="+plan.Seed);
         }
+        foreach(var room in plan.Rooms.Where(r=>r.Name=="trader"))
+        {
+            var traders=fixtures.Where(f=>IsTrader(f.Entity.Id)&&InsideRoom(room,f.Entity.X,f.Entity.Y)).ToArray();
+            check(traders.Length is >=1 and <=2&&(traders.Length==1||Math.Abs(traders[0].Entity.X-traders[1].Entity.X)>=8),
+                "Merchant chambers preserve an eight-tile separation for native two-tile wandering ranges; seed="+plan.Seed);
+        }
+        foreach(var e in plan.Entities.Where(e=>e.Id=="dropcapsule"))
+            check(Math.Abs(e.Rotation)==90&&e.Elevation==0,"Ten-high native capsules lie on their side on the real floor; seed="+plan.Seed);
+        foreach(int entrance in new[]{plan.MaintenanceEntranceLeft+1,plan.MaintenanceEntranceRight-1})
+            CheckRewardRoute(plan,clear,fixtures.Select(f=>new RewardObstacle(f.Entity)).ToList(),entrance,check);
+    }
+    private static void SettleBoxes(List<RewardObstacle> fixtures)
+    {
+        // Opening a lower box removes its collider. Remaining dynamic boxes fall to
+        // the next real support; the test must not keep floating obstacles in midair.
+        foreach(var box in fixtures.OrderBy(f=>f.Bottom))
+        {
+            if(box.Entity.Id is not ("medcrate" or "containercrate" or "foodbox"))continue;
+            float floor=box.Entity.Floor+1;
+            foreach(var lower in fixtures.Where(f=>f!=box&&IsBox(f.Entity.Id)&&f.Bottom<box.Bottom
+                &&Math.Abs(f.Entity.X-box.Entity.X)<(f.Width+box.Width)/2))floor=Math.Max(floor,lower.Top);
+            box.Bottom=Math.Min(box.Bottom,floor);
+        }
+    }
+    private static void CheckRewardRoute(RelicPlan plan,HashSet<int> clear,List<RewardObstacle> fixtures,int entrance,Action<bool,string> check)
+    {
+        var pending=fixtures.Where(f=>IsBox(f.Entity.Id)).ToList();SettleBoxes(fixtures);
+        HashSet<int> walking=null,returning=null;
         bool Near(RewardObstacle box,int foot)
         {
             int x=foot%plan.Width,y=foot/plan.Width;
-            return y>=box.Entity.Y-1&&y<=box.Entity.Y+box.Height+1
-                &&Math.Abs(x-box.Entity.X)<=(3+box.Width)/2f+1;
+            return y>=box.Bottom-2&&y<=box.Top+1&&Math.Abs(x-box.Entity.X)<=(ActorWidth+box.Width)/2+1;
         }
-        while(boxes.Count>0)
+        while(true)
         {
-            var opened=boxes.Where(box=>walking.Any(foot=>Near(box,foot))).ToArray();
-            if(opened.Length==0)break;
-            foreach(var box in opened)boxes.Remove(box);
-            walking=MovementReachable(plan,clear,boxes);
+            // Native merchants are Descriptor layer 10, like chargers: neither body
+            // layer 9 nor limb layer 8 collides with them. Keep their occupancy and
+            // interaction checks, but do not invent a wall in front of the rear NPC.
+            walking=MovementReachable(plan,clear,fixtures.Where(f=>!IsTrader(f.Entity.Id)).ToArray(),out returning,entrance);
+            var opened=pending.Where(box=>walking.Any(foot=>Near(box,foot))).OrderBy(box=>box.Bottom).FirstOrDefault();
+            if(opened==null)break;
+            pending.Remove(opened);fixtures.Remove(opened);SettleBoxes(fixtures);
         }
-        check(boxes.Count==0,
-            "Every reward box can be approached from free space, allowing front boxes to be opened before rear boxes: seed="+plan.Seed
-            +", inaccessible="+string.Join(";",boxes.Select(b=>EntityKey(b.Entity))));
-        foreach(var fixture in plan.Entities.Where(e=>e.Id=="rechargingstation"))
-            check(CanApproach(fixture),
-                "A terminal charging station can be approached after any reachable supply boxes in front of it are opened: seed="+plan.Seed+", fixture="+EntityKey(fixture));
+        check(pending.Count==0,"Every real supply box can be opened in a supported approach sequence, including stacked boxes falling after lower boxes open: seed="+plan.Seed
+            +", entrance="+entrance+", inaccessible="+string.Join(";",pending.Select(b=>EntityKey(b.Entity))));
+        foreach(var door in plan.MaintenanceDoors)
+            check(walking.Contains(door.Y*plan.Width+door.X)&&returning.Contains(door.Y*plan.Width+door.X),
+                "Each chamber entrance has a round trip after reachable blocking caches are opened: seed="+plan.Seed+", room="+door.RoomIndex+", entrance="+entrance);
+        int hallY=plan.MaintenanceHallY;
+        for(int x=plan.MaintenanceEntranceLeft+1;x<plan.MaintenanceEntranceRight;x++)
+            check(walking.Contains(hallY*plan.Width+x)&&returning.Contains(hallY*plan.Width+x),
+                "Both gates and the entire horizontal hall connect in both directions after reachable caches open: seed="+plan.Seed+", x="+x+", entrance="+entrance);
+        for(int y=plan.MaintenanceShaftBottom;y<=plan.MaintenanceDoors.Max(d=>d.Y);y++)
+            check(walking.Contains(y*plan.Width+plan.MaintenanceShaftX)&&returning.Contains(y*plan.Width+plan.MaintenanceShaftX),
+                "All occupied shaft levels are reachable in both directions without extra room ladders: seed="+plan.Seed+", y="+y);
+        foreach(var room in plan.Rooms)
+            check(Enumerable.Range(room.X+1,room.Width-2).Any(x=>walking.Contains(room.Y*plan.Width+x)&&returning.Contains(room.Y*plan.Width+x)),
+                "Every room has a reachable floor position with a supported return route; seed="+plan.Seed+", room="+RoomKey(room));
+        foreach(var e in plan.Entities.Where(e=>e.Id==RelicPlan.BeaconId||e.Id is "rechargingstation" or "dropcapsule"||IsTrader(e.Id)))
+        {
+            var obstacle=new RewardObstacle(e);
+            check(walking.Any(foot=>Near(obstacle,foot))&&returning.Any(foot=>Near(obstacle,foot)),
+                "Core, charger, capsule and native merchants are approachable without entering their colliders; seed="+plan.Seed+", fixture="+EntityKey(e));
+        }
+        foreach(var room in plan.Rooms.Where(r=>r.Name=="ore"))
+            check(walking.Any(foot=>InsideRoom(room,foot%plan.Width,foot/plan.Width)
+                &&Enumerable.Range(-3,7).Any(dx=>plan.At(foot%plan.Width+dx,foot/plan.Width) is 3 or 34 or 35)),
+                "Native mineral piles can be approached from a supported mining position; seed="+plan.Seed);
     }
     private static HashSet<int> MovementReachable(RelicPlan plan,HashSet<int> clear,IReadOnlyList<RewardObstacle> obstacles=null)
         =>MovementReachable(plan,clear,obstacles,out _);
-    private static HashSet<int> MovementReachable(RelicPlan plan,HashSet<int> clear,IReadOnlyList<RewardObstacle> obstacles,out HashSet<int> returning)
+    private static HashSet<int> MovementReachable(RelicPlan plan,HashSet<int> clear,IReadOnlyList<RewardObstacle> obstacles,out HashSet<int> returning,int? entranceX=null)
     {
         obstacles??=Array.Empty<RewardObstacle>();
         var ladders=plan.Entities.Where(e=>e.Id=="ladder").ToArray();
         bool OnLadder(int x,int y)=>ladders.Any(e=>Math.Abs(e.X-x)<=1&&y>=e.Y-e.LadderHeight/2-1&&y<=e.Y+e.LadderHeight/2+1);
         bool Supported(int x,int y)=>OnLadder(x,y)||y>0&&Enumerable.Range(-1,3)
             .Any(dx=>x+dx>=0&&x+dx<plan.Width&&plan.At(x+dx,y-1) is 6 or 7)
-            ||obstacles.Any(box=>y==box.Entity.Y+box.Height&&Math.Abs(x-box.Entity.X)<(3+box.Width)/2f);
+            ||obstacles.Any(box=>Math.Abs(y-box.Top)<0.6f&&Math.Abs(x-box.Entity.X)<(3+box.Width)/2f);
         bool Clear(int x,int y)=>x>=0&&x<plan.Width&&y>=0&&y<plan.Height&&clear.Contains(y*plan.Width+x)
-            &&obstacles.All(box=>Math.Abs(x-box.Entity.X)>=(3+box.Width)/2f||y>=box.Entity.Y+box.Height||y+8<=box.Entity.Y);
+            &&obstacles.All(box=>Math.Abs(x-box.Entity.X)>=(ActorWidth+box.Width)/2f||y>=box.Top||y+CrouchingHeight<=box.Bottom);
         var found=new HashSet<int>();var queue=new Queue<(int X,int Y)>();var predecessors=new Dictionary<int,List<int>>();
         void Visit(int x,int y,int from)
         {
@@ -231,7 +373,7 @@ internal static class MaintenancePlanChecks
             }
             if(found.Add(target))queue.Enqueue((x,y));
         }
-        Visit(plan.EntryX,plan.EntryY,-1);
+        Visit(entranceX??plan.EntryX,plan.EntryY,-1);
         while(queue.TryDequeue(out var p))
         {
             int from=p.Y*plan.Width+p.X;
@@ -243,7 +385,7 @@ internal static class MaintenancePlanChecks
                 if(Supported(p.X,p.Y)&&Clear(p.X,p.Y+1)&&Supported(p.X+dx,p.Y+1))Visit(p.X+dx,p.Y+1,from);
             }
         }
-        returning=new HashSet<int>();var back=new Queue<int>();int entry=plan.EntryY*plan.Width+plan.EntryX;
+        returning=new HashSet<int>();var back=new Queue<int>();int entry=plan.EntryY*plan.Width+(entranceX??plan.EntryX);
         if(found.Contains(entry)){returning.Add(entry);back.Enqueue(entry);}
         while(back.TryDequeue(out int current))if(predecessors.TryGetValue(current,out var parents))
             foreach(int previous in parents)if(returning.Add(previous))back.Enqueue(previous);
@@ -251,7 +393,7 @@ internal static class MaintenancePlanChecks
     }
     internal static void Diagnose(int seed)
     {
-        var plan=RelicPlan.Maintenance(seed);var air=RelicPlanChecks.Reachable(plan);var walking=MovementReachable(plan,air);
+        var plan=RelicPlan.Maintenance(seed);var air=TerrainReachable(plan);var walking=MovementReachable(plan,air);
         Console.WriteLine($"seed={seed} size={plan.Width}x{plan.Height} entry={plan.EntryX},{plan.EntryY} mirrored={plan.Mirrored}");
         CheckRewardObstacles(plan,air,(valid,message)=>{if(!valid)Console.WriteLine("FAILED BOX MODEL: "+message);});
         foreach(var room in plan.Rooms)Console.WriteLine("Room "+RoomKey(room)+" walk="+walking.Contains(room.Y*plan.Width+room.X+room.Width/2));
@@ -287,11 +429,9 @@ internal static class MaintenancePlanChecks
             var rooms=plan.Rooms.Select(r=>(X:mirror?plan.Width-r.X-r.Width:r.X,r.Y,r.Width,r.Height)).ToArray();
             int minX=rooms.Min(r=>r.X),minY=rooms.Min(r=>r.Y);
             var order=Enumerable.Range(0,rooms.Length).OrderBy(i=>rooms[i].Y).ThenBy(i=>rooms[i].X).ToArray();
-            var rank=new int[rooms.Length];for(int i=0;i<order.Length;i++)rank[order[i]]=i;
             string nodes=string.Join("|",order.Select(i=>{var r=rooms[i];return $"{r.X-minX},{r.Y-minY},{r.Width},{r.Height}";}));
-            string edges=string.Join("|",plan.MaintenanceConnections.Select(e=>(A:Math.Min(rank[e.A],rank[e.B]),B:Math.Max(rank[e.A],rank[e.B])))
-                .OrderBy(e=>e.A).ThenBy(e=>e.B).Select(e=>e.A+","+e.B));
-            return nodes+"/"+edges;
+            int shaft=mirror?plan.Width-1-plan.MaintenanceShaftX:plan.MaintenanceShaftX;
+            return nodes+"/"+(shaft-minX)+","+(plan.MaintenanceHallY-minY);
         }
         string normal=Positions(false),mirrored=Positions(true);
         return string.CompareOrdinal(normal,mirrored)<=0?normal:mirrored;
@@ -316,6 +456,6 @@ internal static class MaintenancePlanChecks
             .Any(i=>i.Operand is MethodReference m&&m.Name=="Maintenance"&&m.DeclaringType.Name=="RelicPlan"),
             "Automatic per-layer generation cannot invoke the experimental maintenance factory");
     }
-    private static string EntityKey(RelicPlan.Entity e)=>e.Id+":"+e.X+":"+e.Y+":"+e.Floor+":"+e.LadderHeight;
+    private static string EntityKey(RelicPlan.Entity e)=>e.Id+":"+e.X+":"+e.Y+":"+e.Floor+":"+e.LadderHeight+":"+e.Elevation+":"+e.Rotation;
     private static string RoomKey(RelicPlan.Room r)=>r.Name+":"+r.X+":"+r.Y+":"+r.Width+":"+r.Height+":"+r.Damaged;
 }

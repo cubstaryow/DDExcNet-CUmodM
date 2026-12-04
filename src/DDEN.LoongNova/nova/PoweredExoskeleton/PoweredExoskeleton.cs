@@ -50,7 +50,7 @@ namespace DDEN.LoongNova
             }
         }
         private bool LocallyPowered => !_faulted && isActiveAndEnabled && ExoNetwork.Enabled && (!Mp.IsRunning || ExoNetwork.Ready)
-            && Item != null && Item.condition > 0 && State.Powered;
+            && Item != null && Item.condition > 0 && State.Powered && ExoNetwork.HostOwnerAuthorized(Owner);
         internal bool Assisting(Body body) => ExoNetwork.Running && !_faulted && isActiveAndEnabled && body != null && Owner == body && body.conscious && GravityBelt.Local(body)
             && (Mp.IsRunning && !Mp.IsServer
                 ? Known && _hostEnabled && _hostActive && Time.unscaledTime < _leaseUntil && State.Powered && Item.condition > 0
@@ -79,7 +79,7 @@ namespace DDEN.LoongNova
             {
                 bool enabled = ExoNetwork.Enabled;
                 bool wearing = !_faulted && isActiveAndEnabled && enabled && (!Mp.IsRunning || ExoNetwork.Ready)
-                    && owner != null && Item.condition > 0;
+                    && owner != null && Item.condition > 0 && ExoNetwork.HostOwnerAuthorized(owner);
                 // Movement is observed on the host; clients never submit time, energy or movement flags.
                 bool moving = owner != null && (owner.rb != null && owner.rb.velocity.sqrMagnitude > 0.25f
                     || owner.moveDir.sqrMagnitude > 0.01f);
@@ -118,13 +118,13 @@ namespace DDEN.LoongNova
         internal JObject Snapshot()
         {
             var owner = Owner;
-            return new JObject { ["version"] = 1, ["item"] = NetworkAccess.Id(Item), ["session"] = ExoNetwork.Session, ["instance"] = Instance,
+            return new JObject { ["version"] = ExoNetwork.ProtocolVersion, ["item"] = NetworkAccess.Id(Item), ["session"] = ExoNetwork.Session, ["instance"] = Instance,
                 ["sequence"] = ++_sequence, ["enabled"] = ExoNetwork.Enabled,
                 ["active"] = LocallyPowered && owner != null && owner.conscious, ["state"] = State.Capture() };
         }
         internal bool Receive(JToken packet, bool handshake = false)
         {
-            if (!Mp.IsRunning || Mp.IsServer || packet == null || packet.Value<int?>("version") != 1 || packet["sequence"]?.Type != JTokenType.Integer
+            if (!Mp.IsRunning || Mp.IsServer || packet == null || packet.Value<int?>("version") != ExoNetwork.ProtocolVersion || packet["sequence"]?.Type != JTokenType.Integer
                 || packet["enabled"]?.Type != JTokenType.Boolean || packet["active"]?.Type != JTokenType.Boolean
                 || packet.Value<int?>("item") != NetworkAccess.Id(Item)) return false;
             string session = packet.Value<string>("session");
@@ -165,7 +165,7 @@ namespace DDEN.LoongNova
             float expires = Time.unscaledTime + LeaseSeconds;
             _pending = request; _pendingUntil = expires;
             var connection = ExoNetwork.Connection;
-            var packet = new JObject { ["version"] = 1, ["request"] = request, ["operation"] = operation, ["item"] = NetworkAccess.Id(Item),
+            var packet = new JObject { ["version"] = ExoNetwork.ProtocolVersion, ["request"] = request, ["operation"] = operation, ["item"] = NetworkAccess.Id(Item),
                 ["cell"] = cell != null ? NetworkAccess.Id(cell) : 0, ["session"] = _serverSession, ["instance"] = _serverItem,
                 ["client"] = ExoNetwork.Session, ["peer"] = _peer, ["epoch"] = State.Epoch };
             bool sent = Mp.RequestServer(ExoNetwork.ActionChannel, packet, response =>
@@ -188,6 +188,9 @@ namespace DDEN.LoongNova
                 Status = response.Value<bool?>("ok") == true ? "" : "rejected";
                 if (operation == "read")
                 {
+                    // A respawn/session change can invalidate a previously issued peer token. Re-bootstrap on the
+                    // next scheduled read, without leaving stale local assistance active or sending an extra packet.
+                    if (response.Value<bool?>("ok") != true) { _peer = null; _leaseUntil = 0; }
                     var deferred = _afterReadOperation; var wearer = _afterReadBody; var card = _afterReadCell;
                     ClearDeferred();
                     if (deferred != null && Known && Time.unscaledTime < _leaseUntil && !string.IsNullOrEmpty(_peer)

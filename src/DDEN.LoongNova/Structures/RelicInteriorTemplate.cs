@@ -36,7 +36,7 @@ namespace DDEN.LoongNova
                 if (fg == null || bg == null || !(token["rooms"] is JArray rooms) || rooms.Count > MaximumRooms
                     || !(token["entities"] is JArray entities) || entities.Count > MaximumEntities) return false;
                 for (int i = 0; i < fg.Length; i++)
-                    if ((fg[i] != 0 && fg[i] != 6 && fg[i] != 7 && fg[i] != ushort.MaxValue)
+                    if ((fg[i] != 0 && fg[i] != 3 && fg[i] != 6 && fg[i] != 7 && fg[i] != 34 && fg[i] != 35 && fg[i] != ushort.MaxValue)
                         || (bg[i] != 0 && bg[i] != 6 && bg[i] != 7) || fg[i] == ushort.MaxValue && bg[i] != 0) return false;
                 result = new RelicInteriorTemplate { Id=id, Layer=token.Value<int>("layer"), X=x,Y=y,Width=width,Height=height,
                     Seed=token.Value<int>("seed"), Foreground=fg,Background=bg,Rooms=(JArray)rooms.DeepClone(),Entities=(JArray)entities.DeepClone() };

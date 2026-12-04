@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using DDEN.Shared;
 using HarmonyLib;
+using UnityEngine;
 using UnityEngine.EventSystems;
 
 namespace DDEN.LoongNova
@@ -32,13 +33,31 @@ namespace DDEN.LoongNova
         internal static void Force(Body __instance, ref float __result)
             => __result = ExoRules.Movement(__result, Assisted(__instance));
 
+        [HarmonyPatch(typeof(InventorySlot), "get_armPowerMult"), HarmonyPostfix]
+        internal static void MuscleForce(InventorySlot __instance, ref float __result)
+            // Native arm output caps totalForce at 1. Apply after that cap, once, retaining injuries.
+            => __result = ExoRules.MuscleForce(__result, Assisted(__instance.limb != null ? __instance.limb.body : null, true));
+
+        [HarmonyPatch(typeof(Body), nameof(Body.Jump)), HarmonyPrefix]
+        internal static void BeforeJump(float ___jumpCooldown, out float __state) => __state = ___jumpCooldown;
+
+        [HarmonyPatch(typeof(Body), nameof(Body.Jump)), HarmonyPostfix]
+        internal static void AfterJump(Body __instance, float ___jumpCooldown, float __state)
+        {
+            // A failed/repeated native jump must not add an impulse. Do not alter the shared
+            // actualJumpSpeed getter, which the game also uses for throwing and fall thresholds.
+            if (!(___jumpCooldown > __state) || __instance.rb == null || !Assisted(__instance)) return;
+            var velocity = __instance.rb.velocity;
+            __instance.rb.velocity = new Vector2(velocity.x, ExoRules.JumpSpeed(velocity.y, true));
+        }
+
         [HarmonyPatch(typeof(Limb), nameof(Limb.GetArmorReduction)), HarmonyPostfix]
         private static void BrokenArmor(Limb __instance, ref float __result)
         {
             var exo = PoweredExoskeleton.Worn(__instance.body);
             if (exo == null || exo.Item == null || exo.Item.condition > 0) return;
             // Keep the broken suit so its energy card is recoverable, but do not grant immortal armour.
-            // Native wearable extensions define coverage; head, hands and feet remain untouched.
+            // Native wearable extensions define coverage for the whole suit, including hands and feet.
             foreach (var worn in __instance.GetLimbWearables())
                 if (worn == exo.Item)
                     __result = ExoRules.Armor(__result, worn.Stats.wearableArmor, true);

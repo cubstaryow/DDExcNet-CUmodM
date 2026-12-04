@@ -93,7 +93,8 @@ namespace DDEN.LoongNova
                 template.Rooms.Add(roomData);
             }
             foreach(var entity in plan.Entities)template.Entities.Add(new JObject { ["id"]=entity.Id,["x"]=entity.X,["y"]=entity.Y,
-                ["support"]=entity.Floor,["ladderHeight"]=entity.LadderHeight });
+                ["support"]=entity.Floor,["ladderHeight"]=entity.LadderHeight,
+                ["elevation"]=entity.Elevation,["rotation"]=entity.Rotation });
             if(!RelicInteriorTemplate.TryRead(template.Pack(),out _))throw new InvalidOperationException("Invalid completed relay template");
             service.Apply(template);
             if(Mp.IsRunning)Mp.Broadcast(Channel,service.Packet(new JArray(template.Pack())));

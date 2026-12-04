@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
   <ItemGroup>
+    <Compile Remove="ClawNetFx/**/*.cs" />
     <Reference Remove="@(Reference)" />
     <Reference Include="Newtonsoft.Json"><HintPath>$(ManagedDir)/Newtonsoft.Json.dll</HintPath><Private>true</Private></Reference>
     <Reference Include="Mono.Cecil"><HintPath>$(BepInExCoreDir)/Mono.Cecil.dll</HintPath><Private>true</Private></Reference>
@@ -9,5 +10,7 @@
     <Compile Include="../../src/DDEN.LoongNova/nova/PoweredExoskeleton/PoweredExoskeleton.cs" />
     <Compile Include="../../src/DDEN.LoongNova/nova/PoweredExoskeleton/ExoNetwork.cs" />
     <Compile Include="../../src/DDEN.LoongNova/nova/PoweredExoskeleton/ExoRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/nova/PoweredExoskeleton/ExoPatches.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/nova/PoweredExoskeleton/ExoVisualFit.cs" />
   </ItemGroup>
 </Project>

@@ -28,8 +28,8 @@ namespace DDEN.LoongNova
         public string Version => ReleaseVersion;
         public string Summary => Registration.Text("summary");
         public bool Ready => _problem == null && (!Mp.IsRunning || Service.Ready && RecipeUnlocks.MultiplayerReady);
-        public DdenHealth Health => _problem != null ? DdenHealth.Severe : Ready && !ExoFeature.Faulted ? DdenHealth.Ok : DdenHealth.Warn;
-        public string HealthNote => _problem != null ? Registration.Text("loadFailed") : ExoFeature.Faulted
+        public DdenHealth Health => _problem != null ? DdenHealth.Severe : Ready && ExoFeature.Healthy ? DdenHealth.Ok : DdenHealth.Warn;
+        public string HealthNote => _problem != null ? Registration.Text("loadFailed") : !ExoFeature.Healthy
             ? ExoFeature.FailureNote : (Ready ? "" : Registration.Text("unavailable"));
         public string MinimumManagerVersion => "2.0.0";
         public string TestedManagerVersion => "2.1.2";

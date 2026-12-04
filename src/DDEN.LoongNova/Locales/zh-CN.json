@@ -100,7 +100,7 @@
     "dden.loongnova.relicRelayName": "龙域遗留中继站",
     "dden.loongnova.relicRelayDescription": "龙域武库中继站核心，或许可以使用什么方式回收一些材料？通过验证后获取还能无损获得一些特殊的奖励。",
     "dden.loongnova.relicRelayCommand": "dden-relic [整数种子]：在附近放置模块化遗留中继站，覆盖模块占用的地形；仅单人／主机。",
-    "dden.loongnova.maintenanceTestCommand": "dden-maintenance [整数种子]：在附近生成含6～15个仓室的不规则检修设施，覆盖设施占用的地形；仅单人／主机。",
+    "dden.loongnova.maintenanceTestCommand": "dden-maintenance [整数种子]：在附近生成横向主通道与竖井连接的6～15仓室检修设施，覆盖设施占用的地形；仅单人／主机。",
     "dden.loongnova.relicRelayBusy": "设施正在生成，请稍候。",
     "dden.loongnova.relicRelaySearching": "正在附近256格内分帧寻找中继站位置，请稍候。",
     "dden.loongnova.relicRelayBuilding": "已选定安全区域，正在构建中继站。",

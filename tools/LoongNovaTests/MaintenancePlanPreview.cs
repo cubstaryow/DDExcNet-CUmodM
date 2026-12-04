@@ -9,26 +9,28 @@ internal static class MaintenancePlanPreview
         var representatives=samples
             .GroupBy(p=>p.Rooms.Count).ToDictionary(g=>g.Key,g=>g.First());
         var plans=new[]{6,10,15}.Select(count=>representatives[count]).ToArray();
-        const int scale=6,margin=28,top=142;
+        const int scale=6,margin=28,top=160;
         int panelWidth=plans.Max(p=>p.Width)*scale+36,footer=top+plans.Max(p=>p.Height)*scale+25,height=footer+100;
         int width=margin*2+panelWidth*plans.Length;
         var svg=new StringBuilder($"<svg xmlns='http://www.w3.org/2000/svg' width='{width}' height='{height}' viewBox='0 0 {width} {height}'>");
         svg.Append("<style>text{font-family:'Microsoft YaHei','Segoe UI',sans-serif;fill:#e4edf5} .note{fill:#acbac8}</style>");
         svg.Append($"<rect width='{width}' height='{height}' fill='#101820'/>");
-        svg.Append("<text x='28' y='37' font-size='25'>龙域遗留检修站 · 测试布局</text>");
+        svg.Append("<text x='28' y='37' font-size='25'>龙域遗留检修站 · 十字主干测试布局</text>");
         svg.Append("<text x='28' y='65' font-size='14' class='note'>侧视 · 同一比例 · 下方来自实际生成代码；背景配色与实体符号为示意，不是游戏截图。</text>");
-        var names=new Dictionary<string,string>{{"core","核心控制舱"},{"medical","医疗舱"},{"stores","储备仓"},{"canteen","生活舱"},{"engineering","工程舱"},{"archive","档案舱"},{"reactor","能源舱"}};
-        var colors=new Dictionary<string,string>{{"core","#514339"},{"medical","#344e43"},{"stores","#354450"},{"canteen","#51473d"},{"engineering","#4b4235"},{"archive","#374559"},{"reactor","#3c514e"}};
+        var names=new Dictionary<string,string>{{"core","核心控制舱"},{"medical","医疗舱"},{"stores","储备仓"},{"canteen","生活舱"},{"engineering","工程舱"},{"archive","档案舱"},{"reactor","能源舱"},{"ore","矿石舱"},{"capsule","密码胶囊舱"},{"trader","商人舱"},{"airdrop","空降补给舱"}};
+        var colors=new Dictionary<string,string>{{"core","#514339"},{"medical","#344e43"},{"stores","#354450"},{"canteen","#51473d"},{"engineering","#4b4235"},{"archive","#374559"},{"reactor","#3c514e"},{"ore","#4f4435"},{"capsule","#463952"},{"trader","#3e4d38"},{"airdrop","#384951"}};
         for(int p=0;p<plans.Length;p++)
         {
             var plan=plans[p];int left=margin+p*panelWidth;
             svg.Append($"<text x='{left}' y='103' font-size='18'>种子 {plan.Seed} · {plan.Width} × {plan.Height} 格</text>");
-            int resources=plan.Entities.Count(e=>e.Id is "medcrate" or "foodbox" or "containercrate" or "rechargingstation");
-            svg.Append($"<text x='{left}' y='126' font-size='12' class='note'>{plan.Rooms.Count} 个功能舱 · {resources} 处环境物资／设施 · 通路净高 8 格</text>");
+            int crates=Crates(plan);
+            int chargers=plan.Entities.Count(e=>e.Id=="rechargingstation");
+            svg.Append($"<text x='{left}' y='126' font-size='12' class='note'>{plan.Rooms.Count} 仓室 · {crates} 个物资箱 · {chargers} 个充电站</text>");
+            svg.Append($"<text x='{left}' y='145' font-size='12' class='note'>{plan.Entities.Count(e=>e.Id=="dropcapsule")} 密码舱 · {plan.Entities.Count(e=>e.Id.StartsWith("trader"))} 商人 · {plan.Tiles.Count(t=>t is 3 or 34 or 35)} 矿物格</text>");
             for(int y=0;y<plan.Height;y++)for(int x=0;x<plan.Width;x++)
             {
                 ushort tile=plan.At(x,y);if(tile==RelicPlan.Keep)continue;
-                string color=tile==0?"#23333d":tile==7?"#72c4ce":"#8b9aa5";
+                string color=tile switch{0=>"#23333d",7=>"#72c4ce",3=>"#766a59",34=>"#b77e4e",35=>"#bcc1c3",_=>"#8b9aa5"};
                 if(tile==0)
                 {
                     var room=plan.Rooms.FirstOrDefault(r=>x>=r.X&&x<r.X+r.Width&&y>=r.Y&&y<r.Y+r.Height);
@@ -57,29 +59,37 @@ internal static class MaintenancePlanPreview
                     svg.Append($"<rect x='{x-4}' y='{y-7}' width='8' height='4' fill='#ffe4a0'/>");
                 else
                 {
-                    string marker=e.Id==RelicPlan.BeaconId?"核":e.Id=="rechargingstation"?"电":e.Id=="medcrate"?"医":e.Id=="foodbox"?"食":"物";
+                    string marker=e.Id==RelicPlan.BeaconId?"核":e.Id switch{"rechargingstation"=>"电","medcrate"=>"医","foodbox"=>"食","dropcapsule"=>"舱","lifepodchest"=>"空","trader1" or "trader2" or "trader3"=>"商",_=>"物"};
                     string fill=e.Id==RelicPlan.BeaconId?"#d49b54":e.Id=="rechargingstation"?"#c3b779":e.Id=="medcrate"?"#82b897":"#8aa8b5";
-                    svg.Append($"<rect x='{x-12}' y='{y-22}' width='24' height='22' fill='#1a242b' stroke='{fill}' stroke-width='2'/>");
-                    svg.Append($"<text x='{x}' y='{y-6}' text-anchor='middle' font-size='12'>{marker}</text>");
+                    var size=MaintenancePlanChecks.FixtureSize(e);float wide=size.Width*scale,high=size.Height*scale,bottom=y-e.Elevation*scale;
+                    svg.Append($"<rect x='{x-wide/2}' y='{bottom-high}' width='{wide}' height='{high}' fill='#1a242b' stroke='{fill}' stroke-width='1.5'/>");
+                    svg.Append($"<text x='{x}' y='{bottom-2}' text-anchor='middle' font-size='{Math.Min(11,wide-2)}'>{marker}</text>");
                 }
             }
-            int entryX=left+plan.EntryX*scale+scale/2,entryY=top+(plan.Height-plan.EntryY)*scale;
-            svg.Append($"<circle cx='{entryX}' cy='{entryY-7}' r='4' fill='#ffffff'/>");
+            foreach(int entry in new[]{plan.MaintenanceEntranceLeft+1,plan.MaintenanceEntranceRight-1})
+            {
+                int entryX=left+entry*scale+scale/2,entryY=top+(plan.Height-plan.EntryY)*scale;
+                svg.Append($"<circle cx='{entryX}' cy='{entryY-7}' r='3' fill='#ffffff'/>");
+            }
         }
-        svg.Append($"<text x='28' y='{footer}' font-size='13'>核：回收终端　电：充电站　医／食／物：原版奖励箱　白点：入口　暖黄小灯：固定顶灯</text>");
+        svg.Append($"<text x='28' y='{footer}' font-size='13'>核：回收终端　电：充电站　医／食／物／空：原版奖励箱　舱：密码胶囊　商：商人　白点：双端六格门</text>");
         svg.Append($"<text x='28' y='{footer+27}' font-size='13' class='note'>核心奖励仍通过权限卡／扳手兑换；这里的箱子仅是各功能舱的环境物资。</text>");
         svg.Append($"<text x='28' y='{footer+55}' font-size='14'>测试命令：dden-maintenance {string.Join(" ／ ",plans.Select(p=>p.Seed))}</text>");
-        svg.Append($"<text x='28' y='{footer+79}' font-size='12' class='note'>仅手动测试；不同种子改变模块数量、真实连通结构、横纵外形与破损。实体标记不代表完整碰撞尺寸。</text></svg>");
+        svg.Append($"<text x='28' y='{footer+79}' font-size='12' class='note'>仅命令生成；单横廊、单竖井；梯子只在井内；箱体按原生占位与堆叠高度绘制，非游戏截图。</text></svg>");
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         File.WriteAllText(path,svg.ToString());
         Console.WriteLine("Wrote maintenance layouts: "+Path.GetFullPath(path)+"; seeds="+string.Join(",",plans.Select(p=>p.Seed)));
         string Range(Func<RelicPlan,int> value)=>samples.Min(value)+".."+samples.Max(value);
-        int Resources(RelicPlan p)=>p.Entities.Count(e=>e.Id is "medcrate" or "foodbox" or "containercrate" or "rechargingstation");
         Console.WriteLine("512-seed ranges: width="+Range(p=>p.Width)+", height="+Range(p=>p.Height)
             +", footprint="+Range(p=>p.Footprint.Count)+", rooms="+Range(p=>p.Rooms.Count)+", entities="+Range(p=>p.Entities.Count)
-            +", resources="+Range(Resources)+", lights="+Range(p=>p.Entities.Count(e=>e.Id=="LifePodLight"))
-            +", loops="+Range(p=>p.MaintenanceLoopCount)+", canonical topologies="+samples.Select(MaintenancePlanChecks.Topology).Distinct().Count());
+            +", loot crates="+Range(Crates)+", charging stations="+Range(p=>p.Entities.Count(e=>e.Id=="rechargingstation"))
+            +", ladder segments="+Range(p=>p.Entities.Count(e=>e.Id=="ladder"))+", lights="+Range(p=>p.Entities.Count(e=>e.Id=="LifePodLight"))
+            +", capsules="+Range(p=>p.Entities.Count(e=>e.Id=="dropcapsule"))+", merchants="+Range(p=>p.Entities.Count(e=>e.Id.StartsWith("trader")))
+            +", ore tiles="+Range(p=>p.Tiles.Count(t=>t is 3 or 34 or 35))
+            +", canonical layouts="+samples.Select(MaintenancePlanChecks.Topology).Distinct().Count());
         foreach(var plan in plans)Console.WriteLine("Preview seed="+plan.Seed+": "+plan.Width+"x"+plan.Height
-            +", rooms="+plan.Rooms.Count+", resources="+Resources(plan)+", entities="+plan.Entities.Count+", loops="+plan.MaintenanceLoopCount);
+            +", rooms="+plan.Rooms.Count+", loot crates="+Crates(plan)+", charging stations="+plan.Entities.Count(e=>e.Id=="rechargingstation")
+            +", ladder segments="+plan.Entities.Count(e=>e.Id=="ladder")+", entities="+plan.Entities.Count);
     }
+    private static int Crates(RelicPlan plan)=>plan.Entities.Count(e=>e.Id is "medcrate" or "foodbox" or "containercrate" or "lifepodchest");
 }

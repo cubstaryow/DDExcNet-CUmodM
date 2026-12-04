@@ -13,6 +13,7 @@ namespace DDEN.LoongNova
         private static ConfigEntry<bool> _enabled;
         internal static bool Available { get; private set; }
         internal static bool Faulted { get; private set; }
+        internal static bool Healthy => !Faulted && (!Available || ExoClawWear.Ready);
 
         internal static void Initialize(ConfigFile config)
         {
@@ -25,6 +26,8 @@ namespace DDEN.LoongNova
                 ExoNetwork.Initialize(() => Available && _enabled.Value);
                 _patches = new Harmony(LoongNovaPlugin.Guid + ".exoskeleton");
                 _patches.PatchAll(typeof(ExoPatches));
+                _patches.PatchAll(typeof(ExoVisualFit));
+                ExoClawWear.Install();
                 DdenLocalization.Changed += ExoRegistration.RefreshText;
                 Available = true;
             }
@@ -46,18 +49,22 @@ namespace DDEN.LoongNova
             Available = false;
             if (Faulted) return;
             Faulted = true;
+            ExoClawWear.Stop();
             ExoNetwork.Shutdown();
             LoongNovaPlugin.Log.Exception(error, "Exoskeleton assistance disabled; native armour retained");
         }
-        internal static string FailureNote => DdenLocalization.Language == DdenLanguage.English
-            ? "Exoskeleton assistance unavailable; native armour retained. See log."
-            : "动力外骨骼已回退为被动护甲，原因见日志。";
+        internal static string FailureNote => Faulted
+            ? DdenLocalization.Language == DdenLanguage.English ? "Exoskeleton assistance unavailable. See log." : "动力外骨骼助力已停用，原因见日志。"
+            : DdenLocalization.Language == DdenLanguage.English ? "Exoskeleton claw protection unavailable; native claw wear retained."
+                : "外骨骼爪部磨损防护不可用，保留原版爪磨损。";
         internal static void Stop()
         {
             Available = false;
             DdenLocalization.Changed -= ExoRegistration.RefreshText;
             ExoNetwork.Shutdown();
             _patches?.UnpatchSelf();
+            ExoClawWear.Stop();
+            ExoVisualFit.Dispose();
         }
     }
 }

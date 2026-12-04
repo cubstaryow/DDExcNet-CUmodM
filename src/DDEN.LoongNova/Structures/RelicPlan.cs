@@ -11,7 +11,12 @@ namespace DDEN.LoongNova
         internal const ushort Keep = ushort.MaxValue;
         internal const int Margin = 16, CellsPerFrame = 96;
         private const int CanvasWidth = 45, CanvasHeight = 21;
-        internal sealed class Entity { internal string Id; internal int X, Y, Floor; internal float LadderHeight; }
+        internal sealed class Entity
+        {
+            internal string Id;
+            internal int X, Y, Floor;
+            internal float LadderHeight, Elevation, Rotation;
+        }
         internal sealed class Room { internal string Name; internal int X, Y, Width, Height; internal bool Damaged; }
         private sealed class Node { internal int Col, Row, X, Width; internal Room Room; }
         internal readonly int Width, Height, Seed;

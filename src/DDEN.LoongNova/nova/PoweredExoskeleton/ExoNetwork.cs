@@ -10,8 +10,9 @@ namespace DDEN.LoongNova
     // Independent channels keep an unavailable exoskeleton bridge from disabling the older weapons.
     internal static class ExoNetwork
     {
-        internal const string ActionChannel = "dden.loongnova.exoskeleton.action.v1";
-        private const string StateChannel = "dden.loongnova.exoskeleton.state.v1";
+        internal const int ProtocolVersion = 2;
+        internal const string ActionChannel = "dden.loongnova.exoskeleton.action.v2";
+        private const string StateChannel = "dden.loongnova.exoskeleton.state.v2";
         private static readonly List<PoweredExoskeleton> Items = new List<PoweredExoskeleton>();
         private static readonly List<PoweredExoskeleton> FrameItems = new List<PoweredExoskeleton>();
         private static readonly Dictionary<uint, PeerRequests> Peers = new Dictionary<uint, PeerRequests>();
@@ -52,6 +53,7 @@ namespace DDEN.LoongNova
             internal readonly HashSet<string> Retired = new HashSet<string>();
             internal readonly Queue<string> RetiredOrder = new Queue<string>();
             internal float Window;
+            internal float AssistUntil;
             internal int Count;
         }
 
@@ -78,6 +80,18 @@ namespace DDEN.LoongNova
                 if (item != null && item.Owner == body) return item;
             }
             return null;
+        }
+        internal static bool HostOwnerAuthorized(Body body)
+        {
+            if (body == null) return false;
+            if (!Mp.IsRunning) return true;
+            if (!Mp.IsServer) return false;
+            if (GravityBelt.Local(body)) return true;
+            if (!Ready || !ReferenceEquals(_connection, Connection)) return false;
+            // A matching protocol read is also the remote wearer's capability lease. Legacy clients stay passive.
+            foreach (var entry in Peers)
+                if (entry.Value.Body == body && Time.unscaledTime < entry.Value.AssistUntil) return true;
+            return false;
         }
         internal static void Tick()
         {
@@ -145,7 +159,7 @@ namespace DDEN.LoongNova
             if (!Ready || !Mp.IsRunning || Mp.IsServer) return;
             try
             {
-                if (!(packet is JObject) || packet.Value<int?>("version") != 1) return;
+                if (!(packet is JObject) || packet.Value<int?>("version") != ProtocolVersion) return;
                 PoweredExoskeleton.For(NetworkAccess.Item(packet.Value<int>("item")))?.Receive(packet);
             }
             catch (Exception error) { LoongNovaPlugin.Log.Warn("Exoskeleton state: " + error.GetBaseException().Message); }
@@ -159,7 +173,7 @@ namespace DDEN.LoongNova
             try
             {
                 if (!(packet is JObject) || packet.ToString(Newtonsoft.Json.Formatting.None).Length > 2048
-                    || packet.Value<int?>("version") != 1) return new JObject { ["ok"] = false };
+                    || packet.Value<int?>("version") != ProtocolVersion) return new JObject { ["ok"] = false };
                 request = packet.Value<string>("request");
                 if (!Guid.TryParseExact(request, "N", out _)) return new JObject { ["ok"] = false };
                 string clientSession = packet.Value<string>("client");
@@ -182,18 +196,27 @@ namespace DDEN.LoongNova
                     peer.Retired.Add(peer.ClientSession); peer.RetiredOrder.Enqueue(peer.ClientSession);
                     while (peer.RetiredOrder.Count > 16) peer.Retired.Remove(peer.RetiredOrder.Dequeue());
                     peer.ClientSession = clientSession; peer.Token = Guid.NewGuid().ToString("N");
-                    peer.Completed.Clear(); peer.Order.Clear();
+                    peer.Completed.Clear(); peer.Order.Clear(); peer.AssistUntil = 0;
                 }
                 if (peer.Completed.TryGetValue(request, out var prior)) return prior;
                 var exo = PoweredExoskeleton.For(NetworkAccess.Item(packet.Value<int>("item")));
                 if (exo == null || operation != "read" && operation != "load" && operation != "eject") return Denied(request);
                 JObject reply;
-                if (operation != "read" && (packet.Value<string>("session") != Session
+                string token = packet.Value<string>("peer");
+                if (operation == "read" && !string.IsNullOrEmpty(token) && token != peer.Token)
+                    reply = Denied(request);
+                else if (operation != "read" && (packet.Value<string>("session") != Session
                     || clientSession != peer.ClientSession
                     || packet.Value<string>("instance") != exo.Instance || packet.Value<string>("epoch") != exo.State.Epoch
-                    || packet.Value<string>("peer") != peer.Token))
+                    || token != peer.Token))
                     reply = Denied(request);
                 else reply = exo.Execute(operation, body, NetworkAccess.Item(packet.Value<int>("cell")));
+                if (operation == "read" && reply.Value<bool?>("ok") == true)
+                {
+                    peer.AssistUntil = Time.unscaledTime + PoweredExoskeleton.LeaseSeconds;
+                    // The first authenticated read must report the newly authorized active state immediately.
+                    reply["snapshot"] = exo.Snapshot();
+                }
                 reply["request"] = request; reply["peer"] = peer.Token;
                 Remember(peer, request, reply); return reply;
             }

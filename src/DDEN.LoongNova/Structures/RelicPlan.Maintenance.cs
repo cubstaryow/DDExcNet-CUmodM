@@ -7,38 +7,41 @@ namespace DDEN.LoongNova
     {
         internal bool IsMaintenance { get; }
         internal int MaintenanceModuleCount => IsMaintenance ? Rooms.Count : 0;
-        internal int MaintenanceLoopCount { get; }
-        internal sealed class MaintenanceLink { internal int A, B; }
-        internal readonly List<MaintenanceLink> MaintenanceConnections = new List<MaintenanceLink>();
+        // Final, cropped planning coordinates. Clients receive the existing tile manifest.
+        internal int MaintenanceShaftX { get; private set; }
+        internal int MaintenanceShaftBottom { get; private set; }
+        internal int MaintenanceShaftTop { get; private set; }
+        internal int MaintenanceHallY { get; private set; }
+        internal int MaintenanceHallHeight => 9;
+        internal int MaintenanceDoorHeight => 6;
+        internal int MaintenanceHallLeft { get; private set; }
+        internal int MaintenanceHallRight { get; private set; }
+        internal int MaintenanceEntranceLeft { get; private set; }
+        internal int MaintenanceEntranceRight { get; private set; }
+        internal sealed class MaintenanceDoor { internal int RoomIndex, X, Y; }
+        internal readonly List<MaintenanceDoor> MaintenanceDoors = new List<MaintenanceDoor>();
 
-        // Opt-in test layout only. The ordinary layer generator retains its own seed stream.
+        // Command only. Do not add this factory to the ordinary per-layer relay budget.
         internal static RelicPlan Maintenance(int seed) => new RelicPlan(seed, true);
 
-        private sealed class MaintenanceNode
+        private sealed class MaintenanceBay
         {
-            internal int Col, Row, Left, Right, Floor, Rail, Roof, Rewards;
-            internal bool DoorLeft;
+            internal int Left, Right, Floor;
+            internal bool LeftOfShaft;
             internal Room Room;
         }
 
-        private sealed class MaintenanceLadder
-        {
-            internal int X, Bottom, Top;
-        }
-
-        // Union complete shells first and preserve every requested opening. In particular,
-        // a corridor meeting a chamber must not put its end wall back across that doorway.
         private sealed class MaintenanceCanvas
         {
             internal const int W = 128, H = 96;
-            internal readonly bool[] Inside = new bool[W * H], Air = new bool[W * H];
+            private readonly bool[] _inside = new bool[W * H], _air = new bool[W * H];
             internal void Cell(int x, int y, bool air)
             {
                 if (x < 0 || x >= W || y < 0 || y >= H)
                     throw new InvalidOperationException("Maintenance module exceeds its canvas");
                 int i = y * W + x;
-                Inside[i] = true;
-                Air[i] |= air;
+                _inside[i] = true;
+                _air[i] |= air;
             }
             internal void Rect(int left, int floor, int right, int roof)
             {
@@ -46,30 +49,11 @@ namespace DDEN.LoongNova
                 for (int x = left; x <= right; x++)
                     Cell(x, y, x > left && x < right && y > floor && y < roof);
             }
-            internal void Chamber(MaintenanceNode node, int shoulder, bool bevelLeft, bool bevelRight)
-            {
-                int roof = node.Floor + node.Room.Height + 1 + shoulder;
-                node.Roof = roof;
-                bool Within(int x, int y)
-                {
-                    if (y < node.Floor || y > roof) return false;
-                    int inset = Math.Max(0, y - node.Floor - node.Room.Height - 1);
-                    return x >= node.Left + (bevelLeft ? inset : 0)
-                        && x <= node.Right - (bevelRight ? inset : 0);
-                }
-                for (int y = node.Floor; y <= roof; y++)
-                for (int x = node.Left; x <= node.Right; x++)
-                    if (Within(x, y)) Cell(x, y, Within(x - 1, y) && Within(x + 1, y)
-                        && Within(x, y - 1) && Within(x, y + 1));
-                // Short structural feet, not a foundation slab across unoccupied terrain.
-                for (int x = node.Left + 2; x < node.Left + 5; x++) Cell(x, node.Floor - 1, false);
-                for (int x = node.Right - 4; x < node.Right - 1; x++) Cell(x, node.Floor - 1, false);
-            }
             internal ushort[] Finish()
             {
-                var result = new ushort[Inside.Length];
+                var result = new ushort[_inside.Length];
                 for (int i = 0; i < result.Length; i++)
-                    result[i] = !Inside[i] ? Keep : Air[i] ? (ushort)0 : (ushort)6;
+                    result[i] = !_inside[i] ? Keep : _air[i] ? (ushort)0 : (ushort)6;
                 return result;
             }
         }
@@ -79,254 +63,163 @@ namespace DDEN.LoongNova
             Seed = seed;
             IsMaintenance = maintenance;
             var random = new Random(seed);
-            var nodes = new List<MaintenanceNode>();
-            var occupied = new int[5, 4];
-            for (int col = 0; col < 5; col++) for (int row = 0; row < 4; row++) occupied[col, row] = -1;
-            var linked = new HashSet<int>();
-            int AddNode(int col, int row)
+            int count = random.Next(6, 16), rows = (count + 1) / 2;
+            // One cross, not an upper service corridor for every room. Its seam varies.
+            int split = random.Next(1, rows), shaftX = 36, hallFloor = 1 + split * 10;
+            int missingSide = random.Next(2), missingRow = rows - 1;
+            // One facade per wing. Only the optional top bay may step back.
+            int leftWidth = random.Next(19, 24), rightWidth = random.Next(19, 24);
+            int coreIndex = random.Next(count);
+            var bays = new List<MaintenanceBay>();
+            var kinds = new[] { "medical", "stores", "canteen", "engineering", "archive", "reactor",
+                "ore", "capsule", "trader", "airdrop" };
+            // Retain useful variety even in six-room stations.
+            for (int i = kinds.Length - 1; i > 0; i--)
             {
-                int index = nodes.Count;
-                nodes.Add(new MaintenanceNode { Col = col, Row = row });
-                occupied[col, row] = index;
-                return index;
+                int j = random.Next(i + 1); string swap = kinds[i]; kinds[i] = kinds[j]; kinds[j] = swap;
             }
-            void Link(int a, int b)
+            int kindOffset = random.Next(kinds.Length);
+            for (int row = 0; row < rows; row++)
+            for (int side = 0; side < 2; side++)
             {
-                int key = Math.Min(a, b) * 32 + Math.Max(a, b);
-                if (linked.Add(key)) MaintenanceConnections.Add(new MaintenanceLink { A = a, B = b });
+                if ((count & 1) != 0 && row == missingRow && side == missingSide) continue;
+                int width = side == 0 ? leftWidth : rightWidth;
+                int floor = 1 + (row < split ? row : row + 1) * 10;
+                bool left = side == 0, core = bays.Count == coreIndex;
+                int near = left ? shaftX - 2 : shaftX + 2;
+                var room = new Room { Name = core ? "core" : kinds[(bays.Count + kindOffset) % kinds.Length],
+                    X = left ? near - width : near + 1, Y = floor + 1, Width = width, Height = 9,
+                    Damaged = !core && random.NextDouble() < 0.2 };
+                var bay = new MaintenanceBay { Left = room.X - 1, Right = room.X + width,
+                    Floor = floor, LeftOfShaft = left, Room = room };
+                bays.Add(bay); Rooms.Add(room);
+                MaintenanceDoors.Add(new MaintenanceDoor { RoomIndex = Rooms.Count - 1,
+                    X = left ? bay.Right - 1 : bay.Left + 1, Y = floor + 1 });
             }
 
-            // Start with one navigable circuit, then grow a connected, sparse graph.
-            // Fifteen chambers still leave at least five absent sockets/native rock pockets.
-            int count = random.Next(6, 16), firstCol = random.Next(4), firstRow = random.Next(3);
-            int a0 = AddNode(firstCol, firstRow), a1 = AddNode(firstCol + 1, firstRow);
-            int a2 = AddNode(firstCol + 1, firstRow + 1), a3 = AddNode(firstCol, firstRow + 1);
-            Link(a0, a1); Link(a1, a2); Link(a2, a3); Link(a3, a0);
-            while (nodes.Count < count)
+            int minRoomX = MaintenanceCanvas.W, maxRoomX = 0;
+            foreach (var bay in bays) { minRoomX = Math.Min(minRoomX, bay.Left); maxRoomX = Math.Max(maxRoomX, bay.Right); }
+            int hallLeft = minRoomX, hallRight = maxRoomX;
+            int bottomFloor = bays[0].Floor, topRoof = bays[bays.Count - 1].Floor + 10;
+            var canvas = new MaintenanceCanvas();
+            canvas.Rect(hallLeft, hallFloor, hallRight, hallFloor + 10);
+            canvas.Rect(shaftX - 2, bottomFloor, shaftX + 2, topRoof);
+            foreach (var bay in bays)
             {
-                var choices = new List<int[]>();
-                for (int i = 0; i < nodes.Count; i++)
+                canvas.Rect(bay.Left, bay.Floor, bay.Right, bay.Floor + 10);
+                int doorWall = bay.LeftOfShaft ? bay.Right : bay.Left;
+                // Solid lintels leave exactly six clear tiles at every bay doorway.
+                for (int y = bay.Floor + 1; y <= bay.Floor + MaintenanceDoorHeight; y++) canvas.Cell(doorWall, y, true);
+            }
+            // Both exterior portals have a two-tile projecting lintel and a matching
+            // supported apron. The portal air is opened only in the final write phase.
+            foreach (int side in new[] { -1, 1 })
+            {
+                int face = side < 0 ? hallLeft : hallRight;
+                for (int offset = 0; offset <= 2; offset++)
                 {
-                    var n = nodes[i];
-                    foreach (var d in new[] { new[] { -1, 0 }, new[] { 1, 0 }, new[] { 0, -1 }, new[] { 0, 1 } })
+                    int x = face + side * offset;
+                    canvas.Cell(x, hallFloor, false);
+                    for (int y = hallFloor + 1; y <= hallFloor + MaintenanceDoorHeight; y++) canvas.Cell(x, y, true);
+                    for (int y = hallFloor + MaintenanceDoorHeight + 1; y <= hallFloor + MaintenanceDoorHeight + 2; y++) canvas.Cell(x, y, false);
+                }
+            }
+            var source = canvas.Finish();
+
+            foreach (var bay in bays)
+            {
+                // Do not damage a floor that supports another room or its fixtures.
+                int roof = bay.Floor + 10;
+                int window = bay.LeftOfShaft ? bay.Left + 6 : bay.Right - 8;
+                for (int x = window; x < window + 3; x++)
+                {
+                    int at = roof * MaintenanceCanvas.W + x;
+                    if (source[at] == 6 && source[at + MaintenanceCanvas.W] == Keep)
+                        source[at] = bay.Room.Damaged && x < window + 2 ? (ushort)0 : (ushort)7;
+                }
+                // Lamps sit on the door side, clear of tall stacked medical boxes.
+                int lampX = bay.LeftOfShaft ? bay.Right - 4 : bay.Left + 4;
+                Entities.Add(new Entity { Id = "LifePodLight", X = lampX, Y = roof - 1, Floor = roof });
+                if (bay.Room.Name == "core") continue;
+                int FromWall(int offset) => bay.LeftOfShaft ? bay.Left + offset : bay.Right - offset;
+                if (bay.Room.Name == "ore")
+                {
+                    // Native mineable debris/copper/titanium form a low stair-shaped
+                    // stockpile against the outside wall, leaving a generous door apron.
+                    var ores = new ushort[] { 3, 34, 35 };
+                    int rotation = random.Next(3);
+                    for (int column = 0; column < 9; column++)
                     {
-                        int c = n.Col + d[0], r = n.Row + d[1];
-                        if (c >= 0 && c < 5 && r >= 0 && r < 4 && occupied[c, r] < 0)
-                            choices.Add(new[] { c, r, i });
+                        int height = 3 - column / 3;
+                        ushort ore = ores[(rotation + column / 3) % ores.Length];
+                        for (int y = bay.Floor + 1; y <= bay.Floor + height; y++)
+                            source[y * MaintenanceCanvas.W + FromWall(column + 1)] = ore;
                     }
                 }
-                var choice = choices[random.Next(choices.Count)];
-                Link(choice[2], AddNode(choice[0], choice[1]));
-            }
-            for (int a = 0; a < nodes.Count; a++) for (int b = a + 1; b < nodes.Count; b++)
-                if (Math.Abs(nodes[a].Col - nodes[b].Col) + Math.Abs(nodes[a].Row - nodes[b].Row) == 1
-                    && random.NextDouble() < 0.22) Link(a, b);
-            MaintenanceLoopCount = MaintenanceConnections.Count - nodes.Count + 1;
-
-            // Rooms form the structure itself. There is no second circulation floor
-            // above every chamber: neighbouring rooms meet through short doorways.
-            var column = new int[6];
-            for (int c = 0; c < 5; c++) column[c + 1] = column[c] + random.Next(20, 23);
-            var entry = nodes[0];
-            foreach (var n in nodes)
-                if (n.Col < entry.Col || n.Col == entry.Col && n.Row < entry.Row) entry = n;
-            int coreIndex = random.Next(nodes.Count);
-            var kinds = new[] { "medical", "engineering", "stores", "canteen", "archive", "reactor" };
-            var degrees = new int[nodes.Count];
-            foreach (var link in MaintenanceConnections) { degrees[link.A]++; degrees[link.B]++; }
-            // The outside entrance is a real second passage even if this node is a
-            // leaf in the internal module graph. Keep its landing free of reward boxes.
-            degrees[nodes.IndexOf(entry)]++;
-            var rowHeight = new int[4];
-            for (int i = 0; i < nodes.Count; i++)
-            {
-                var n = nodes[i];
-                bool core = i == coreIndex;
-                n.Room = new Room { Name = core ? "core" : kinds[random.Next(kinds.Length)],
-                    Height = degrees[i] >= 2 ? random.Next(12, 14) : random.Next(8, 11),
-                    Damaged = !core && random.NextDouble() < 0.2 };
-                if (degrees[i] >= 2 && n.Room.Name == "medical") n.Room.Height = 13;
-                rowHeight[n.Row] = Math.Max(rowHeight[n.Row], n.Room.Height);
-                Rooms.Add(n.Room);
-            }
-            var level = new int[4];
-            for (int r = 1; r < 4; r++) level[r] = level[r - 1] + Math.Max(11, rowHeight[r - 1] + 3 + random.Next(2));
-            for (int i = 0; i < nodes.Count; i++)
-            {
-                var n = nodes[i];
-                n.Left = column[n.Col] + random.Next(2);
-                n.Right = column[n.Col + 1] - 1 - random.Next(2);
-                n.Floor = level[n.Row] + 1 + random.Next(3);
-                n.Rail = column[n.Col] + 3;
-                // The far side of a single right-facing branch is the left wall.
-                bool rightOnly = MaintenanceConnections.Exists(e => e.A == i && nodes[e.B].Col > n.Col
-                    || e.B == i && nodes[e.A].Col > n.Col)
-                    && !MaintenanceConnections.Exists(e => e.A == i && nodes[e.B].Col <= n.Col
-                    || e.B == i && nodes[e.A].Col <= n.Col);
-                n.DoorLeft = n == entry || !rightOnly;
-                n.Room.X = n.Left + 1; n.Room.Y = n.Floor + 1;
-                n.Room.Width = n.Right - n.Left - 1;
-            }
-            var canvas = new MaintenanceCanvas();
-            var ladders = new List<MaintenanceLadder>();
-            void Ladder(int x, int bottom, int top)
-                => ladders.Add(new MaintenanceLadder { X = x, Bottom = bottom, Top = top });
-            foreach (var n in nodes)
-            {
-                int shoulder = n.Room.Name == "core" ? 2 : random.Next(3);
-                // A chamfer may share the next chamber's floor, but never hollow it out.
-                int above = occupied[n.Col, Math.Min(3, n.Row + 1)];
-                if (n.Row < 3 && above >= 0)
-                    shoulder = Math.Min(shoulder, Math.Max(0, nodes[above].Floor - n.Floor - n.Room.Height - 1));
-                canvas.Chamber(n, shoulder, n.Room.Name == "core" || !n.DoorLeft,
-                    n.Room.Name == "core" || n.DoorLeft);
-            }
-            foreach (var edge in MaintenanceConnections)
-            {
-                var a = nodes[edge.A]; var b = nodes[edge.B];
-                if (a.Row == b.Row)
+                else if (bay.Room.Name == "capsule")
                 {
-                    if (a.Col > b.Col) { var swap = a; a = b; b = swap; }
-                    int floor = Math.Min(a.Floor, b.Floor), roof = Math.Max(a.Floor, b.Floor) + 9;
-                    // The extra two cells inside either frame keep a 3-wide body clear
-                    // while climbing a one/two-cell difference in adjacent floor levels.
-                    canvas.Rect(a.Right - 3, floor, b.Left + 3, roof);
-                    if (a.Floor != b.Floor)
-                        Ladder(a.Floor > b.Floor ? a.Right - 1 : b.Left + 1,
-                            floor + 1, Math.Max(a.Floor, b.Floor) + 8);
+                    // The native capsule is 5x10; lying on its side is 10x5 and fits
+                    // the standard nine-high bay without widening or blocking its door.
+                    Entities.Add(new Entity { Id = "dropcapsule", X = FromWall(6),
+                        Y = bay.Floor + 1, Floor = bay.Floor, Rotation = 90 });
+                }
+                else if (bay.Room.Name == "trader")
+                {
+                    int traders = random.Next(1, 3);
+                    for (int i = 0; i < traders; i++)
+                        Entities.Add(new Entity { Id = "trader" + random.Next(1, 4), X = FromWall(5 + 8 * i),
+                            Y = bay.Floor + 1, Floor = bay.Floor });
+                }
+                else if (bay.Room.Name == "airdrop")
+                {
+                    // These are native merchant-free drop supply chests, not traders.
+                    for (int i = 0; i < 3; i++)
+                        Entities.Add(new Entity { Id = "lifepodchest", X = FromWall(3 + 4 * i),
+                            Y = bay.Floor + 1, Floor = bay.Floor });
                 }
                 else
                 {
-                    if (a.Floor > b.Floor) { var swap = a; a = b; b = swap; }
-                    canvas.Rect(a.Rail - 2, a.Floor, a.Rail + 2, b.Floor + 9);
-                    Ladder(a.Rail, a.Floor + 1, b.Floor + 8);
+                    string reward = MaintenanceReward(bay.Room.Name);
+                    int spacing = reward == "medcrate" ? 5 : reward == "containercrate" ? 4 : 3;
+                    float height = reward == "medcrate" ? 4 : reward == "containercrate" ? 3 : 1.625f;
+                    int baseX = FromWall(3);
+                    // Two bottom boxes and one on top form a compact, two-tier stack.
+                    // Elevation is relative to the shared supporting floor; native
+                    // rigidbodies settle the quarter-tile gap after spawning.
+                    Entities.Add(new Entity { Id = reward, X = baseX, Y = bay.Floor + 1, Floor = bay.Floor });
+                    Entities.Add(new Entity { Id = reward, X = FromWall(3 + spacing),
+                        Y = bay.Floor + 1, Floor = bay.Floor });
+                    Entities.Add(new Entity { Id = reward, X = baseX, Y = bay.Floor + 1,
+                        Floor = bay.Floor, Elevation = height + 0.25f });
                 }
             }
+            foreach (int x in new[] { hallLeft + 3, hallRight - 3 })
+                Entities.Add(new Entity { Id = "LifePodLight", X = x, Y = hallFloor + 9, Floor = hallFloor + 10 });
+            // A low, openable food-cache cluster on one side of the hall. Both gates
+            // and the shaft remain clear; no crate-specific ladder is ever created.
+            bool hallCacheLeft = random.Next(2) == 0;
+            for (int i = 0; i < 2; i++)
+                Entities.Add(new Entity { Id = "foodbox", X = hallCacheLeft ? hallLeft + 6 + 3 * i : hallRight - 6 - 3 * i,
+                    Y = hallFloor + 1, Floor = hallFloor });
 
-            int entranceX = column[entry.Col], entranceY = entry.Floor + 1;
-            for (int x = entranceX; x <= entry.Left + 2; x++)
+            // Every segment is in this one shaft and stops at the outermost real bays.
+            int ladderTop = topRoof - 2;
+            for (int start = bottomFloor + 1; start <= ladderTop;)
             {
-                canvas.Cell(x, entry.Floor, false);
-                for (int y = entranceY; y < entranceY + 8; y++) canvas.Cell(x, y, true);
+                int end = Math.Min(ladderTop, start + 22), middle = (start + end) / 2;
+                Entities.Add(new Entity { Id = "ladder", X = shaftX, Y = middle, Floor = start - 1,
+                    LadderHeight = 2 * Math.Max(middle - start, end - middle) + 1 });
+                if (end == ladderTop) break;
+                start = end - 1;
             }
-            var source = canvas.Finish();
-            var slots = new List<int>[nodes.Count];
-            for (int index = 0; index < nodes.Count; index++)
-            {
-                var n = nodes[index];
-                // Exposed roof damage never removes a floor supporting another room,
-                // a crate, a doorway, or a lamp.
-                for (int x = n.Left + 5; x <= n.Left + 7; x++)
-                {
-                    int at = n.Roof * MaintenanceCanvas.W + x;
-                    if (source[at] == 6 && source[at + MaintenanceCanvas.W] == Keep)
-                        source[at] = n.Room.Damaged && x < n.Left + 7 ? (ushort)0 : (ushort)7;
-                }
-                var supportedCenters = new List<int>();
-                for (int x = n.Left + 3; x <= n.Right - 3; x++)
-                {
-                    bool supported = true;
-                    for (int dx = -2; dx <= 2; dx++)
-                        supported &= source[n.Floor * MaintenanceCanvas.W + x + dx] == 6;
-                    if (supported) supportedCenters.Add(x);
-                }
-                var available = new List<int>();
-                int direction = n.DoorLeft ? -1 : 1;
-                int start = n.DoorLeft ? n.Right - 3 : n.Left + 3;
-                if (degrees[index] >= 2 && index != coreIndex)
-                {
-                    // Keep the complete box group away from both doorways. Both ends
-                    // need a clear three-wide standing strip and a short access ladder;
-                    // room function still determines the reward, not the route solver.
-                    int middle = (n.Left + n.Right) / 2, box = -1, partner = -1;
-                    int bestPairDistance = int.MaxValue;
-                    foreach (int x in supportedCenters)
-                    {
-                        if (x < n.Left + 6 || x > n.Right - 6) continue;
-                        if (partner < 0 && (box < 0 || Math.Abs(x - middle) < Math.Abs(box - middle))) box = x;
-                        foreach (int other in supportedCenters)
-                        {
-                            if (other != x + 5 || other > n.Right - 6) continue;
-                            int distance = Math.Abs(x + other - 2 * middle);
-                            if (distance >= bestPairDistance) continue;
-                            box = x; partner = other; bestPairDistance = distance;
-                        }
-                    }
-                    if (box < 0) throw new InvalidOperationException("Maintenance through-room lacks two-sided box access");
-                    available.Add(box);
-                    if (partner >= 0) available.Add(partner);
-                }
-                else for (int x = start; x >= n.Left + 3 && x <= n.Right - 3; x += direction)
-                {
-                    if (!supportedCenters.Contains(x)) continue;
-                    available.Add(x); x += direction * 4;
-                    if (available.Count == 2) break;
-                }
-                if (available.Count == 0) throw new InvalidOperationException("Maintenance chamber has no intact resource floor");
-                slots[index] = available;
-                n.Rewards = index == coreIndex ? 0 : 1;
-                bool light = false;
-                for (int x = n.Left + 2; x < n.Right - 1 && !light; x++)
-                for (int y = n.Floor + n.Room.Height + 1; y <= n.Roof + 1; y++)
-                    if (source[y * MaintenanceCanvas.W + x] == 6
-                        && source[(y - 1) * MaintenanceCanvas.W + x] == 0)
-                    {
-                        Entities.Add(new Entity { Id = "LifePodLight", X = x, Y = y - 1, Floor = y });
-                        light = true; break;
-                    }
-            }
-            int rewardTotal = random.Next(Math.Max(8, count + 2), Math.Min(22, (count - 1) * 2) + 1);
-            var extraChoices = new List<int>();
-            for (int i = 0; i < nodes.Count; i++)
-                if (i != coreIndex && slots[i].Count > 1) extraChoices.Add(i);
-            for (int extra = count - 1; extra < rewardTotal && extraChoices.Count > 0; extra++)
-            {
-                var terminals = extraChoices.FindAll(v => degrees[v] == 1);
-                int selected = terminals.Count > 0 ? terminals[random.Next(terminals.Count)]
-                    : extraChoices[random.Next(extraChoices.Count)];
-                int pick = extraChoices.IndexOf(selected);
-                nodes[extraChoices[pick]].Rewards++;
-                extraChoices.RemoveAt(pick);
-            }
-            for (int i = 0; i < nodes.Count; i++)
-            {
-                var n = nodes[i];
-                int minBox = int.MaxValue, maxBox = int.MinValue;
-                for (int j = 0; j < n.Rewards; j++)
-                {
-                    string reward = MaintenanceReward(n.Room.Name, j);
-                    int x = slots[i][j];
-                    Entities.Add(new Entity { Id = reward, X = x, Y = n.Floor + 1, Floor = n.Floor });
-                    if (reward != "rechargingstation") { minBox = Math.Min(minBox, x); maxBox = Math.Max(maxBox, x); }
-                }
-                if (degrees[i] >= 2 && minBox != int.MaxValue)
-                {
-                    // Tall working chambers retain a standing-height route over native
-                    // solid boxes. Short inspection rungs provide the ascent explicitly.
-                    Ladder(minBox - 4, n.Floor + 1, n.Floor + 5);
-                    Ladder(maxBox + 4, n.Floor + 1, n.Floor + 5);
-                }
-            }
-
-            ladders.Sort((a, b) => a.X != b.X ? a.X.CompareTo(b.X) : a.Bottom.CompareTo(b.Bottom));
-            for (int i = 0; i < ladders.Count;)
-            {
-                int x = ladders[i].X, bottom = ladders[i].Bottom, top = ladders[i].Top;
-                i++;
-                while (i < ladders.Count && ladders[i].X == x && ladders[i].Bottom <= top + 1)
-                { top = Math.Max(top, ladders[i].Top); i++; }
-                for (int start = bottom; start <= top;)
-                {
-                    int end = Math.Min(top, start + 22), middle = (start + end) / 2;
-                    Entities.Add(new Entity { Id = "ladder", X = x, Y = middle, Floor = start - 1,
-                        LadderHeight = 2 * Math.Max(middle - start, end - middle) + 1 });
-                    if (end == top) break;
-                    start = end - 1;
-                }
-            }
-            var coreNode = nodes[coreIndex];
-            Entities.Add(new Entity { Id = BeaconId, X = slots[coreIndex][0],
-                Y = coreNode.Floor + 1, Floor = coreNode.Floor });
+            var coreBay = bays[coreIndex];
+            if (random.Next(2) == 0)
+                Entities.Add(new Entity { Id = "rechargingstation",
+                    X = coreBay.LeftOfShaft ? coreBay.Left + 10 : coreBay.Right - 10,
+                    Y = coreBay.Floor + 1, Floor = coreBay.Floor });
+            Entities.Add(new Entity { Id = BeaconId,
+                X = coreBay.LeftOfShaft ? coreBay.Left + 4 : coreBay.Right - 4,
+                Y = coreBay.Floor + 1, Floor = coreBay.Floor });
 
             int minX = MaintenanceCanvas.W, minY = MaintenanceCanvas.H, maxX = 0, maxY = 0;
             for (int i = 0; i < source.Length; i++) if (source[i] != Keep)
@@ -342,14 +235,37 @@ namespace DDEN.LoongNova
             {
                 int xx = x + minX, yy = y + minY, destination = y * Width + (Mirrored ? Width - 1 - x : x);
                 Tiles[destination] = source[yy * MaintenanceCanvas.W + xx];
-                _entrance[destination] = xx == entranceX && yy >= entranceY && yy < entranceY + 8;
+                _entrance[destination] = (xx <= hallLeft || xx >= hallRight)
+                    && yy > hallFloor && yy <= hallFloor + MaintenanceDoorHeight;
             }
-            EntryX = entranceX + 2 - minX; EntryY = entranceY - minY;
-            if (Mirrored) EntryX = Width - 1 - EntryX;
-            foreach (var r in Rooms)
+            EntryX = hallLeft - 1 - minX; EntryY = hallFloor + 1 - minY;
+            MaintenanceShaftX = shaftX - minX;
+            MaintenanceShaftBottom = bottomFloor + 1 - minY;
+            MaintenanceShaftTop = topRoof - 1 - minY;
+            MaintenanceHallY = hallFloor + 1 - minY;
+            MaintenanceHallLeft = hallLeft + 1 - minX;
+            MaintenanceHallRight = hallRight - 1 - minX;
+            MaintenanceEntranceLeft = hallLeft - 2 - minX;
+            MaintenanceEntranceRight = hallRight + 2 - minX;
+            if (Mirrored)
             {
-                r.X -= minX; r.Y -= minY;
-                if (Mirrored) r.X = Width - r.X - r.Width;
+                EntryX = Width - 1 - EntryX; MaintenanceShaftX = Width - 1 - MaintenanceShaftX;
+                int left = MaintenanceHallLeft;
+                MaintenanceHallLeft = Width - 1 - MaintenanceHallRight;
+                MaintenanceHallRight = Width - 1 - left;
+                left = MaintenanceEntranceLeft;
+                MaintenanceEntranceLeft = Width - 1 - MaintenanceEntranceRight;
+                MaintenanceEntranceRight = Width - 1 - left;
+            }
+            foreach (var room in Rooms)
+            {
+                room.X -= minX; room.Y -= minY;
+                if (Mirrored) room.X = Width - room.X - room.Width;
+            }
+            foreach (var door in MaintenanceDoors)
+            {
+                door.X -= minX; door.Y -= minY;
+                if (Mirrored) door.X = Width - 1 - door.X;
             }
             foreach (var e in Entities)
             {
@@ -359,12 +275,7 @@ namespace DDEN.LoongNova
             for (int i = 0; i < Tiles.Length; i++) if (Tiles[i] != Keep) Footprint.Add(i);
         }
 
-        private static string MaintenanceReward(string kind, int slot)
-        {
-            if (kind == "medical") return "medcrate";
-            if (kind == "canteen") return "foodbox";
-            if ((kind == "engineering" || kind == "reactor") && slot == 0) return "rechargingstation";
-            return "containercrate";
-        }
+        private static string MaintenanceReward(string kind)
+            => kind == "medical" ? "medcrate" : kind == "canteen" ? "foodbox" : "containercrate";
     }
 }

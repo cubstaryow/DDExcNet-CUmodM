@@ -102,6 +102,10 @@ namespace DDEN.LoongNova
                 case "stores": Stores(x,y,w,h,mirror);break;
                 case "archive": Archive(x,y,w,h,mirror);break;
                 case "reactor": Reactor(x,y,w,h,mirror);break;
+                case "ore": Ore(x,y,w,h);break;
+                case "capsule": Capsule(x,y,w,h);break;
+                case "trader": Trader(x,y,w,h);break;
+                case "airdrop": Stores(x,y,w,h,mirror);break;
             }
             if(room.Value<bool>("damaged"))Damage(x,y,w,h,mirror);
         }
@@ -214,6 +218,42 @@ namespace DDEN.LoongNova
             for(int row=0;row<3;row++)
             {Rect(breakers+3,y+25+row*6,9,3,Dark);Pixel(breakers+10,y+26+row*6,Orange);}
             for(int xx=unit+3;xx<unit+31;xx+=4)Rect(xx,y+16,2,1,Orange);
+        }
+        private void Ore(int x,int y,int w,int h)
+        {
+            // Shallow retaining plates and three high sorting labels stay behind
+            // the real, mineable stockpile; they do not imitate extra ore entities.
+            Rect(x+4,y+13,w-8,15,Seam);Rect(x+4,y+27,w-8,1,Edge);
+            for(int xx=x+9;xx<x+w-4;xx+=24)Rect(xx,y+16,1,9,Dark);
+            int labels=x+w/2-25;
+            for(int i=0;i<3;i++)
+            {
+                int sx=labels+i*18;
+                Frame(sx,y+h-27,14,11,Dark);
+                Rect(sx+3,y+h-23,8,2,i==0?Edge:i==1?Orange:Metal);
+                Rect(sx+3,y+h-20,4+i*2,1,Seam);
+            }
+        }
+        private void Capsule(int x,int y,int w,int h)
+        {
+            // A wall service interface above the native horizontal capsule.
+            int panel=x+w/2-18;
+            Frame(panel,y+h-25,36,13,Dark);
+            Rect(panel+4,y+h-21,14,1,Edge);Rect(panel+4,y+h-18,9,1,Seam);
+            for(int i=0;i<3;i++)Rect(panel+23+i*3,y+h-21,1,5,i==1?Green:Edge);
+            Pipe(panel+15,y+h-12,5,true);
+            Rect(x+6,y+13,w-12,1,C(78,94,98));
+        }
+        private void Trader(int x,int y,int w,int h)
+        {
+            // A recessed transaction display and a thin counter-height wall rail.
+            // Native merchants remain the only interactive objects drawn here.
+            int display=x+w/2-19;
+            Frame(display,y+h-27,38,15,Dark);
+            Rect(display+4,y+h-22,18,1,Green);Rect(display+4,y+h-18,12,1,Edge);
+            Rect(display+28,y+h-22,6,5,Seam);Pixel(display+30,y+h-20,Orange);
+            Rect(x+8,y+20,w-16,3,Dark);Rect(x+8,y+22,w-16,1,Edge);
+            for(int xx=x+12;xx<x+w-9;xx+=24)Rect(xx,y+15,2,5,Seam);
         }
         private void Damage(int x,int y,int w,int h,bool mirror)
         {

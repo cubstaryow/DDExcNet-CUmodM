@@ -8,10 +8,11 @@ internal static class RelicInteriorTemplateChecks
         var original=new RelicInteriorTemplate
         {
             Id=Guid.NewGuid().ToString("N"),Layer=4,X=200,Y=300,Width=4,Height=3,Seed=445,
-            Foreground=new ushort[]{65535,6,7,0,6,0,0,6,6,6,6,6},
+            Foreground=new ushort[]{65535,6,7,0,6,3,34,35,6,6,6,6},
             Background=new ushort[]{0,6,0,0,6,6,6,6,6,6,6,6},
             Rooms=new JArray(new JObject{["name"]="core",["x"]=1,["y"]=1,["width"]=2,["height"]=1,["damaged"]=false}),
-            Entities=new JArray(new JObject{["id"]="LifePodLight",["x"]=2,["y"]=1,["support"]=2})
+            Entities=new JArray(new JObject{["id"]="containercrate",["x"]=2,["y"]=1,["support"]=0,["elevation"]=3.25f,["rotation"]=0},
+                new JObject{["id"]="dropcapsule",["x"]=2,["y"]=1,["support"]=0,["elevation"]=0,["rotation"]=90})
         };
         var wire=JObject.Parse(original.Pack().ToString());
         check(RelicInteriorTemplate.TryRead(wire,out var received),"A completed host template can cross JSON/network serialization");
