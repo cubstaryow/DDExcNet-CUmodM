@@ -39,7 +39,8 @@ namespace DDEN.LoongNova
                 rec = new Recognition(0), untradeable = true,
                 wearable = true, desiredWearLimb = "UpTorso", wearSlotId = "outertorso",
                 wearableVisualOffset = 8, wearableIsolation = 0.1f, wearableArmor = 1f,
-                wearableHitDurabilityLossMultiplier = 0.35f,
+                // 内置测试物品：受击不扣耐久（爪保护的自扣也在 ExoClawWear 里关掉，另有一道 condition 兜底）。
+                wearableHitDurabilityLossMultiplier = 0f,
                 destroyAtZeroCondition = false, decayInfo = 0, decayMinutes = 0, rotSpeed = 0,
                 DropPool = DropPool.None, WorldSpawnPerChunk = 0
             };

@@ -40,6 +40,7 @@
     <Compile Include="../../src/DDEN.LoongNova/Content/BalancedRecipes.cs" Link="BalancedRecipes.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Content/ArsenalRecipes.cs" Link="ArsenalRecipes.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Content/ContentResources.cs" Link="ContentResources.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Fluid/FluidCatalog.cs" Link="FluidCatalog.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Content/LoongTextCatalog.cs" Link="LoongTextCatalog.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Weapons/Ammo/CannonSpawnWeights.cs" Link="CannonSpawnWeights.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Medical/MedicalMarket.cs" Link="MedicalMarket.cs" />

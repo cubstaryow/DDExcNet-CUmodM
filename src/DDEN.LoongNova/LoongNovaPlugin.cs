@@ -99,6 +99,16 @@ namespace DDEN.LoongNova
                 _harmony.PatchAll(typeof(CannonPurchaseAmmoPatch));
                 _harmony.PatchAll(typeof(CannonDropAmmoPatch));
                 _harmony.PatchAll(typeof(ElderDragonDrop));
+                _harmony.PatchAll(typeof(FluidSlotScroll));
+                _harmony.PatchAll(typeof(FluidTransferPatches.Pour));
+                _harmony.PatchAll(typeof(FluidTransferPatches.Drink));
+                _harmony.PatchAll(typeof(FluidTransferPatches.ApplyToLimb));
+                _harmony.PatchAll(typeof(FluidTransferPatches.Inject));
+                _harmony.PatchAll(typeof(FluidTransferPatches.DrainSelectedSlot));
+                _harmony.PatchAll(typeof(FluidTransferPatches.Weight));
+                _harmony.PatchAll(typeof(FluidTransferPatches.WoundUsable));
+                _harmony.PatchAll(typeof(FluidVisualPatches.TransferBarColor));
+                _harmony.PatchAll(typeof(FluidVisualPatches.SlotLine));
                 ExoFeature.Initialize(Config);
             }
             catch (Exception error)
@@ -118,6 +128,7 @@ namespace DDEN.LoongNova
             ExoFeature.Tick();
             RecipeUnlocks.Tick();
             MicroSpaceCrate.Tick();
+            FluidSlotSync.Tick();
             PulseVisual.Tick();
             HealingFields.Tick();
             try { CannonUtility.Tick(); }

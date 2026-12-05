@@ -12,7 +12,6 @@ namespace DDEN.LoongNova
         }
         private static readonly Card[] Cards =
         {
-            new Card(PoweredExoskeleton.ItemId, "exo"),
             new Card(Registration.SupplyAccessCardId, "supplyAccessCard"),
             new Card(Registration.NutritionId,"nutrition"), new Card(Registration.ShieldId, "shield"), new Card(Registration.SmelterId,"smelter"), new Card(Registration.TacticalGogglesId, "tacticalGoggles"), new Card(SpatialCatalog.ChargerId, "recharger"), new Card(SpatialCatalog.CrateId, "spatialCrate"), new Card(SpatialCatalog.MembraneId, "membrane"), new Card(SpatialCatalog.ComponentId, "spatialComponent"),
             new Card(SupplyCrateRules.SealedId, "supplySealed"), new Card(SupplyCrateRules.OpenId, "supplyOpen"), new Card(DisposableSupplyRules.Id, "disposableSupply"),
@@ -21,7 +20,8 @@ namespace DDEN.LoongNova
             new Card(MedicalCatalog.CirculationId,"circulation"), new Card(MedicalCatalog.AwakeningId,"awakening"), new Card(MedicalCatalog.ResilienceId,"resilience"),
             new Card(MedicalCatalog.InjectorId, "injector"), new Card(MedicalCatalog.RegenerationId, "regeneration"), new Card(MedicalCatalog.MedicalId, "medical"), new Card(MedicalCatalog.EmptyId, "emptyAmpoule"), new Card(CannonAmmoState.RevivalId, "revival"), new Card(Registration.BeltId, "belt"), new Card(Registration.GunId, "gun"),
             new Card(Registration.CellId, "cell"), new Card(Registration.WrenchId, "wrench"),
-            new Card(Registration.ChargeGunId, "charge"), new Card(CannonAmmoState.BioId, "bio"), new Card(CannonAmmoState.DemolitionId, "demo"), new Card(CannonAmmoState.DrillId, "drill"), new Card(CannonAmmoState.DrainId, "drain"), new Card(CannonAmmoState.BreachId, "breach"), new Card(CannonAmmoState.CarrierId, "carrier"), new Card(CannonAmmoState.ExplosiveId, "explosive"), new Card(Registration.PickaxeId, "pickaxe"), new Card(Registration.MatterId, "matter"), new Card(Registration.DragonId, "dragon")
+            new Card(Registration.ChargeGunId, "charge"), new Card(CannonAmmoState.BioId, "bio"), new Card(CannonAmmoState.DemolitionId, "demo"), new Card(CannonAmmoState.DrillId, "drill"), new Card(CannonAmmoState.DrainId, "drain"), new Card(CannonAmmoState.BreachId, "breach"), new Card(CannonAmmoState.CarrierId, "carrier"), new Card(CannonAmmoState.ExplosiveId, "explosive"), new Card(Registration.PickaxeId, "pickaxe"), new Card(Registration.MatterId, "matter"), new Card(Registration.DragonId, "dragon"),
+            new Card(FluidCatalog.Id, FluidCatalog.Key)
         };
         private readonly Color _copper = new Color(0.93f, 0.55f, 0.28f);
         private Vector2 _scroll;

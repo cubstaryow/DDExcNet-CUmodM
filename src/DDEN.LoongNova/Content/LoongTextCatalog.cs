@@ -27,7 +27,8 @@ namespace DDEN.LoongNova
             ["recharger"] = SpatialCatalog.ChargerId, ["membrane"] = SpatialCatalog.MembraneId, ["spatialComponent"] = SpatialCatalog.ComponentId, ["spatialCrate"] = SpatialCatalog.CrateId,
             ["computeChip"] = Registration.ComputeChipId, ["energyComponent"] = Registration.EnergyComponentId,
             ["quantumRegister"] = Registration.QuantumRegisterId, ["electromagneticDrive"] = Registration.ElectromagneticDriveId,
-            ["refitted"] = "dden.loongnova.dragon-claw-refitted-wrench"
+            ["refitted"] = "dden.loongnova.dragon-claw-refitted-wrench",
+            ["fluidCarrier"] = FluidCatalog.Id
         };
         private readonly struct Address
         {

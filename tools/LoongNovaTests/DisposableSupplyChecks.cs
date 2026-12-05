@@ -10,11 +10,11 @@ internal static class DisposableSupplyChecks
             [Registration.BeltId]=5,[Registration.DragonId]=7,[Registration.WrenchId]=4,
             [Registration.NutritionId]=5,[Registration.SmelterId]=5,[Registration.CellId]=6,
             [MedicalCatalog.InjectorId]=7,[Registration.GunId]=1,[Registration.PickaxeId]=10,
-            [Registration.ShieldId]=5,[DisposableSupplyRules.AmmoPair]=4,[DisposableSupplyRules.AmpoulePair]=4
+            [Registration.ShieldId]=5,[FluidCatalog.Id]=5,[DisposableSupplyRules.AmmoPair]=4,[DisposableSupplyRules.AmpoulePair]=4
         };
-        check(pool.Count==12 && pool.Sum(e=>e.Weight)==63
+        check(pool.Count==13 && pool.Sum(e=>e.Weight)==68
             && pool.All(e=>expected.TryGetValue(e.Id,out var w)&&w==e.Weight),
-            "Station crate has exactly the twelve requested groups with total weight 63");
+            "Station crate has exactly the thirteen requested groups with total weight 68");
         check(!pool.Any(e=>e.Id==Registration.ChargeGunId || e.Id==SpatialCatalog.ChargerId || e.Id==Registration.MatterId),
             "Limited station crate does not inherit unrelated CCL rewards");
         var filtered=DisposableSupplyRules.Candidates(id=>id==Registration.PickaxeId);

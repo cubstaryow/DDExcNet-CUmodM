@@ -25,6 +25,18 @@ namespace DDEN.LoongNova
         internal static void Encumbrance(Body __instance, ref float __result)
             => __result = ExoRules.Encumbrance(__result, Assisted(__instance, true));
 
+        /// <summary>
+        /// 外骨骼原型作为内置测试物品：耐久恒为 100%。
+        /// 受击扣耐久已由 wearableHitDurabilityLossMultiplier=0、爪保护自扣也已在 ExoClawWear 里去掉，
+        /// 这里再兜住其它任何会写 condition 的路径（存档读入、模组交互、原版磨损）。
+        /// </summary>
+        [HarmonyPatch(typeof(Item), "Update"), HarmonyPostfix, HarmonyPriority(Priority.Last)]
+        internal static void PinDurability(Item __instance)
+        {
+            if (__instance == null || __instance.id != PoweredExoskeleton.ItemId) return;
+            if (__instance.condition < 1f) __instance.condition = 1f;
+        }
+
         [HarmonyPatch(typeof(Body), "get_actualMaxSpeed"), HarmonyPostfix]
         internal static void Movement(Body __instance, ref float __result)
             => __result = ExoRules.Movement(__result, Assisted(__instance));

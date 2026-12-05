@@ -6,6 +6,8 @@ using System.Text.RegularExpressions;
 
 internal static class LocaleChecks
 {
+    // 文案里的复合格式参数数量不一（多槽流体提示用到 {0}..{6}），校验时统一给足样本参数。
+    private static readonly object[] FormatSamples = { 12.375, 1.2375, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 };
     private static JObject Read(AssemblyDefinition assembly, string language)
     {
         using var stream = ((EmbeddedResource)assembly.MainModule.Resources.Single(r => r.Name == "DDEN.LoongNova.Locales." + language + ".json")).GetResourceStream();
@@ -38,8 +40,8 @@ internal static class LocaleChecks
                 check(formatsA.SequenceEqual(formatsB), "Language variants must preserve identical composite format arguments: " + property.Name);
                 check(property.Name.StartsWith("dden.loongnova.", StringComparison.Ordinal) || property.Name == "cqloongnova.dragonization" || property.Name == "cqloongnova.smelting",
                     "The locale overlay must not replace other modules' or vanilla keys");
-                _ = string.Format(CultureInfo.InvariantCulture, a, 12.375, 1.2375, 2);
-                _ = string.Format(CultureInfo.InvariantCulture, b, 12.375, 1.2375, 2);
+                _ = string.Format(CultureInfo.InvariantCulture, a, FormatSamples);
+                _ = string.Format(CultureInfo.InvariantCulture, b, FormatSamples);
             }
         }
         foreach (var item in LoongTextCatalog.Items)

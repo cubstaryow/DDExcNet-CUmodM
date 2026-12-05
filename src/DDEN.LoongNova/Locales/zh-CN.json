@@ -1,5 +1,7 @@
 {
   "item": {
+    "dden.loongnova.fluid-carrier": "龙域武库-动态储罐",
+    "dden.loongnova.fluid-carrierdsc": "龙域武库的分离式流体容器，外置计算芯片与流量控制精确分离不同种流体。内置4片偏导膜片，所以最多支持5种流体，共享5000ml罐空间，可以进行槽位选择以选择操作流体。\n可通过鼠标滚轮切换",
     "dden.loongnova.supply-access-card": "龙域武库-补给定位权限卡",
     "dden.loongnova.supply-access-carddsc": "龙域武库信息识别卡，未知作用，但是上面有个电子屏幕显示着什么东西。",
     "dden.loongnova.disposable-supply-crate": "龙域武库-一次性补给箱",
@@ -86,6 +88,14 @@
     "dden.loongnova.neural-resilience-ampouledsc": "强化你的神经韧性，使其可以承受住一次神经性药物冲击。"
   },
   "other": {
+    "dden.loongnova.fluidSlots": "槽位 {0}/{1}（上限{2}）· {3} {4}mL ／ 总 {5}mL / {6}mL",
+    "dden.loongnova.fluidSlotsEmpty": "空容器（滚轮无槽位可切）／ 总 {0}mL",
+    "dden.loongnova.fluidSlotsUnselected": "未选槽位 · 滚轮切换 ／ 总 {0}mL",
+    "dden.loongnova.fluidSlotRow": "{0}/{1} {2} ({3}mL)",
+    "dden.loongnova.fluidSlotRowActive": "▶{0}/{1} {2} ({3}mL)",
+    "dden.loongnova.fluidSlotEmpty": "槽位 0/{0}（上限{1}）· 空",
+    "dden.loongnova.fluidCarrierCard": "5槽 · 共享5000mL\n拖动时滚轮切槽",
+    "dden.loongnova.fluidCarrierRecipe": "水罐（空的）×1、LN-计算芯片×2、LN-龙息物质×1、LN-空间膜片×2、柔性玻璃×4、钛棒×1，需要可龙化100单位。产出1个。",
     "dden.loongnova.heavyEngineeringCard": "重型工程材料",
     "dden.loongnova.heavyEngineeringRecipe": "使用龙爪扳手右键钻探舱回收。",
 

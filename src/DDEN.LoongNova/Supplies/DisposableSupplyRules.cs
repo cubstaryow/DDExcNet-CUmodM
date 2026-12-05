@@ -19,7 +19,9 @@ namespace DDEN.LoongNova
             new ArsenalLootPool.Entry(MedicalCatalog.InjectorId,7),
             new ArsenalLootPool.Entry(Registration.GunId,1),
             new ArsenalLootPool.Entry(Registration.PickaxeId,10),
-            new ArsenalLootPool.Entry(Registration.ShieldId,5)
+            new ArsenalLootPool.Entry(Registration.ShieldId,5),
+            // 多槽储罐：与腰带/营养储备/熔构/护盾同档（同为可制作装备级），沿用同档权重 5。
+            new ArsenalLootPool.Entry(FluidCatalog.Id,5)
         };
         private static readonly string[] Ampoules =
         {

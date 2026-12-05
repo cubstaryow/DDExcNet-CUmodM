@@ -89,7 +89,7 @@ namespace DDEN.LoongNova
                 if (item == null || !Finite(item.condition) || item.condition <= 0) return false;
                 // Together replays/recalculates successful attacks on the server. Predict protection on clients,
                 // but let only the authoritative original wear path spend the shared item's durability.
-                if (!Mp.IsRunning || Mp.IsServer) item.condition = Math.Max(0, item.condition - clawWear * 0.01f);
+                // 内置测试物品无限耐久：护爪仍然吸收爪损耗，但不再扣除外骨骼耐久。
                 if (_scope != null && _scope.Body == body) _scope.Absorbed = true;
                 return true;
             }

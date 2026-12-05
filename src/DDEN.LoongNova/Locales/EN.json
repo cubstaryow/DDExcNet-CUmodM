@@ -1,5 +1,7 @@
 {
   "item": {
+    "dden.loongnova.fluid-carrier": "DDArsenal-Dynamic Storage Tank",
+    "dden.loongnova.fluid-carrierdsc": "A compartmented fluid tank from the Dragon Domain Arsenal: external compute chips and flow control keep different fluids cleanly separated. Four internal deflection membranes allow up to 5 fluids sharing 5000ml of tank volume, and slot selection picks which fluid an action uses.\nSwitch slots with the mouse wheel.",
     "dden.loongnova.supply-access-card": "DDArsenal-Supply Locator Access Card",
     "dden.loongnova.supply-access-carddsc": "A Dragon Domain Arsenal identification card of unknown purpose, with something displayed on its electronic screen.",
     "dden.loongnova.disposable-supply-crate": "DDArsenal-Disposable Supply Crate",
@@ -86,6 +88,14 @@
     "dden.loongnova.neural-resilience-ampouledsc": "Strengthens neural resilience, allowing you to withstand one neurological drug shock."
   },
   "other": {
+    "dden.loongnova.fluidSlots": "Slot {0}/{1} (max {2}) · {3} {4}mL / total {5}mL of {6}mL",
+    "dden.loongnova.fluidSlotsEmpty": "Empty container (no slot to cycle) / total {0}mL",
+    "dden.loongnova.fluidSlotsUnselected": "No slot selected · scroll to switch / total {0}mL",
+    "dden.loongnova.fluidSlotRow": "{0}/{1} {2} ({3}mL)",
+    "dden.loongnova.fluidSlotRowActive": "▶{0}/{1} {2} ({3}mL)",
+    "dden.loongnova.fluidSlotEmpty": "Slot 0/{0} (max {1}) · empty",
+    "dden.loongnova.fluidCarrierCard": "5 slots · 5000mL shared\nScroll while dragging",
+    "dden.loongnova.fluidCarrierRecipe": "Water Jug (not full) ×1, LN-Compute Chip ×2, LN-Dragonbreath Matter ×1, LN-Spatial Membrane ×2, Flexible Glass ×4, Titanium Rod ×1. Requires 100 Dragonization units. Produces one.",
     "dden.loongnova.heavyEngineeringCard": "Heavy engineering material",
     "dden.loongnova.heavyEngineeringRecipe": "Recovered from a drill pod using the Dragon Claw Wrench.",
 

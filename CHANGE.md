@@ -1,3 +1,50 @@
+## 2026-12-04 · LoongNova 多槽流体容器
+
+- 新增 `dden.loongnova.fluid-carrier`（LN-多槽流体罐）：共享 3000mL 总容量、最多 5 种液体并列存放。槽位直接用原版 `WaterContainerItem.stack` 的每条 `LiquidStack` 表示，因此**“全部槽位参与合成”是原版行为**——`RecipeItem.GetMatchingItem/UseItem` 本来就逐条匹配、逐条扣减，且液体容器不进 `Recipe.GetItemsForRecipe` 的排他表，同一条配方可由同一个容器同时供多种液体。
+- 拖动容器时滚动鼠标滚轮切换选中槽位，提示复用原版 `PlayerCamera.radialText`。依据：Assembly-CSharp 里没有 `mouseScrollDelta`/`IScrollHandler`/`OnScroll`，滚轮空闲；无 `InputSystem` 程序集，走旧版 `Input`；悬停信号由 `PlayerCamera.HandleWhileDragging` 写入 `InvButton.hovered`。指针落在 `ScrollRect`（合成面板）时让路，不抢列表滚动。
+- 定向转移：`Body.CombineLiquids` 前缀在源容器为本物品且有选中槽时，改用原版已有的 `CalculateDrainSingleLiquid` 只扣该槽，目标槽位满时拒绝而不是吞掉液体；拖动快倒（expanddesc）走同一路径。饮用/抹肢体/注射三处原版按比例混合扣减，改为只作用于选中槽，`Inject` 仍按原版算法补注射病与血液黏度，优先级 `Low` 以便 Together 的注射记账先跑。
+- 灌入按槽位上限收：`WaterContainerItem.AddLiquid` 前缀（`Priority.First`）保留合并/追加语义，最多并存 5 条。必须抢先，是因为 Together 自带的 `KrokV5Optimization.FixLiquidWalk` 把该方法整个 prefix 成 `return false`。
+- 选中槽只是运行期的一条液体 id（`ConditionalWeakTable<Item,string>`），不写存档、不注册 SaveProvider。联机时客机改槽经 `dden.loongnova.fluid.v1` 通道告知主机，主机在自己的物品副本上写入同一选中项，否则 Together 的倒液结算会让客机的“选槽倒”退化成按比例倒。
+- 注册沿用 CCL：`CustomItemInfo`（`capacity` 触发 CCL 自动挂 `WaterContainerItem`，模板复用原版 `waterbottle` 以保留液体填充视觉），图标暂用原版水瓶，配方为 水壶×1 + 废料板×2 + 线缆束×1 + 锤击（INT 8），模块物品页加入条目（40→41）。中英文案与 `LoongTextCatalog` 键已补齐（含配方页文案）。
+- 配方追加位置受既有硬约束：`SpatialChecks` 断言 `RegisterRecipes` 内只有 4 次建配调用且以 `RegisterSpatialRecipes` 收尾（原 18 条索引是存档身份）。因此新配方不写进 `RegisterRecipes`，改为同 owner scope 内的 `RegisterFluidRecipes()` 在其后调用，索引只追加不挤位。
+- 验证：`dotnet build` Release/Debug 零警告零错误；`tools/LoongNovaFluidCheck` 用真实 `Assembly-CSharp.dll` 比对六个补丁的目标方法存在性、参数名与参数类型，Debug/Release 均 PASS 6/6；`LoongNovaTests` 全量 **PASS 347354**（含本地化键集合、占位符一致性、物品目录条目、配方索引断言）。过程中被校验挡下并修掉三处：本地化校验器写死 3 个格式参数（扩成 12 个样本参数）、新物品缺 `fluidCarrierRecipe` 键、配方插在中间导致索引挤位。
+- 已部署：`BepInEx/plugins/DDEN/DDEN.LoongNova.dll` 与 Release 产物 SHA256 一致（前置备份 `artifacts/deploy-backup-20261205/DDEN.LoongNova.dll.bak`）。未启动游戏。
+- 待实机验收：滚轮切槽手感与提示文案、倒出/饮用/注射的实际扣减、5 槽上限与 3000mL 条件条、与 Together 双端的选槽一致性。已知原版限制：多槽容器收不到“液体产物”回填（`RecipeResult` 要求 `stack.Count == 1`，会落到 craftingbottle）。
+
+- 修「输入液体翻倍」：HarmonyX 的 `WritePrefixes` 是 **所有 prefix 依次执行、把返回值按 `And` 累积**，最后才决定跳过原方法，**不存在提前中断**。因此上一版把 `AddLiquid` 用 `Priority.First` 自己实现（并 `return false`）时，Together 自带的 `KrokV5Optimization.FixLiquidWalk`（同方法 prefix）仍会执行并再加一遍。现改为前后配对守卫：前缀只记「该液体是否已存在」，后缀在 `stack.Count > MaxSlots` 时回滚这次新增的那条并把返回值归零，加液动作交回原版/Together，不再双写。
+- 转移滑条颜色取**选中槽液体自身的颜色**（`LiquidType.color`），不再用整罐混合液的平均色；`LiquidTransfer.Update` 后缀覆盖原版赋值。
+- 物品信息新增槽位行，样式对齐原版液体行（同色域 `<color=#…>`、同 `<sprite index=21>` 液体图标、同 mL 单位）：`槽位 2/3（上限5）· 当前 生化流体 120mL`，由 `ItemHoverDescription` 后缀插入到原版重量行之前。
+- 选中槽改为**随存档保留**：运行期缓存之外写进 CCL 物品自定义数据（键 `fluidSelected`，走 `cucorelib.itemRuntime`），读档后回到同一槽；客机改槽仍经 `dden.loongnova.fluid.v1` 通知主机，节流只压频率、不丢最后一次。
+- 总容量改为 **5000mL**（5 槽共享）；图标改用原版水罐 `waterjug`（3000mL 大罐）贴图。自定义水罐贴图到位后放进 `src/DDEN.LoongNova/images/` 再切 `LoadSprite(...)`；内容校验会核对内嵌资源，所以未提供前不写死文件名。
+- 总容量改为 **5000mL**（5 槽共享）；显示名改为「龙域武库-动态储罐」（EN `DDArsenal-Dynamic Storage Tank`），**游戏内物品 ID 保持带前缀** `dden.loongnova.fluid-carrier`，只有贴图文件名按重绘习惯去前缀：`images/fluid-carrier.png`。
+- 贴图来源：用 UnityPy 从 `resources.assets` 导出原版 `waterjug`（10×15，另有 `waterjuginner` 作参考）写成 `images/fluid-carrier.png`，供直接覆盖重绘；世界尺寸仍按原版水罐参考宽高换算，换图不用改参数。该文件是游戏原图，已在 `.gitignore` 排除（`artifacts/` 另存一份 `refs/waterjug-original.png`），重绘完成覆盖同文件后解除忽略再提交。
+- 槽位行改为**描述首行**并与心量卡/营养储备同一套样式：统一走 `EquipmentStatusText.Line`（`<color=…>` 由 tone 决定、图标 15 有选中／16 空），前置 `原描述` 两行空行；文案改为纯文本 `槽位 2/5（上限5）· 当前 生化流体 120mL`（空罐显示 `槽位 0/N（上限5）· 空`）。原先插在重量行之前的做法已移除。
+- 修「倒入超出槽位的液体后，来源空了、储罐没加」：根因是原版 `CombineLiquids` **先扣源再加目标**，目标加不进去时液体凭空消失（上一版用 `AddLiquid` 后缀回滚只会让缺口留在源侧）。现改为**任一侧是储罐就整体接管**：逐种计算「能进多少」，目标没有空槽且不含该种液体时**跳过这种且不扣源**，再按实际转出量扣源、加目标，守恒；`AddLiquid` 的回滚守卫随之删除，避免再次出现「先扣后加失败」的缺口。
+- 自动吸取加保护：罐内已占满 5 槽时 `AutoFill` 返回 false，避免从混合液池吸出第 6 种；加液动作仍交回原版/Together，不与其 prefix 双写。
+- 槽位清单改为**逐槽一行、颜色取该液体自身颜色**（不再用 `EquipmentStatusText` 的电量/容量 tone 色），有液体才列出的槽位；当前选中那行加「▶」前缀并把颜色提亮（与原版“液体名用原色、括号用半透色”的取色习惯一致）。空罐显示一行灰色 `槽位 0/5（上限5）· 空`。
+- 储罐改为**不自动吸取**：注册时 `autoFill=false`，掉在地上或拿在手上都不会吸收周围流体；原来的 `get_AutoFill` 上限补丁随之移除（少一个补丁，行为靠数据定义）。
+- 贴图按重绘稿对齐像素：`fluid-carrier.png` 已换成 16×16 版本，加载时沿用原版水罐的 `pixelsPerUnit` 并显式 `pixelWidth: 16`，使新图 1 像素 = 原版 1 像素的世界尺寸（不做非整数倍缩放）；`preserveFrame` 保留整框，避免透明边被裁掉后位移。该图已解除 `.gitignore` 忽略，作为原创资源入库。
+- 选中槽**自动续槽**：原来选中的那条被倒空/合成消耗后 `Selected` 返回 null，`CombineLiquids` 前缀拿到 null 就直接不做事——表现为「一次倒空之后整罐再也倒不出东西」。现改为自动落到第一个仍有液体的槽位并写回选择（含读档后没有记录的情况），倒空一槽会顺延到下一槽继续倒，全空才停。
+- 转移滑条同步收口：原版 `ml` 按「整罐总量 × 滑条比例」算，选槽后会大于该槽实际量；现在后缀把它夹到该槽可倒量并改写滑条旁数字，避免「显示 300、实倒 120」。
+- 「倒空容器」（把储罐拖到地面倒掉那条路径）改为**只倒选中槽**：原版这里走 `CalculateDrain` 按比例扣整罐，现在后缀把它换成 `CalculateDrainSingleLiquid(选中液体, 请求量)`，其余槽位一分不动；该槽倒空后 `Selected` 自动续到下一个仍有液体的槽继续倒，全空才停。
+- 容器内容物渲染接入原版能力：`CustomItemInfo.LiquidMask` 顶替 `WaterContainerItem.fillSprite`，由 `LiquidFillMaterial` 按 `_FillAmount`（= 总量/容量）纵向裁剪、用液体平均色着色；遮罩 `images/fluid-carrier-mask.png`（16×16，仅右侧视窗区域不透明、保留原半透 alpha）与主图同尺寸同构图，液体只出现在视窗内。
+- 内容物层保持**原版顺序**（`fillRenderer` 在主图之下，`sortingOrder - 1`），不做提升：主图视窗本身带 alpha，液体从玻璃色下面透出来。此前尝试的“把填充层提到主图上方”已撤销。
+- 「倒空容器」（把储罐拖到地面倒掉）语义定为**一次只倒当前选中槽，倒空即停**：`Selected` 改成严格读（选中的液体不在罐里就返回 null），`CalculateDrain` 后缀在 null 时给出全 0 列表让 `Drain` 什么都不做；需要继续倒下一槽就**重新拖动**，拖动入口（0.3s 无调用判为中断）才 `EnsureSelection` 落到下一个仍有液体的槽。转移/喝/注射这类单次动作仍用 `EnsureSelection`，不受影响。
+- 顺带补了拖动提示的空态文案：真正空罐显示「空容器」，有液体但未选槽显示「未选槽位 · 滚轮切换」。
+- 配方与产出渠道定稿：INT **18**；材料 水罐（不满）×1、LN-计算芯片×2、LN-龙息物质×1、LN-空间膜片×2、柔性玻璃×4、钛棒×1、可龙化 100 单位。一次性补给箱奖励池加入该物品，权重 **5**（与腰带/营养储备/熔构/护盾同档），池子由 12 组 63 权重变为 13 组 68 权重，`DisposableSupplyChecks` 的白名单断言同步更新。
+- 「水罐（空的）」用 `RecipeItem(0){specific="waterjug", noMaxCondition=true}` 匹配：原版 waterjug 默认满水，`noMaxCondition` 要求它 `< 0.991` 才算匹配，即空罐或半罐；换成严格的“必须全空”只需再收紧条件。
+- 修「背部挂载斜着」：`Body.PickUpItem` 会把插槽内物品按 `Stats.slotRotation` 摆放；我们从 waterjug 抄的 `-45°` 只因原版水罐是 `onlyHoldInHands`（进不了背包）才没暴露，本物品可进背包就斜在背上。改为 `slotRotation = 0`。
+- 同时把物品世界尺寸改回**对齐原版水罐**（`PixelsPerUnit = 图宽 / 参考世界宽`）：此前按“16px 1:1”加载，世界尺寸比原版大 60%，塞进可见容器会越界。若要严格 1 像素 = 1 像素，贴图应改成 10×15。
+- 重量改为线性 0.5u（空）→ 4.5u（满）：原版 `totalWeight` 在 `scaleWeightWithCondition` 时是 `Lerp(0.1f, weight, condition)`，空值硬编码 0.1，故新增 `Item.get_totalWeight` 后缀按液量插值；`Stats.weight` 同步设 4.5。
+- 物品描述末尾换行追加「可通过鼠标滚轮切换」（EN: `Switch slots with the mouse wheel.`）。
+- 修「一次批量倒入可突破 5 槽」：`Pour` 的目标侧原来在循环里逐种判 `stack.Count < MaxSlots`，而加液发生在循环之后，循环内条数不变 → 源里有几种新液体就全放行（4 种目标 + 5 种新液体可一次变 9 种）。现改为**先按源栈顺序取“能放进去的前 x 个种类”**（已有种类不占新槽、其余占用剩余空槽），再按原版比例算量，`SpaceLeft` 随已分配量递减；被筛掉的种类源一分不扣。一次倒入最多把罐子补到 5 种。
+- 医疗面板限制：原版 `ItemInfo.ActuallyUsableOnLimb` 对液体容器是“任意一种 `healthUsable` 液体就放行”，装满水也能拖到伤口。现改为**只有选中槽液体带消毒性质**（原版品质 `disinfectant`）才允许；`WaterContainerItem.ApplyToLimb` 同样只在选中液体带该品质时处理，避免绕过 UI 直接调用。普通水/生化液等选中时，罐子在医疗面板不可用。
+- 世界尺寸回到「1 像素 = 原版 1 像素」：上一版把 16px 的贴图压进原版水罐 10px 的世界宽度，实机偏小。现用 `FluidCatalog.WorldWidthScale = 1.6`（= 16/10）作为相对原版水罐的世界倍率，主图与液体遮罩同倍率；要更大/更小只改这个常量，不用改图。
+- 外骨骼原型改为**内置测试物品**：从模组主页的物品目录移除（`ModuleItemPage.Cards` 删除该卡片，目录 41→40，测试白名单断言同步改为“不包含该 id”），物品仍注册（`category="nospawn"`，不可生成/无掉落/不可交易）。
+- 外骨骼原型**无限耐久**：`wearableHitDurabilityLossMultiplier` 0.35→0（受击不扣）、`ExoClawWear.TryAbsorb` 不再自扣 condition（护爪仍吸收爪损耗），并在 `Item.Update` 后缀把该物品的 `condition` 恒钉为 1，兜住存档读入/模组交互/原版磨损等其它写入路径。
+- 验证：Release 构建 0 警告 0 错误；`tools/LoongNovaFluidCheck` **PASS 10/10**；`LoongNovaTests` 全量 **PASS 347395**。已部署 Release 产物（SHA256 前缀 `C6DAA397`）。
+- 另新增 `tools/HarmonyPrefixOrderProbe` 与 `artifacts/cu-decomp-harmony`：把「prefix 是否短路」这件事从文档说法变成可复核的源码结论（`HarmonyLib.Public.Patching.HarmonyManipulator.WritePrefixes`）。
+
 ## 2026-12-04 · LoongNova 1.2.5 打包与 C# 工作区修复
 
 - 龙域武库独立升到 **1.2.5**：`DDEN.LoongNova.csproj` 的 Version、`LoongNovaPlugin.ReleaseVersion`（BepInPlugin 与 `Version` 属性共用）同步；管理器 `ModuleVersionCatalog` 的 `loongnova=1.2.5` 一并更新，否则“记录版本=实际发行版”检查会失败，面板也会把新版误标为待核对。其余模块版本、GUID、存档与网络字段不变。
