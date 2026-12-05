@@ -1,3 +1,9 @@
+﻿## 2026-12-05 · DdenUI 字体接口
+
+- 新增 `DdenUI.FontOverride` 属性、`SetFont(Font)` 与 `ClearFont()` 方法：外部模组可把自定义字体注入 DDEN 管理器界面。
+- `Make`/`MakeField` 创建样式时自动套用当前字体，并登记到内部列表；`SetFont` 会立即刷新已创建的全部样式。
+- 纯新增成员，现有依赖 DDEN.Shared 的插件无需重新编译。
+- 配套发布外部模组 `DDEN.zpix`（像素字体 zpix 注入，AssetBundle 载体，单 DLL）。
 ## 2026-12-04 · LoongNova 多槽流体容器
 
 - 新增 `dden.loongnova.fluid-carrier`（LN-多槽流体罐）：共享 3000mL 总容量、最多 5 种液体并列存放。槽位直接用原版 `WaterContainerItem.stack` 的每条 `LiquidStack` 表示，因此**“全部槽位参与合成”是原版行为**——`RecipeItem.GetMatchingItem/UseItem` 本来就逐条匹配、逐条扣减，且液体容器不进 `Recipe.GetItemsForRecipe` 的排他表，同一条配方可由同一个容器同时供多种液体。
@@ -548,5 +554,6 @@ ETR 配方等级兼容：原版读档后将高于配方定义的 ETR INT 恢复�
 - 新增计算芯片、能源组件、量子数据寄存器和电磁动力构件，已接入双语物品卡和调试生成。四件材料目前没有制造或掉落途径，也不参与交易。
 - 四张独立 PNG 放在 LoongNova 的 images 目录，使用原版电路板、项目现有心量卡与原版无标识罐头的原尺寸像素作为重绘底稿。dist/RecipeMap.md 汇总 32 种物品、24 条已注册配方和待讨论的材料用途。
 - Release 编译零警告、零错误，22,536 项离线检查通过。实机尚未验证。
+
 
 
