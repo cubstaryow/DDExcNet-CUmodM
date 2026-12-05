@@ -78,8 +78,8 @@ namespace DDExcNet.CUmodM
             Instance = this;
             LogSource = base.Logger;
 
-            CfgToggleKey = Config.Bind("UI", "ToggleKey", new KeyboardShortcut(KeyCode.F10),
-                "打开/关闭管理器。F11 与全屏/最大化撞键，默认用 F10；与别的模组撞键时启动会自动换一个空闲键。");
+            CfgToggleKey = Config.Bind("UI", "ToggleKey", new KeyboardShortcut(KeyCode.F11),
+            "打开/关闭管理器。支持组合键（例如 Ctrl+F11）；与别的模组撞键时启动会自动换一个空闲键。");
             CfgScale = Config.Bind("UI", "Scale", 1.1f,
                 new ConfigDescription("界面缩放。", new AcceptableValueRange<float>(0.75f, 2f)));
             CfgAutoFixHotkeys = Config.Bind("Compat", "AutoFixHotkeyConflicts", true,
@@ -128,7 +128,6 @@ namespace DDExcNet.CUmodM
             _rect = LoadRect();
 
             _effectiveKey = Compat.ResolveManagerHotkey(CfgToggleKey, Guid, CfgAutoFixHotkeys.Value);
-            MigrateFullscreenHotkey();
             if (CfgScanOnStart.Value)
             {
                 try { Compat.Rescan(); }
@@ -140,27 +139,6 @@ namespace DDExcNet.CUmodM
         }
 
         /// <summary>
-        /// 旧版本默认热键是 F11，而 F11 同时是系统/引擎的全屏·最大化键：
-        /// 按 F11 想全屏、或切窗口时引擎合成一次 F11，都会把管理器打开；
-        /// 面板一开会挂模态遮罩并拦主菜单按钮，表现成「卡在开始画面点不动」。
-        /// 只迁移「仍然是旧默认 F11 且没加修饰键」的配置，用户自己改过的键不动。
-        /// </summary>
-        private void MigrateFullscreenHotkey()
-        {
-            try
-            {
-                KeyboardShortcut key = CfgToggleKey.Value;
-                if (key.MainKey != KeyCode.F11 || key.Modifiers.Count() != 0) return;
-                string flag = System.IO.Path.Combine(Paths.ConfigPath, "cumod.hotkey-migrated.flag");
-                if (File.Exists(flag)) return;
-                CfgToggleKey.Value = new KeyboardShortcut(KeyCode.F10);
-                _effectiveKey = KeyCode.F10;
-                try { File.WriteAllText(flag, "F11 -> F10（F11 与全屏/最大化撞键）"); } catch { /* ignored */ }
-                Log.Info("[Hotkey] 旧默认热键 F11 与全屏/最大化撞键，已改为 F10（可在「全部配置 → UI」里改回）。");
-            }
-            catch (Exception ex) { Log.Debug("热键迁移跳过：" + ex.Message); }
-        }
-
         private void Start()
         {            _effectiveKey = Compat.ResolveManagerHotkey(CfgToggleKey, Guid, CfgAutoFixHotkeys.Value);
             CfgToggleKey.SettingChanged += (_, __) => { _effectiveKey = CfgToggleKey.Value.MainKey; _hotkeyInput.Release(); };
