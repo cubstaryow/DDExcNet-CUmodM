@@ -24,6 +24,31 @@ namespace DDEN.Shared
         public static readonly Color Text = new Color(0.88f, 0.90f, 0.94f, 1f);
         public static readonly Color TextDim = new Color(0.62f, 0.66f, 0.72f, 1f);
 
+        // ===== 字体接口（外部模组可注入自定义字体）=====
+
+        /// <summary>已创建的全部文字样式，供切换字体时统一刷新。</summary>
+        private static readonly List<GUIStyle> _created = new List<GUIStyle>();
+
+        /// <summary>当前生效的外部字体；null 表示使用游戏/GUI.skin 默认字体。</summary>
+        public static Font FontOverride { get; private set; }
+
+        /// <summary>
+        /// 设置 DDEN 界面使用的字体。传入 null 恢复默认。
+        /// 已创建的样式会立即刷新，之后新建的样式自动沿用。
+        /// </summary>
+        public static void SetFont(Font font)
+        {
+            FontOverride = font;
+            for (int i = 0; i < _created.Count; i++)
+            {
+                var s = _created[i];
+                if (s != null) s.font = font;
+            }
+        }
+
+        /// <summary>恢复默认字体。</summary>
+        public static void ClearFont() => SetFont(null);
+
         private static GUIStyle _title, _sub, _row, _small, _wrap, _icon, _tab;
 
         public static GUIStyle Title => _title ??= Make(15, FontStyle.Bold, TextAnchor.MiddleLeft);
@@ -56,6 +81,8 @@ namespace DDEN.Shared
             };
             s.padding = new RectOffset(0, 0, 1, 1);
             s.normal.textColor = color ?? Text;
+            if (FontOverride != null) s.font = FontOverride;
+            _created.Add(s);
             return s;
         }
 
@@ -300,6 +327,8 @@ namespace DDEN.Shared
             s.hover.textColor = Text;
             s.active.textColor = Text;
             s.focused.textColor = Accent;
+            if (FontOverride != null) s.font = FontOverride;
+            _created.Add(s);
             return s;
         }
 
