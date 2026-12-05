@@ -42,7 +42,14 @@
 - 世界尺寸回到「1 像素 = 原版 1 像素」：上一版把 16px 的贴图压进原版水罐 10px 的世界宽度，实机偏小。现用 `FluidCatalog.WorldWidthScale = 1.6`（= 16/10）作为相对原版水罐的世界倍率，主图与液体遮罩同倍率；要更大/更小只改这个常量，不用改图。
 - 外骨骼原型改为**内置测试物品**：从模组主页的物品目录移除（`ModuleItemPage.Cards` 删除该卡片，目录 41→40，测试白名单断言同步改为“不包含该 id”），物品仍注册（`category="nospawn"`，不可生成/无掉落/不可交易）。
 - 外骨骼原型**无限耐久**：`wearableHitDurabilityLossMultiplier` 0.35→0（受击不扣）、`ExoClawWear.TryAbsorb` 不再自扣 condition（护爪仍吸收爪损耗），并在 `Item.Update` 后缀把该物品的 `condition` 恒钉为 1，兜住存档读入/模组交互/原版磨损等其它写入路径。
-- 验证：Release 构建 0 警告 0 错误；`tools/LoongNovaFluidCheck` **PASS 10/10**；`LoongNovaTests` 全量 **PASS 347395**。已部署 Release 产物（SHA256 前缀 `C6DAA397`）。
+- 倒空/选槽的联机兼容（第一步）：`CalculateDrain` 的覆盖改为**按槽优先、余量兜底**——先扣选中槽，选中槽不足时把余量按比例分摊给其它槽。客机每帧预算很小（≈0.2×dt×容量）所以实际就是纯按槽位扣；主机处理 Together 的“累计差值”（`Server_DrainWaterContainer` 只带总量、不带液体 id）时也能把总量扣足，不会因为差值大于单槽存量而少扣回弹。
+- 选槽同步分两档：普通切换（滚轮）等 **0.35s** 稳定后发最终值；倒空期间用 `MarkDraining` 走 **0.05s** 档，让主机尽快对齐“当前倒的是哪一槽”。值未变时不重置计时，避免持续倒空时永远等不到发送。
+- 自动续槽已移除：选中槽被倒空/消耗后保持“未选”，只有“拿起物品”（新一次拖动）才会在**确实没有有效选择**时落到第一个仍有液体的槽；其余动作一律用严格读。
+- 修「封闭补给箱偶尔打开失败」：`SupplyCrateOpening.TryOpen` 在 `store` 返回 false 时会回滚整箱（销毁已生成物品与箱子），而两个内容物运行时重量超过箱子单件上限 `MaxItemWeight = 5`——
+  - 护盾 `Stats.weight = 6`，靠 `CanHoldItem` 里的 `AllowShield` 特例（临时抬到 6.001）才勉强过关，一旦箱内已有重量使总和超 `Capacity = 20` 就失败。**已从 variant 4 移除护盾**（改为固定生成腰带），`SupplyCrateChecks` 期望表同步。
+  - 维生装置运行时重量被 `NutritionPatches.Weight` 覆盖为 `1.5 + 5×营养储备`，满储备 = 6.5u，必超上限。**补给箱改为只发“空装置”（储备 0 → 1.5u）**，营养内容物由玩家自行投喂。
+- 补充说明：`SupplyLootCatalog` 的生成预算用的是 `Item.GlobalItems[id].weight`（注册值），与运行时 `totalWeight` 不同源，这是“能生成但放不进去”的根因；以后新增内容物需两者都核。
+- 已部署 Release 产物（SHA256 前缀 `2BAE622C`），并顺手打了一份 dist：`dist/LoongNova-v1.2.5-20261205/DDEN.LoongNova.dll` + `dist/DDEN-LoongNova-v1.2.5-20261205.zip`（语言文件内嵌，故包内只有 DLL；与已安装文件 SHA256 一致）。未走 `scripts/package-suite.ps1`，避免重编 9 个项目并覆盖既有 dist 产物。
 - 另新增 `tools/HarmonyPrefixOrderProbe` 与 `artifacts/cu-decomp-harmony`：把「prefix 是否短路」这件事从文档说法变成可复核的源码结论（`HarmonyLib.Public.Patching.HarmonyManipulator.WritePrefixes`）。
 
 ## 2026-12-04 · LoongNova 1.2.5 打包与 C# 工作区修复

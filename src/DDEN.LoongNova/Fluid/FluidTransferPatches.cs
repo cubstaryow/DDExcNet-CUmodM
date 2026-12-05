@@ -28,7 +28,7 @@ namespace DDEN.LoongNova
 
                 if (sourceIsCarrier)
                 {
-                    string selected = FluidSlots.EnsureSelection(FluidSlots.Carrier(wat2));
+                    string selected = FluidSlots.Selected(FluidSlots.Carrier(wat2));
                     if (string.IsNullOrEmpty(selected) || !CanAccept(wat1, selected)) return false;
                     float moved = Mathf.Min(amount, wat2.AmountOf(selected));
                     if (moved <= 0f) return false;
@@ -190,7 +190,8 @@ namespace DDEN.LoongNova
         /// <summary>
         /// 「倒空容器」路径（把储罐拖到地上那个 liquidDrain 区域）原版用 `CalculateDrain` 按比例扣整罐，
         /// 表现是几种液体一起减少。这里改成只倒选中槽：`CalculateDrainSingleLiquid` 只在选中液体那一项上
-        /// 放 min(请求量, 该槽存量)，其余为 0；该槽倒空后 `Selected` 会自动续到下一个仍有液体的槽。
+        /// 放 min(请求量, 该槽存量)，其余为 0；选中槽倒空后本方法给全 0 列表让动作停住——
+        /// 继续倒别的槽需要玩家手动滚轮切槽（不再自动续槽）。
         /// </summary>
         [HarmonyPatch(typeof(WaterContainerItem), nameof(WaterContainerItem.CalculateDrain))]
         internal static class DrainSelectedSlot
@@ -203,15 +204,18 @@ namespace DDEN.LoongNova
                 if (!FluidSlots.IsCarrier(item)) return;
                 float budget = Mathf.Max(0f, amount);
                 if (budget <= 0f) return;
-                // 严格读选中槽：倒空后返回 null —— 这时给出全 0 列表让 Drain 什么都不做，
-                // 于是倒空动作停住（不再顺着把其它槽也倒掉）。重新拖动时才由拖动入口选下一槽。
+
+                // 客机正在倒空自己的容器：让主机尽快拿到“倒的是哪一槽”（短 settle，不逐帧发包）。
+                FluidSlots.MarkDraining(item);
+
                 string liquidId = FluidSlots.Selected(item);
                 if (string.IsNullOrEmpty(liquidId))
                 {
+                    // 未选槽 / 选中槽已倒空：给全 0，让动作停住（不自动续槽）。
                     __result = new List<float>(new float[__instance.stack.Count]);
                     return;
                 }
-                __result = __instance.CalculateDrainSingleLiquid(liquidId, budget);
+                __result = FluidSlots.CalculateDrainSelectedFirst(__instance, liquidId, budget);
             }
         }
 
@@ -234,15 +238,18 @@ namespace DDEN.LoongNova
             }
         }
 
-        /// <summary>本容器且有选中槽时，返回要扣的液体与数量；否则让原版逻辑继续。</summary>
+        /// <summary>
+        /// 本容器且**已手动选中**某一槽时返回 true 并给出要扣的液体与数量；
+        /// 不是本物品返回 false（交给原版）；是本物品但未选槽也返回 true、ml=0（调用方拦截且什么都不做）。
+        /// </summary>
         private static bool TryDrain(WaterContainerItem container, float amount, out string liquidId, out float ml)
         {
             liquidId = null;
             ml = 0f;
             var item = FluidSlots.Carrier(container);
             if (!FluidSlots.IsCarrier(item)) return false;
-            liquidId = FluidSlots.EnsureSelection(item);
-            if (string.IsNullOrEmpty(liquidId)) return false;
+            liquidId = FluidSlots.Selected(item);
+            if (string.IsNullOrEmpty(liquidId)) return true;
             ml = Mathf.Min(Mathf.Max(0f, amount), container.AmountOf(liquidId));
             return true;
         }

@@ -45,7 +45,7 @@ internal static class SupplyCrateChecks
                 .Concat(Enumerable.Repeat("nutrientbar", 6)).Concat(Enumerable.Repeat("waterbottle", 4)).Append("scaffoldingpack").Append(Registration.NutritionId).ToArray(),
             new[] { Registration.ChargeGunId, CannonAmmoState.BioId, CannonAmmoState.DemolitionId, CannonAmmoState.ExplosiveId }.Concat(Enumerable.Repeat(CannonAmmoState.BioId, 7)).ToArray(),
             new[] { Registration.GunId, Registration.CellId, "pistol", "riflemagazine", "riflemagazine", "boxof12gauge", "boxof12gauge", "smallmagazine", "smallmagazine" },
-            new[] { Registration.ShieldId, Registration.CellId, "helmet", "helmet", "helmet", "helmet" },
+            new[] { Registration.BeltId, Registration.CellId, "helmet", "helmet", "helmet", "helmet" },
             new[] { Registration.SmelterId, Registration.WrenchId }.Concat(Enumerable.Repeat("titaniumslab",2)).Concat(Enumerable.Repeat("scrapcube",4))
                 .Concat(Enumerable.Repeat("charcoal",2)).Concat(Enumerable.Repeat("woodcube",4)).Concat(Enumerable.Repeat("processedcopper",2)).Append(Registration.ComputeChipId).ToArray()
         };

@@ -39,7 +39,6 @@ namespace DDEN.LoongNova
                 if (!string.IsNullOrEmpty(picked))
                 {
                     __instance.PlayUISound(PlayerCamera.UISoundType.MiniClick);
-                    FluidSlotSync.Push(held);
                 }
             }
             string text = FluidSlots.Describe(held);

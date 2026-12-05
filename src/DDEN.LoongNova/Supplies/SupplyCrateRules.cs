@@ -76,7 +76,9 @@ namespace DDEN.LoongNova
                     Add("riflemagazine", 2); Add("boxof12gauge", 2); Add("smallmagazine", 2);
                     break;
                 case 4:
-                    Add(randomIndex(2) == 0 ? Registration.ShieldId : Registration.BeltId); Add(Registration.CellId);
+                    // 护盾运行时重量 6u > 箱子单件上限 5u（靠 CanHoldItem 特例才勉强过），
+                    // 与箱内既有重量叠加时仍会放不进去，这里不再生成护盾。
+                    Add(Registration.BeltId); Add(Registration.CellId);
                     for (int i = 0; i < 4; i++) randomPools.Add(SupplyPool.Equipment);
                     break;
                 case 5:

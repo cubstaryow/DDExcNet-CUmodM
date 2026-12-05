@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using CUCoreLib.Registries;
+using DDEN.Shared;
 using UnityEngine;
 
 namespace DDEN.LoongNova
@@ -32,8 +33,9 @@ namespace DDEN.LoongNova
         }
 
         /// <summary>
-        /// 严格读当前选中的液体：只在它确实还在罐里时返回，**不做自动续槽**。
-        /// 连续倒空（每帧调用）依赖这个语义——当前槽倒空后必须停住，不能顺带把别的槽也倒掉。
+        /// 严格读当前选中的液体：只在它确实还在罐里时返回，**不做任何自动续槽**。
+        /// 选中槽被倒空/合成消耗后保持“未选”，由玩家手动滚轮切换；
+        /// 只有“拿起物品”那一下会由拖动入口调用 <see cref="EnsureSelection"/> 落到第一个槽。
         /// </summary>
         internal static string Selected(Item item)
         {
@@ -55,8 +57,8 @@ namespace DDEN.LoongNova
         }
 
         /// <summary>
-        /// 单次动作（转移、喝、注射）用：选中槽还有效就用它；已被倒空则落到第一个仍有液体的槽并写回。
-        /// 连续倒空不走这里，所以不会出现“一口气倒光整罐”。
+        /// 只在“拿起物品”时调用：选中槽为空或已失效时落到第一个仍有液体的槽；有效则保持玩家原来的选择。
+        /// 其余任何动作都不再自动续槽。
         /// </summary>
         internal static string EnsureSelection(Item item)
         {
@@ -81,6 +83,8 @@ namespace DDEN.LoongNova
             if (!string.IsNullOrEmpty(liquidId)) Selections.Add(item, new Selection { LiquidId = liquidId });
             // 运行期缓存之外再落一份到物品自定义数据：读档后槽位选择仍在。
             ItemRegistry.SetCustomData(item, FluidCatalog.SlotKey, liquidId ?? string.Empty);
+            // 客机侧：登记给主机。短时连续变化（滚轮连滚）不立刻发，稳定后才发最终值。
+            FluidSlotSync.MarkDirty(item);
         }
 
         /// <summary>按 order 在现有液体之间循环（+1 或 -1），返回新选中的液体 id。</summary>
@@ -139,8 +143,45 @@ namespace DDEN.LoongNova
             return null;
         }
 
-        internal static Color LiquidColor(string liquidId)
+        /// <summary>
+        /// 倒空时的扣减分配：**优先从选中槽扣**，选中槽不够时把余量按比例分摊到其它槽。
+        /// 客机每帧预算很小（≈0.2×dt×容量），通常只走第一段＝纯按槽位扣；
+        /// 主机处理 Together 的“累计差值”时才会用到余量分摊，保证总量守恒、不会回弹。
+        /// </summary>
+        internal static List<float> CalculateDrainSelectedFirst(WaterContainerItem container, string liquidId, float budget)
         {
+            var result = new List<float>(new float[container.stack.Count]);
+            if (container.stack.Count == 0 || budget <= 0f) return result;
+            int index = -1;
+            for (int i = 0; i < container.stack.Count; i++)
+                if (container.stack[i] != null && container.stack[i].liquidId == liquidId) { index = i; break; }
+            if (index < 0) return result;
+            float slot = container.stack[index].amount;
+            float fromSlot = Mathf.Min(slot, budget);
+            result[index] = fromSlot;
+            float left = budget - fromSlot;
+            if (left <= 0.0001f) return result;
+            float otherTotal = container.CurrentTotal - slot;
+            if (otherTotal <= 0.0001f) return result;
+            float take = Mathf.Min(left, otherTotal);
+            for (int i = 0; i < container.stack.Count; i++)
+            {
+                if (i == index) continue;
+                var other = container.stack[i];
+                if (other == null) continue;
+                result[i] = other.amount * (take / otherTotal);
+            }
+            return result;
+        }
+
+        /// <summary>客机正在倒空自己的容器时，让主机尽快知道“倒的是哪一槽”（短 settle，不逐帧发包）。</summary>
+        internal static void MarkDraining(Item item)
+        {
+            if (!Mp.IsRunning || Mp.IsServer) return;
+            FluidSlotSync.MarkDirty(item, urgent: true);
+        }
+
+        internal static Color LiquidColor(string liquidId)        {
             if (!string.IsNullOrEmpty(liquidId) && Liquids.Registry != null
                 && Liquids.Registry.TryGetValue(liquidId, out var liquid) && liquid != null) return liquid.color;
             return Color.white;
