@@ -28,7 +28,9 @@ namespace DDEN.LoongNova
 
                 if (sourceIsCarrier)
                 {
-                    string selected = FluidSlots.Selected(FluidSlots.Carrier(wat2));
+                    var source = FluidSlots.Carrier(wat2);
+                    FluidSlots.SyncSelectionForAction(source);
+                    string selected = FluidSlots.Selected(source);
                     if (string.IsNullOrEmpty(selected) || !CanAccept(wat1, selected)) return false;
                     float moved = Mathf.Min(amount, wat2.AmountOf(selected));
                     if (moved <= 0f) return false;
@@ -202,11 +204,13 @@ namespace DDEN.LoongNova
                 if (__result == null || __instance.stack == null) return;
                 var item = FluidSlots.Carrier(__instance);
                 if (!FluidSlots.IsCarrier(item)) return;
+                if (FluidDrainSync.NativeDrain || (FluidDrainSync.LocalDrain && !FluidDrainSync.CanPredict))
+                {
+                    __result = new List<float>(new float[__instance.stack.Count]);
+                    return;
+                }
                 float budget = Mathf.Max(0f, amount);
                 if (budget <= 0f) return;
-
-                // 客机正在倒空自己的容器：让主机尽快拿到“倒的是哪一槽”（短 settle，不逐帧发包）。
-                FluidSlots.MarkDraining(item);
 
                 string liquidId = FluidSlots.Selected(item);
                 if (string.IsNullOrEmpty(liquidId))
@@ -248,6 +252,7 @@ namespace DDEN.LoongNova
             ml = 0f;
             var item = FluidSlots.Carrier(container);
             if (!FluidSlots.IsCarrier(item)) return false;
+            FluidSlots.SyncSelectionForAction(item);
             liquidId = FluidSlots.Selected(item);
             if (string.IsNullOrEmpty(liquidId)) return true;
             ml = Mathf.Min(Mathf.Max(0f, amount), container.AmountOf(liquidId));

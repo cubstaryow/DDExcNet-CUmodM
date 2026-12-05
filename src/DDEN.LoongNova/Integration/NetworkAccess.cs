@@ -27,18 +27,9 @@ namespace DDEN.LoongNova
         internal static int Id(Item item)
         {
             if (item == null || !Mp.IsRunning) return 0;
-            if (_syncType == null) _syncType = Reflect.Type("Together.SyncInfo");
-            if (_itemSyncInfo == null && _syncType != null) _itemSyncInfo = Reflect.Type("Together.ItemSync")?.GetMethod("TryGetSyncInfo", Static,
-                null, new[] { typeof(Item), _syncType.MakeByRefType() }, null);
-            if (_itemSyncInfo != null)
-            {
-                var args = new object[] { item, null };
-                if (_itemSyncInfo.Invoke(null, args) is bool found && found)
-                {
-                    var syncId = Reflect.GetInstance(args[1], "syncId");
-                    if (syncId != null && Reflect.GetInstance(syncId, "id") is ushort nativeId) return nativeId;
-                }
-            }
+            var sync = ItemSyncInfo(item);
+            var syncId = sync != null ? Reflect.GetInstance(sync, "syncId") : null;
+            if (syncId != null && Reflect.GetInstance(syncId, "id") is ushort nativeId) return nativeId;
             if (_trackerType == null) _trackerType = Reflect.Type("Together.SyncInfoGameObjectTracker");
             var tracker = _trackerType == null ? null : item.GetComponent(_trackerType);
             if (tracker == null) return 0;
@@ -47,6 +38,28 @@ namespace DDEN.LoongNova
             if (id == null) return 0;
             if (_idValue == null) _idValue = id.GetType().GetField("id");
             return _idValue?.GetValue(id) is ushort number ? number : 0;
+        }
+
+        private static object ItemSyncInfo(Item item)
+        {
+            if (_syncType == null) _syncType = Reflect.Type("Together.SyncInfo");
+            if (_itemSyncInfo == null && _syncType != null) _itemSyncInfo = Reflect.Type("Together.ItemSync")?.GetMethod("TryGetSyncInfo", Static,
+                null, new[] { typeof(Item), _syncType.MakeByRefType() }, null);
+            if (_itemSyncInfo != null)
+            {
+                var args = new object[] { item, null };
+                if (_itemSyncInfo.Invoke(null, args) is bool found && found) return args[1];
+            }
+            return null;
+        }
+
+        internal static void PublishItem(Item item)
+        {
+            var sync = ItemSyncInfo(item);
+            if (sync == null) throw new InvalidOperationException("Fluid item has no native sync state.");
+            var write = sync.GetType().GetMethod("WriteObjectIntoPacket", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (write == null) throw new MissingMethodException("Together.SyncInfo", "WriteObjectIntoPacket");
+            write.Invoke(sync, null);
         }
 
         internal static Item Item(int id)

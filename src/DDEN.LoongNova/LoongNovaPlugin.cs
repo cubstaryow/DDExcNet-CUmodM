@@ -101,6 +101,9 @@ namespace DDEN.LoongNova
                 _harmony.PatchAll(typeof(CannonDropAmmoPatch));
                 _harmony.PatchAll(typeof(ElderDragonDrop));
                 _harmony.PatchAll(typeof(FluidSlotScroll));
+                FluidDrainSync.Install(_harmony);
+                _harmony.PatchAll(typeof(FluidDrainSync.DragScope));
+                _harmony.PatchAll(typeof(FluidDrainSync.TrackDrain));
                 _harmony.PatchAll(typeof(FluidTransferPatches.Pour));
                 _harmony.PatchAll(typeof(FluidTransferPatches.Drink));
                 _harmony.PatchAll(typeof(FluidTransferPatches.ApplyToLimb));

@@ -1,4 +1,13 @@
-﻿## 2026-12-05 · 新增外部模组 DDEN.zpix
+## 2026-12-05 · LoongNova 动态储罐联机倒空与选槽同步修复
+
+- 根因：Together 的倒空是「拖到倒空区 → 松手后一次性发剩余总量」，主机用 `CalculateDrain` 按整罐比例扣；客机选中的是哪一槽要等 0.35 秒去抖才发，且桥接消息与 Together 原生消息不在同一有序通道，主机按旧槽／错误槽结算；拖到一半切槽时，两个槽的累计量会一起算到后选的那槽。
+- 倒空改为**携带液体 ID 的专用请求**：客机在倒空区间内记录 `WaterContainerItem.Drain` 实际扣量（按液体 id 合并，单包上限 5000mL），经 `dden.loongnova.fluid.v1` 用 `RequestServer` 发给主机并等确认（失败每秒重试）；主机只扣该 id（`CalculateDrainSingleLiquid`），再用 `SyncInfo.WriteObjectIntoPacket` 同步状态，且**不改动玩家选的槽**。主机侧在原生 `Server_DrainWaterContainer` 作用域内把 `CalculateDrain` 结果清零，避免重复扣／错扣。
+- 选槽同步改用带发送者重载注册，并按 `ItemSync.CheckIfBodyReachThisItem` 鉴权（手持或可触及的地面／容器物品，与原版一致，不再只认随身物品）；空字符串表示清除选择；选择包带确认与重试，丢包后不会长期停在旧槽。倒液／喝／敷肢体／注射前仍在同一帧强制 flush 当前槽。
+- 原生接收器缺失时客机**不预测倒空**（宁可不倒，也不在主机侧静默丢液），并按 2 秒间隔重试安装，规避插件加载顺序问题。
+- 验证：`dotnet build` Release 0 警告 0 错误；`tools/LoongNovaFluidCheck` **PASS 14/14**（新增 `WaterContainerItem.Drain` 前后缀、`FluidDrainSync+DragScope` 前缀绑定检查，并用真实 `CasualtiesMP.dll` 反查 `Server_DrainWaterContainer` 及 `BeginNative/EndNative` 签名）；`LoongNovaTests` **PASS 347491**（新增断言：倒空按液体记录、主机只扣指定液体、主机发布状态且不改选槽、选槽走确认重试）。未启动游戏，双端实测待验收。
+- 已部署：`BepInEx/plugins/DDEN/DDEN.LoongNova.dll` = `bin/Release` 产物（SHA256 前缀 `BDD56FA1`，575,488 B）；旧版 `C9654EA1` 备份为 `artifacts/deploy-backup-20261205/DDEN.LoongNova.C9654EA1.dll.bak`；`dist/LoongNova-v1.2.5-20261205/` 与 `dist/DDEN-LoongNova-v1.2.5-20261205.zip` 同步更新。游戏内与双开仍待实测。
+
+## 2026-12-05 · 新增外部模组 DDEN.zpix
 
 - 新增 `src/外部mod/DDEN.zpix/`：把 DDEN 管理器界面渲染为 zpix 像素字体，单 DLL 发布。
 - 字体通过 AssetBundle 承载（zpix.ttf 写入 Font 资产 `m_FontData`，并补 `m_Container` 索引）；LZMA 压缩 1.59 MB 内嵌 DLL，解压后缓存复用。

@@ -844,6 +844,7 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     ProgressionChecks.Inspect(assembly,Check,root);
     SpatialChecks.Inspect(assembly,Check);
     RevivalChecks.Inspect(assembly,Check,root);
+    FluidSyncChecks.Inspect(assembly,Check);
     var types = assembly.MainModule.Types;
     var pluginType = types.Single(type => type.Name == "LoongNovaPlugin");
     Check(assembly.Name.Version == new Version(1, 2, 5, 0), "LoongNova assembly must be version 1.2.5.0");

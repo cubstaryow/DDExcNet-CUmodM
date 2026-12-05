@@ -9,6 +9,7 @@ internal static class Program
 {
     private const string Managed = @"L:\SteamLibrary\steamapps\common\Casualties Unknown\CasualtiesUnknown_Data\Managed";
     private const string Core = @"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\core";
+    private const string Plugins = @"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins";
     private const string Bin = @"L:\github\game\CUmod\src\DDEN.LoongNova\bin\Debug";
 
     private static int _fails;
@@ -20,7 +21,7 @@ internal static class Program
         AppDomain.CurrentDomain.AssemblyResolve += (_, resolveArgs) =>
         {
             string name = new AssemblyName(resolveArgs.Name).Name + ".dll";
-            foreach (string dir in new[] { bin, Managed, Core })
+            foreach (string dir in new[] { bin, Managed, Core, Plugins, Path.Combine(Plugins, "Together") })
             {
                 string path = Path.Combine(dir, name);
                 if (File.Exists(path)) return Assembly.LoadFrom(path);
@@ -39,6 +40,10 @@ internal static class Program
         Check(game, ours, "Item", "get_totalWeight", "DDEN.LoongNova.FluidTransferPatches+Weight", "Postfix");
         Check(game, ours, "ItemInfo", "ActuallyUsableOnLimb", "DDEN.LoongNova.FluidTransferPatches+WoundUsable", "Prefix", "item");
         Check(game, ours, "PlayerCamera", "HandleWhileDragging", "DDEN.LoongNova.FluidSlotScroll", "Postfix", "uiCasts");
+        Check(game, ours, "PlayerCamera", "HandleWhileDragging", "DDEN.LoongNova.FluidDrainSync+DragScope", "Prefix", "uiCasts");
+        Check(game, ours, "WaterContainerItem", "Drain", "DDEN.LoongNova.FluidDrainSync+TrackDrain", "Prefix", "toRemove");
+        Check(game, ours, "WaterContainerItem", "Drain", "DDEN.LoongNova.FluidDrainSync+TrackDrain", "Postfix", "toRemove");
+        CheckNativeDrain(ours);
         Check(game, ours, "LiquidTransfer", "Update", "DDEN.LoongNova.FluidVisualPatches+TransferBarColor", "Postfix");
         Check(game, ours, "PlayerCamera", "ItemHoverDescription", "DDEN.LoongNova.FluidVisualPatches+SlotLine", "Postfix", "item");
 
@@ -84,6 +89,39 @@ internal static class Program
             }
             if (targetParameter.ParameterType != parameter.ParameterType)
                 Fail($"{patchType}.{patchMethod}.{parameter.Name} 类型 {parameter.ParameterType.Name} ≠ 目标 {targetParameter.ParameterType.Name}");
+        }
+    }
+
+    /// <summary>
+    /// 储罐倒空靠反射去挂 Together 的原生累计结算接收器；类型名/方法名写错时编译仍然通过，
+    /// 运行时只会静默退化成「不能倒空」。这里用真实 CasualtiesMP 反查同名的接收器。
+    /// </summary>
+    private static void CheckNativeDrain(Assembly ours)
+    {
+        _checks++;
+        string path = Path.Combine(Plugins, "Together", "CasualtiesMP.dll");
+        if (!File.Exists(path)) { Console.WriteLine("SKIP 未找到 CasualtiesMP.dll，跳过原生倒空接收器核对"); _checks--; return; }
+        Type drainSync = ours.GetType("DDEN.LoongNova.FluidDrainSync", false);
+        if (drainSync == null) { Fail("DDEN.LoongNova.FluidDrainSync 不存在"); return; }
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
+        string typeName = drainSync.GetField("ReceiverType", flags)?.GetRawConstantValue() as string;
+        string methodName = drainSync.GetField("ReceiverMethod", flags)?.GetRawConstantValue() as string;
+        if (string.IsNullOrEmpty(typeName) || string.IsNullOrEmpty(methodName)) { Fail("FluidDrainSync 缺少接收器常量"); return; }
+
+        Assembly together = Assembly.LoadFrom(path);
+        Type receiverType = together.GetType(typeName, false);
+        if (receiverType == null) { Fail($"{typeName} 在 CasualtiesMP 中不存在"); return; }
+        MethodInfo receiver = receiverType.GetMethod(methodName, BindingFlags.NonPublic | BindingFlags.Static);
+        if (receiver == null) { Fail($"{typeName}.{methodName} 不存在"); return; }
+        if (receiver.GetParameters().Length != 2)
+            Fail($"{typeName}.{methodName} 参数数量 {receiver.GetParameters().Length} ≠ 2");
+
+        foreach (string hook in new[] { "BeginNative", "EndNative" })
+        {
+            MethodInfo method = drainSync.GetMethod(hook, BindingFlags.NonPublic | flags);
+            if (method == null) { Fail($"FluidDrainSync.{hook} 不存在"); continue; }
+            if (method.GetParameters().Length != 0 || method.ReturnType != typeof(void))
+                Fail($"FluidDrainSync.{hook} 必须是无形参的 void 方法");
         }
     }
 

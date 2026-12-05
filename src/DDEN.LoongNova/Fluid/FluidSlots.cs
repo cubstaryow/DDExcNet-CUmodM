@@ -67,7 +67,7 @@ namespace DDEN.LoongNova
         {
             if (item == null) return;
             Selections.Remove(item);
-            if (!string.IsNullOrEmpty(liquidId)) Selections.Add(item, new Selection { LiquidId = liquidId });
+            Selections.Add(item, new Selection { LiquidId = liquidId });
         }
 
         /// <summary>
@@ -155,8 +155,7 @@ namespace DDEN.LoongNova
 
         /// <summary>
         /// 倒空时的扣减分配：**只从选中槽扣**，最多扣到该槽当前存量，绝不牵连其它槽。
-        /// 客机每帧预算很小（≈0.2×dt×容量）；主机处理 Together 的“累计差值”时同样只扣选中槽，
-        /// 因此选中槽扣空就自然停住，不会出现“联机时整罐一起被倒空”。
+        /// 客机记录实际扣量，通过携带液体 ID 的专用请求让主机结算；不再使用原生累计总量。
         /// </summary>
         internal static List<float> CalculateDrainSelectedFirst(WaterContainerItem container, string liquidId, float budget)
         {
@@ -170,10 +169,10 @@ namespace DDEN.LoongNova
             return result;
         }
 
-        /// <summary>客机正在倒空自己的容器时，让主机尽快知道“倒的是哪一槽”（首帧立即发，之后值不变不再发）。</summary>
-        internal static void MarkDraining(Item item)
+        /// <summary>原生液体动作前刷新选槽；专用倒空请求不依赖该消息的顺序。</summary>
+        internal static void SyncSelectionForAction(Item item)
         {
-            if (!Mp.IsRunning || Mp.IsServer) return;
+            if (!Mp.IsRunning || Mp.IsServer || !IsCarrier(item)) return;
             FluidSlotSync.MarkDirty(item, urgent: true);
             FluidSlotSync.FlushNow();
         }
