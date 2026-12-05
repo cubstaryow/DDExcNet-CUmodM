@@ -1,7 +1,23 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/DDEN.LoongNova/Structures/RelicPlan.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Structures/RelicPlan.Maintenance.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Structures/RelicMaintenanceArt.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Structures/RelicMaintenanceShellArt.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Structures/RelicMaintenanceShellIndex.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Structures/RelicSites.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Structures/RelicLayerSites.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Structures/RelicInteriorTemplate.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Structures/RelayMaterialRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/UI/EquipmentStatusText.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Supplies/DisposableSupplyRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/nova/JiahaoClaim.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/nova/JiahaoPrescripts.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/nova/JiahaoTerminal.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Content/SpritePixelScale.cs" Link="SpritePixelScale.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Equipment/SmelterRepair.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Equipment/SmelterRepairRules.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Equipment/SmelterComfortRules.cs" Link="SmelterComfortRules.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Equipment/Tactical/TacticalScreenGeometry.cs" Link="TacticalScreenGeometry.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Equipment/Tactical/TacticalRules.cs" Link="TacticalRules.cs" />
@@ -24,6 +40,7 @@
     <Compile Include="../../src/DDEN.LoongNova/Content/BalancedRecipes.cs" Link="BalancedRecipes.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Content/ArsenalRecipes.cs" Link="ArsenalRecipes.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Content/ContentResources.cs" Link="ContentResources.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Fluid/FluidCatalog.cs" Link="FluidCatalog.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Content/LoongTextCatalog.cs" Link="LoongTextCatalog.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Weapons/Ammo/CannonSpawnWeights.cs" Link="CannonSpawnWeights.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Medical/MedicalMarket.cs" Link="MedicalMarket.cs" />
@@ -50,6 +67,9 @@
     <Compile Include="../../src/DDEN.LoongNova/Weapons/WorkReportBudget.cs" Link="WorkReportBudget.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Medical/AmpouleState.cs" Link="AmpouleState.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Medical/MedicalRules.cs" Link="MedicalRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Medical/SupportMedicalRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Medical/SupportMedicalEffects.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Medical/NeuralBoosterTolerance.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Medical/MedicalEffects.cs" Link="MedicalEffects.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Medical/DelayedRegrowth.cs" Link="DelayedRegrowth.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Medical/PartialRegrowth.cs" Link="PartialRegrowth.cs" />

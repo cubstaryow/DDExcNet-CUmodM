@@ -1,0 +1,20 @@
+{
+  "item": {
+    "dden.et.structure": "ET-Structural Kit",
+    "dden.et.electrical": "ET-Electrical Kit",
+    "dden.et.structuredsc": "Crafting material for ET equipment. Combines panels, tubing, nails and plastic.",
+    "dden.et.precisiondsc": "Crafting material for advanced ET equipment. Combines titanium sheet, titanium rod, processed copper and flexiglass.",
+    "dden.et.electricaldsc": "Crafting material for ET equipment. Combines a circuit board and two wire bundles.",
+    "dden.et.textile": "ET-Sewing Kit",
+    "dden.et.precision": "ET-Precision Kit",
+    "dden.et.textiledsc": "Crafting material for ET equipment. Combines canvas, string and rope.",
+    "dden.et.structure.mk2": "ET-Structural Kit MKII",
+    "dden.et.structure.mk2dsc": "Reinforced crafting kit. Combines a structural kit, scrap cube, nails and plastic.",
+    "dden.et.textile.mk2": "ET-Sewing Kit MKII",
+    "dden.et.textile.mk2dsc": "Reinforced crafting kit. Combines two sewing kits and canvas.",
+    "dden.et.electrical.mk2": "ET-Electrical Kit MKII",
+    "dden.et.electrical.mk2dsc": "Powered crafting kit. Combines an electrical kit, processed copper and a small battery.",
+    "dden.et.precision.mk2": "ET-Precision Kit MKII",
+    "dden.et.precision.mk2dsc": "Advanced assembly. Combines a precision kit, an electrical kit MKII and a titanium slab."
+  }
+}

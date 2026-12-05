@@ -1,8 +1,8 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <AssemblyName>JDI-DDEN</AssemblyName>
     <RootNamespace>JustDragAToolOnIt</RootNamespace>
-    <Version>1.5.2</Version>
+    <Version>1.6.1</Version>
     <Company>MornJor</Company>
   </PropertyGroup>
   <ItemGroup>
@@ -18,6 +18,10 @@
       <HintPath>$(BepInExPluginsDir)\Together\LiteEntitySystem.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="UnityEngine.Physics2DModule">
+      <HintPath>$(ManagedDir)\UnityEngine.Physics2DModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="UnityEngine.AudioModule">
       <HintPath>$(ManagedDir)\UnityEngine.AudioModule.dll</HintPath>
       <Private>false</Private>
@@ -28,3 +32,4 @@
     </Reference>
   </ItemGroup>
 </Project>
+

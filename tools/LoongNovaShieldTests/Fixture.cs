@@ -326,7 +326,11 @@ static class Program
         cannon.transform.position=new Vector3(-10,0,0);cannon.Fire(new[]{body});Check(body.talker.Lines==1 && Sound.Played==sounds+2,"Rear hit retains text and tinnitus");
         var coil=new CoilScript();coil.transform.position=new Vector3(-10,0,0);limb.muscleHealth=100;
         body.OnAttack=()=>coil.Shock(limb);BlastShield.Strike(body,item);
-        Check(limb.muscleHealth==100 && body.LastAttack.damage==5 && body.LastAttack.structuralDamage==0,"Shield strike has 5 creature / 0 structure damage and scoped coil protection");
+        Check(limb.muscleHealth==100 && body.LastAttack.damage==35 && body.LastAttack.structuralDamage==10,"Shield strike has 35 creature / 10 structure damage and scoped coil protection");
+        float unchangedDurability=item.condition;
+        for(int n=0;n<20;n++)BlastShield.Strike(body,item);
+        Check(item.condition==unchangedDurability && body.LastAttack.cooldown==1,
+            "Repeated shield attacks use a one-second interval without wearing the shield");
         coil.Shock(limb);Check(limb.muscleHealth==90 && BlastShield.StrikingBody==null,"Coil immunity ends with the strike");
         body.OnAttack=()=>{throw new Exception("strike failure");};try{BlastShield.Strike(body,item);}catch(Exception){}Check(BlastShield.StrikingBody==null,"Failed strike cannot leak coil immunity");
         var arm=new[]{new Limb(),new Limb(),new Limb()};arm[0].transform.position=new Vector3(0,0,0);arm[1].transform.position=new Vector3(0.8f,0,0);arm[2].transform.position=new Vector3(1.6f,0,0);

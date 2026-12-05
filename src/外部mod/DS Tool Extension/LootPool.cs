@@ -14,6 +14,9 @@ namespace DsToolExtension
         internal const double PlasmaChance = 0.005;
         internal const double LegPackChance = 0.0025;
         internal const double AutoBeltChance = 0.0025;
+        internal const double IceChance = 0.005;
+        internal const double FoldableBoxChance = 0.005;
+        internal const double PortableBoxChance = 0.004;
 
         // 入口命中后的出货门槛（同 DDEN.LoongNova 的 AwardChance）。
         internal const double AwardChance = 0.4;
@@ -22,7 +25,7 @@ namespace DsToolExtension
         internal static bool IsContainer(int source) => source == 8 || source == 128 || source == 256;
         internal static bool Eligible(int source, string category)
             => (IsTrader(source) || IsContainer(source))
-               && (category == "tool" || category == "container");
+               && (category == "tool" || category == "container" || category == "utility");
 
         /// <summary>原版 1.0.2 各类别池的条目数；实际池更大时按比例稀释。</summary>
         internal static int BaselineEntries(string category)
@@ -87,26 +90,40 @@ namespace DsToolExtension
             internal Entry(string id, double weight) { Id = id; Weight = weight; }
         }
 
-        internal static IEnumerable<Entry> Entries(int source, string category)
+        private static readonly Entry[] Empty = new Entry[0];
+        private static readonly Entry[] ToolEntries =
         {
-            if (!DsLootRules.Eligible(source, category)) yield break;
-            if (category == "tool")
-            {
-                yield return new Entry(Plugin.DrillItemId, DsLootRules.DrillChance);
-                yield return new Entry(Plugin.PlasmaItemId, DsLootRules.PlasmaChance);
-            }
-            else if (category == "container")
-            {
-                yield return new Entry(Plugin.LegPackItemId, DsLootRules.LegPackChance);
-                yield return new Entry(Plugin.AutoBeltItemId, DsLootRules.AutoBeltChance);
-            }
+            new Entry(Plugin.DrillItemId, DsLootRules.DrillChance),
+            new Entry(Plugin.PlasmaItemId, DsLootRules.PlasmaChance)
+        };
+        private static readonly Entry[] ContainerEntries =
+        {
+            new Entry(Plugin.LegPackItemId, DsLootRules.LegPackChance),
+            new Entry(Plugin.AutoBeltItemId, DsLootRules.AutoBeltChance),
+            new Entry(Plugin.FoldableBoxItemId, DsLootRules.FoldableBoxChance),
+            new Entry(Plugin.PortableBoxItemId, DsLootRules.PortableBoxChance)
+        };
+        private static readonly Entry[] UtilityEntries =
+        {
+            new Entry(Plugin.IceItemId, DsLootRules.IceChance)
+        };
+
+        /// <summary>静态数组，避免每次抽取都分配枚举器。</summary>
+        internal static Entry[] Entries(int source, string category)
+        {
+            if (!DsLootRules.Eligible(source, category)) return Empty;
+            if (category == "tool") return ToolEntries;
+            if (category == "container") return ContainerEntries;
+            if (category == "utility") return UtilityEntries;
+            return Empty;
         }
 
         /// <summary>入口整体命中率：权重合计 × 稀释 ÷ 出货门槛。</summary>
         internal static double EntryChance(int source, string category, int ordinaryEntries)
         {
+            Entry[] entries = Entries(source, category);
             double total = 0;
-            foreach (Entry entry in Entries(source, category)) total += entry.Weight;
+            for (int i = 0; i < entries.Length; i++) total += entries[i].Weight;
             return Math.Min(1, total * DsLootRules.Dilution(category, ordinaryEntries) / DsLootRules.AwardChance);
         }
 
@@ -120,16 +137,17 @@ namespace DsToolExtension
         internal static string Pick(int source, string category, double roll)
         {
             if (double.IsNaN(roll) || roll < 0 || roll > 1) return null;
+            Entry[] entries = Entries(source, category);
             double total = 0;
-            foreach (Entry entry in Entries(source, category)) total += entry.Weight;
+            for (int i = 0; i < entries.Length; i++) total += entries[i].Weight;
             if (total <= 0) return null;
             double cursor = roll * total;
             string last = null;
-            foreach (Entry entry in Entries(source, category))
+            for (int i = 0; i < entries.Length; i++)
             {
-                last = entry.Id;
-                if (cursor < entry.Weight) return entry.Id;
-                cursor -= entry.Weight;
+                last = entries[i].Id;
+                if (cursor < entries[i].Weight) return entries[i].Id;
+                cursor -= entries[i].Weight;
             }
             return last;
         }

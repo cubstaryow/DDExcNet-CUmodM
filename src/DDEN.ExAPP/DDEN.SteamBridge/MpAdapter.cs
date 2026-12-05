@@ -26,7 +26,13 @@ namespace DDEN.SteamBridge
         {
             if (Running) throw new InvalidOperationException("请先退出当前联机，再连接本机专服。");
             object mode = Enum.Parse(Type("Net+NetType"), "Client");
-            if (!(bool)Call("TransportLiteNetLib", "OnWantToConnect", "127.0.0.1:" + port, mode)) throw new IOExceptionProxy("无法启动本机客户端连接。");
+            var name = Type("UIMainMenu").GetField("USERINPUT_NAME", All);
+            LocalJoinName.Connect(() => (string)name.GetValue(null), value => name.SetValue(null, value),
+                value => (string)Call("Multiplayer", "SanitizeTextInput", value), () =>
+                {
+                    if (!(bool)Call("TransportLiteNetLib", "OnWantToConnect", "127.0.0.1:" + port, mode))
+                        throw new IOExceptionProxy("无法启动本机客户端连接。");
+                });
         }
         internal bool LocalConnected(int port)
         {

@@ -13,16 +13,16 @@ internal static class SupplyCrateChecks
     {
         var result = new List<SupplyCandidate>();
         void Add(string id, float weight, SupplyPool pool = SupplyPool.None) => result.Add(new SupplyCandidate(id, weight, pool));
-        Add(MedicalCatalog.InjectorId, 0.5f); Add(MedicalCatalog.MedicalId, 0.1f); Add(MedicalCatalog.RegenerationId, 0.1f);
+        Add(MedicalCatalog.InjectorId, 0.5f); Add(MedicalCatalog.MedicalId, 0.1f); Add(MedicalCatalog.RegenerationId, 0.1f); Add(MedicalCatalog.ResilienceId, 0.1f); Add(MedicalCatalog.CirculationId, 0.1f); Add(MedicalCatalog.AwakeningId, 0.1f);
         Add(Registration.ChargeGunId, 3); Add(Registration.GunId, 2); Add(Registration.CellId, 0.3f);
         Add(Registration.ShieldId, 6); Add(Registration.PickaxeId, 1.5f); Add("pistol", 0.8f); Add(Registration.ComputeChipId, 0.05f, SupplyPool.Material);
-        Add(Registration.WrenchId, 0.8f); Add(Registration.BeltId, 1.5f);
+        Add(Registration.NutritionId, 1.5f); Add(Registration.WrenchId, 0.8f); Add(Registration.BeltId, 1.5f);
         Add("largebattery", 0.5f); Add("mediumbattery", 0.2f); Add("nutrientbar", 0.5f); Add("waterbottle", 1.25f); Add("scaffoldingpack", 2);
         Add("riflemagazine", 0.5f); Add("boxof12gauge", 0.4f); Add("smallmagazine", 0.3f);
-        Add(Registration.SmelterId, 3.5f); Add("titaniumslab", 1); Add("scrapcube", 0.5f);
+        Add(Registration.SmelterId, 2); Add("titaniumslab", 1); Add("scrapcube", 0.5f);
         Add("charcoal", 0.1f); Add("woodcube", 0.3f); Add("processedcopper", 0.8f);
         for (int i = 0; i < 7; i++) Add(LootRules.BonusRound(i), i == 2 ? 0.5f : 0.3f);
-        Add("bandage", 0.9f, SupplyPool.Medical); Add("mod-med", 0.7f, SupplyPool.Medical); Add("too-heavy-med", 10, SupplyPool.Medical);
+        Add("bandage", 0.9f, SupplyPool.Bandage); Add("medicalsuture", 0.7f, SupplyPool.Medical); Add("too-heavy-med", 10, SupplyPool.Medical);
         Add("helmet", 0.8f, SupplyPool.Equipment); Add("mod-gear", 4.9f, SupplyPool.Equipment);
         Add("bag", 4, SupplyPool.Container); Add("mod-bag", 5, SupplyPool.Container);
         Add("pickaxe", 2, SupplyPool.Tool); Add("mod-tool", 5, SupplyPool.Tool);
@@ -39,13 +39,13 @@ internal static class SupplyCrateChecks
         var catalog = Catalog(); var weights = catalog.ToDictionary(c => c.Id, c => c.Weight);
         var expected = new[]
         {
-            new[] { MedicalCatalog.InjectorId, MedicalCatalog.InjectorId, MedicalCatalog.MedicalId, MedicalCatalog.MedicalId, MedicalCatalog.RegenerationId, MedicalCatalog.RegenerationId }
-                .Concat(Enumerable.Repeat("bandage", 6)).ToArray(),
+            new[] { MedicalCatalog.InjectorId, MedicalCatalog.InjectorId, MedicalCatalog.MedicalId, MedicalCatalog.MedicalId, MedicalCatalog.ResilienceId }
+                .Concat(Enumerable.Repeat(MedicalCatalog.MedicalId,5)).Concat(Enumerable.Repeat("bandage",2)).Concat(Enumerable.Repeat("medicalsuture",2)).ToArray(),
             new[] { Registration.CellId, Registration.CellId, "largebattery", "largebattery", "mediumbattery", "mediumbattery" }
-                .Concat(Enumerable.Repeat("nutrientbar", 6)).Concat(Enumerable.Repeat("waterbottle", 4)).Append("scaffoldingpack").ToArray(),
+                .Concat(Enumerable.Repeat("nutrientbar", 6)).Concat(Enumerable.Repeat("waterbottle", 4)).Append("scaffoldingpack").Append(Registration.NutritionId).ToArray(),
             new[] { Registration.ChargeGunId, CannonAmmoState.BioId, CannonAmmoState.DemolitionId, CannonAmmoState.ExplosiveId }.Concat(Enumerable.Repeat(CannonAmmoState.BioId, 7)).ToArray(),
             new[] { Registration.GunId, Registration.CellId, "pistol", "riflemagazine", "riflemagazine", "boxof12gauge", "boxof12gauge", "smallmagazine", "smallmagazine" },
-            new[] { Registration.ShieldId, Registration.CellId, "helmet", "helmet", "helmet", "helmet" },
+            new[] { Registration.BeltId, Registration.CellId, "helmet", "helmet", "helmet", "helmet" },
             new[] { Registration.SmelterId, Registration.WrenchId }.Concat(Enumerable.Repeat("titaniumslab",2)).Concat(Enumerable.Repeat("scrapcube",4))
                 .Concat(Enumerable.Repeat("charcoal",2)).Concat(Enumerable.Repeat("woodcube",4)).Concat(Enumerable.Repeat("processedcopper",2)).Append(Registration.ComputeChipId).ToArray()
         };
@@ -92,6 +92,21 @@ internal static class SupplyCrateChecks
                 && protection.Count==6 && protection.Sum(id=>weights[id])<=20,
                 "Protection rewards select one shield or belt with four additional equipment pieces, even with the heavier shield");
         }
+        var ampouleTotals = new Dictionary<string,int>();
+        for(int n=0;n<1000;n++)
+        {
+            var medical=SupplyCrateRules.Contents(0,catalog,random.Next,random.NextDouble);
+            check(medical.Count==14 && medical.Count(MedicalCatalog.IsAmpoule)==8
+                && medical.Count(id=>id==MedicalCatalog.InjectorId)==2
+                && medical.Count(id=>id==MedicalCatalog.MedicalId)>=2
+                && medical.Count(id=>id==MedicalCatalog.ResilienceId)==1
+                && medical.Count(id=>id=="bandage")==2 && medical.Count(id=>id=="medicalsuture")==2,
+                "Medical bundles guarantee two loaded injectors, eight loose ampoules with exactly one resilience dose and two dressings plus two native medical items");
+            check(medical.Sum(id=>weights[id])<=20,"The new complete medical bundle fits the native twenty-unit container");
+            foreach(string id in medical.Skip(5).Take(5))ampouleTotals[id]=ampouleTotals.GetValueOrDefault(id)+1;
+        }
+        check(ampouleTotals.Count==4 && !ampouleTotals.ContainsKey(MedicalCatalog.ResilienceId)
+            && ampouleTotals.Values.All(count=>count>1050&&count<1450),"The five random ampoule slots use four equal-weight types and exclude resilience");
         var forcedMystery = SupplyCrateRules.Contents(2, catalog, count => 0, () => 1);
         check(forcedMystery.Count(id => id == CannonAmmoState.RevivalId) == 1
             && forcedMystery.Skip(5).All(id => id == CannonAmmoState.BreachId), "After a mysterious round, subsequent draws must use only the other six profiles");
@@ -105,7 +120,7 @@ internal static class SupplyCrateChecks
         foreach (int extra in new[] { 0, 1, 2 })
             check(SupplyCrateRules.DropCount(players, extra) == players + extra, "Every elder must drop between player count and player count plus two sealed crates");
         var gate = new BossDropGate();
-        check(gate.TryClaim() && !gate.TryClaim() && !gate.TryRoll(0), "The crate reward must claim each actual boss death once independently of dragon probability");
+        check(gate.TryClaim() && !gate.TryClaim(), "The sealed-crate reward must claim each actual boss death exactly once");
         foreach (int variant in new[] { -1, SupplyCrateRules.VariantCount })
         {
             bool rejected = false;

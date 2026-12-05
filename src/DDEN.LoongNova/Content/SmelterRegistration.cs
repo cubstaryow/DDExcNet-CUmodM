@@ -19,20 +19,21 @@ namespace DDEN.LoongNova
             ItemRegistry.Register(SmelterId,(ItemInfo)new CustomItemInfo
             {
                 fullName=Text("smelterName"),description=Text("smelterDescription"),
-                category="tool",tags="tool",weight=3.5f,value=20,rec=new Recognition(5),
-                qualities=new List<CraftingQuality>{new CraftingQuality(SmeltingQuality,10000),new CraftingQuality("heatsource",10000)},
+                category="tool",tags="",weight=2f,value=20,rec=new Recognition(5),
+                qualities=new List<CraftingQuality>{new CraftingQuality(SmeltingQuality,500),new CraftingQuality("heatsource",500)},
                 destroyAtZeroCondition=true,rotSpeed=0,DropPool=DropPool.None,WorldSpawnPerChunk=0
             },sprite,0);
         }
         private static void RegisterSmeltingRecipes()
         {
-            Smelt("woodcube","charcoal",4);Smelt("rawcopper","processedcopper");Smelt("ilmenitechunk","titaniumslab");
+            Smelt("woodcube","charcoal",1);Smelt("rawcopper","processedcopper");Smelt("ilmenitechunk","titaniumslab");
         }
         private static void Smelt(string ore,string metal,int amount=1)
         {
             var ingredients=new List<RecipeItem>();
             for(int i=0;i<amount;i++)ingredients.Add(new RecipeItem(0){specific=true,specificId=ore,destroyItem=true});
-            ingredients.Add(new RecipeItem(0.01f){quality=new CraftingQuality(SmeltingQuality,100),destroyItem=false});
+            // Tolerate native float subtraction so a full device permits all 50 smelts.
+            ingredients.Add(new RecipeItem(10f/500-0.000001f){quality=new CraftingQuality(SmeltingQuality,10),destroyItem=false});
             RecipeRegistry.Register(new Recipe
             {
                 INT=0,category=Recipes.RecipeCategory.Materials,

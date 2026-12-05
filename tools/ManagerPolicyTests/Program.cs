@@ -14,9 +14,9 @@ KeyCode Choose(KeyCode key = KeyCode.F11, bool modified = false, bool auto = tru
 Check(Choose() == KeyCode.F11, "default F11 retained when free");
 foreach (var key in new[] { KeyCode.F11, KeyCode.F10, KeyCode.F9, KeyCode.F8, KeyCode.F7, KeyCode.F6, KeyCode.F5, KeyCode.F4, KeyCode.F3, KeyCode.F2 })
 { busy.Add(key); Check((int)Choose() == (int)key - 1, "conflict walks downwards: " + key); }
-busy.Add(KeyCode.F1); Check(Choose() == KeyCode.None, "all occupied disables key instead of stealing F12");
-busy.Clear(); Check(Choose(KeyCode.F12, auto:false) == KeyCode.F11, "F12 stays reserved even when automatic conflict handling is off");
-Check(Choose(KeyCode.None) == KeyCode.None, "explicit disabled binding is retained");
+busy.Add(KeyCode.F1); Check(Choose() == KeyCode.F10, "all occupied still yields a usable key (never empty, never F12)");
+busy.Clear(); Check(Choose(KeyCode.F12, auto:false) == KeyCode.F10, "F12 stays reserved; falls back to the preferred key even with auto-fix off");
+Check(Choose(KeyCode.None) != KeyCode.None, "empty binding is replaced by a usable key (never empty)");
 Check(Choose(KeyCode.Insert) == KeyCode.Insert, "custom free key is retained");
 busy.Add(KeyCode.F11); Check(Choose(modified:true) == KeyCode.F11 && Choose(auto:false) == KeyCode.F11, "modified binding and manual conflict policy retained");
 

@@ -2,7 +2,7 @@
   <PropertyGroup>
     <AssemblyName>DDEN.LoongNova</AssemblyName>
     <RootNamespace>DDEN.LoongNova</RootNamespace>
-    <Version>1.2.0</Version>
+    <Version>1.2.5</Version>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../DDEN.Shared/DDEN.Shared.csproj" />
@@ -12,7 +12,12 @@
     </Reference>
     <Reference Include="Unity.TextMeshPro"><HintPath>$(ManagedDir)/Unity.TextMeshPro.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.AnimationModule"><HintPath>$(ManagedDir)/UnityEngine.AnimationModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.TilemapModule"><HintPath>$(ManagedDir)/UnityEngine.TilemapModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.GridModule"><HintPath>$(ManagedDir)/UnityEngine.GridModule.dll</HintPath><Private>false</Private></Reference>
     <EmbeddedResource Include="Locales/*.json" WithCulture="false" />
+    <EmbeddedResource Include="Structures/*.json" WithCulture="false" />
     <EmbeddedResource Include="images/*.png" />
+    <EmbeddedResource Include="images/hoodie/*.png" />
+    <EmbeddedResource Include="nova/PoweredExoskeleton/images/*.png" />
   </ItemGroup>
 </Project>

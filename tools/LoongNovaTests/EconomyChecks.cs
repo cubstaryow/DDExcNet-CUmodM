@@ -11,6 +11,10 @@ internal static class EconomyChecks
             var actual=recipes[id].items.Where(i=>i.specific&&!i.isLiquid).GroupBy(i=>i.specificId).ToDictionary(g=>g.Key,g=>g.Count());
             check(actual.Count==expected.Length&&expected.All(p=>actual.GetValueOrDefault(p.Id)==p.Count),"Exact physical crafting ingredients: "+id);
         }
+        Physical(Registration.NutritionId,(Registration.ComputeChipId,1),(Registration.QuantumRegisterId,1),(Registration.MatterId,2),("flexiglass",2),("titaniumsheet",2),("charcoal",1),("bundleofwires",2));
+        check(recipes[Registration.NutritionId].result.resultCondition==0 && recipes[Registration.NutritionId].INT==18
+            && recipes[Registration.NutritionId].items.Single(i=>!i.specific).quality.amount==100,"Converter recipe produces an empty device and requires 100 dragonization");
+        Physical(Registration.SmelterId,(Registration.EnergyComponentId,1),(Registration.ElectromagneticDriveId,1),("titaniumslab",1),("processedcopper",1),(Registration.ComputeChipId,1),(Registration.MatterId,2));
         Physical(Registration.ShieldId,("titaniumslab",3),(SpatialCatalog.ComponentId,1),(Registration.ElectromagneticDriveId,1),(Registration.ComputeChipId,1));
         check(recipes[Registration.ShieldId].items.Single(i=>!i.specific).quality.amount==200, "Shield requires 200 dragonization and no installed energy card");
         Physical(CannonAmmoState.DrillId,(Registration.PickaxeId,1),(CannonAmmoState.CarrierId,4),(Registration.ComputeChipId,1));
@@ -67,15 +71,13 @@ internal static class EconomyChecks
             check(CannonSpawnWeights.Pick(0.5,invalid)==null,"Invalid or empty weighted pools must never silently select a round");
         int creates=0,rollbacks=0;
         object Create(){creates++;return new object();}void Rollback(object obj){rollbacks++;}
-        check(DrillExchange.Prepare(1,3,Create,Rollback,out float remaining,out _)==DrillExchangeResult.MissingCases&&creates==0&&remaining==1,
-            "A drill pod must report missing cases without creating ammunition or charging durability");
         check(DrillExchange.Prepare(0.019f,4,Create,Rollback,out _,out _)==DrillExchangeResult.InsufficientQuality&&creates==0,
-            "The four-round drill exchange must require400 dragonization units");
-        check(DrillExchange.Prepare(1,4,Create,Rollback,out remaining,out var made)==DrillExchangeResult.Success&&made.Count==4
-            &&Math.Abs(remaining-0.98f)<0.000001,"One exchange must prepare four rounds for exactly4% wrench durability");
+            "The engineering salvage must require400 dragonization units");
+        check(DrillExchange.Prepare(1,4,Create,Rollback,out float remaining,out var made)==DrillExchangeResult.Success&&made.Count==1
+            &&Math.Abs(remaining-0.98f)<0.000001,"One exchange must prepare one component for exactly2% wrench durability");
         int attempt=0;
-        check(DrillExchange.Prepare(1,4,()=>++attempt==3?null:new object(),Rollback,out remaining,out made)==DrillExchangeResult.SpawnFailed
-            &&made.Count==0&&rollbacks==2&&remaining==1,"Partial spawn failures must remove prepared rounds before any original resource is consumed");
+        check(DrillExchange.Prepare(1,4,()=>++attempt==1?null:new object(),Rollback,out remaining,out made)==DrillExchangeResult.SpawnFailed
+            &&made.Count==0&&rollbacks==0&&remaining==1,"Partial spawn failures must remove prepared rounds before any original resource is consumed");
     }
     internal static void Inspect(AssemblyDefinition assembly,Action<bool,string> check)
     {

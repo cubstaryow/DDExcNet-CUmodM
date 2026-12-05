@@ -35,8 +35,8 @@ namespace DDEN.LoongNova
         internal static bool CanInject(Limb limb, string id)
         {
             if (limb == null || limb.body == null || !limb.body.alive || limb.dismembered || limb.prostheticInfo.hasProsthetic) return false;
-            return id == MedicalCatalog.MedicalId || id == MedicalCatalog.RegenerationId
-                && limb.GetStatus<LimbGrowth>().Remaining <= 0 && Branches(limb).Count > 0;
+            return id == MedicalCatalog.MedicalId || MedicalCatalog.IsSupport(id) || id == MedicalCatalog.RegenerationId
+                && limb.GetStatus<LimbGrowth>().Remaining <= 0 && (Branches(limb).Count > 0 || DelayedRegrowth.FacePlan(limb) != 0);
         }
         private static List<Limb> Branches(Limb limb) => MedicalRules.MissingBranches(limb, part => part.connectedLimbs,
             part => part.dismembered, part => part.body == limb.body && !part.prostheticInfo.hasProsthetic && !part.isVital && !part.isHead && !part.isAbdomen,
@@ -49,9 +49,14 @@ namespace DDEN.LoongNova
             if (id == MedicalCatalog.RegenerationId)
             {
                 if (!DelayedRegrowth.Schedule(limb, UnityEngine.Random.Range(1, MedicalRules.GrowthLimit + 1))) return;
-                limb.muscleHealth = MedicalRules.QuarterHealth(limb.muscleHealth);
-                limb.skinHealth = MedicalRules.QuarterHealth(limb.skinHealth);
-                body.bloodVolume = MedicalRules.RegenerationBlood(body.bloodVolume);
+                if (limb.GetStatus<LimbGrowth>().FaceTargets != 0)
+                    body.bloodVolume = SupportMedicalRules.FaceBlood(body.bloodVolume);
+                else
+                {
+                    limb.muscleHealth = MedicalRules.QuarterHealth(limb.muscleHealth);
+                    limb.skinHealth = MedicalRules.QuarterHealth(limb.skinHealth);
+                    body.bloodVolume = MedicalRules.RegenerationBlood(body.bloodVolume);
+                }
                 body.GetStatus<RegenerationComa>().Remaining = MedicalRules.ComaSeconds;
                 body.consciousness = 0; body.Ragdoll();
             }
@@ -65,6 +70,7 @@ namespace DDEN.LoongNova
                 blessing.Remaining = MedicalRules.BlessingSeconds;
                 blessing.RapidRemaining = MedicalRules.TreatmentSeconds;
             }
+            else if (MedicalCatalog.IsSupport(id)) SupportMedicalEffects.Apply(body, id);
             Sound.Play("syringe", body.transform.position);
             if (WoundView.view != null && WoundView.view.body == body)
                 WoundView.view.AddImageToLimb(limb, Resources.Load<Sprite>("Special/injectionWound"), false);

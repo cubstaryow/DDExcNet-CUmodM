@@ -8,6 +8,20 @@ namespace DDEN.LoongNova
         {
             yield return new Recipe
             {
+                INT=18,category=(Recipes.RecipeCategory)1,
+                result=new RecipeResult{id=Registration.NutritionId,amount=1,resultCondition=0},
+                items=new List<RecipeItem>
+                {
+                    Material(Registration.ComputeChipId),Material(Registration.QuantumRegisterId),
+                    Material(Registration.MatterId),Material(Registration.MatterId),
+                    Material("flexiglass"),Material("flexiglass"),Material("titaniumsheet"),Material("titaniumsheet"),Material("charcoal"),
+                    Material("bundleofwires"),Material("bundleofwires"),
+                    new RecipeItem(DragonizationRules.Cost(100))
+                    {quality=new CraftingQuality(Registration.DragonQuality,100),destroyItem=false}
+                }
+            };
+            yield return new Recipe
+            {
                 INT = 18, category = (Recipes.RecipeCategory)1,
                 result = new RecipeResult { id = Registration.ShieldId, amount = 1, resultCondition = 1 },
                 items = new List<RecipeItem>
@@ -233,9 +247,6 @@ namespace DDEN.LoongNova
                 result = new RecipeResult { id = Registration.SmelterId, amount = 1, resultCondition = 1 },
                 items = new List<RecipeItem>
                 {
-                    Material(Registration.EnergyComponentId),
-                    Material(Registration.EnergyComponentId),
-                    Material(Registration.EnergyComponentId),
                     Material(Registration.EnergyComponentId),
                     Material(Registration.ElectromagneticDriveId),
                     Material("titaniumslab"),

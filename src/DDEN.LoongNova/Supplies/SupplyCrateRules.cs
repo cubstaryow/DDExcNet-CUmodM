@@ -5,7 +5,7 @@ using System.Collections.Generic;
 namespace DDEN.LoongNova
 {
     [Flags]
-    internal enum SupplyPool { None = 0, Medical = 1, Equipment = 2, Container = 4, Tool = 8, Material = 16 }
+    internal enum SupplyPool { None = 0, Medical = 1, Equipment = 2, Container = 4, Tool = 8, Material = 16, Bandage = 32 }
     internal readonly struct SupplyCandidate
     {
         internal readonly string Id;
@@ -49,12 +49,15 @@ namespace DDEN.LoongNova
             switch (variant)
             {
                 case 0:
-                    Add(MedicalCatalog.InjectorId, 2); Add(MedicalCatalog.MedicalId, 2); Add(MedicalCatalog.RegenerationId, 2);
-                    for (int i = 0; i < 6; i++) randomPools.Add(SupplyPool.Medical);
+                    Add(MedicalCatalog.InjectorId, 2); Add(MedicalCatalog.MedicalId, 2); Add(MedicalCatalog.ResilienceId);
+                    var ampoules = new[] {MedicalCatalog.MedicalId,MedicalCatalog.RegenerationId,MedicalCatalog.CirculationId,MedicalCatalog.AwakeningId};
+                    for(int i=0;i<5;i++)Add(ampoules[randomIndex(ampoules.Length)]);
+                    randomPools.Add(SupplyPool.Bandage);randomPools.Add(SupplyPool.Bandage);
+                    randomPools.Add(SupplyPool.Medical);randomPools.Add(SupplyPool.Medical);
                     break;
                 case 1:
                     Add(Registration.CellId, 2); Add("largebattery", 2); Add("mediumbattery", 2);
-                    Add("nutrientbar", 6); Add("waterbottle", 4); Add("scaffoldingpack");
+                    Add("nutrientbar", 6); Add("waterbottle", 4); Add("scaffoldingpack"); Add(Registration.NutritionId);
                     break;
                 case 2:
                     Add(Registration.ChargeGunId);
@@ -73,7 +76,9 @@ namespace DDEN.LoongNova
                     Add("riflemagazine", 2); Add("boxof12gauge", 2); Add("smallmagazine", 2);
                     break;
                 case 4:
-                    Add(randomIndex(2) == 0 ? Registration.ShieldId : Registration.BeltId); Add(Registration.CellId);
+                    // 护盾运行时重量 6u > 箱子单件上限 5u（靠 CanHoldItem 特例才勉强过），
+                    // 与箱内既有重量叠加时仍会放不进去，这里不再生成护盾。
+                    Add(Registration.BeltId); Add(Registration.CellId);
                     for (int i = 0; i < 4; i++) randomPools.Add(SupplyPool.Equipment);
                     break;
                 case 5:

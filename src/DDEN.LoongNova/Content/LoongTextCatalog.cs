@@ -10,6 +10,8 @@ namespace DDEN.LoongNova
         internal const string Prefix = "dden.loongnova.";
         internal static readonly IReadOnlyDictionary<string, string> Items = new Dictionary<string, string>
         {
+            ["heavyEngineering"] = "dden.loongnova.heavy-engineering-component",
+            ["nutrition"] = Registration.NutritionId, ["jiahao"] = Registration.JiahaoId,
             ["shield"] = Registration.ShieldId, ["smelter"] = Registration.SmelterId, ["tacticalGoggles"] = Registration.TacticalGogglesId, ["gun"] = Registration.GunId, ["cell"] = Registration.CellId, ["belt"] = Registration.BeltId,
             ["matter"] = Registration.MatterId, ["dragon"] = Registration.DragonId, ["wrench"] = Registration.WrenchId,
             ["pickaxe"] = Registration.PickaxeId, ["charge"] = Registration.ChargeGunId,
@@ -17,12 +19,16 @@ namespace DDEN.LoongNova
             ["drill"] = CannonAmmoState.DrillId, ["drain"] = CannonAmmoState.DrainId, ["breach"] = CannonAmmoState.BreachId,
             ["revival"] = CannonAmmoState.RevivalId, ["carrier"] = CannonAmmoState.CarrierId,
             ["injector"] = MedicalCatalog.InjectorId, ["medical"] = MedicalCatalog.MedicalId,
+            ["circulation"] = MedicalCatalog.CirculationId, ["awakening"] = MedicalCatalog.AwakeningId, ["resilience"] = MedicalCatalog.ResilienceId,
             ["regeneration"] = MedicalCatalog.RegenerationId, ["emptyAmpoule"] = MedicalCatalog.EmptyId,
+            ["disposableSupply"] = DisposableSupplyRules.Id,
+            ["supplyAccessCard"] = Registration.SupplyAccessCardId,
             ["supplySealed"] = SupplyCrateRules.SealedId, ["supplyOpen"] = SupplyCrateRules.OpenId,
             ["recharger"] = SpatialCatalog.ChargerId, ["membrane"] = SpatialCatalog.MembraneId, ["spatialComponent"] = SpatialCatalog.ComponentId, ["spatialCrate"] = SpatialCatalog.CrateId,
             ["computeChip"] = Registration.ComputeChipId, ["energyComponent"] = Registration.EnergyComponentId,
             ["quantumRegister"] = Registration.QuantumRegisterId, ["electromagneticDrive"] = Registration.ElectromagneticDriveId,
-            ["refitted"] = "dden.loongnova.dragon-claw-refitted-wrench"
+            ["refitted"] = "dden.loongnova.dragon-claw-refitted-wrench",
+            ["fluidCarrier"] = FluidCatalog.Id
         };
         private readonly struct Address
         {

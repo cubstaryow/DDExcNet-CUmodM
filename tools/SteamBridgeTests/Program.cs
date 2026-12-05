@@ -6,6 +6,24 @@ using Newtonsoft.Json;
 int count = 0;
 void Check(bool ok, string name) { if (!ok) throw new Exception(name); count++; }
 void Reject(Action a, string name) { try { a(); } catch { count++; return; } throw new Exception(name); }
+foreach (string original in new string[] { null, "", "泷", "AB", "中文昵称", "ValidName" })
+{
+    string current = original;
+    LocalJoinName.Connect(() => current, v => current = v,
+        v => System.Text.RegularExpressions.Regex.Replace(v, "[^a-zA-Z0-9_]", ""), () =>
+        {
+            Check(current.Length >= 3 && current.All(c => c < 128), "local IP validation receives valid name");
+            LocalJoinName.BeforeIntroduction();
+            Check(current == original, "handshake sees original nickname, not placeholder");
+        });
+    Check(current == original, "local join preserves original preference");
+}
+string failedName = "";
+Reject(() => LocalJoinName.Connect(() => failedName, v => failedName = v, v => v,
+    () => throw new Exception("connection failed")), "local join exception propagated");
+Check(failedName == "", "failed join restores nickname");
+failedName = "normal"; LocalJoinName.BeforeIntroduction();
+Check(failedName == "normal", "ordinary introduction has no pending override");
 DDEN.ExAPP.ExText.English=()=>true;
 Check(DDEN.ExAPP.ExText.Get("启动服务器")=="Start server","English server UI");
 Check(DDEN.ExAPP.ExText.Get("SERVER FILES    ·    1.0.2-beta    ·    本机独立专服").EndsWith("Local dedicated server"),"updated tool version retains English title");

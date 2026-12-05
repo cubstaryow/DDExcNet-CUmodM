@@ -6,13 +6,12 @@ namespace DDEN.LoongNova
     internal enum DrillExchangeResult { Success, MissingCases, InsufficientQuality, SpawnFailed }
     internal static class DrillExchange
     {
-        internal const int Rounds = 4;
+        internal const int Rounds = 1;
         internal const float QualityUnits = 400;
         internal static DrillExchangeResult Prepare<T>(float condition, int cases, Func<T> create, Action<T> rollback,
             out float remaining, out List<T> made) where T : class
         {
             made = new List<T>(); remaining = condition;
-            if (cases < Rounds) return DrillExchangeResult.MissingCases;
             if (!DragonizationRules.TrySpend(condition, QualityUnits, out float after)) return DrillExchangeResult.InsufficientQuality;
             try
             {

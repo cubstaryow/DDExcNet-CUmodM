@@ -87,17 +87,38 @@ namespace DDEN.LoongNova
                     var reply = RecipeUnlocks.Reply(NetworkAccess.Body(sender));
                     StateDelta.Compact(reply, packet); reply["request"] = request; Remember(peer, request, reply); return reply;
                 }
+                if (packet.Value<string>("operation") == "jiahao-claim")
+                {
+                    var reply = JiahaoCommands.Grant(NetworkAccess.Body(sender));
+                    reply["request"] = request; Remember(peer, request, reply); return reply;
+                }
                 if (packet.Value<string>("operation") == "spatial-extract")
                 {
                     var reply = CapsuleMembraneSource.Execute(NetworkAccess.Body(sender), PodSalvage.Building(packet.Value<int>("building")));
                     StateDelta.Compact(reply, packet); reply["request"] = request; Remember(peer, request, reply); return reply;
                 }
+                if(packet.Value<string>("operation")=="smelter-repair")
+                {
+                    var reply=SmelterRepair.Execute(NetworkAccess.Body(sender),NetworkAccess.Item(packet.Value<int>("gun")),NetworkAccess.Item(packet.Value<int>("cell")));
+                    reply["request"]=request;Remember(peer,request,reply);return reply;
+                }
+                if(packet.Value<string>("operation")=="relay-salvage")
+                {
+                    var reply=RelicCoreSalvage.Execute(NetworkAccess.Body(sender),PodSalvage.Building(packet.Value<int>("building")),NetworkAccess.Item(packet.Value<int>("card")));
+                    reply["request"]=request;Remember(peer,request,reply);return reply;
+                }
                 var item = NetworkAccess.Item(packet.Value<int>("gun"));
-                if (item == null || !Registration.IsGun(item.id) && item.id != Registration.BeltId && item.id != MedicalCatalog.InjectorId && !SpatialCatalog.IsDevice(item.id))
+                if (item == null || !Registration.IsGun(item.id) && item.id != Registration.BeltId && item.id != MedicalCatalog.InjectorId && item.id != Registration.NutritionId && !SpatialCatalog.IsDevice(item.id))
                     return new JObject { ["ok"] = false, ["request"] = request };
                 if (SpatialCatalog.IsDevice(item.id))
                 {
                     var reply = MicroSpaceCrate.For(item).Execute(packet.Value<string>("operation"), NetworkAccess.Item(packet.Value<int>("cell")), NetworkAccess.Body(sender));
+                    StateDelta.Compact(reply, packet); reply["request"] = request; Remember(peer, request, reply); return reply;
+                }
+                if (item.id == Registration.NutritionId)
+                {
+                    var reply = NutritionConverter.For(item).Execute(packet.Value<string>("operation"),
+                        NetworkAccess.Item(packet.Value<int>("cell")), NetworkAccess.Body(sender));
                     StateDelta.Compact(reply, packet); reply["request"] = request; Remember(peer, request, reply); return reply;
                 }
                 if (item.id == MedicalCatalog.InjectorId)

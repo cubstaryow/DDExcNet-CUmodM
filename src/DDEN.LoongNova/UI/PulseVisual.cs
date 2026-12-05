@@ -56,8 +56,10 @@ namespace DDEN.LoongNova
         internal static void Play(JToken data, bool drawBeam = true, Item originGun = null)
         {
             if (data == null) return;
+            if (data.Value<bool?>("jiahao") == true) { JiahaoOutfit.Receive(data); return; }
             if (data.Value<bool?>("healingFields") == true) { HealingFields.Receive(data); return; }
             if (data["spatial"] != null) { MicroSpaceCrate.Receive(data); return; }
+            if (data["nutrition"] != null) { NutritionConverter.Receive(data); return; }
             if (data["injector"] != null) { MedicalInjector.Receive(data); return; }
             if (data.Value<bool?>("breachDoors") == true) { CannonBreach.ReceiveDoors(data); return; }
             if (data.Value<bool?>("chargeAudio") == true) { CannonChargeAudio.Receive(data); return; }

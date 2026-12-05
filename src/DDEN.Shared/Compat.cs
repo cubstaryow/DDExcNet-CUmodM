@@ -315,7 +315,8 @@ namespace DDEN.Shared
             var shortcut = entry.Value;
             var chosen = ManagerHotkeyPolicy.Choose(shortcut.MainKey, shortcut.Modifiers.Any(), autoFix,
                 key => FindHotkeyOwners(key, selfGuid).Count != 0);
-            if (chosen != shortcut.MainKey)
+            // 组合键、空键都要写回成单键：改键界面只能绑单键，cfg 也不该留 None / Ctrl+X
+            if (chosen != shortcut.MainKey || shortcut.Modifiers.Any())
             {
                 entry.Value = new KeyboardShortcut(chosen);
                 Log.Info("Manager hotkey -> " + chosen);

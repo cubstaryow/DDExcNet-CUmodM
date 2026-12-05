@@ -1,5 +1,19 @@
-# JDI-DDEN 变更记录
+﻿# JDI-DDEN 变更记录
 
+## v1.6.1 · 2026-12-02
+
+- 修复联机撬果后新果掉地：主机端优先放回原容器（Together 的 ContainerLink 挂接完整），槽位仅作兜底；客机端新增 Seat 修正（发出请求后 5 秒内轮询，把游离的 stonefruitopen 通过 Together.HeldSeat.Seat 挂回槽位）。
+- 联机安全与健壮性：主机端校验请求距离（>12 拒绝）与物品类型；AllowClients 改由主机端裁决；体力扣除不再为负；DoOpen 失败时放行原版拖拽。
+- 性能：ServerOpen 改用 NetObjectRegistry 按 syncId 反查物品，不再遍历 Item.allItems。
+- 稳定性：自定义接收器注册失败后每 5 秒重试；配置段由 General/Multiplayer 合并为 JDI-DDEN，避免与其他模组同名键冲突。
+
+## v1.6.0 · 2026-12-02
+
+- 修复客机撬出的石果掉地：主机端改为容器优先放置，客机端新增 Seat 补挂；诊断日志覆盖两端收发与放置结果。
+
+## v1.5.3 · 2026-12-01
+
+- 修复撬果后掉地：先记录原位置（槽位/容器），从容器卸下闭合果再生成新果，按「原槽位 → 自动拾取 → 原容器」放回。
 ## v1.5.2 · 2026-11-25
 
 - DDEN 配置项中文显示名：Enabled →「启用」、AllowClients →「客机撬石果」（随中英切换翻译），保持正常颜色。
@@ -38,3 +52,4 @@
 
 - 独立实现「工具撬石果」：单机/主机本地执行 `DoOpen`；客机取 syncId 通过 Together 频道 `unwey.stonefruit.open` 请求主机执行；
 - 替代原版 StonefruitOpener。
+

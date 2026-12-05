@@ -5,9 +5,9 @@
     <RootNamespace>DsToolExtension</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
-    <Version>1.4.3</Version>
-    <AssemblyVersion>1.4.1.0</AssemblyVersion>
-    <FileVersion>1.4.1.0</FileVersion>
+    <Version>1.6.1</Version>
+    <AssemblyVersion>1.6.1.0</AssemblyVersion>
+    <FileVersion>1.6.1.0</FileVersion>
     <Company>MornJor</Company>
   </PropertyGroup>
   <ItemGroup>
@@ -25,11 +25,14 @@
     </Reference>
     <Reference Include="UnityEngine.CoreModule"><HintPath>E:\Steam\steamapps\common\Casualties Unknown\CasualtiesUnknown_Data\Managed\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.AudioModule"><HintPath>E:\Steam\steamapps\common\Casualties Unknown\CasualtiesUnknown_Data\Managed\UnityEngine.AudioModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="CasualtiesMP"><HintPath>$(BepInExPluginsDir)\Together\CasualtiesMP.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="LiteNetLib"><HintPath>$(BepInExPluginsDir)\Together\LiteNetLib.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="LiteEntitySystem"><HintPath>$(BepInExPluginsDir)\Together\LiteEntitySystem.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="CUCoreLib"><HintPath>E:\Steam\steamapps\common\Casualties Unknown\BepInEx\plugins\CUCoreLib.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
   <ItemGroup>
-    <None Include="images\*.png">
-      <Link>images\%(Filename)%(Extension)</Link>
+    <None Include="figure\*.png">
+      <Link>figure\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <None Include="zh-CN.json">
@@ -38,8 +41,17 @@
     <None Include="EN.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Include="audio\*.*">
+      <Link>audio\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 </Project>
+
+
+
+
+
 
 
 

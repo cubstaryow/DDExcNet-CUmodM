@@ -1,4 +1,4 @@
-# 打包 DDEN 1.9.0：三个 GitHub 包 + 两个 Nexus 包
+# 打包 DDEN 套件：三个 GitHub 包 + 两个 Nexus 包。套件版本独立维护，与任何组件版本无关。
 # 用法：pwsh scripts/package-suite.ps1 -Version 1.9.0
 param(
     [string]$Version = '',
@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 Push-Location $Root
 try {
-    if (-not $Version) { $Version = '1.9.0' }
+    if (-not $Version) { throw '套件版本必须显式指定（-Version X.Y.Z）：套件版本与各组件版本互不相干，不再从 MPfix 推导。' }
     $dist = Join-Path $Root 'dist'
     New-Item -ItemType Directory -Force -Path $dist | Out-Null
 

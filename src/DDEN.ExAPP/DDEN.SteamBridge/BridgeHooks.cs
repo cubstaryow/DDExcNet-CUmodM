@@ -42,7 +42,7 @@ namespace DDEN.SteamBridge
             Patch(mp.Method("KSteam", "GetSteamUsername"), nameof(ServerPersona));
             Patch(mp.Method("ServerMain", "SecondUpdateSyncClients"), nameof(ApplyRelayLatency));
             Patch(mp.Method("Net", "ValidateNewClientHandshake"), nameof(Validate));
-            Patch(mp.Method("Multiplayer", "GetClientConnectIntroductionPacket"), postfix: nameof(Introduction));
+            Patch(mp.Method("Multiplayer", "GetClientConnectIntroductionPacket"), prefix: nameof(BeforeIntroduction), postfix: nameof(Introduction));
             Patch(mp.Method("Multiplayer", "GetModGUIDs"), postfix: nameof(ModList));
             Patch(typeof(SteamMatchmaking).GetMethod(nameof(SteamMatchmaking.SetLobbyData)), nameof(Metadata));
             Patch(typeof(SteamMatchmaking).GetMethod(nameof(SteamMatchmaking.SetLobbyMemberLimit)), nameof(MemberLimit));
@@ -62,6 +62,7 @@ namespace DDEN.SteamBridge
         { if (Capture == null) return true; Limit = __1; __result = true; return false; }
         private static void ModList(ref string[] __result)
         { if (Owner?.Active == true) __result = __result.Where(s => s != BridgePlugin.Guid).ToArray(); }
+        private static void BeforeIntroduction() => LocalJoinName.BeforeIntroduction();
         private static void Introduction(ref NetDataWriter __result)
         {
             if (Owner?.Gateway == null) return;

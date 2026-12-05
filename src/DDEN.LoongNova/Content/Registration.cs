@@ -80,13 +80,22 @@ namespace DDEN.LoongNova
                 RegisterChargeGun(originalGun);
                 RegisterMedical();
                 RegisterSupplyCrates();
+                RegisterSupplyAccessCard();
                 RegisterSpatialItems();
                 RegisterMaterials();
                 RegisterTacticalGoggles();
                 RegisterShield();
                 RegisterSmelter();
+                RegisterNutrition();
+                RegisterFluid();
+                RegisterJiahao();
             }
-            using (RecipeRegistry.BeginOwnerRegistration(LoongNovaPlugin.Guid)) RegisterRecipes();
+            using (RecipeRegistry.BeginOwnerRegistration(LoongNovaPlugin.Guid))
+            {
+                RegisterRecipes();
+                // 追加配方必须排在既有配方之后：配方索引是存档与学习记录的稳定身份。
+                RegisterFluidRecipes();
+            }
         }
 
         private static void RegisterChargeGun(GunScript reference)

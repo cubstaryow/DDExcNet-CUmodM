@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "modules": [
+    {
+      "name": "medical",
+      "chance": 0.65
+    },
+    {
+      "name": "stores",
+      "chance": 0.65
+    },
+    {
+      "name": "canteen",
+      "chance": 0.65
+    },
+    {
+      "name": "engineering",
+      "chance": 0.65
+    },
+    {
+      "name": "archive",
+      "chance": 0.65
+    }
+  ]
+}

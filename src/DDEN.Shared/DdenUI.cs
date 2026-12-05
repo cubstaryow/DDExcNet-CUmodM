@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using BepInEx.Configuration;
 using UnityEngine;
 
@@ -8,6 +9,9 @@ namespace DDEN.Shared
     /// <summary>DDEN 统一外观：皮肤、图标、常用控件、配置项通用渲染器。</summary>
     public static partial class DdenUI
     {
+        /// <summary>文本配置的编辑缓冲：允许输入过程中为空，失焦才提交。</summary>
+        private static readonly Dictionary<ConfigEntryBase, string> TextBuffers = new Dictionary<ConfigEntryBase, string>();
+
         // ===== 配色 =====
         public static readonly Color Bg = new Color(0.07f, 0.08f, 0.10f, 0.96f);
         public static readonly Color Panel = new Color(0.12f, 0.13f, 0.16f, 0.96f);
@@ -500,15 +504,35 @@ namespace DDEN.Shared
                 }
                 else if (value is KeyboardShortcut ks)
                 {
-                    if (Button(field, KeyCapture.Active ? DdenLocalization.Common("按下新键…") : ks.MainKey.ToString()))
+                    string shown = ks.MainKey.ToString();
+                    if (ks.Modifiers != null && ks.Modifiers.Count() > 0)
+                        shown = string.Join("+", ks.Modifiers.Select(m => m.ToString())) + "+" + shown;
+                    if (Button(field, KeyCapture.Active ? DdenLocalization.Common("按下新键…") : shown))
                     {
                         KeyCapture.Begin(entry);
                     }
                 }
                 else
                 {
-                    string txt = TextField(field, Convert.ToString(value));
-                    if (txt != Convert.ToString(value)) entry.BoxedValue = txt;
+                    // 文本配置：编辑期间用「原样缓冲」，允许先删空再重打；
+                    // 失焦/回车才写回，写回为空则保留旧值（配置不落空）。
+                    string ctrl = "dden.cfgtext." + entry.Definition.Section + "/" + entry.Definition.Key;
+                    string original = Convert.ToString(value) ?? string.Empty;
+                    if (!TextBuffers.TryGetValue(entry, out string buf)) buf = original;
+
+                    GUI.SetNextControlName(ctrl);
+                    string txt = TextField(field, buf);
+                    bool focusedNow = GUI.GetNameOfFocusedControl() == ctrl;
+
+                    if (focusedNow || txt != buf) buf = txt;    // 原样保留，空串也留着
+                    TextBuffers[entry] = buf;
+
+                    if (!focusedNow)
+                    {
+                        string commit = (buf ?? string.Empty).Trim();
+                        if (commit.Length > 0 && commit != original) entry.BoxedValue = commit;
+                        TextBuffers.Remove(entry);
+                    }
                 }
             }
             catch (Exception ex)
@@ -646,6 +670,26 @@ namespace DDEN.Shared
         private static IDdenModuleGate _gate;
         private static float _until;
 
+        // 只绑「单键」：不接受组合键，也不能绑成空。这两条是硬约束：
+        //   · 修饰键本身不当主键（Shift/Ctrl/Alt/Win）—— 否则此后按住它就触发；
+        //   · 鼠标键不当主键 —— 界面上点一下就会触发；
+        //   · 捕获里按下任何键都只写一个 KeyCode，写不出组合，也不会写成 None。
+        private static readonly KeyCode[] ModifierKeys =
+        {
+            KeyCode.LeftControl, KeyCode.RightControl, KeyCode.LeftShift, KeyCode.RightShift,
+            KeyCode.LeftAlt, KeyCode.RightAlt, KeyCode.LeftCommand, KeyCode.RightCommand,
+            KeyCode.LeftWindows, KeyCode.RightWindows
+        };
+
+        private static readonly KeyCode[] Reserved =
+        {
+            KeyCode.LeftShift, KeyCode.RightShift, KeyCode.LeftControl, KeyCode.RightControl,
+            KeyCode.LeftAlt, KeyCode.RightAlt, KeyCode.LeftCommand, KeyCode.RightCommand,
+            KeyCode.LeftWindows, KeyCode.RightWindows, KeyCode.AltGr,
+            KeyCode.Mouse0, KeyCode.Mouse1, KeyCode.Mouse2, KeyCode.Mouse3,
+            KeyCode.Mouse4, KeyCode.Mouse5, KeyCode.Mouse6
+        };
+
         public static bool Active => _target != null;
 
         public static void Begin(ConfigEntryBase entry)
@@ -675,13 +719,22 @@ namespace DDEN.Shared
             foreach (KeyCode key in Enum.GetValues(typeof(KeyCode)))
             {
                 if (key == KeyCode.None) continue;
-                if (Input.GetKeyDown(key))
+                if (System.Array.IndexOf(Reserved, key) >= 0) continue;   // 修饰键/鼠标键不当主键，只能当修饰
+                if (!Input.GetKeyDown(key)) continue;
+
+                try
                 {
-                    try { _target.BoxedValue = new KeyboardShortcut(key); }
-                    catch (Exception ex) { Log.Warn("改键失败：" + ex.Message); }
-                    _target = null;
-                    return;
+                    // 允许组合键：主键 + 当前按住的修饰键（Ctrl/Alt/Shift/Win）
+                    var mods = new List<KeyCode>();
+                    foreach (KeyCode m in ModifierKeys)
+                        if (Input.GetKey(m)) mods.Add(m);
+                    _target.BoxedValue = mods.Count == 0
+                        ? new KeyboardShortcut(key)
+                        : new KeyboardShortcut(key, mods.ToArray());
                 }
+                catch (Exception ex) { Log.Warn("改键失败：" + ex.Message); }
+                _target = null;
+                return;
             }
         }
     }

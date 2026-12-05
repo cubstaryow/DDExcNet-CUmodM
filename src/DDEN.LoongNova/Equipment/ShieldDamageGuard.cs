@@ -142,7 +142,7 @@ namespace DDEN.LoongNova
             return component is BuildingEntity || component.GetComponentInParent<BuildingEntity>()
                 || component.GetComponent<Collider2D>() || component.GetComponent<Rigidbody2D>() ? component : null;
         }
-        internal static bool Block(Component target, Component source, bool physical = true)
+        internal static bool Block(Component target, Component source, bool physical = true, int rule = 0)
         {
             if (!target) return false;
             Body body = Owner(target);
@@ -152,7 +152,7 @@ namespace DDEN.LoongNova
             Vector2? origin = source ? (Vector2?)source.transform.position : ShieldFeedback.SourcePosition;
             if (!origin.HasValue) return false;
             ShieldFeedback.Attempt(body);
-            return BlastShield.Protects(body, origin.Value, physical, true);
+            return BlastShield.Protects(body, origin.Value, physical, true, rule == ShieldDamageRules.Radiation);
         }
         private static Body Owner(Component target)
         {
@@ -165,7 +165,7 @@ namespace DDEN.LoongNova
             if ((rule == ShieldDamageRules.StunDecrease || rule == ShieldDamageRules.StunIncrease) && FreeStunGuard(target, source)) return true;
             // Feedback fields are free and only suppressed after an actual interception.
             if (rule == ShieldDamageRules.Feedback) return ShieldFeedback.FeedbackProtected(Owner(target));
-            return Block(target, source, physical);
+            return Block(target, source, physical, rule);
         }
         private static bool FreeStunGuard(Component target, Component source)
         {

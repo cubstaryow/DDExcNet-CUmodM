@@ -53,7 +53,7 @@ try {
     # ===== 2. 构建 =====
     if (-not $SkipBuild) {
         Write-Host '== 构建 Release…' -ForegroundColor Cyan
-        dotnet build 'DDExcNet.slnx' -c Release -v minimal -m:1 -nodeReuse:false -p:DeployOnBuild=false -p:UseSharedCompilation=false -p:NuGetAudit=false
+        dotnet build 'DDExcNet.slnf' -c Release -v minimal -m:1 -nodeReuse:false -p:DeployOnBuild=false -p:UseSharedCompilation=false -p:NuGetAudit=false
         if ($LASTEXITCODE -ne 0) { throw "构建失败（exit $LASTEXITCODE）" }
     }
 

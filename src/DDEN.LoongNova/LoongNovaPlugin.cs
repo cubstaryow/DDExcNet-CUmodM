@@ -16,7 +16,7 @@ namespace DDEN.LoongNova
     public sealed class LoongNovaPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion, IDdenModuleHealth
     {
         public const string Guid = "com.dden.loongnova";
-        public const string ReleaseVersion = "1.2.0";
+        public const string ReleaseVersion = "1.2.5";
         internal static LogChannel Log;
         internal static readonly WeaponService Service = new WeaponService();
         private Harmony _harmony;
@@ -28,8 +28,9 @@ namespace DDEN.LoongNova
         public string Version => ReleaseVersion;
         public string Summary => Registration.Text("summary");
         public bool Ready => _problem == null && (!Mp.IsRunning || Service.Ready && RecipeUnlocks.MultiplayerReady);
-        public DdenHealth Health => _problem != null ? DdenHealth.Severe : Ready ? DdenHealth.Ok : DdenHealth.Warn;
-        public string HealthNote => _problem != null ? Registration.Text("loadFailed") : (Ready ? "" : Registration.Text("unavailable"));
+        public DdenHealth Health => _problem != null ? DdenHealth.Severe : Ready && ExoFeature.Healthy ? DdenHealth.Ok : DdenHealth.Warn;
+        public string HealthNote => _problem != null ? Registration.Text("loadFailed") : !ExoFeature.Healthy
+            ? ExoFeature.FailureNote : (Ready ? "" : Registration.Text("unavailable"));
         public string MinimumManagerVersion => "2.0.0";
         public string TestedManagerVersion => "2.1.2";
         public string MinimumSharedVersion => "2.0.1";
@@ -47,7 +48,10 @@ namespace DDEN.LoongNova
                 DdenLocalization.Changed += LoongLocalization.RefreshItems;
                 SaveRegistry.RegisterItemProvider(Guid + ".energy.v1", new GunSaveProvider());
                 SaveRegistry.RegisterBodyProvider(Guid + ".recipes.v1", new RecipeUnlocks.SaveProvider());
+                SaveRegistry.RegisterBodyProvider(Guid + ".jiahao.v1", new JiahaoCommands.SaveProvider());
                 _harmony = new Harmony(Guid);
+                _harmony.PatchAll(typeof(JiahaoItemAlias));
+                _harmony.PatchAll(typeof(JiahaoCommands));
                 _harmony.PatchAll(typeof(WeaponPatches));
                 _harmony.PatchAll(typeof(ChargeHudPatch));
                 _harmony.PatchAll(typeof(CannonRackControls));
@@ -60,9 +64,16 @@ namespace DDEN.LoongNova
                 _harmony.PatchAll(typeof(LoongLocalePatches));
                 _harmony.PatchAll(typeof(SmeltingRecipePatches));
                 _harmony.PatchAll(typeof(SmelterComfortPatch));
+                _harmony.PatchAll(typeof(SmelterRepair));
                 _harmony.PatchAll(typeof(RecipeUnlockPatches));
                 _harmony.PatchAll(typeof(MedicalPatches));
+                _harmony.PatchAll(typeof(NutritionPatches));
+                _harmony.PatchAll(typeof(NutritionMoodleFrame));
                 _harmony.PatchAll(typeof(SupplyCratePatches));
+                _harmony.PatchAll(typeof(RelicPlacementBatch));
+                _harmony.PatchAll(typeof(RelicInteriorColors));
+                gameObject.AddComponent<RelicInteriorSync>();
+                gameObject.AddComponent<RelicFacility>().Register();
                 _harmony.PatchAll(typeof(MedicalTradePatch));
                 _harmony.PatchAll(typeof(InjectorGrip));
                 ShieldProtection.Install(_harmony);
@@ -72,7 +83,10 @@ namespace DDEN.LoongNova
                 _harmony.PatchAll(typeof(CapsuleMembraneSource));
                 _harmony.PatchAll(typeof(SpatialPatches));
                 _harmony.PatchAll(typeof(SpatialTradePatches));
+                _harmony.PatchAll(typeof(PermissionCardTrade));
                 _harmony.PatchAll(typeof(RegenerationComaPatch));
+                _harmony.PatchAll(typeof(SupportMedicalPatch));
+                _harmony.PatchAll(typeof(NeuralBoosterTolerance));
                 _harmony.PatchAll(typeof(LimbGrowthPatch));
                 _harmony.PatchAll(typeof(MedicalTreatmentPatch));
                 _harmony.PatchAll(typeof(DragonLifeBlessingPatch));
@@ -85,6 +99,17 @@ namespace DDEN.LoongNova
                 _harmony.PatchAll(typeof(CannonPurchaseAmmoPatch));
                 _harmony.PatchAll(typeof(CannonDropAmmoPatch));
                 _harmony.PatchAll(typeof(ElderDragonDrop));
+                _harmony.PatchAll(typeof(FluidSlotScroll));
+                _harmony.PatchAll(typeof(FluidTransferPatches.Pour));
+                _harmony.PatchAll(typeof(FluidTransferPatches.Drink));
+                _harmony.PatchAll(typeof(FluidTransferPatches.ApplyToLimb));
+                _harmony.PatchAll(typeof(FluidTransferPatches.Inject));
+                _harmony.PatchAll(typeof(FluidTransferPatches.DrainSelectedSlot));
+                _harmony.PatchAll(typeof(FluidTransferPatches.Weight));
+                _harmony.PatchAll(typeof(FluidTransferPatches.WoundUsable));
+                _harmony.PatchAll(typeof(FluidVisualPatches.TransferBarColor));
+                _harmony.PatchAll(typeof(FluidVisualPatches.SlotLine));
+                ExoFeature.Initialize(Config);
             }
             catch (Exception error)
             {
@@ -100,8 +125,10 @@ namespace DDEN.LoongNova
         {
             if (_problem != null) return;
             Service.Tick();
+            ExoFeature.Tick();
             RecipeUnlocks.Tick();
             MicroSpaceCrate.Tick();
+            FluidSlotSync.Tick();
             PulseVisual.Tick();
             HealingFields.Tick();
             try { CannonUtility.Tick(); }
@@ -116,17 +143,20 @@ namespace DDEN.LoongNova
         private void OnDestroy()
         {
             DdenLocalization.Changed -= LoongLocalization.RefreshItems;
+            ExoFeature.Stop();
             SpatialDecayGuard.Stop();
             RecipeUnlockPatches.Stop();
             RecipeUnlocks.ResetView();
             MicroSpaceCrate.ClearRegistry();
             _harmony?.UnpatchSelf();
+            NutritionMoodleFrame.Dispose();
             new Harmony(Guid + ".mp").UnpatchSelf();
             PulseVisual.Dispose();
             HealingFields.Clear();
             CannonUtility.Clear();
             CannonBreach.ClearDoors();
             CannonChargeAudio.Dispose();
+            JiahaoOutfit.Dispose();
             DdenHub.SetPanelVisible(Id, false);
         }
     }

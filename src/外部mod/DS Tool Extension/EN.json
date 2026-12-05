@@ -9,6 +9,12 @@
     "Autoreloadingammobelt": "Auto-reloading ammo belt",
     "Autoreloadingammobeltdsc": "An advanced experimental ammo belt: its capacity has been expanded, and it can automatically reload the magazines inside.",
     "Modifiedblasthelmet": "Modified blast helmet",
-    "Modifiedblasthelmetdsc": "Rebuilt from a riot helmet: better protection and improved durability, with a headlamp additionally mounted on top."
+    "Modifiedblasthelmetdsc": "Rebuilt from a riot helmet: better protection and improved durability, with a headlamp additionally mounted on top.",
+    "ice": "Ice",
+    "icedsc": "Ice ice ice!",
+    "Foldabletoolbox": "Foldable toolbox",
+    "Foldabletoolboxdsc": "The toolbox split into three sections, joined together with hinges.",
+    "Portablecollapsiblebox": "Portable collapsible box",
+    "Portablecollapsibleboxdsc": "Reassembled and expanded: more capacity while staying easier to carry."
   }
 }

@@ -9,6 +9,12 @@
     "Autoreloadingammobelt": "自动装填子弹带",
     "Autoreloadingammobeltdsc": "一款先进的实验性子弹带，容量经过扩展变得更大，且可以自动装填里面的弹夹",
     "Modifiedblasthelmet": "改装防爆头盔",
-    "Modifiedblasthelmetdsc": "在防暴头盔的基础上改造而来，防御更好的同时还加强了耐用性，顶部额外安装了一盏头灯"
+    "Modifiedblasthelmetdsc": "在防暴头盔的基础上改造而来，防御更好的同时还加强了耐用性，顶部额外安装了一盏头灯",
+    "ice": "冰",
+    "icedsc": "冰冰冰！",
+    "Foldabletoolbox": "可折叠工具箱",
+    "Foldabletoolboxdsc": "将工具箱拆分成三段，并使用铰链连接在一起",
+    "Portablecollapsiblebox": "便携折叠箱",
+    "Portablecollapsibleboxdsc": "重新拼接扩容了空间，容量更大的同时更好携带"
   }
 }

@@ -6,6 +6,12 @@ namespace DDEN.LoongNova
     internal static class ArsenalLootPool
     {
         internal const double AwardChance = 0.4;
+        // Dilute only these four trader equipment awards; all other items keep their original result.
+        internal static bool PermissionCardCandidate(int source, string selected) => LootRules.IsTrader(source)
+            && (selected == Registration.WrenchId || selected == Registration.NutritionId
+                || selected == SpatialCatalog.ChargerId || selected == Registration.SmelterId);
+        internal static bool UsePermissionCard(int source, string selected, double roll) => PermissionCardCandidate(source, selected)
+            && !double.IsNaN(roll) && roll >= 0 && roll < 0.6;
         // Reference weight 1 maps to 1% at the native category size; added candidates dilute it.
         internal const double RarityScale = 1;
         internal static double EntryChance(int source, string category, int ordinaryEntries = 0)
@@ -64,6 +70,9 @@ namespace DDEN.LoongNova
                 yield return new Entry(MedicalCatalog.InjectorId, LootRules.InjectorChance);
                 if (source == 2 || LootRules.IsTrader(source)) yield return new Entry(MedicalCatalog.RegenerationId, LootRules.RegenerationChance);
                 yield return new Entry(MedicalCatalog.MedicalId, LootRules.MedicalChance);
+                yield return new Entry(MedicalCatalog.CirculationId,LootRules.MedicalChance);
+                yield return new Entry(MedicalCatalog.AwakeningId,LootRules.MedicalChance);
+                if(source==2 || LootRules.IsTrader(source))yield return new Entry(MedicalCatalog.ResilienceId,LootRules.RegenerationChance);
                 yield return new Entry(CannonAmmoState.RevivalId, LootRules.RevivalMedicalChance);
             }
             else
@@ -74,6 +83,7 @@ namespace DDEN.LoongNova
                     yield return new Entry(Registration.ChargeGunId, LootRules.GunChance);
                     yield return new Entry(Registration.CellId, LootRules.CellChance);
                     yield return new Entry(SpatialCatalog.ChargerId, LootRules.ChargerChance);
+                    yield return new Entry(Registration.NutritionId, 0.008);
                 }
                 for (int i = 0; i < 6; i++) yield return new Entry(LootRules.BonusRound(i), LootRules.AmmoChance);
                 yield return new Entry(CannonAmmoState.RevivalId, LootRules.RevivalAmmoChance);

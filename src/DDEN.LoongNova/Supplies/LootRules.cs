@@ -20,7 +20,6 @@ namespace DDEN.LoongNova
         internal const double CellChance = 0.008;
         internal const double AmmoChance = 0.006;
         internal const double CrateDragonChance = 0.005;
-        internal const double ElderChance = 0.25;
         internal static bool IsTrader(int source) => source == 16 || source == 32 || source == 64 || source == 112;
         internal static bool IsContainer(int source) => source == 8 || source == 128 || source == 256;
         internal static bool Eligible(int source, string category) => (IsTrader(source) || IsContainer(source) || source == 2 && category == "medical")
@@ -85,11 +84,6 @@ namespace DDEN.LoongNova
             if (_used) return false;
             _used = true;
             return true;
-        }
-        internal bool TryRoll(double roll)
-        {
-            if (double.IsNaN(roll) || roll < 0 || roll > 1) return false;
-            return TryClaim() && roll < LootRules.ElderChance;
         }
     }
 }

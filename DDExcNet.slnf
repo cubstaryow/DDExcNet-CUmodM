@@ -1,0 +1,15 @@
+{
+  "solution": {
+    "path": "CUmod.slnx",
+    "projects": [
+      "src/DDEN.Shared/DDEN.Shared.csproj",
+      "src/DDExcNet.CUmodM/DDExcNet.CUmodM.csproj",
+      "src/DDEN.MPfix/DDEN.MPfix.csproj",
+      "src/DDEN.NetPerfTracker/DDEN.NetPerfTracker.csproj",
+      "src/DDEN.NetPerfTracker.Enhanced/DDEN.NetPerfTracker.Enhanced.csproj",
+      "src/DDEN.SaveEditor/DDEN.SaveEditor.csproj",
+      "src/DDEN.UnitListMgr/DDEN.UnitListMgr.csproj",
+      "src/DDEN.LoongNova/DDEN.LoongNova.csproj"
+    ]
+  }
+}

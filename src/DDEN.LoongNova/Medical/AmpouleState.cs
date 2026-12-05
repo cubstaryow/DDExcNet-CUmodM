@@ -8,10 +8,14 @@ namespace DDEN.LoongNova
         internal const string InjectorId = "dden.loongnova.medical-injector";
         internal const string RegenerationId = "dden.loongnova.regeneration-ampoule";
         internal const string MedicalId = "dden.loongnova.medical-ampoule";
+        internal const string CirculationId = "dden.loongnova.circulation-ampoule";
+        internal const string AwakeningId = "dden.loongnova.awakening-ampoule";
+        internal const string ResilienceId = "dden.loongnova.neural-resilience-ampoule";
         internal const string EmptyId = "dden.loongnova.empty-ampoule";
         internal const string DataKey = "loongnova.medicalAmpoule";
-        internal static bool IsAmpoule(string id) => id == RegenerationId || id == MedicalId;
-        internal static string NameKey(string id) => id == RegenerationId ? "regenerationName" : id == MedicalId ? "medicalName" : id == EmptyId ? "emptyAmpouleName" : "";
+        internal static bool IsAmpoule(string id) => id == RegenerationId || id == MedicalId || IsSupport(id);
+        internal static bool IsSupport(string id) => id == CirculationId || id == AwakeningId || id == ResilienceId;
+        internal static string NameKey(string id) => id == CirculationId ? "circulationName" : id == AwakeningId ? "awakeningName" : id == ResilienceId ? "resilienceName" : id == RegenerationId ? "regenerationName" : id == MedicalId ? "medicalName" : id == EmptyId ? "emptyAmpouleName" : "";
     }
 
     internal sealed class AmpouleState

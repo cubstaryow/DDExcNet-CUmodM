@@ -53,7 +53,10 @@ namespace DDEN.LoongNova
 
         private static Item Create(string id, Body body)
         {
-            var made = CustomInstantiate.InstantiateReturn(id, body.transform.position, Quaternion.identity, 1);
+            // 维生装置的运行时重量是 1.5 + 5×营养储备（NutritionPatches），满储备 6.5u 超过箱子单件上限 5u
+            // 会导致整箱回滚。补给箱只发“空装置”（储备 0 → 1.5u），营养内容物由玩家自己投喂。
+            float condition = id == Registration.NutritionId ? 0f : 1f;
+            var made = CustomInstantiate.InstantiateReturn(id, body.transform.position, Quaternion.identity, condition);
             var item = made != null ? made.GetComponent<Item>() : null;
             if (item == null && made != null) UnityEngine.Object.Destroy(made);
             return item;
@@ -96,6 +99,7 @@ namespace DDEN.LoongNova
         private static void Postfix(string id, ref ItemInfo __result)
         {
             if (id == SupplyCrateRules.SealedId && __result != null) __result.useAction = SupplyCrate.Open;
+            if (id == DisposableSupplyRules.Id && __result != null) __result.useAction = DisposableSupplyCrate.Open;
         }
     }
 }

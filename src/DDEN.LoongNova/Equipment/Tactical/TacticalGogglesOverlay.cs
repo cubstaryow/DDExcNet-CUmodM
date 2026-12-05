@@ -19,6 +19,7 @@ namespace DDEN.LoongNova
             internal LaserDroneScript Drone;
             internal GuardScript Guard;
             internal bool Elder;
+            internal bool Relic;
         }
         private struct Mark { internal Vector2 Position; internal float Range; internal string Label; }
         private static readonly List<Target> Targets = new List<Target>();
@@ -36,6 +37,7 @@ namespace DDEN.LoongNova
         private int _cell;
         private readonly List<Mark> _bosses = new List<Mark>(3), _nextBosses = new List<Mark>(3);
         private readonly List<Mark> _traders=new List<Mark>(4), _nextTraders=new List<Mark>(4);
+        private readonly List<Mark> _relics = new List<Mark>(3), _nextRelics = new List<Mark>(3);
         private bool _belowWarning;
         private Vector2 _belowPosition;
         private TacticalCanvasSurface _markers;
@@ -51,6 +53,7 @@ namespace DDEN.LoongNova
             if(SoundAlerts.Count<8)SoundAlerts.Add(new SoundAlert{Position=position,Until=Time.unscaledTime+5.5f});
         }
         private Camera _camera;
+        private bool _locatorOnly;
         private Rect _view;
         private Vector2 _player;
         private static readonly Color TerrainColor = new Color(0.3f,0.95f,1,0.95f), DangerColor = new Color(1,0.3f,0.12f,0.95f);
@@ -60,23 +63,25 @@ namespace DDEN.LoongNova
             var turret = building.GetComponent<TurretScript>(); var ceiling = building.GetComponent<CeilingTurret>(); var sound = building.GetComponent<SoundCannon>();
             var drone = building.GetComponent<LaserDroneScript>(); var guard = building.GetComponent<GuardScript>();
             bool elder = building.GetComponent<ElderThornbackBehaviour>() != null;
+            bool relic = building.id == RelicPlan.BeaconId;
+            if(relic && !RelicBeacon.IsWorldInstance(building,WorldGeneration.world)) return;
             var trader=building.GetComponentInChildren<TraderScript>(true);
             bool stationary=BreachTargets.IsTrapId(building.id);
             foreach(var script in building.GetComponentsInChildren<MonoBehaviour>(true))
                 if(script!=null && TacticalRules.HazardScript(script.GetType().Name))stationary=true;
             bool hazard = building.animal || stationary;
-            if(!hazard && turret==null && ceiling==null && sound==null && drone==null && guard==null && !elder && trader==null)return;
+            if(!hazard && turret==null && ceiling==null && sound==null && drone==null && guard==null && !elder && trader==null && !relic)return;
             var fresh=new Target { Building = building, Renderers = building.GetComponentsInChildren<SpriteRenderer>(true), Collider=building.GetComponentInChildren<Collider2D>(true), Trader=trader, Turret = turret, Ceiling = ceiling, Sound = sound, Drone = drone, Guard = guard, Elder = elder,
-                Kind = sound != null ? TacticalKind.Sound : turret != null || ceiling != null || drone != null || guard != null ? TacticalKind.Turret : building.animal && !stationary ? TacticalKind.Creature : TacticalKind.Trap };
+                Relic = relic, Kind = sound != null ? TacticalKind.Sound : turret != null || ceiling != null || drone != null || guard != null ? TacticalKind.Turret : building.animal && !stationary ? TacticalKind.Creature : TacticalKind.Trap };
             if(Known.TryGetValue(building,out var cached))
             {
                 cached.Renderers=fresh.Renderers;cached.Collider=fresh.Collider;cached.Trader=fresh.Trader;cached.Kind=fresh.Kind;
                 cached.Turret=fresh.Turret;cached.Ceiling=fresh.Ceiling;cached.Sound=fresh.Sound;
-                cached.Drone=fresh.Drone;cached.Guard=fresh.Guard;cached.Elder=fresh.Elder;
+                cached.Drone=fresh.Drone;cached.Guard=fresh.Guard;cached.Elder=fresh.Elder;cached.Relic=fresh.Relic;
             }
             else {Known.Add(building,fresh);Targets.Add(fresh);}
         }
-        private bool VisibleOverlay() => _camera != null && TacticalGogglesPatches.Active(PlayerCamera.main) && !PauseHandler.paused
+        private bool VisibleOverlay() => _camera != null && (TacticalGogglesPatches.Active(PlayerCamera.main)||SupplyAccessCard.Active(PlayerCamera.main)) && !PauseHandler.paused
             && PlayerCamera.main.mainCanvas!=null && !DdenHub.AnyPanelVisible && (PlayerCamera.main.craftingPanel==null || !PlayerCamera.main.craftingPanel.activeSelf) && !PlayerCamera.main.radialOpen && !PlayerCamera.main.woundView.activeSelf && !PlayerCamera.main.tradeMenu.activeSelf;
         private void LateUpdate()
         {
@@ -90,10 +95,16 @@ namespace DDEN.LoongNova
                 // One discovery snapshot per world, processed in bounded batches, never a per-frame scene search.
                 _seed = Object.FindObjectsByType<BuildingEntity>(FindObjectsInactive.Include,FindObjectsSortMode.None); _nextDiscovery=Time.unscaledTime+15;_nextMoveDiscovery=Time.unscaledTime+2; _discoveryPosition=PlayerCamera.main.body.transform.position; _seedIndex = _targetIndex = 0;
                 _terrain?.Begin(); _terrain?.Commit(); _hazards?.Begin(); _hazards?.Commit();
-                _nextTerrain = _nextTargets = 0; _scanningTerrain = false; _warnings.Clear(); _bosses.Clear(); _traders.Clear(); _belowWarning = false;
+                _nextTerrain = _nextTargets = 0; _scanningTerrain = false; _warnings.Clear(); _bosses.Clear(); _traders.Clear(); _relics.Clear(); _belowWarning = false;
             }
             if (_terrain == null) { _terrain = new TacticalLineMesh("LoongNova local terrain",94,transform); _hazards = new TacticalLineMesh("LoongNova local warnings",96,transform); }
-            _terrain.Show(true); _hazards.Show(true);
+            bool locatorOnly=!TacticalGogglesPatches.Active(PlayerCamera.main);
+            if(_locatorOnly!=locatorOnly)
+            {
+                _locatorOnly=locatorOnly;_targetIndex=0;_nextTargets=0;_nextTerrain=0;_scanningTerrain=false;
+                _warnings.Clear();_bosses.Clear();_traders.Clear();_relics.Clear();_belowWarning=false;
+            }
+            _terrain.Show(!_locatorOnly); _hazards.Show(!_locatorOnly);
             // MP can enable or rebuild a region without calling native Start again. Reconcile locally.
             if(_seed==null && (Time.unscaledTime>=_nextDiscovery || Time.unscaledTime>=_nextMoveDiscovery && ((Vector2)PlayerCamera.main.body.transform.position-_discoveryPosition).sqrMagnitude>=32*32))
             {
@@ -106,12 +117,12 @@ namespace DDEN.LoongNova
             var a = _camera.ViewportToWorldPoint(new Vector3(0,0,0)); var b = _camera.ViewportToWorldPoint(new Vector3(1,1,0));
             _view = Rect.MinMaxRect(Mathf.Min(a.x,b.x),Mathf.Min(a.y,b.y),Mathf.Max(a.x,b.x),Mathf.Max(a.y,b.y));
             _player = PlayerCamera.main.body.transform.position;
-            ScanTerrain(); ScanTargets(); DrawHud();
+            if(!_locatorOnly)ScanTerrain(); ScanTargets(); DrawHud();
         }
         private void ScanTargets()
         {
             if (Time.unscaledTime < _nextTargets) return;
-            if (_targetIndex == 0) { _hazards.Begin(); _nextWarnings.Clear(); _nextBosses.Clear(); _nextTraders.Clear(); }
+            if (_targetIndex == 0) { _hazards.Begin(); _nextWarnings.Clear(); _nextBosses.Clear(); _nextTraders.Clear(); _nextRelics.Clear(); }
             int processed = 0;
             while (_targetIndex < Targets.Count && processed++ < TacticalRules.TargetsPerFrame)
             {
@@ -120,10 +131,27 @@ namespace DDEN.LoongNova
                 { Known.Remove(building); Targets[_targetIndex] = Targets[Targets.Count-1]; Targets.RemoveAt(Targets.Count-1); continue; }
                 _targetIndex++;
                 bool sceneLoaded=building.gameObject.scene.IsValid()&&building.gameObject.scene.isLoaded;
-                bool locator=target.Elder||target.Trader!=null;
+                bool locator=target.Elder||target.Trader!=null||target.Relic;
                 bool available=locator?TacticalRules.LocatorAvailable(sceneLoaded,building.health>0):sceneLoaded&&building.gameObject.activeInHierarchy;
                 if(!available || building.animal&&building.health<=0&&!building.indestructible&&target.Trader==null)continue;
                 Vector2 position = building.transform.position;
+                if (target.Relic)
+                {
+                    if(!RelicBeacon.IsWorldInstance(building,_world)) continue;
+                    float distance = (position - _player).sqrMagnitude;
+                    if (distance <= 1000 * 1000)
+                    {
+                        var mark = new Mark { Position = position, Range = distance,
+                            Label = string.Format(Registration.Text(RelicInteriorSync.IsMaintenanceAt(_world,position)
+                                ? "tacticalFacilitySignal" : "tacticalRelicSignal"), Mathf.Sqrt(distance)) };
+                        int index = 0;
+                        while (index < _nextRelics.Count && _nextRelics[index].Range < distance) index++;
+                        int limit=_locatorOnly?1:3;
+                        if (index < limit) { _nextRelics.Insert(index, mark); if (_nextRelics.Count > limit) _nextRelics.RemoveAt(limit); }
+                    }
+                    continue;
+                }
+                if(_locatorOnly)continue;
                 var bounds=new Bounds(position,new Vector3(1,1,0)); bool hasBounds=false;
                 foreach(var renderer in target.Renderers)
                 {
@@ -171,6 +199,7 @@ namespace DDEN.LoongNova
             }
             if (_targetIndex < Targets.Count) return;
             _hazards.Commit(); _warnings.Clear(); _warnings.AddRange(_nextWarnings); _bosses.Clear(); _bosses.AddRange(_nextBosses); _traders.Clear(); _traders.AddRange(_nextTraders);
+            _relics.Clear(); _relics.AddRange(_nextRelics);
             _targetIndex = 0; _nextTargets = Time.unscaledTime + 0.2f;
         }
         private void Beam(Vector2 start, Vector2 direction, float distance)
@@ -233,20 +262,23 @@ namespace DDEN.LoongNova
         private void DrawHud()
         {
             if(!VisibleOverlay())return;
-            _terrain?.Draw(_camera);_hazards?.Draw(_camera);_labelCount=0;
+            if(!_locatorOnly){_terrain?.Draw(_camera);_hazards?.Draw(_camera);}_labelCount=0;
             if(_markers==null)_markers=new TacticalCanvasSurface("LoongNova direction markers");
             _markers.Begin();
-                for(int i=0;i<_warnings.Count+_bosses.Count+_traders.Count+(_belowWarning?1:0);i++)
+                for(int i=0;i<_warnings.Count+_bosses.Count+_traders.Count+_relics.Count+(_belowWarning?1:0);i++)
                 {
                     int n=i-_warnings.Count;
                     bool boss=n>=0&&n<_bosses.Count;
                     bool trader=n>=_bosses.Count&&n<_bosses.Count+_traders.Count;
-                    var warning=i<_warnings.Count?_warnings[i]:boss?_bosses[n]:trader?_traders[n-_bosses.Count]:new Mark{Position=_belowPosition};
-                    var color=boss?new Color(1,0.4f,0.95f,1):trader?new Color(0.2f,0.9f,1,1):DangerColor;
+                    int ri = n - _bosses.Count - _traders.Count;
+                    bool relic = ri >= 0 && ri < _relics.Count;
+                    bool labelled = boss || trader || relic;
+                    var warning=i<_warnings.Count?_warnings[i]:boss?_bosses[n]:trader?_traders[n-_bosses.Count]:relic?_relics[ri]:new Mark{Position=_belowPosition};
+                    var color=boss?new Color(1,0.4f,0.95f,1):trader?new Color(0.2f,0.9f,1,1):relic?new Color(1,0.72f,0.2f,1):DangerColor;
                     var v=_camera.WorldToViewportPoint(warning.Position);
                     if(v.x>=0&&v.x<=1&&v.y>=0&&v.y<=1)
                     {
-                        if(boss||trader)Plate(new Vector2(v.x*Screen.width,(1-v.y)*Screen.height+24),warning.Label,color);
+                        if(labelled)Plate(new Vector2(v.x*Screen.width,(1-v.y)*Screen.height+24),warning.Label,color);
                         continue;
                     }
                     var playerScreen=_camera.WorldToScreenPoint(_player);
@@ -255,10 +287,10 @@ namespace DDEN.LoongNova
                     TacticalScreenGeometry.Edge(origin.x,origin.y,targetScreen.x,targetScreen.y,70,70,Screen.width-70,Screen.height-70,out float px,out float py);
                     var point=new Vector2(px,py);
                     var direction=targetScreen-origin;
-                    Arrow(point,direction,color,boss||trader?25:18);
-                    if(boss||trader)Plate(point-direction.normalized*38,warning.Label,color);
+                    Arrow(point,direction,color,labelled?25:18);
+                    if(labelled)Plate(point-direction.normalized*38,warning.Label,color);
                 }
-                for(int i=SoundAlerts.Count-1;i>=0;i--)
+                for(int i=_locatorOnly?-1:SoundAlerts.Count-1;i>=0;i--)
                 {
                     var alert=SoundAlerts[i];if(Time.unscaledTime>alert.Until){SoundAlerts.RemoveAt(i);continue;}
                     var v=_camera.WorldToScreenPoint(alert.Position);var center=new Vector2(v.x,Screen.height-v.y);

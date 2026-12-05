@@ -27,6 +27,15 @@ namespace DDEN.LoongNova
             ItemRegistry.Register(MedicalCatalog.InjectorId, (ItemInfo)injector, InjectorEmptySprite, 0);
             var regeneration = RegisterAmpoule(MedicalCatalog.RegenerationId, "regeneration", "regeneration-ampoule.png", 40);
             var medical = RegisterAmpoule(MedicalCatalog.MedicalId, "medical", "medical-ampoule.png", 20);
+            var circulation=RegisterAmpoule(MedicalCatalog.CirculationId,"circulation","circulation-ampoule.png",20);
+            var awakening=RegisterAmpoule(MedicalCatalog.AwakeningId,"awakening","awakening-ampoule.png",20);
+            var resilience=RegisterAmpoule(MedicalCatalog.ResilienceId,"resilience","neural-resilience-ampoule.png",40);
+            MoodleRegistry.RegisterBody<CirculationSupport>((body,status)=>status.Remaining<=0 && status.Recovery<=0?null:new StatusMoodleDefinition
+            {IconSprite=circulation,Intensity=status.Recovery>0?2:0,Name=Text(status.Recovery>0?"circulationRecoveryName":"circulationBuffName"),Description=string.Format(Text(status.Recovery>0?"circulationRecoveryDescription":"circulationBuffDescription"),status.Recovery>0?status.Recovery:status.Remaining)});
+            MoodleRegistry.RegisterBody<NeuralAwakening>((body,status)=>status.Remaining<=0 && status.Sleep<=0?null:new StatusMoodleDefinition
+            {IconSprite=awakening,Intensity=status.Sleep>0?1:0,Name=Text(status.Sleep>0?"awakeningSleepName":"awakeningBuffName"),Description=string.Format(Text(status.Sleep>0?"awakeningSleepDescription":"awakeningBuffDescription"),status.Sleep>0?status.Sleep:status.Remaining)});
+            MoodleRegistry.RegisterBody<NeuralResilience>((body,status)=>status.Charges<=0?null:new StatusMoodleDefinition
+            {IconSprite=resilience,Intensity=0,Name=Text("resilienceBuffName"),Description=Text("resilienceBuffDescription")});
             ItemRegistry.Register(MedicalCatalog.EmptyId, (ItemInfo)new CustomItemInfo
             {
                 fullName = Text("emptyAmpouleName"), description = Text("emptyAmpouleDescription"), category = "custom", tags = "material",
@@ -35,8 +44,8 @@ namespace DDEN.LoongNova
             }, LoadSprite("ampoule.png", "syringe", pixelWidth: 10, worldPixelsPerUnit: 30, preserveFrame: true), 0);
             MoodleRegistry.RegisterLimb<LimbGrowth>((limb, status) => status.Remaining <= 0 ? null : new StatusMoodleDefinition
             {
-                IconSprite = regeneration, Intensity = 0, Name = Text("growthBuffName"),
-                Description = string.Format(Text("growthBuffDescription"), limb.fullName, status.Remaining, status.Targets?.Length ?? 0), Important = true
+                IconSprite = regeneration, Intensity = 0, Name = Text(status.FaceTargets!=0?"faceGrowthBuffName":"growthBuffName"),
+                Description = status.FaceTargets!=0?string.Format(Text("faceGrowthBuffDescription"),status.Remaining):string.Format(Text("growthBuffDescription"), limb.fullName, status.Remaining, status.Targets?.Length ?? 0), Important = true
             });
             MoodleRegistry.RegisterBody<RegenerationComa>((body, status) => status.Remaining <= 0 ? null : new StatusMoodleDefinition
             {
@@ -67,7 +76,7 @@ namespace DDEN.LoongNova
                 fullName = Text(key + "Name"), description = Text(key + "Description"), category = "medical", tags = "medicine,medicalampoule",
                 weight = 0.1f, value = value, rec = new Recognition(6), usable = false, usableOnLimb = false,
                 destroyAtZeroCondition = false, DropPool = DropPool.None, WorldSpawnPerChunk = 0,
-                CustomData = new Dictionary<string, object> { [MedicalCatalog.DataKey] = id == MedicalCatalog.RegenerationId ? "regeneration" : "medical" }
+                CustomData = new Dictionary<string, object> { [MedicalCatalog.DataKey] = id == MedicalCatalog.RegenerationId ? "regeneration" : id == MedicalCatalog.MedicalId ? "medical" : id }
             }, sprite, 0);
             return sprite;
         }

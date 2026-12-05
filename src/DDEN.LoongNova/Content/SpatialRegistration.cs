@@ -16,13 +16,13 @@ namespace DDEN.LoongNova
                 fullName = Text("membraneName"), description = Text("membraneDescription"),
                 category = "custom", tags = "material", weight = 0.01f, value = 0, untradeable = true,
                 DropPool = DropPool.None, WorldSpawnPerChunk = 0
-            }, LoadSprite("spatial-membrane.png", "flexiglass", pixelWidth: 8, preserveFrame: true), 0);
+            }, LoadSprite("spatial-membrane.png", "flexiglass", widthScale: 0.8f, pixelWidth: 8, preserveFrame: true), 0);
             ItemRegistry.Register(SpatialCatalog.ComponentId, (ItemInfo)new CustomItemInfo
             {
                 fullName = Text("spatialComponentName"), description = Text("spatialComponentDescription"),
                 category = "custom", tags = "material", weight = 0.1f, value = 0, untradeable = true,
                 DropPool = DropPool.None, WorldSpawnPerChunk = 0
-            }, LoadSprite("dual-space-component.png", "flexiglass", pixelWidth: 8, preserveFrame: true), 0);
+            }, LoadSprite("dual-space-component.png", "flexiglass", widthScale: 0.8f, pixelWidth: 8, preserveFrame: true), 0);
             var crate = new CustomItemInfo
             {
                 fullName = Text("spatialCrateName"), description = Text("spatialCrateDescription"),
@@ -32,7 +32,7 @@ namespace DDEN.LoongNova
                 DropPool = DropPool.None, WorldSpawnPerChunk = 0,
                 Container = new ContainerProperties
                 {
-                    Capacity = 20, MaxWeightPerItem = SupplyCrateRules.MaxItemWeight,
+                    Capacity = 50, MaxWeightPerItem = SupplyCrateRules.MaxItemWeight,
                     EncumbranceReduction = 0.9f, ItemsVisible = false, TagRestriction = Array.Empty<string>()
                 }
             };

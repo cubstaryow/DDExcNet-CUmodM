@@ -41,7 +41,6 @@ namespace DDEN.LoongNova
             int count = SupplyCrateRules.DropCount(__state.Players, UnityEngine.Random.Range(0, 3));
             for (int i = 0; i < count; i++)
                 Spawn(SupplyCrateRules.SealedId, __state.Position + (Vector3)(UnityEngine.Random.insideUnitCircle * 1.5f));
-            if (UnityEngine.Random.value < LootRules.ElderChance) Spawn(Registration.DragonId, __state.Position);
         }
 
         private static void Spawn(string id, Vector3 position)

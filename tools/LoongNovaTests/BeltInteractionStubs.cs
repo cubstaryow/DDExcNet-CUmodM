@@ -27,6 +27,8 @@ public sealed partial class Body
     public int handSlot;
     public Item Held;
     public Item GetItem(int slot) => Held;
+    public bool CanCombine(Item it1,Item it2)=>false;
+    public void CombineItems(Item it1,Item it2){}
     public readonly System.Collections.Generic.List<Item> CarriedItems = new System.Collections.Generic.List<Item>();
     public bool PickupAllowed=true, NoAlerts;
     public int PickupChecks;
@@ -37,6 +39,7 @@ public sealed partial class Body
 }
 public sealed class Item
 {
+    public static ItemInfo GetItem(string id)=>new ItemInfo();
     public string id;
     public float condition = 1;
     public bool favourited;
@@ -50,6 +53,8 @@ public sealed class Item
 }
 public sealed class ItemInfo
 {
+    public delegate void Use(Body body,Item item);
+    public Use useAction;
     public bool Tool;
     public bool HasTag(string tag) => tag == "tool" && Tool;
 }
@@ -75,17 +80,24 @@ public sealed class PlayerCamera
     public UnityEngine.UI.Button gunMagButton = new UnityEngine.UI.Button();
     public UnityEngine.GameObject gunMenu = new UnityEngine.GameObject();
     public void GunRack() { }
+    public bool TryPerformInventoryAction(UnityEngine.EventSystems.RaycastResult hit,System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult> uiCasts)=>false;
 }
 public static class PauseHandler { public static bool paused; }
 namespace DDEN.Shared
 {
-    public static class Mp { public static bool IsRunning, IsServer, CoreReady = true; }
+    public static class Mp
+    {
+        public static bool IsRunning, IsServer, CoreReady = true;
+        public static System.Func<string,Newtonsoft.Json.Linq.JToken,System.Action<Newtonsoft.Json.Linq.JToken>,bool> Send;
+        public static bool RequestServer(string channel,Newtonsoft.Json.Linq.JToken packet,System.Action<Newtonsoft.Json.Linq.JToken> callback)=>Send?.Invoke(channel,packet,callback)??false;
+    }
     public static class DdenHub { public static bool AnyPanelVisible; }
 }
 namespace DDEN.LoongNova
 {
     internal static class Registration
     {
+        internal const string SupplyAccessCardId = "dden.loongnova.supply-access-card";
         internal static UnityEngine.Sprite ShieldItemSprite = new UnityEngine.Sprite("shield");
         internal static UnityEngine.Sprite WingFoldedSprite = new UnityEngine.Sprite("folded");
         internal static UnityEngine.Sprite WingOpenSprite = new UnityEngine.Sprite("open");
@@ -93,6 +105,8 @@ namespace DDEN.LoongNova
         internal const string ChargeGunId = "dden.loongnova.charge-prototype";
         internal static bool IsGun(string id) => id == GunId || id == ChargeGunId;
         internal const string SmelterId="dden.loongnova.portable-dragonflame-smelter";
+        internal const string NutritionId = "dden.loongnova.life-support-converter";
+        internal const string JiahaoId = "dden.loongnova.magic-beeper";
         internal const string ShieldId = "dden.loongnova.blast-shield";
         internal const string TacticalGogglesId = "dden.loongnova.tactical-goggles";
         internal const string DragonId = "dden.loongnova.dragon";

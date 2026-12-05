@@ -8,6 +8,7 @@ namespace DDEN.LoongNova
     {
         private static void RegisterSupplyCrates()
         {
+            RegisterDisposableSupply();
             var sealedBox = new CustomItemInfo
             {
                 fullName = Text("supplySealedName"), description = Text("supplySealedDescription"),
@@ -33,6 +34,19 @@ namespace DDEN.LoongNova
                     ItemsVisible = false, TagRestriction = Array.Empty<string>()
                 }
             }, LoadSprite("supply-crate-open.png", "duffelbag", pixelWidth: 32, worldLength: 2, preserveFrame: true), 0);
+        }
+        private static void RegisterDisposableSupply()
+        {
+            var disposable = new CustomItemInfo
+            {
+                fullName = Text("disposableSupplyName"), description = Text("disposableSupplyDescription"),
+                category = "nospawn", tags = "", weight = 5, value = 0, untradeable = true,
+                usable = true, useAction = DisposableSupplyCrate.Open, destroyAtZeroCondition = false,
+                DropPool = DropPool.None, WorldSpawnPerChunk = 0
+            };
+            disposable.AddSpawnComponent<DisposableSupplyCrate>();
+            ItemRegistry.Register(DisposableSupplyRules.Id, (ItemInfo)disposable,
+                LoadSprite("supply-crate-onetimes.png", "duffelbag", pixelWidth: 32, worldLength: 2, preserveFrame: true), 0);
         }
     }
 }
