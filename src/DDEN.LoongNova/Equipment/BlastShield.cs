@@ -65,7 +65,7 @@ namespace DDEN.LoongNova
             return new Vector2(Mathf.Cos(angle) * side, Mathf.Sin(angle));
         }
         internal static bool Blocks(Body body, Vector2 source) => Protects(body, source, true, true);
-        internal static bool Protects(Body body, Vector2 source, bool physical, bool spend)
+        internal static bool Protects(Body body, Vector2 source, bool physical, bool spend, bool radiation = false)
         {
             if (!body || body.slots == null) return false;
             if (ShieldFeedback.Receipt(body, out int receipt)) return receipt == 2 || receipt == 1 && physical;
@@ -78,13 +78,18 @@ namespace DDEN.LoongNova
                 if (!item || item.id != Registration.ShieldId || item.condition <= 0) continue;
                 bool powered = Guarding(body, i);
                 if (!powered && !physical) continue;
-                float side = body.isRight ? 1 : -1;
-                Vector2 direction = Aiming(body, i) ? Facing(body) : body.slots[i].isHand ? new Vector2(side, 0) : ShieldPose.BackFacing(body);
-                if (Vector2.Dot(direction, delta.normalized) < -0.00001f) continue;
+                // 守护模式：360° 全向防御，不再按朝向筛掉背面来袭；
+                // 无电（普通模式）仍只挡盾面朝向的那一侧。
+                if (!powered)
+                {
+                    float side = body.isRight ? 1 : -1;
+                    Vector2 direction = Aiming(body, i) ? Facing(body) : body.slots[i].isHand ? new Vector2(side, 0) : ShieldPose.BackFacing(body);
+                    if (Vector2.Dot(direction, delta.normalized) < -0.00001f) continue;
+                }
                 if (spend)
                 {
                     ShieldFeedback.Record(body, powered ? 2 : 1);
-                    ShieldResources.Spend(item, powered);
+                    ShieldResources.Spend(item, powered, radiation);
                 }
                 return true;
             }
