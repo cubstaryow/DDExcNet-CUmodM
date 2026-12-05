@@ -41,6 +41,9 @@ namespace DDExcNet.CUmodM
         private static string ModuleName(IDdenModule module) => ManagerText.ModuleName(module.Id, module.DisplayName);
 
         private Rect _rect = new Rect(80f, 70f, 1180f, 760f);
+
+        /// <summary>面板在当前画面上的实际矩形（含缩放），供点击拦截判断"这一下是不是点在面板里"。</summary>
+        internal static Rect PanelScreenRect { get; private set; }
         private Vector2 _sideScroll;
         private Vector2 _compatScroll;
         private Vector2 _configScroll;
@@ -75,8 +78,8 @@ namespace DDExcNet.CUmodM
             Instance = this;
             LogSource = base.Logger;
 
-            CfgToggleKey = Config.Bind("UI", "ToggleKey", new KeyboardShortcut(KeyCode.F11),
-                "打开/关闭管理器。这个键如果和别的模组撞了，启动时会自动换一个空闲键。");
+            CfgToggleKey = Config.Bind("UI", "ToggleKey", new KeyboardShortcut(KeyCode.F10),
+                "打开/关闭管理器。F11 与全屏/最大化撞键，默认用 F10；与别的模组撞键时启动会自动换一个空闲键。");
             CfgScale = Config.Bind("UI", "Scale", 1.1f,
                 new ConfigDescription("界面缩放。", new AcceptableValueRange<float>(0.75f, 2f)));
             CfgAutoFixHotkeys = Config.Bind("Compat", "AutoFixHotkeyConflicts", true,
@@ -125,6 +128,7 @@ namespace DDExcNet.CUmodM
             _rect = LoadRect();
 
             _effectiveKey = Compat.ResolveManagerHotkey(CfgToggleKey, Guid, CfgAutoFixHotkeys.Value);
+            MigrateFullscreenHotkey();
             if (CfgScanOnStart.Value)
             {
                 try { Compat.Rescan(); }
@@ -135,9 +139,30 @@ namespace DDExcNet.CUmodM
             Log.Info($"管理器就绪（{_effectiveKey} 开关，已注册模块 {DdenHub.Modules.Count} 个）。");
         }
 
-        private void Start()
+        /// <summary>
+        /// 旧版本默认热键是 F11，而 F11 同时是系统/引擎的全屏·最大化键：
+        /// 按 F11 想全屏、或切窗口时引擎合成一次 F11，都会把管理器打开；
+        /// 面板一开会挂模态遮罩并拦主菜单按钮，表现成「卡在开始画面点不动」。
+        /// 只迁移「仍然是旧默认 F11 且没加修饰键」的配置，用户自己改过的键不动。
+        /// </summary>
+        private void MigrateFullscreenHotkey()
         {
-            _effectiveKey = Compat.ResolveManagerHotkey(CfgToggleKey, Guid, CfgAutoFixHotkeys.Value);
+            try
+            {
+                KeyboardShortcut key = CfgToggleKey.Value;
+                if (key.MainKey != KeyCode.F11 || key.Modifiers.Count() != 0) return;
+                string flag = System.IO.Path.Combine(Paths.ConfigPath, "cumod.hotkey-migrated.flag");
+                if (File.Exists(flag)) return;
+                CfgToggleKey.Value = new KeyboardShortcut(KeyCode.F10);
+                _effectiveKey = KeyCode.F10;
+                try { File.WriteAllText(flag, "F11 -> F10（F11 与全屏/最大化撞键）"); } catch { /* ignored */ }
+                Log.Info("[Hotkey] 旧默认热键 F11 与全屏/最大化撞键，已改为 F10（可在「全部配置 → UI」里改回）。");
+            }
+            catch (Exception ex) { Log.Debug("热键迁移跳过：" + ex.Message); }
+        }
+
+        private void Start()
+        {            _effectiveKey = Compat.ResolveManagerHotkey(CfgToggleKey, Guid, CfgAutoFixHotkeys.Value);
             CfgToggleKey.SettingChanged += (_, __) => { _effectiveKey = CfgToggleKey.Value.MainKey; _hotkeyInput.Release(); };
             // 等所有插件 Awake 完再补扫：此时别的模组的配置/补丁都已就位
             try { DdenExternal.Scan(); }
@@ -350,11 +375,14 @@ namespace DDExcNet.CUmodM
                 // 用无皮肤窗口：标题栏/边框全部自己画，避免 Unity 默认窗框压住第一行文字
                 GUI.skin = ScrollSkin(oldSkin);
                 _rect = GUI.Window(WindowId, _rect, DrawWindow, GUIContent.none, GUIStyle.none);
+                // GUI.matrix 已按 scale 放大，换算回屏幕坐标供点击拦截判断
+                PanelScreenRect = new Rect(_rect.x * scale, _rect.y * scale, _rect.width * scale, _rect.height * scale);
             }
             catch (Exception ex)
             {
                 Log.Exception(ex, "OnGUI");
                 _visible = false;
+                PanelScreenRect = new Rect(0f, 0f, 0f, 0f);
             }
             finally { GUI.skin = oldSkin; GUI.matrix = old; GUI.depth = oldDepth; }
         }
@@ -367,6 +395,10 @@ namespace DDExcNet.CUmodM
                 if (!Application.isFocused || current == null || _effectiveKey == KeyCode.None || current.keyCode != _effectiveKey) return;
                 if (current.rawType == EventType.KeyUp) { _hotkeyInput.Release(); return; }
                 if (current.type != EventType.KeyDown) return;
+                // 只认「这一帧物理上真按下了」的键。OnGUI 会收到系统/引擎合成的 F11
+                // （全屏、最大化、窗口获得焦点）KeyDown；单看事件会把面板误打开，
+                // 面板一开会挂模态遮罩并拦主菜单按钮 → 表现为「卡在开始画面点不动」。
+                if (!UnityInput.Current.GetKeyDown(_effectiveKey)) { _hotkeyInput.Release(); return; }
                 bool triggered = _hotkeyInput.TryTrigger(CfgToggleKey.Value, current.keyCode, HotkeyHeld,
                     KeyCapture.Active || _hotkeyCaptureFrame == Time.frameCount, Time.frameCount, Time.realtimeSinceStartupAsDouble);
                 if (triggered)

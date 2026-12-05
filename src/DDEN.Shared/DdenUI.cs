@@ -646,6 +646,19 @@ namespace DDEN.Shared
         private static IDdenModuleGate _gate;
         private static float _until;
 
+        // 只绑「单键」：不接受组合键，也不能绑成空。这两条是硬约束：
+        //   · 修饰键本身不当主键（Shift/Ctrl/Alt/Win）—— 否则此后按住它就触发；
+        //   · 鼠标键不当主键 —— 界面上点一下就会触发；
+        //   · 捕获里按下任何键都只写一个 KeyCode，写不出组合，也不会写成 None。
+        private static readonly KeyCode[] Reserved =
+        {
+            KeyCode.LeftShift, KeyCode.RightShift, KeyCode.LeftControl, KeyCode.RightControl,
+            KeyCode.LeftAlt, KeyCode.RightAlt, KeyCode.LeftCommand, KeyCode.RightCommand,
+            KeyCode.LeftWindows, KeyCode.RightWindows, KeyCode.AltGr,
+            KeyCode.Mouse0, KeyCode.Mouse1, KeyCode.Mouse2, KeyCode.Mouse3,
+            KeyCode.Mouse4, KeyCode.Mouse5, KeyCode.Mouse6
+        };
+
         public static bool Active => _target != null;
 
         public static void Begin(ConfigEntryBase entry)
@@ -675,13 +688,17 @@ namespace DDEN.Shared
             foreach (KeyCode key in Enum.GetValues(typeof(KeyCode)))
             {
                 if (key == KeyCode.None) continue;
-                if (Input.GetKeyDown(key))
+                if (System.Array.IndexOf(Reserved, key) >= 0) continue;   // 修饰键/鼠标键不当主键
+                if (!Input.GetKeyDown(key)) continue;
+
+                try
                 {
-                    try { _target.BoxedValue = new KeyboardShortcut(key); }
-                    catch (Exception ex) { Log.Warn("改键失败：" + ex.Message); }
-                    _target = null;
-                    return;
+                    // 单键、且绝不写空：捕获失败就保留原值，绝不让配置变成 None
+                    if (key != KeyCode.None) _target.BoxedValue = new KeyboardShortcut(key);
                 }
+                catch (Exception ex) { Log.Warn("改键失败：" + ex.Message); }
+                _target = null;
+                return;
             }
         }
     }
