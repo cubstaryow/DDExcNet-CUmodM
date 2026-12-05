@@ -1,3 +1,10 @@
+## 2026-12-05 · 专服 Support 标记兼容 QoL 1.1.6
+
+- 核对方式：新增 `tools/QolContractCheck`（Cecil 静态核对），对已安装 `QoL Unknown 1.1.6` 逐项检查专服 Support 反射用到的 15 个成员，**PASS 15/15**：`SaveSaveMenuPatcher.RefreshSlots／DoSaveCore／DoLoadCore`、`MultiplayerSaveBundle.StageSingleplayerSlotAsHostBundle`、`MultiplayerCompat.TryGetExpectedHostPersistentPlayerId／TeleportClientsToHostAfterDelay／TryTeleportClientsToHost／TryCaptureHostWorldgenState`、`TimerMenuPatcher.GetIGT／GetRTA`、`ModManagementSettings.CaptureLoadedMods`、`SeedManager.InputString／CurrentSeed／SeedFormatVersion`、`SaveSystemPatcher.LoadedFromMenu`。
+- 方法签名同形核对：`DoSaveCore(String, Int32)`／`DoLoadCore(String, Int32)`（前缀只取 `__0`）、`StageSingleplayerSlotAsHostBundle(String, String, SaveMetadata)`、`TryGetExpectedHostPersistentPlayerId() → String`、`TryCaptureHostWorldgenState(out String) → Boolean`、`TeleportClientsToHostAfterDelay(Single)`／`TryTeleportClientsToHost()`，与现有前后缀、终结器签名一致，无需改挂钩逻辑。
+- 构建身份闸门：QoL 1.1.6 的 MVID 为 `5ea3cb5d-6f49-4b39-b234-4693418f5c9d`，原代码只认 1.1.5 的 `00541570-251e-48b6-bb5f-335d505c5a9a`，会以「QoL／MP 构建未核对」停用适配。现改为白名单 `ReviewedQolBuild`（1.1.5 + 1.1.6），启用日志会打印「QoL 1.1.6 · 版本号 · MVID」；MP 侧仍是已核对的 5.5.6（MVID `bc7fb9ce-a635-410e-87b8-006459d9580a`）。
+- 版本：Support 0.1.5-alpha → **0.1.6-alpha**；页面说明改为「QoL 1.1.5／1.1.6 与 MP 5.5.5／5.5.6」。
+- 验证：`dotnet build` Release 0 错误；`tools/ServerSupportTests`（netfx 夹具）**PASS 35**；`tools/QolContractCheck` **PASS 15/15**；未启动游戏，专服实机保存／读档仍待验收。
 ## 2026-12-05 · LoongNova 动态储罐联机倒空与选槽同步修复
 
 - 根因：Together 的倒空是「拖到倒空区 → 松手后一次性发剩余总量」，主机用 `CalculateDrain` 按整罐比例扣；客机选中的是哪一槽要等 0.35 秒去抖才发，且桥接消息与 Together 原生消息不在同一有序通道，主机按旧槽／错误槽结算；拖到一半切槽时，两个槽的累计量会一起算到后选的那槽。

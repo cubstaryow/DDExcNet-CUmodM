@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><AssemblyName>DDEN.ServerManager.Support</AssemblyName><Version>0.1.5-alpha</Version></PropertyGroup>
+  <PropertyGroup><AssemblyName>DDEN.ServerManager.Support</AssemblyName><Version>0.1.6-alpha</Version></PropertyGroup>
   <ItemGroup><EmbeddedResource Include="en.json" LogicalName="DDEN.ServerManager.Support.en.json" /></ItemGroup>
   <ItemGroup><ProjectReference Include="../../DDEN.Shared/DDEN.Shared.csproj" /></ItemGroup>
   <ItemGroup><Compile Include="../ExText.cs" Link="ExText.cs" /></ItemGroup>
