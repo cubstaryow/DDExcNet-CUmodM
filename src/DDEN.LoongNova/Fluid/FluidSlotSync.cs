@@ -13,7 +13,7 @@ namespace DDEN.LoongNova
     internal static class FluidSlotSync
     {
         private const float SettleSeconds = 0.35f;
-        private const float UrgentSeconds = 0.05f;
+        private const float UrgentSeconds = 0.2f;
 
         private static bool _registered;
         private static float _retryAt;
@@ -37,8 +37,8 @@ namespace DDEN.LoongNova
         {
             if (!Mp.IsRunning || Mp.IsServer || !FluidSlots.IsCarrier(item)) return;
             string value = FluidSlots.Selected(item) ?? string.Empty;
-            // 值没变就别重置计时，否则持续倒空时永远等不到“稳定”。
-            if (_dirty && ReferenceEquals(_pendingItem, item) && _pendingLiquid == value)
+            // 值没变就什么都不做：既不放包，也不重置计时（持续倒空时不会永远等不到“稳定”）。
+            if (ReferenceEquals(_pendingItem, item) && _pendingLiquid == value)
             {
                 _urgent |= urgent;
                 return;
@@ -50,11 +50,24 @@ namespace DDEN.LoongNova
             _dirtyAt = Time.unscaledTime;
         }
 
+        /// <summary>无视 settle 立即发送（用于倒空开始的第一次同步，让主机尽快对齐“当前倒的是哪一槽”）。</summary>
+        internal static void FlushNow()
+        {
+            if (!_dirty) return;
+            Send();
+        }
+
         private static void Flush()
         {
             if (!_dirty || !Mp.IsRunning || Mp.IsServer) return;
             float settle = _urgent ? UrgentSeconds : SettleSeconds;
             if (Time.unscaledTime - _dirtyAt < settle) return;
+            Send();
+        }
+
+        private static void Send()
+        {
+            if (!Mp.IsRunning || Mp.IsServer) { _dirty = false; return; }
             _dirty = false;
             int id = NetworkAccess.Id(_pendingItem);
             if (id <= 0) return;

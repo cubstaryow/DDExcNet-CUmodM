@@ -47,6 +47,7 @@ namespace DDEN.LoongNova
                 Registration.Register();
                 DdenLocalization.Changed += LoongLocalization.RefreshItems;
                 SaveRegistry.RegisterItemProvider(Guid + ".energy.v1", new GunSaveProvider());
+                SaveRegistry.RegisterItemProvider(Guid + ".fluid.v1", new FluidSlotSaveProvider());
                 SaveRegistry.RegisterBodyProvider(Guid + ".recipes.v1", new RecipeUnlocks.SaveProvider());
                 SaveRegistry.RegisterBodyProvider(Guid + ".jiahao.v1", new JiahaoCommands.SaveProvider());
                 _harmony = new Harmony(Guid);

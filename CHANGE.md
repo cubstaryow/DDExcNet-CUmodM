@@ -51,7 +51,13 @@
 - 补充说明：`SupplyLootCatalog` 的生成预算用的是 `Item.GlobalItems[id].weight`（注册值），与运行时 `totalWeight` 不同源，这是“能生成但放不进去”的根因；以后新增内容物需两者都核。
 - 御守龙圣盾（`dden.loongnova.blast-shield`）两条防御规则：**受击结算限流**（`ShieldResources.Spend` 加每面盾 2 秒冷却 `ShieldRules.SpendInterval = 2f`，持续伤害/辐射逐帧触发时最多每 2 秒扣一次电量或耐久，遮挡与反馈照旧）；**守护模式免疫辐射消耗**（`ShieldDamageRules` 把 `radiationSickness` 单独归为 `Radiation`，转译期按字段名取常量，经 `FieldWrite → Block → Protects` 传到 `Spend`；有电时不扣电也不占那 2 秒冷却，无电时仍按原逻辑不拦截辐射）。
 - 御守龙圣盾：**守护模式提供 360° 全向防御**（有电时跳过朝向筛选，背面/侧后来袭同样拦截；无电仍只挡盾面一侧）；**物理模式耐久损耗减半**（`ShieldRules.BlockWear` 250 → 125，即每次 1.25%），守护模式维持只扣电、不掉耐久。
-- 验证：Release 构建 0 警告 0 错误；`LoongNovaTests` 全量 **PASS 347404**。已部署（SHA256 前缀 `C9654EA1`），dist 同步更新为同一产物。
+- 修「动态储罐 MP 巨量卡顿」：根因是选中槽写在 CCL 的物品自定义数据里（`ItemRegistry.SetCustomData`），而 CCL 每次写入都会 `QueueHostSnapshotBroadcast()` → 主机周期性重发**全量物品定义快照**（`CaptureNetworkSnapshot` 会把每个 CCL 物品的图标、持握/穿戴 sprite 都编码进包），联机时随着切槽与倒空变成周期性大包。现改为：
+  - 新增 `FluidSlotSaveProvider`（`IItemSaveProvider`，键 `com.dden.loongnova.fluid.v1`）负责选中槽存档，与其它装置的 provider 一致；
+  - `FluidSlots.Select` 只写运行期缓存 + 登记网络同步，**不再调用 `ItemRegistry.SetCustomData`**；旧存档里的 `fluidSelected` 仍能读（只读兜底，不触发广播）；
+  - 倒空期间的选槽同步从 0.05s 一档放宽到 0.2s，滚轮切换仍是 0.35s 稳定后发最终值。
+- 修「联机倒空变成整罐倒空」：上一版给 `CalculateDrain` 加的“选中槽不够就把余量按比例摊给其它槽”在联机下会放大成整罐一起减少（`Server_DrainWaterContainer` 传的是总量差值）。现改为**只从选中槽扣，最多扣到该槽存量**，其它槽一律不动；选中槽扣空即停，与单机语义一致。
+- 选槽同步时序收紧：`MarkDirty` 在值未变化时不再重置计时/置脏，`MarkDraining` 首帧走 `FlushNow` 立即发一次（倒空开始就把“倒的是哪一槽”送到主机），之后值不变不再发包 —— 既减少流量也让主机结算用对槽。
+- 验证：Release 构建 0 警告 0 错误；`LoongNovaTests` 全量 **PASS 347428**。dist 已更新（SHA256 前缀 `08983EEF`）；**未部署**：游戏仍在运行，DLL 被映射锁定。
 - 已部署 Release 产物（SHA256 前缀 `2BAE622C`），并顺手打了一份 dist：`dist/LoongNova-v1.2.5-20261205/DDEN.LoongNova.dll` + `dist/DDEN-LoongNova-v1.2.5-20261205.zip`（语言文件内嵌，故包内只有 DLL；与已安装文件 SHA256 一致）。未走 `scripts/package-suite.ps1`，避免重编 9 个项目并覆盖既有 dist 产物。
 - 另新增 `tools/HarmonyPrefixOrderProbe` 与 `artifacts/cu-decomp-harmony`：把「prefix 是否短路」这件事从文档说法变成可复核的源码结论（`HarmonyLib.Public.Patching.HarmonyManipulator.WritePrefixes`）。
 
