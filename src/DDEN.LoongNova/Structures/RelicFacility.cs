@@ -13,6 +13,10 @@ namespace DDEN.LoongNova
 {
     public sealed class RelicFacility : MonoBehaviour
     {
+        /// <summary>原版在 <c>biomeDepth == 11</c> 生成结局实验室（<c>WorldGeneration</c> 的 <c>Special/EndLab</c> 分支），
+        /// 自动生成跳过该层以免抢占/覆盖结局区域；手动命令 <c>dden-maintenance</c> 不受影响。</summary>
+        private const int EndLabDepth = 11;
+
         private JObject _templates;
         private bool _busy;
         private readonly RelicLayerLease _layerLease=new RelicLayerLease();
@@ -33,6 +37,7 @@ namespace DDEN.LoongNova
             if(blocks==null)return;
             if(world!=_observedWorld||!ReferenceEquals(blocks,_observedBlocks)||world.biomeDepth!=_observedLayer)
             { _observedWorld=world;_observedBlocks=blocks;_observedLayer=world.biomeDepth;_readyAt=Time.unscaledTime+1;return; }
+            if(world.biomeDepth>=EndLabDepth)return;
             if(Time.unscaledTime<_readyAt||!_layerLease.Claim(blocks,world.biomeDepth))return;
             LoongNovaPlugin.Log.Info("Automatic relay starting layer="+world.biomeDepth);
             _busy=true;StartCoroutine(Guarded(GenerateLayer(world,blocks)));
@@ -41,6 +46,7 @@ namespace DDEN.LoongNova
         private IEnumerator GenerateLayer(WorldGeneration world,object blocks)
         {
             bool network=Mp.IsRunning;int layer=world.biomeDepth;
+            if(layer>=EndLabDepth) yield break;   // 结局实验室层不生成（WorldGeneration 的 Special/EndLab 分支）
             object connection=NetworkAccess.Connection;
             Func<bool> current=()=>Current(world,blocks,connection,network,layer);
             int seed=UnityEngine.Random.Range(0,int.MaxValue),wanted=RelicLayerSites.Count(seed),placed=0;

@@ -39,16 +39,17 @@ internal static class JiahaoChecks
             loaded.Restore(new JObject { ["claimed"] = flag, ["introduced"] = flag.DeepClone() });
             check(!loaded.Claimed && !loaded.Introduced, "Only actual persisted booleans count as claim/entrance flags");
         }
-        for (int previous = -1; previous < JiahaoPrescripts.Count; previous++)
-        for (int roll = 0; roll < JiahaoPrescripts.Count - 3; roll++)
+        const int lines = 14;
+        for (int previous = -1; previous < JiahaoPrescripts.Count(lines); previous++)
+        for (int roll = 0; roll < lines; roll++)
         {
-            int line = JiahaoPrescripts.RandomLine(previous, _ => roll);
-            check(line >= 3 && line < JiahaoPrescripts.Count && line != previous,
-                "Random prescripts must not repeat the last line or replay the one-time/boot sequence");
+            int line = JiahaoPrescripts.RandomLine(previous, lines, _ => roll);
+            check(line >= JiahaoPrescripts.BootCount && line < JiahaoPrescripts.BootCount + lines && line != previous,
+                "Random prescripts must not repeat the last line or replay the boot sequence");
         }
-        check(JiahaoPrescripts.Key(-1) == null && JiahaoPrescripts.Key(JiahaoPrescripts.Count) == null,
-            "Out-of-range network message IDs must have no text key");
-        var terminal = new JiahaoTerminal("...嘉豪...于此...降临...");
+        check(JiahaoPrescripts.BootKey(-1) == null && JiahaoPrescripts.BootKey(JiahaoPrescripts.BootCount) == null,
+            "Out-of-range boot line indices must have no text key");
+        var terminal = new JiahaoTerminal("...SYSTEM INIT...");
         check(terminal.Sample(0).Phase == JiahaoTerminal.Stage.Signal && terminal.Sample(0.7).Phase == JiahaoTerminal.Stage.Scramble
             && terminal.Sample(1.1).Phase == JiahaoTerminal.Stage.Waiting && terminal.Sample(1.5).Phase == JiahaoTerminal.Stage.Printing,
             "The terminal must clear/blink, scramble, wait and print in order");

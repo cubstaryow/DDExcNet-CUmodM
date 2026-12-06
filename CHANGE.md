@@ -1,3 +1,18 @@
+## 2026-12-06 · 结构生成跳过结局实验室；哔哔机补句
+
+- 遗留设施/中继站的**自动生成跳过结局实验室层**：原版在 `biomeDepth == 11` 生成 `Special/EndLab`（`WorldGeneration` 的同层分支），`RelicFacility` 现在在该层不 Claim、不生成（`EndLabDepth = 11`，`Update` 与 `GenerateLayer` 各一道判断）；手动命令 `dden-maintenance [种子]` 不受影响，仍可在任何层手动放置。
+- 哔哔机指令列表追加 4 条：`...使用.扳手.敲死长老...`、`...保持镇静.吾在看着汝...`、`...向前走.切莫回头...`、`...指令加护...`，列表共 18 条（内嵌 `Locales/beeper-lines.txt`，外部 `LoongNova-BeeperLines.txt` 仍可覆盖）。
+- 验证：Release 构建 0 警告 0 错误；`LoongNovaTests` 全量 **PASS 347480**。已部署（SHA256 前缀 `2A3D2C5D`），游戏内需实机确认第 11 层不再出现自动设施。
+
+## 2026-12-05 · 魔法哔哔机文本重做（幼龙云语气 + 动态列表）
+
+- 删除全部与“嘉豪”相关的显示文本：`jiahaoLine0/3/4/5/8/12` 等 15 条旧指令从中英文本表移除，控制台与物品描述里本就没有嘉豪字样，无需处理；代码标识符（`Jiahao*` 类名、物品代号）保留，不显示给玩家。
+- 开机序列固定三条、不走列表：`jiahaoBoot0 = ...SYSTEM INIT...`、`jiahaoBoot1 = ...READY...`、`jiahaoBoot2 = ...CLEAR...`（中英同文），每次穿戴按此顺序播种，之后每 12 秒一条。
+- 随机指令改为**动态读取列表文件**：内嵌 `Locales/beeper-lines.txt`（14 条幼龙云语气句子），可用 `BepInEx/plugins/DDEN/LoongNova-BeeperLines.txt` 覆盖（每行一句，`#`/`//` 开头为注释），每 5 秒比对文件时间，改完几秒内生效；列表为空时回退内置三条。随机仍避免与上一句重复，间隔 45–75 秒，停机后只播开机序列。
+- 代码侧：`JiahaoPrescripts` 改为纯索引数学（`BootCount=3`、`Count(lines)`、`BootKey(line)`、`RandomLine(previous, lines, choose)`），新增 `nova/BeeperLines.cs` 负责磁盘/内嵌读取与缓存；`JiahaoOutfit` 按行号解析文本（开机走本地化键、其余走列表），联机广播仍只传行号。
+- 验证：Release 构建 0 警告 0 错误；`LoongNovaTests` 全量 **PASS 347480**（`JiahaoChecks` 的随机/边界断言已按新签名更新）。
+- **未部署**：构建时游戏仍在运行，DLL 被映射锁定。`dist/` 现为 v1.9.3 正式发布产物（`DDEN-*-v1.9.3*.zip`、`MANIFEST-v1.9.3.txt`），本轮未向其追加临时包。
+
 ## 2026-12-05 · 专服 Support 标记兼容 QoL 1.1.6
 
 - 核对方式：新增 `tools/QolContractCheck`（Cecil 静态核对），对已安装 `QoL Unknown 1.1.6` 逐项检查专服 Support 反射用到的 15 个成员，**PASS 15/15**：`SaveSaveMenuPatcher.RefreshSlots／DoSaveCore／DoLoadCore`、`MultiplayerSaveBundle.StageSingleplayerSlotAsHostBundle`、`MultiplayerCompat.TryGetExpectedHostPersistentPlayerId／TeleportClientsToHostAfterDelay／TryTeleportClientsToHost／TryCaptureHostWorldgenState`、`TimerMenuPatcher.GetIGT／GetRTA`、`ModManagementSettings.CaptureLoadedMods`、`SeedManager.InputString／CurrentSeed／SeedFormatVersion`、`SaveSystemPatcher.LoadedFromMenu`。

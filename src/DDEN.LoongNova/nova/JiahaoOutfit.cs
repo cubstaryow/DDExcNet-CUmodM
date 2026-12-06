@@ -69,14 +69,13 @@ namespace DDEN.LoongNova
                 && (!Mp.IsRunning || LoongNovaPlugin.Service.Ready && NetworkAccess.Id(_item) != 0))
             {
                 int line;
-                if (_stage == 0) line = JiahaoCommands.Claim(_owner).Introduced ? 1 : 0;
-                else if (_stage == 1) line = _previous == 0 ? 1 : 2;
-                else if (_stage == 2 && _previous == 1) line = 2;
-                else line = JiahaoPrescripts.RandomLine(_previous, count => Random.Range(0, count));
-                Queue(line);
+                if (_stage < JiahaoPrescripts.BootCount) line = _stage;   // 固定开机序列：SYSTEM INIT / READY / CLEAR
+                else line = JiahaoPrescripts.RandomLine(_previous, BeeperLines.Count, count => Random.Range(0, count));
+                if (line < 0) return;                                     // 列表为空：只播开机序列
                 if (line == 0) JiahaoCommands.Claim(_owner).Introduce();
+                Queue(line);
                 _previous = line; _stage++;
-                _nextLine = Time.unscaledTime + (line <= 2 ? 12 : Random.Range(45f, 75f));
+                _nextLine = Time.unscaledTime + (line < JiahaoPrescripts.BootCount ? 12 : Random.Range(45f, 75f));
                 if (Mp.IsRunning && Mp.IsServer)
                     Mp.Broadcast(WeaponService.VisualChannel, new JObject { ["jiahao"] = true,
                         ["item"] = NetworkAccess.Id(_item), ["line"] = line, ["sequence"] = ++_sequence });
@@ -87,6 +86,8 @@ namespace DDEN.LoongNova
         {
             var camera = PlayerCamera.main;
             if (_owner == null || camera == null || Vector2.Distance(camera.transform.position, _owner.transform.position) > JiahaoPrescripts.Radius) return;
+            string text = Resolve(line);
+            if (string.IsNullOrEmpty(text)) return;
             if (_display == null)
             {
                 var head = _owner.limbs != null && _owner.limbs.Length > 0 ? _owner.limbs[0] : null;
@@ -102,8 +103,17 @@ namespace DDEN.LoongNova
                     _beeper.dopplerLevel = 0; _beeper.clip = template.talkSoundCustom;
                 }
             }
-            _terminal = new JiahaoTerminal(Registration.Text(JiahaoPrescripts.Key(line)));
+            _terminal = new JiahaoTerminal(text);
             _started = Time.unscaledTime; _lastFrame = -1; _lastLetters = 0; _lastPhase = JiahaoTerminal.Stage.Off;
+        }
+
+        /// <summary>开机序列走本地化键；列表句来自 <see cref="BeeperLines"/> 的动态文件。</summary>
+        private static string Resolve(int line)
+        {
+            if (JiahaoPrescripts.IsBoot(line)) return Registration.Text(JiahaoPrescripts.BootKey(line));
+            var lines = BeeperLines.Current;
+            int index = line - JiahaoPrescripts.BootCount;
+            return index >= 0 && index < lines.Count ? lines[index] : null;
         }
         private void DrawTerminal()
         {
@@ -151,7 +161,7 @@ namespace DDEN.LoongNova
                 || packet["item"]?.Type != JTokenType.Integer || packet["line"]?.Type != JTokenType.Integer
                 || packet["sequence"]?.Type != JTokenType.Integer) return;
             long idValue = packet.Value<long>("item"), sequence = packet.Value<long>("sequence"), lineValue = packet.Value<long>("line");
-            if (idValue <= 0 || idValue > ushort.MaxValue || lineValue < 0 || lineValue >= JiahaoPrescripts.Count || sequence <= 0) return;
+            if (idValue <= 0 || idValue > ushort.MaxValue || lineValue < 0 || lineValue >= JiahaoPrescripts.Count(BeeperLines.Count) || sequence <= 0) return;
             ResetPending(NetworkAccess.Connection);
             Expired.Clear();
             foreach (var entry in PendingLines) if (entry.Value.Until < Time.unscaledTime) Expired.Add(entry.Key);
