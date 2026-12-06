@@ -12,6 +12,10 @@
   - 重量 3.5u、价值 45、识别度 9、腐坏 600 分钟（空箱与静止不腐坏）；
   - onlyHoldInHands = false：可放进背包/背部位；耐久归零销毁；
   - 贴图 figure/Portable collapsible box.png（24×24，ppu 8）。
+## v1.8.0 · 2026-12-06
+
+- 移除内置 EMI 兼容（EmiCompat.cs、ItemSprites 图标表、RegisterSprite 调用），统一由独立模组 EMI-CCL-Fix 负责。
+- EMI-CCL-Fix 覆盖所有 CCL 物品（DS / ET / 龙域武库等），不再每个模组各写一份。
 ## v1.7.9 · 2026-12-06
 
 - 新增 EMI 兼容：图鉴/合成树里的 DS 物品显示真实图标（9 个），并修正 CCL 物品被 EMI 判为“无生产配方”的问题。
@@ -259,6 +263,7 @@
 - 循环音效 `drillLoop`（重型钻机同款，手持且攻击时播放）；
 - 中英文本走 `zh-CN.json` / `EN.json`；
 - DDEN L1 接入：实验性标记 + `DdenLocalize` 双语。
+
 
 
 
