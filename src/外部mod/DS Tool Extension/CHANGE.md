@@ -12,6 +12,12 @@
   - 重量 3.5u、价值 45、识别度 9、腐坏 600 分钟（空箱与静止不腐坏）；
   - onlyHoldInHands = false：可放进背包/背部位；耐久归零销毁；
   - 贴图 figure/Portable collapsible box.png（24×24，ppu 8）。
+## v1.7.3 · 2026-12-02
+
+- 适配 CUCoreLib 1.2（编译验证，无破坏性变更：DropPoolRegistry.TryGetRandomItemId 签名与 ExplicitPools 字段均未变）。
+- 合并三个电量负重组件为 BatteryEncumbranceMode，按物品 id 查表（腿包 0.05/1、子弹带 0/0.4、重力箱 0/0.5）。
+- 白名单与 LoadItem 补丁加 HarmonyPriority(Priority.First)，避免 Together 的 FixInvDrag 抢先接管 CanHoldItem。
+- 拆分 AmmoBeltPatches.cs（规则、补丁、容器缓存）与 AmmoBelt.cs（自动装填/转移），删除未使用参数与 using。
 ## v1.5.1 · 2026-12-03
 
 - 可折叠工具箱新增配方（INT 13，实用页）：工具箱、废料管 ×2、废料板、木块、木板 ×2、可切割 2、可捶打 2。
@@ -243,6 +249,7 @@
 - 循环音效 `drillLoop`（重型钻机同款，手持且攻击时播放）；
 - 中英文本走 `zh-CN.json` / `EN.json`；
 - DDEN L1 接入：实验性标记 + `DdenLocalize` 双语。
+
 
 
 

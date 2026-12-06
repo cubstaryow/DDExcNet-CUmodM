@@ -1,128 +1,13 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Reflection;
-using System.Runtime.CompilerServices;
-using HarmonyLib;
 using UnityEngine;
 
 namespace DsToolExtension
 {
-    /// <summary>自动装填子弹带：只收三种子弹与手枪/步枪弹夹。</summary>
-    public class AmmoBeltRules : MonoBehaviour
-    {
-        internal static readonly HashSet<string> Allowed = new HashSet<string>
-        {
-            "9mmround", "556round", "12gauge",
-            "smallmagazine", "riflemagazine"
-        };
-
-        /// <summary>容量判定容差：浮点误差与 UI 四舍五入的余量（等同约一颗霰弹重量）。</summary>
-        internal const float CapacityTolerance = 0.05f;
-
-        internal static bool IsAllowed(Item item)
-        {
-            return item != null && item.Stats != null && Allowed.Contains(item.id);
-        }
-    }
-
-    internal static class ContainerItemCache
-    {
-        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Container, Item> Cache =
-            new System.Runtime.CompilerServices.ConditionalWeakTable<Container, Item>();
-
-        internal static Item Get(Container container)
-        {
-            if (container == null) return null;
-            if (Cache.TryGetValue(container, out Item item)) return item;
-            item = container.GetComponent<Item>();
-            if (item != null) Cache.Add(container, item);
-            return item;
-        }
-    }
-
-    [HarmonyPatch(typeof(Container), nameof(Container.CanHoldItem))]
-    internal static class AmmoBeltCanHoldPatch
-    {
-        // 与 DDEN.LoongNova 一致：Prefix 直接接管 CanHoldItem，返回 false 跳过原方法。
-        [HarmonyPrefix]
-        private static bool AmmoBeltOnly(Container __instance, Item item, ref bool __result)
-        {
-            if (__instance == null) return true;
-            Item containerItem = ContainerItemCache.Get(__instance);
-            if (containerItem == null || containerItem.id != Plugin.AutoBeltItemId) return true;
-            bool allowed = item != null && AmmoBeltRules.IsAllowed(item);
-            bool fits = allowed
-                && item.totalWeight <= __instance.maxWeightPerItem
-                && __instance.GetHoldingWeight() + item.totalWeight <= __instance.maxWeight + AmmoBeltRules.CapacityTolerance;
-            __result = fits;
-            if (Plugin.DebugLog != null && Plugin.DebugLog.Value)
-                Plugin.LogInfo("[DS Tool Extension] CanHold check: item=" + (item != null ? item.id : "null")
-                    + " fits=" + fits + " total=" + (item != null ? item.totalWeight : 0f)
-                    + " holding=" + __instance.GetHoldingWeight() + " max=" + __instance.maxWeight
-                    + " perItem=" + __instance.maxWeightPerItem);
-            if (!fits && Plugin.DebugLog != null && Plugin.DebugLog.Value)
-                Plugin.LogInfo("[DS Tool Extension] CanHold reject: item=" + (item != null ? item.id : "null")
-                    + " allowed=" + allowed + " total=" + (item != null ? item.totalWeight : 0f)
-                    + " holding=" + __instance.GetHoldingWeight() + " max=" + __instance.maxWeight
-                    + " perItem=" + __instance.maxWeightPerItem);
-            return false;
-        }
-    }
-
-    [HarmonyPatch(typeof(Container), nameof(Container.LoadItem))]
-    internal static class AmmoBeltLoadPatch
-    {
-        // 拖拽放入的最终路径也拦一层：容器 id 不是子弹带时放行，否则只允许白名单与容量内物品。
-        [HarmonyPrefix]
-        private static bool OnlyAllowed(Container __instance, Item item)
-        {
-            if (__instance == null) return true;
-            Item containerItem = ContainerItemCache.Get(__instance);
-            if (containerItem == null || containerItem.id != Plugin.AutoBeltItemId) return true;
-            bool allowed = item != null && AmmoBeltRules.IsAllowed(item);
-            bool fits = allowed
-                && item.totalWeight <= __instance.maxWeightPerItem
-                && __instance.GetHoldingWeight() + item.totalWeight <= __instance.maxWeight + AmmoBeltRules.CapacityTolerance;
-            if (Plugin.DebugLog != null && Plugin.DebugLog.Value)
-                Plugin.LogInfo("[DS Tool Extension] LoadItem check: item=" + (item != null ? item.id : "null")
-                    + " fits=" + fits + " total=" + (item != null ? item.totalWeight : 0f)
-                    + " holding=" + __instance.GetHoldingWeight() + " max=" + __instance.maxWeight
-                    + " perItem=" + __instance.maxWeightPerItem);
-            if (!fits && Plugin.DebugLog != null && Plugin.DebugLog.Value)
-                Plugin.LogInfo("[DS Tool Extension] LoadItem reject: item=" + (item != null ? item.id : "null")
-                    + " allowed=" + allowed + " total=" + (item != null ? item.totalWeight : 0f)
-                    + " holding=" + __instance.GetHoldingWeight() + " max=" + __instance.maxWeight
-                    + " perItem=" + __instance.maxWeightPerItem);
-            return fits;
-        }
-    }
-    /// <summary>电池减重：有电池且有电时 0，否则 0.4。</summary>
-    public class AmmoBeltBattery : MonoBehaviour
-    {
-        private Item _item;
-        private Container _container;
-        private float _next;
-
-        private void Awake()
-        {
-            _item = GetComponent<Item>();
-            _container = GetComponent<Container>();
-        }
-
-        private void Update()
-        {
-            if (Time.unscaledTime < _next) return;
-            _next = Time.unscaledTime + 0.5f;
-            if (_item == null || _container == null) return;
-            float target = (_item.battery != null && _item.battery.hasCharge) ? 0f : 0.4f;
-            if (Mathf.Abs(_container.encumberanceMult - target) > 0.0001f)
-                _container.encumberanceMult = target;
-        }
-    }
-
     /// <summary>
     /// 自动装填 + 弹药转移（仅子弹带穿在身上时）：
-    ///  - 每 2 秒把所有未满弹夹装满；
+    ///  - 每 4 秒把所有未满弹夹装满；
     ///  - 每 10 秒把玩家身上（槽位、穿戴、容器内，含嵌套）的子弹/弹夹转移到子弹带，
     ///    并拆开任意位置的 12 号霰弹盒。
     /// </summary>

@@ -20,7 +20,7 @@ namespace DsToolExtension
     /// 第二件：实验性等离子束发射器（Experimentalplasmaemitter）——等离子切割器升级版。
     /// CCL 前置、多人兼容、DDEN L1 软接入（实验性 + 中英双语）。
     /// </summary>
-    [BepInPlugin(Guid, "DS Tool Extension", "1.6.1")]
+    [BepInPlugin(Guid, "DS Tool Extension", "1.7.3")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("com.a4kk.enhancedtools", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
@@ -34,6 +34,7 @@ namespace DsToolExtension
         public const string IceItemId = "ice";
         public const string FoldableBoxItemId = "Foldabletoolbox";
         public const string PortableBoxItemId = "Portablecollapsiblebox";
+        public const string GravityBoxItemId = "Collapsiblegravitybox";
 
         internal const string DrillFallbackName = "实验性钛合金钻机";
         internal const string DrillFallbackDescription = "重型钻机的钛合金升级版本，钻头自加热，效率更高";
@@ -46,11 +47,13 @@ namespace DsToolExtension
         internal const string IceFallbackName = "冰";
         internal const string FoldableBoxFallbackName = "可折叠工具箱";
         internal const string PortableBoxFallbackName = "便携折叠箱";
+        internal const string GravityBoxFallbackName = "折叠重力箱";
         internal const string AutoBeltFallbackDescription = "一款先进的实验性子弹带，容量经过扩展变得更大，且可以自动装填里面的弹夹";
         internal const string BlastHelmetFallbackDescription = "在防暴头盔的基础上改造而来，防御更好的同时还加强了耐用性，顶部额外安装了一盏头灯";
         internal const string IceFallbackDescription = "冰冰冰！";
         internal const string FoldableBoxFallbackDescription = "将工具箱拆分成三段，并使用铰链连接在一起";
         internal const string PortableBoxFallbackDescription = "重新拼接扩容了空间，容量更大的同时更好携带";
+        internal const string GravityBoxFallbackDescription = "与重力袋融合制作，使其也可以通过安装电池以减轻里面物品的重量";
 
         internal static Plugin Instance;
         internal static ManualLogSource Log;
@@ -86,8 +89,10 @@ namespace DsToolExtension
                     RegisterIce();
                     RegisterFoldableToolbox();
                     RegisterPortableBox();
+                    RegisterGravityBox();
                     RegisterFoldableBoxRecipe();
                     RegisterPortableBoxRecipe(hasET);
+                    RegisterGravityBoxRecipe(hasET);
                     RegisterDrillRecipe(hasET);
                     RegisterPlasmaRecipe(hasET);
                     RegisterLegPackRecipe(hasET);
@@ -110,10 +115,14 @@ namespace DsToolExtension
 
         private void Update()
         {
+            float now = UnityEngine.Time.unscaledTime;
             // 兜底：物品 Parent 变化未触发时，每 3 秒重新检查不在槽位里的钻机音效组件。
-            if (UnityEngine.Time.unscaledTime < _nextSweep) return;
-            _nextSweep = UnityEngine.Time.unscaledTime + 3f;
-            DrillLoopSound.SweepAll();
+            if (now >= _nextSweep)
+            {
+                _nextSweep = now + 3f;
+                DrillLoopSound.SweepAll();
+            }
+            // 联机频道注册独立节流，不依赖上面的音效兜底节奏。
             BeltShotgunNetwork.Tick();
         }
 
@@ -293,7 +302,7 @@ namespace DsToolExtension
                 InventoryIconScale = 1.5f
             };
 
-            info.AddSpawnComponent<BatteryEncumbranceReduction>();
+            info.AddSpawnComponent<BatteryEncumbranceMode>();
             ItemRegistry.Register(LegPackItemId, info, sprite);
         }
 
@@ -338,7 +347,7 @@ namespace DsToolExtension
             };
 
             info.AddSpawnComponent<AmmoBeltRules>();
-            info.AddSpawnComponent<AmmoBeltBattery>();
+            info.AddSpawnComponent<BatteryEncumbranceMode>();
             info.AddSpawnComponent<AmmoBeltAutoReload>();
             ItemRegistry.Register(AutoBeltItemId, info, sprite);
         }
@@ -546,6 +555,101 @@ namespace DsToolExtension
                 result = new RecipeResult
                 {
                     id = PortableBoxItemId,
+                    amount = 1,
+                    isLiquid = false,
+                    resultCondition = 1f
+                },
+                items = items
+            });
+        }
+
+
+        /// <summary>折叠重力箱：与重力袋融合的容器，装电池后有电时完全不计负重。</summary>
+        private void RegisterGravityBox()
+        {
+            Sprite sprite = AssetLoader.LoadSpriteFromPluginFolder(this, "figure/Collapsible gravity box.png", 8f);
+            if (sprite == null)
+                Logger.LogWarning("[DS Tool Extension] 未找到图标 'figure/Collapsible gravity box.png'（应与 DLL 同目录）。");
+
+            var info = new CustomItemInfo
+            {
+                fullName = GravityBoxFallbackName,
+                description = GravityBoxFallbackDescription,
+                category = "container",
+                slotRotation = 0f,
+                usable = false,
+                usableOnLimb = false,
+                destroyAtZeroCondition = false,
+                onlyHoldInHands = false,
+                decayMinutes = 480f,
+                decayInfo = 5,
+                weight = 3f,
+                value = 55,
+                rec = new Recognition(11),
+                Container = new ContainerProperties
+                {
+                    Capacity = 18f,
+                    MaxWeightPerItem = 6f,
+                    EncumbranceReduction = BatteryEncumbranceMode.Unpowered(GravityBoxItemId),
+                    TagRestriction = Array.Empty<string>()
+                },
+                Battery = new BatteryProperties
+                {
+                    Preset = BatteryItem.BatteryPreset.Large,
+                    MaxCharge = 300f,
+                    SpawnWithBattery = true
+                },
+                SpriteScale = 1f,
+                DropPool = DropPool.None
+            };
+
+            info.AddSpawnComponent<BatteryEncumbranceMode>();
+            ItemRegistry.Register(GravityBoxItemId, info, sprite);
+        }
+
+
+        /// <summary>
+        /// 折叠重力箱双配方（INT 15）：
+        /// ET 版：重力袋 x1、生化流体 45mL、可改造 2、工程化 1；
+        /// 普通版：重力袋 x2、生化流体 55mL、可切割 2、可捶打 2。
+        /// 公共材料：便携折叠箱、厚钛板、钛棒 x2、柔性玻璃 x2、一捆导线 x3、加工铜。
+        /// </summary>
+        private static void RegisterGravityBoxRecipe(bool hasET)
+        {
+            var items = new List<RecipeItem>
+            {
+                new RecipeItem(0f) { specific = true, specificId = PortableBoxItemId },
+                new RecipeItem(0f) { specific = true, specificId = "gravbag" }
+            };
+            if (!hasET) items.Add(new RecipeItem(0f) { specific = true, specificId = "gravbag" });
+            items.Add(new RecipeItem(0f) { specific = true, specificId = "titaniumslab" });
+            items.Add(new RecipeItem(0f) { specific = true, specificId = "titaniumrod" });
+            items.Add(new RecipeItem(0f) { specific = true, specificId = "titaniumrod" });
+            items.Add(new RecipeItem(0f) { specific = true, specificId = "flexiglass" });
+            items.Add(new RecipeItem(0f) { specific = true, specificId = "flexiglass" });
+            items.Add(new RecipeItem(0f) { specific = true, specificId = "bundleofwires" });
+            items.Add(new RecipeItem(0f) { specific = true, specificId = "bundleofwires" });
+            items.Add(new RecipeItem(0f) { specific = true, specificId = "bundleofwires" });
+            items.Add(new RecipeItem(0f) { specific = true, specificId = "processedcopper" });
+            items.Add(new RecipeItem(hasET ? 45f : 55f) { specific = true, specificId = "biochem", isLiquid = true });
+            if (hasET)
+            {
+                items.Add(new RecipeItem(0f) { quality = new CraftingQuality("modification", 2f), destroyItem = false });
+                items.Add(new RecipeItem(0f) { quality = new CraftingQuality("engineering", 1f), destroyItem = false });
+            }
+            else
+            {
+                items.Add(new RecipeItem(0f) { quality = new CraftingQuality("cutting", 2f), destroyItem = false });
+                items.Add(new RecipeItem(0f) { quality = new CraftingQuality("hammering", 2f), destroyItem = false });
+            }
+
+            RecipeRegistry.Register(new Recipe
+            {
+                INT = 16,
+                category = (Recipes.RecipeCategory)3,
+                result = new RecipeResult
+                {
+                    id = GravityBoxItemId,
                     amount = 1,
                     isLiquid = false,
                     resultCondition = 1f
@@ -878,6 +982,7 @@ namespace DsToolExtension
                 UpdateItemText(IceItemId, IceFallbackName, IceFallbackDescription);
                 UpdateItemText(FoldableBoxItemId, FoldableBoxFallbackName, FoldableBoxFallbackDescription);
                 UpdateItemText(PortableBoxItemId, PortableBoxFallbackName, PortableBoxFallbackDescription);
+                UpdateItemText(GravityBoxItemId, GravityBoxFallbackName, GravityBoxFallbackDescription);
             }
             catch (Exception ex)
             {
@@ -1002,6 +1107,7 @@ namespace DsToolExtension
         }
     }
 }
+
 
 
 

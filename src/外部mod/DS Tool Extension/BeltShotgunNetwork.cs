@@ -98,7 +98,7 @@ namespace DsToolExtension
                     return;
                 }
 
-                BeltShotgunRules.LoadFromBelt(body, beltItem, gunItem);
+                BeltShotgunRules.LoadFromBelt(beltItem, gunItem);
             }
             catch (Exception ex)
             {
