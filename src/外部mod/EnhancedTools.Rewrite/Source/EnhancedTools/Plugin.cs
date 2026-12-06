@@ -110,7 +110,6 @@ public class Plugin : BaseUnityPlugin
 			HeatingCageFire.Tick();
 			HeatingCageSync.Tick();
 			TourniquetSync.Tick();
-			EmiCompat.Tick();
 		}
 		catch (Exception ex) { FixSettings.Warn(ex, "更新加热笼状态"); }
 	}

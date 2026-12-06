@@ -20,7 +20,7 @@ namespace DsToolExtension
     /// 第二件：实验性等离子束发射器（Experimentalplasmaemitter）——等离子切割器升级版。
     /// CCL 前置、多人兼容、DDEN L1 软接入（实验性 + 中英双语）。
     /// </summary>
-    [BepInPlugin(Guid, "DS Tool Extension", "1.7.9")]
+    [BepInPlugin(Guid, "DS Tool Extension", "1.8.0")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("com.a4kk.enhancedtools", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
@@ -59,15 +59,6 @@ namespace DsToolExtension
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Enabled;
         internal static ConfigEntry<bool> DebugLog;
-
-        /// <summary>物品 id → 图标，供 EMI 图鉴等外部界面取用（CCL 物品没有 Resources 预制体）。</summary>
-        internal static readonly Dictionary<string, Sprite> ItemSprites = new Dictionary<string, Sprite>();
-
-        internal static void RegisterSprite(string id, Sprite sprite)
-        {
-            if (id == null || sprite == null) return;
-            ItemSprites[id] = sprite;
-        }
 
         internal static void LogInfo(string message) => Log?.LogInfo(message);
         internal static void LogWarning(string message) => Log?.LogWarning(message);
@@ -133,7 +124,6 @@ namespace DsToolExtension
             }
             // 联机频道注册独立节流，不依赖上面的音效兜底节奏。
             BeltShotgunNetwork.Tick();
-            EmiCompat.Tick();
         }
 
         private void RegisterDrill()
@@ -195,7 +185,6 @@ namespace DsToolExtension
 
             info.AddSpawnComponent<DrillLoopSound>();
             ItemRegistry.Register(DrillItemId, info, sprite);
-            RegisterSprite(DrillItemId, sprite);
         }
 
         private void RegisterPlasmaEmitter()
@@ -267,7 +256,6 @@ namespace DsToolExtension
             };
 
             ItemRegistry.Register(PlasmaItemId, info, sprite);
-            RegisterSprite(PlasmaItemId, sprite);
         }
 
         private void RegisterLegPack()
@@ -316,7 +304,6 @@ namespace DsToolExtension
 
             info.AddSpawnComponent<BatteryEncumbranceMode>();
             ItemRegistry.Register(LegPackItemId, info, sprite);
-            RegisterSprite(LegPackItemId, sprite);
         }
 
         private void RegisterAutoBelt()
@@ -363,7 +350,6 @@ namespace DsToolExtension
             info.AddSpawnComponent<BatteryEncumbranceMode>();
             info.AddSpawnComponent<AmmoBeltAutoReload>();
             ItemRegistry.Register(AutoBeltItemId, info, sprite);
-            RegisterSprite(AutoBeltItemId, sprite);
         }
 
 
@@ -425,7 +411,6 @@ namespace DsToolExtension
 
             info.AddSpawnComponent<IcePlush>();
             ItemRegistry.Register(IceItemId, info, sprite);
-            RegisterSprite(IceItemId, sprite);
         }
 
 
@@ -464,7 +449,6 @@ namespace DsToolExtension
             };
 
             ItemRegistry.Register(FoldableBoxItemId, info, sprite);
-            RegisterSprite(FoldableBoxItemId, sprite);
         }
 
 
@@ -534,7 +518,6 @@ namespace DsToolExtension
             };
 
             ItemRegistry.Register(PortableBoxItemId, info, sprite);
-            RegisterSprite(PortableBoxItemId, sprite);
         }
 
 
@@ -622,7 +605,6 @@ namespace DsToolExtension
 
             info.AddSpawnComponent<BatteryEncumbranceMode>();
             ItemRegistry.Register(GravityBoxItemId, info, sprite);
-            RegisterSprite(GravityBoxItemId, sprite);
         }
 
 
@@ -729,7 +711,6 @@ namespace DsToolExtension
 
             info.AddSpawnComponent<BlastHelmetLight>();
             ItemRegistry.Register(BlastHelmetItemId, info, sprite);
-            RegisterSprite(BlastHelmetItemId, sprite);
         }
 
         /// <summary>
@@ -1126,6 +1107,7 @@ namespace DsToolExtension
         }
     }
 }
+
 
 
 
