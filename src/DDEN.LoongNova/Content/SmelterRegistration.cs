@@ -36,7 +36,7 @@ namespace DDEN.LoongNova
             ingredients.Add(new RecipeItem(10f/500-0.000001f){quality=new CraftingQuality(SmeltingQuality,10),destroyItem=false});
             RecipeRegistry.Register(new Recipe
             {
-                INT=0,category=Recipes.RecipeCategory.Materials,
+                INT=0,category=CraftingTab,
                 result=new RecipeResult{id=metal,amount=1,resultCondition=1},
                 items=ingredients
             });

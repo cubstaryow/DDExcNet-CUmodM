@@ -1,3 +1,19 @@
+## 2026-12-06 · 核对 CUCoreLib 1.2（CCL 更新）→ 兼容
+
+- 目标：本机新装的 `CUCoreLib.dll` **1.2.0.0**，MVID `2aca967c-4e2a-4021-851f-08956ef2062e`，1,332,224 B（旧版 1.1.0.0 / `1afc0720-3c12-4604-87cd-a913865c58b9` / 1,222,144 B 存档于 `artifacts/together-version-compare/5.5.5/`）。
+- 方法一（编译期）：新增 `tools/ApiSurfaceDump` 导出 public API 快照，1.1 = 1104 项、1.2 = 1414 项。逐项 diff 只有 **1 项消失**：`CUCoreLib.Data.CustomLiquidTileInfo.Texture : String`（1.2 改为 `HighResImage : Texture2D`）；新增 311 项。全仓搜索 `CustomLiquidTileInfo／VisualSprite／HighResImage` **零引用**，该破坏项不影响 DDEN、也不影响冻结中的外部模组。
+- 方法二（运行期反射面）：DDEN 通过反射用到的类型与成员在 1.2 元数据里全部仍在 —— `Registries.ItemRegistry`、`Registries.ConsoleCommandRegistry.Register`、`Helpers.CustomInstantiate`（`GetOrCreateTemplate` 等）、`Networking.MultiplayerBridge`（`RegisterClientHandler／RegisterServerHandler／Broadcast／SendToServer／RequestServer` 签名不变）、`Networking.MultiplayerApi`、`Networking.MultiplayerSyncRegistry`、`Patches.ItemRegistryPatches.ApplyCustomItemRuntime`、`Patches.KrokMpCompatibilityPatches／QoLUnknownCompatibilityPatches`。
+- 方法三（真编译）：12 个项目以**本机 1.2 的 dll 为编译输入**全部 Release 0 错误、0 警告 —— Shared、管理器、MPfix、物品工具、存档工具、龙域武库、跟踪器、跟踪器增强、减速器、ModLoader、SteamBridge、专服 Support。
+- 离线检查：`RuntimeReadinessTests` PASS 44、`UnitListTests` PASS 411、`LoongNovaTests` PASS 347,480、`MPfixSafetyTests` PASS 102、`ManagerLocalizationTests` PASS 1,501、`ManagerPolicyTests` PASS 75、`HostAuthorityTests` PASS 40、`DamageRepairTests` PASS 11,647、`DedicatedLesTests`（netfx）PASS。
+- 唯一未过：`SteamBridgeTests` 卡在本地回环 `bounded loopback completion`（LiteNetLib UDP 回环，5 秒内没连上），与 CCL 无关，属网络／环境问题，记在这里待复测。
+- 文档同步：`docs/cucorelib-api.md` 增加 1.2 核对结论与 diff 明细；`docs/development.md` 核对目标改为 Together 5.5.6 + CUCoreLib 1.2；`docs/release-page.md` 前置改为 CUCoreLib 1.2（1.1 兼容）。未启动游戏，联机实测仍待验收。
+## 2026-12-06 · 龙域武库独立制作分栏（CCL 1.2 CraftingTabRegistry）
+
+- 接入 CCL 1.2 的 `CraftingTabRegistry.Register(string id, Sprite icon, string displayName, string description)`：新增 `Content/CraftingTabRegistration.cs`，用 `dden.loongnova` 这个 id 注册一个分栏，名称/描述取 `module`（龙域武库／DDArsenal）与 `summary`，图标复用 `dragon_cloud.png`；返回值就是 `Recipes.RecipeCategory`（自定义分类从 5 起，排在原版 5 类之后）。
+- 所有龙域配方统一归入该分栏：`AddRecipe` 默认分类改为 `CraftingTab`；`ArsenalRecipes.Create()` 与 `BalancedRecipes.Create()` 在注册前统一覆写 `recipe.category`；熔炼炉的 `SmelterRegistration` 也改用同一分类。原先 `(Recipes.RecipeCategory)1/2` 的强回复用不再影响分栏归属。
+- 兼容与回退：通过反射查找 `CUCoreLib.Registries.CraftingTabRegistry`，旧版 CCL 或注册失败时 `CraftingTab` 保持原版“工具”分类（配方仍可见，只是不分栏），并在日志留一条 warning；CCL 的 `categoryTab` 字段会按 id 同步配方分类，跨端一致。
+- 验证：Release 构建 0 警告 0 错误；`LoongNovaTests` 全量 **PASS 347492**。已部署（SHA256 前缀 `B9A89BF6`）。游戏内标签条渲染与点击切换待实机确认。
+
 ## 2026-12-06 · 结构生成跳过结局实验室；哔哔机补句
 
 - 遗留设施/中继站的**自动生成跳过结局实验室层**：原版在 `biomeDepth == 11` 生成 `Special/EndLab`（`WorldGeneration` 的同层分支），`RelicFacility` 现在在该层不 Claim、不生成（`EndLabDepth = 11`，`Update` 与 `GenerateLayer` 各一道判断）；手动命令 `dden-maintenance [种子]` 不受影响，仍可在任何层手动放置。
