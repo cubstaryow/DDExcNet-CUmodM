@@ -12,6 +12,16 @@
   - 重量 3.5u、价值 45、识别度 9、腐坏 600 分钟（空箱与静止不腐坏）；
   - onlyHoldInHands = false：可放进背包/背部位；耐久归零销毁；
   - 贴图 figure/Portable collapsible box.png（24×24，ppu 8）。
+## v1.7.9 · 2026-12-06
+
+- 新增 EMI 兼容：图鉴/合成树里的 DS 物品显示真实图标（9 个），并修正 CCL 物品被 EMI 判为“无生产配方”的问题。
+- 修复上一版把 EMI 补丁写进 PatchAll 导致 DS 全部补丁未挂载：EMI 比 DS 晚加载，TargetMethod 返回 null 会中断 PatchAll；现改为 Tick 内延迟挂载并重试。
+- CCL 在 Recipes.SetUpRecipes 注入配方、EMI 在同处重建索引，二者同级；DS 以 Priority.Last 在其后再触发一次 EMI 目录重建。
+- 诊断：打印配方统计（总数/DS 配方数）与 EMI 查询失败明细。
+
+## v1.7.4 · 2026-12-06
+
+- 物品图标登记表（ItemSprites）与 EMI 图标替换。
 ## v1.7.3 · 2026-12-02
 
 - 适配 CUCoreLib 1.2（编译验证，无破坏性变更：DropPoolRegistry.TryGetRandomItemId 签名与 ExplicitPools 字段均未变）。
@@ -249,6 +259,7 @@
 - 循环音效 `drillLoop`（重型钻机同款，手持且攻击时播放）；
 - 中英文本走 `zh-CN.json` / `EN.json`；
 - DDEN L1 接入：实验性标记 + `DdenLocalize` 双语。
+
 
 
 

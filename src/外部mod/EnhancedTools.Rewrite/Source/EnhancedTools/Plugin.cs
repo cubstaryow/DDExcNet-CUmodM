@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using BepInEx;
 using BepInEx.Logging;
@@ -110,6 +110,7 @@ public class Plugin : BaseUnityPlugin
 			HeatingCageFire.Tick();
 			HeatingCageSync.Tick();
 			TourniquetSync.Tick();
+			EmiCompat.Tick();
 		}
 		catch (Exception ex) { FixSettings.Warn(ex, "更新加热笼状态"); }
 	}
@@ -125,5 +126,6 @@ public class Plugin : BaseUnityPlugin
 		FixSettings.Changed -= OnFixSettingsChanged;
 	}
 }
+
 
 
