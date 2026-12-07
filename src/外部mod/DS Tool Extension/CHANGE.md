@@ -1,4 +1,54 @@
-﻿# DS Tool Extension 变更记录
+# DS Tool Extension 变更记录
+
+## v1.8.1 · 2026-12-07
+
+代码审查与漏洞修复，配置键与物品 id 全部不变。
+
+**严重**
+
+- **`Awake` 把物品注册与 `PatchAll` 放在同一个 try 里**：注册阶段任何异常都会让补丁完全没挂上（白名单、掉落、组合全部失效）。现改为**先挂补丁、再注册物品**，两者独立 try，互不影响。
+- **`ContainerItemCache` 用 `Cache.Add`**：`ConditionalWeakTable` 在并发 Add 同一 key 时抛 `ArgumentException`（`CanHoldItem` 可能在物理线程触发）。改用 `GetValue`，天然幂等。
+- **客机请求缺少归属校验**：`BeltShotgunNetwork.ServerLoad` 只校验可达距离，伪造 syncId 可让主机操作他人或地上的物品。新增 `OwnedBy` 校验（必须在请求者的手上、槽位或身体层级内）。
+
+**中等**
+
+- **自动装填的「全满」缓存永久跳过**：原逻辑用 `childCount` 作缓存键，但弹夹装填后 `rounds` 变了而 `childCount` 不变，导致装满后再也补不上。现在只在确认全满时置位，本轮装填过就清空。
+- **`MoveToBelt` 先移出父级再判容量**：`CanHoldItem` 失败时物品已经被 `SetParent(null)` 掉到地上。改为先判容量；并加异常回滚到原父级。
+- **`UnloadRoundInto` 资源泄漏**：`LoadItem` 抛异常时实例化的子弹不会被销毁。改用 try/finally 统一回收。
+- **`BeltShotgun.CanCombine` 补丁没检查开关**：关闭 `Enabled` 后拖拽仍被接管。补上 `Plugin.IsOn`。
+- **`BatteryEncumbranceMode` 组件早于 Item/Container 挂载**：`Awake` 里 `GetComponent` 拿到 null 后永不重试。改为按需解析；并在 `OnDisable` 还原 `encumberanceMult`，避免容器复用时残留自定义值。
+- **`BlastHelmetLight.Build` 失败后永不重试**：`_built = true` 写在 try 之前。改为成功才置位，失败按 5 秒间隔重试；`Light2D` 缺失时销毁克隆体。
+- **`IcePlush` 音效加载失败后永不重试**：`_loaded` 无条件置位。改为失败后 5 秒重试窗口。
+
+**轻微 / 优化**
+
+- **联机判定重复实现两份**（`AmmoBelt` 与 `DsLootRules` 各一份，都遍历全部程序集）：抽出 `NetState.IsRemoteClient()` 单一实现，带 5 秒缓存与一次性类型解析。
+- **`LootPoolPatches` 的 `__state` 无对应 Postfix**：冗余参数，移除；并给 `DropPoolRegistry` / `ExplicitPools` 缺失补上明确警告。
+- **`Container.CanHoldItem` 与 `LoadItem` 判定重复**：抽出 `AmmoBeltRules.Fits`。
+- **开关判定写法不统一**：新增 `Plugin.IsOn` / `Plugin.IsDebug`，替换全部 `X != null && X.Value`。
+- **`DrillLoopSound.OnEnable` 的 `if (slot == null)` 条件**：父级已变但 `slot` 非空时不刷新，改为无条件 `RefreshSlot()`。
+- **`DdenSummary` 不反映开关状态**：补「已禁用 / Disabled」，并补齐英文翻译条目。
+- **`Enabled` 运行中切换无反馈**：物品注册在 `Awake` 完成无法热插拔，现订阅 `SettingChanged` 并明确提示「补丁立即生效，物品注册需重启」。
+
+验证边界：Release 编译 0 警告 0 错误。**本轮全部为静态审查 + 编译验证，未做游戏实测**；需要实测确认的项：子弹带自动装填与收纳、霰弹枪拖拽装填（含客机请求）、头盔头灯、负重倍率、冰玩偶音效。
+
+## v1.8.0 · 2026-12-06
+
+- 移除内置 EMI 兼容（`EmiCompat.cs`、`ItemSprites` 图标表、`RegisterSprite` 调用），统一由独立模组 EMI-CCL-Fix 负责。
+
+## v1.7.9 · 2026-12-06
+
+- 新增 EMI 兼容：图鉴/合成树里的 DS 物品显示真实图标（9 个），并修正 CCL 物品被 EMI 判为「无生产配方」的问题。
+- 修复上一版把 EMI 补丁写进 `PatchAll` 导致 DS 全部补丁未挂载：EMI 比 DS 晚加载，`TargetMethod` 返回 null 会中断 `PatchAll`；现改为 Tick 内延迟挂载并重试。
+- CCL 在 `Recipes.SetUpRecipes` 注入配方、EMI 在同处重建索引，二者同级；DS 以 `Priority.Last` 在其后再触发一次 EMI 目录重建。
+- 诊断：打印配方统计（总数/DS 配方数）与 EMI 查询失败明细。
+
+## v1.7.3 · 2026-12-02
+
+- 适配 CUCoreLib 1.2（编译验证，无破坏性变更：`DropPoolRegistry.TryGetRandomItemId` 签名与 `ExplicitPools` 字段均未变）。
+- 合并三个电量负重组件为 `BatteryEncumbranceMode`，按物品 id 查表（腿包 0.05/1、子弹带 0/0.4、重力箱 0/0.5）。
+- 白名单与 `LoadItem` 补丁加 `HarmonyPriority(Priority.First)`，避免 Together 的 `FixInvDrag` 抢先接管 `CanHoldItem`。
+- 拆分 `AmmoBeltPatches.cs`（规则、补丁、容器缓存）与 `AmmoBelt.cs`（自动装填/转移），删除未使用参数与 using。
 
 ## v1.6.1 · 2026-12-04
 

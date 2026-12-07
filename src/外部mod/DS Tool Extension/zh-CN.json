@@ -15,6 +15,8 @@
     "Foldabletoolbox": "可折叠工具箱",
     "Foldabletoolboxdsc": "将工具箱拆分成三段，并使用铰链连接在一起",
     "Portablecollapsiblebox": "便携折叠箱",
-    "Portablecollapsibleboxdsc": "重新拼接扩容了空间，容量更大的同时更好携带"
+    "Portablecollapsibleboxdsc": "重新拼接扩容了空间，容量更大的同时更好携带",
+    "Collapsiblegravitybox": "折叠重力箱",
+    "Collapsiblegravityboxdsc": "与重力袋融合制作，使其也可以通过安装电池以减轻里面物品的重量"
   }
 }

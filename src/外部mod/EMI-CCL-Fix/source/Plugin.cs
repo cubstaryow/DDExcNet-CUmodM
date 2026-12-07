@@ -23,7 +23,7 @@ namespace EmiCclFix
     /// 另外在 Recipes.SetUpRecipes 之后（Priority.Last）再触发一次 EMI 目录重建，
     /// 避免 EMI 与 CCL 同优先级时前者先跑、索引里缺少 CCL 配方。
     /// </summary>
-    [BepInPlugin(Guid, "EMI-CCL-Fix", "1.0.0")]
+    [BepInPlugin(Guid, "EMI-CCL-Fix", "1.0.1")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
@@ -35,8 +35,12 @@ namespace EmiCclFix
         internal static ConfigEntry<bool> Enabled;
         internal static ConfigEntry<bool> DebugLog;
 
-        private static bool _installed;
+        // 已挂载的补丁项；EMI 的类型可能陆续出现，缺失的继续重试。
+        private static bool _iconHooked;
+        private static bool _conditionHooked;
         private static float _next;
+        private static int _attempts;
+        private static bool _warnedFault;
 
         private void Awake()
         {
@@ -44,6 +48,9 @@ namespace EmiCclFix
             Log = Logger;
             Enabled = Config.Bind(Section, "Enabled", true, "让 EMI 正确显示 CCL 自定义物品的图标与配方。");
             DebugLog = Config.Bind(Section, "DebugLog", false, "输出兼容挂载与查询的调试日志。");
+
+            // 开关即时生效：EMI 缓存了图标对象，切换后要清缓存并重建索引。
+            Enabled.SettingChanged += (_, __) => OnEnabledChanged();
 
             try
             {
@@ -64,47 +71,91 @@ namespace EmiCclFix
             Tick();
         }
 
-        /// <summary>EMI 可能比本模组晚加载：类型缺失时每 5 秒重试一次。</summary>
-        private static void Tick()
+        /// <summary>开关切换：清掉 EMI 的图标缓存并重建索引，立即生效、无需重启。</summary>
+        private static void OnEnabledChanged()
         {
-            if (_installed) return;
-            if (Time.unscaledTime < _next) return;
-            _next = Time.unscaledTime + 5f;
-            if (Enabled != null && !Enabled.Value) return;
-
+            if (Enabled == null) return;
             try
             {
-                Type iconProvider = AccessTools.TypeByName("EMI.ResourceIconProvider");
-                Type keyType = AccessTools.TypeByName("EMI.ResourceKey");
-                Type rules = AccessTools.TypeByName("EMI.ItemConditionRules");
-                if (iconProvider == null && rules == null) return;   // EMI 还没加载
-
-                var harmony = new Harmony(Guid + ".emi");
-
-                MethodInfo get = (iconProvider == null || keyType == null)
-                    ? null
-                    : AccessTools.Method(iconProvider, "Get", new[] { keyType });
-                if (get != null)
-                    harmony.Patch(get, postfix: new HarmonyMethod(typeof(Plugin), nameof(IconPostfix)));
-
-                MethodInfo produced = rules == null ? null : AccessTools.Method(rules, "ProducedCondition");
-                if (produced != null)
-                    harmony.Patch(produced, postfix: new HarmonyMethod(typeof(Plugin), nameof(ProducedConditionPostfix)));
-
-                _installed = true;
-                Log.LogInfo("[EMI-CCL-Fix] 已挂载：图标=" + (get != null) + " 产出条件=" + (produced != null));
+                ClearEmiCaches();
+                RebuildEmiCatalog(force: true);
+                Log.LogInfo("[EMI-CCL-Fix] 已" + (Enabled.Value ? "启用" : "禁用") + "，EMI 缓存已刷新。");
             }
             catch (Exception ex)
             {
-                _installed = true;   // 失败不重试，避免刷日志
-                Log.LogWarning("[EMI-CCL-Fix] 挂载失败：" + ex.Message);
+                Log.LogWarning("[EMI-CCL-Fix] 刷新 EMI 缓存失败：" + ex.Message);
             }
         }
 
-        /// <summary>EMI 的 IconVisual 是私有嵌套类型，用反射写 Sprite/Color。</summary>
+        /// <summary>EMI 可能比本模组晚加载：未挂全时每 5 秒重试一次，最多 10 分钟。</summary>
+        private static void Tick()
+        {
+            if (_iconHooked && _conditionHooked) return;
+            if (Time.unscaledTime < _next) return;
+            _next = Time.unscaledTime + 5f;
+            if (!IsOn) return;
+
+            // 本模组的 GUID 排在 EMI 之前时，首次 Tick 必然看不到 EMI，所以不能只试一次；
+            // 也不做无限重试，超过上限后停止并留一行说明。
+            if (++_attempts > 120)
+            {
+                Log.LogInfo("[EMI-CCL-Fix] 未检测到 EMI，已停止重试（若之后安装 EMI，重启游戏即可）。");
+                _next = float.MaxValue;
+                return;
+            }
+
+            try
+            {
+                var harmony = new Harmony(Guid + ".emi");
+
+                if (!_iconHooked)
+                {
+                    Type iconProvider = AccessTools.TypeByName("EMI.ResourceIconProvider");
+                    Type keyType = AccessTools.TypeByName("EMI.ResourceKey");
+                    MethodInfo get = (iconProvider == null || keyType == null)
+                        ? null
+                        : AccessTools.Method(iconProvider, "Get", new[] { keyType });
+                    if (get != null)
+                    {
+                        harmony.Patch(get, postfix: new HarmonyMethod(typeof(Plugin), nameof(IconPostfix)));
+                        _iconHooked = true;
+                    }
+                }
+
+                if (!_conditionHooked)
+                {
+                    Type rules = AccessTools.TypeByName("EMI.ItemConditionRules");
+                    MethodInfo produced = rules == null ? null : AccessTools.Method(rules, "ProducedCondition");
+                    if (produced != null)
+                    {
+                        harmony.Patch(produced, postfix: new HarmonyMethod(typeof(Plugin), nameof(ProducedConditionPostfix)));
+                        _conditionHooked = true;
+                    }
+                }
+
+                if (_iconHooked || _conditionHooked)
+                {
+                    Log.LogInfo("[EMI-CCL-Fix] 已挂载：图标=" + _iconHooked + " 产出条件=" + _conditionHooked);
+                    _warnedFault = false;
+                }
+            }
+            catch (Exception ex)
+            {
+                if (!_warnedFault)
+                {
+                    _warnedFault = true;
+                    Log.LogWarning("[EMI-CCL-Fix] 挂载失败：" + ex.Message);
+                }
+            }
+        }
+
+        internal static bool IsOn => Enabled != null && Enabled.Value;
+        private static bool IsDebug => DebugLog != null && DebugLog.Value;
+
+        /// <summary>图标：用 CCL 的 CustomItemInfo.Icon 覆盖 EMI 的 Resources 查表结果。</summary>
         private static void IconPostfix(object __result, object resource)
         {
-            if (__result == null || resource == null) return;
+            if (!IsOn || __result == null || resource == null) return;
             try
             {
                 string id = ReadResourceId(resource);
@@ -114,67 +165,136 @@ namespace EmiCclFix
                 if (icon == null) return;
 
                 Type type = __result.GetType();
-                type.GetField("Sprite", BindingFlags.Public | BindingFlags.Instance)?.SetValue(__result, icon);
-                type.GetField("Color", BindingFlags.Public | BindingFlags.Instance)?.SetValue(__result, Color.white);
+                SpriteField(type)?.SetValue(__result, icon);
+                ColorField(type)?.SetValue(__result, Color.white);
             }
-            catch { }
+            catch (Exception ex)
+            {
+                ReportFault("图标修正", ex);
+            }
         }
 
-        /// <summary>CCL 自定义物品不是液体容器：用配方声明的 resultCondition 覆盖 EMI 算出的 0。</summary>
+        /// <summary>
+        /// 产出条件：EMI 把所有 LiquidItemInfo 当液体容器，CCL 的 CustomItemInfo 正继承它，
+        /// 非液体物品于是被算成“产出条件 0”，再叠加 destroyAtZeroCondition 就永远不可生产。
+        /// 只对「非液体容器」（capacity 不大于 0）的 CCL 物品纠正为配方声明的 resultCondition，
+        /// 真正的液体容器（capacity &gt; 0）保持 EMI 原逻辑，避免误判。
+        /// </summary>
         private static void ProducedConditionPostfix(RecipeResult result, ItemInfo itemInfo, ref float __result)
         {
-            if (result == null || itemInfo == null) return;
+            if (!IsOn || result == null || itemInfo == null) return;
             if (__result > 0f) return;
-            if (!(itemInfo is CustomItemInfo)) return;
+            if (!(itemInfo is CustomItemInfo custom)) return;
+            if (custom.capacity > 0f) return;   // 真液体容器：不干预
+
             __result = result.resultCondition;
-            if (DebugLog != null && DebugLog.Value)
-                Log.LogInfo("[EMI-CCL-Fix] 修正产出条件：" + GetId(itemInfo) + " -> " + __result);
+            if (IsDebug)
+                Log.LogInfo("[EMI-CCL-Fix] 修正产出条件：" + (custom.ID ?? custom.GetType().Name) + " -> " + __result);
         }
 
-        private static string GetId(ItemInfo info)
+        // ===== 反射缓存 =====
+
+        private static Type _iconType;
+        private static FieldInfo _spriteField;
+        private static FieldInfo _colorField;
+
+        private static FieldInfo SpriteField(Type iconVisualType)
         {
-            try
+            if (_iconType != iconVisualType)
             {
-                PropertyInfo id = info.GetType().GetProperty("id", BindingFlags.Public | BindingFlags.Instance)
-                    ?? info.GetType().GetProperty("Id", BindingFlags.Public | BindingFlags.Instance);
-                if (id != null) return id.GetValue(info) as string;
+                _iconType = iconVisualType;
+                _spriteField = iconVisualType.GetField("Sprite", BindingFlags.Public | BindingFlags.Instance);
+                _colorField = iconVisualType.GetField("Color", BindingFlags.Public | BindingFlags.Instance);
             }
-            catch { }
-            return info.GetType().Name;
+            return _spriteField;
         }
+
+        private static FieldInfo ColorField(Type iconVisualType)
+        {
+            if (_iconType != iconVisualType) SpriteField(iconVisualType);
+            return _colorField;
+        }
+
+        private static Type _keyType;
+        private static PropertyInfo _keyIdProp;
+        private static FieldInfo _keyIdField;
 
         private static string ReadResourceId(object resource)
         {
             Type type = resource.GetType();
-            PropertyInfo prop = type.GetProperty("Id", BindingFlags.Public | BindingFlags.Instance);
-            if (prop != null) return prop.GetValue(resource) as string;
-            FieldInfo field = type.GetField("Id", BindingFlags.Public | BindingFlags.Instance);
-            return field?.GetValue(resource) as string;
+            if (_keyType != type)
+            {
+                _keyType = type;
+                _keyIdProp = type.GetProperty("Id", BindingFlags.Public | BindingFlags.Instance);
+                _keyIdField = _keyIdProp == null
+                    ? type.GetField("Id", BindingFlags.Public | BindingFlags.Instance)
+                    : null;
+            }
+            if (_keyIdProp != null) return _keyIdProp.GetValue(resource) as string;
+            return _keyIdField?.GetValue(resource) as string;
         }
 
-        /// <summary>CCL 在 SetUpRecipes 注入配方、EMI 在同处重建索引；这里在其后再重建一次。</summary>
-        internal static void RebuildEmiCatalog()
+        private static void ReportFault(string action, Exception ex)
         {
+            if (!IsDebug || _warnedFault) return;
+            _warnedFault = true;
+            Log.LogWarning("[EMI-CCL-Fix] " + action + "异常：" + ex.Message);
+        }
+
+        // ===== EMI 缓存与目录 =====
+
+        private static MethodInfo _clearIconsMethod;
+        private static Type _coordinatorType;
+        private static MethodInfo _rebuildMethod;
+
+        /// <summary>清空 EMI 的图标缓存，让开关切换后重新按当前状态计算。</summary>
+        private static void ClearEmiCaches()
+        {
+            if (_clearIconsMethod == null)
+            {
+                Type provider = AccessTools.TypeByName("EMI.ResourceIconProvider");
+                _clearIconsMethod = provider == null ? null : AccessTools.Method(provider, "Clear");
+            }
+            if (_clearIconsMethod != null) _clearIconsMethod.Invoke(null, null);
+            else if (IsDebug) Log.LogInfo("[EMI-CCL-Fix] EMI.ResourceIconProvider.Clear 不可用。");
+        }
+
+        /// <summary>
+        /// CCL 在 SetUpRecipes 后注入配方、EMI 在同处重建索引（同优先级，顺序取决加载次序）。
+        /// 本补丁以 Priority.Last 在其后再重建一次，保证索引含 CCL 配方。
+        /// 每次进入世界都会重新触发，因此不在首次成功后锁死。
+        /// </summary>
+        internal static void RebuildEmiCatalog(bool force = false)
+        {
+            if (!force && !IsOn) return;
             try
             {
-                if (_rebuilt) return;
-                Type coordinator = AccessTools.TypeByName("EMI.CatalogCoordinator");
-                if (coordinator == null) return;
-                MethodInfo rebuild = AccessTools.Method(coordinator, "Rebuild");
-                if (rebuild == null) return;
-                rebuild.Invoke(null, null);
-                _rebuilt = true;
-                Log.LogInfo("[EMI-CCL-Fix] 已在 CCL 注入配方后触发 EMI 目录重建。");
+                if (_coordinatorType == null)
+                {
+                    _coordinatorType = AccessTools.TypeByName("EMI.CatalogCoordinator");
+                    _rebuildMethod = _coordinatorType == null ? null : AccessTools.Method(_coordinatorType, "Rebuild");
+                }
+                if (_rebuildMethod == null) return;
+
+                _rebuildMethod.Invoke(null, null);
+                if (IsDebug) Log.LogInfo("[EMI-CCL-Fix] 已在 CCL 注入配方后触发 EMI 目录重建。");
             }
             catch (Exception ex)
             {
-                Log.LogWarning("[EMI-CCL-Fix] EMI 目录重建失败：" + ex.Message);
+                if (!_warnedFault)
+                {
+                    _warnedFault = true;
+                    Log.LogWarning("[EMI-CCL-Fix] EMI 目录重建失败：" + ex.Message);
+                }
             }
         }
-
-        private static bool _rebuilt;
     }
 
+
+    /// <summary>
+    /// CCL 与 EMI 都在 Recipes.SetUpRecipes 的 Postfix、且同优先级；用 Priority.Last 排在最后，
+    /// 在两者都跑完后再重建一次 EMI 目录。同时清图标缓存，避免切换开关后沿用旧图标。
+    /// </summary>
     [HarmonyPatch(typeof(Recipes), "SetUpRecipes")]
     internal static class RecipesRebuildPatch
     {
@@ -182,6 +302,7 @@ namespace EmiCclFix
         [HarmonyPriority(Priority.Last)]
         private static void Postfix()
         {
+            if (!Plugin.IsOn) return;
             Plugin.RebuildEmiCatalog();
         }
     }
