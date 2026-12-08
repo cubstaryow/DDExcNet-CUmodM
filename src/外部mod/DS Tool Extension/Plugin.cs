@@ -1030,7 +1030,7 @@ namespace DsToolExtension
             List<RecipeItem> items;
             if (hasLN)
             {
-                // 龙域武库版：三件 LN 核心组件 + 龙化/黎明化双品质门槛。
+                // 龙域武库版：LN 四件组件（电磁动力构件 ×2）+ 龙化/黎明化双品质门槛。
                 items = new List<RecipeItem>
                 {
                     new RecipeItem(0f) { specific = true, specificId = DrillItemId },
@@ -1038,7 +1038,8 @@ namespace DsToolExtension
                     new RecipeItem(0f) { specific = true, specificId = "dden.loongnova.heavy-engineering-component" },
                     new RecipeItem(0f) { specific = true, specificId = "dden.loongnova.quantum-data-register" },
                     new RecipeItem(0f) { specific = true, specificId = "dden.loongnova.electromagnetic-drive-component" },
-                    new RecipeItem(0f) { specific = true, specificId = "titaniumslab" },
+                    new RecipeItem(0f) { specific = true, specificId = "dden.loongnova.electromagnetic-drive-component" },
+                    new RecipeItem(0f) { specific = true, specificId = "dden.loongnova.energy-component" },
                     new RecipeItem(0f) { quality = new CraftingQuality("loongnova.dragonization", 200f), destroyItem = false },
                     new RecipeItem(0f) { quality = new CraftingQuality(DawnQualityId, 1f), destroyItem = false }
                 };
