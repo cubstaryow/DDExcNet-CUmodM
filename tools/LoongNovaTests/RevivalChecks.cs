@@ -95,13 +95,11 @@ internal static class RevivalChecks
         check(blocked,"Client raycasts cannot spawn independent authoritative healing fields");
 
         foreach(int source in new[]{0,1,2,4,8,16,32,64,112,128,256,511})
+        foreach(string category in new[]{"medical","ammo","utility"})
         {
-            check(LootRules.Select(source,"medical",0.0225)==(LootRules.Eligible(source,"medical")?CannonAmmoState.RevivalId:null),
-                "Only eligible medical supplies/merchants may naturally select the mysterious round");
-            check(LootRules.Select(source,"ammo",0.0365)==(LootRules.Eligible(source,"ammo")?CannonAmmoState.RevivalId:null),
-                "Eligible ammo containers and merchants may now yield a standalone mysterious round");
-            check(LootRules.Select(source,"utility",0.0465)==(LootRules.Eligible(source,"utility")?CannonAmmoState.RevivalId:null),
-                "Eligible utility containers and merchants must share the new mysterious-round interval");
+            double chance=ArsenalLootPool.Entries(source,category).Where(e=>e.Id==CannonAmmoState.RevivalId).Sum(e=>e.Chance);
+            check(chance==(LootRules.Eligible(source,category)?0.001:0),
+                $"Mysterious round must appear at 0.1 percent only in eligible {category} pools");
         }
         check(LootRules.BonusRound(6)==CannonAmmoState.RevivalId&&!ArsenalRecipes.Create().Any(r=>r.result.id==CannonAmmoState.RevivalId),
             "Generated cannons may bundle a revival round, which has no crafting recipe");

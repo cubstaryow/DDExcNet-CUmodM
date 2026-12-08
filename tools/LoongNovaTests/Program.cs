@@ -771,7 +771,7 @@ foreach (int source in new[] { 0, 1, 2, 4, 8, 16, 32, 64, 112, 128, 256, 511 })
 foreach (string category in new[] { "tool", "utility", "container", "food", "medical", "custom", "ammo", "", null! })
 foreach (double roll in new[] { 0d, 0.0005, 0.001, 0.0015, 0.005, 0.006, 0.5, 1 })
 {
-    string chosen = LootRules.Select(source, category, roll);
+    string chosen = ArsenalLootPool.Pick(source, category, roll);
     Check(chosen != Registration.MatterId && chosen != CannonAmmoState.CarrierId, "Manufactured matter and crafted shells must never be selected from any natural pool");
     Check(chosen != Registration.DragonId || (LootRules.IsTrader(source) || source == 8) && category == "tool", "Dragon must appear only in merchant or supply-crate tool slots outside its boss reward");
     Check(chosen == null || LootRules.Eligible(source, category), "Unsupported sources and mismatched categories must preserve the original draw");
@@ -780,25 +780,21 @@ foreach (double roll in new[] { 0d, 0.0005, 0.001, 0.0015, 0.005, 0.006, 0.5, 1 
     if (chosen == Registration.GunId || chosen == Registration.ChargeGunId || chosen == Registration.CellId) Check(category == "utility", "Energy equipment must match utility slots");
 }
 foreach (double invalidRoll in new[] { -1d, double.NaN, double.PositiveInfinity })
-    Check(LootRules.Select(16, "tool", invalidRoll) == null, "Invalid probability inputs must never generate loot");
-var counts = new Dictionary<string, int>();
-void CountLoot(string id) { if (id != null) counts[id] = counts.GetValueOrDefault(id) + 1; }
-for (int i = 0; i < 1000000; i++)
-{
-    double roll = (i + 0.5) / 1000000;
-    CountLoot(LootRules.Select(16, "tool", roll));
-    CountLoot(LootRules.Select(8, "container", roll));
-    CountLoot(LootRules.Select(128, "utility", roll));
-}
-Check(counts[Registration.DragonId] == 10000 && counts[Registration.WrenchId] == 5000 && counts[Registration.PickaxeId] == 20000, "Merchant tool-slot rates must be dragon 1 percent, wrench 0.5 percent and pickaxe 2 percent");
-Check(counts[Registration.BeltId] == 1000 && counts[Registration.GunId] == 1000 && counts[Registration.ChargeGunId] == 1000 && counts[Registration.CellId] == 8000,
-    "Matching slots must produce belt 0.1 percent, cell 0.8 percent and each gun 0.1 percent");
-Check(counts[CannonAmmoState.BioId]==6000 && counts[CannonAmmoState.DemolitionId]==6000 && counts[CannonAmmoState.ExplosiveId]==6000,
-    "Each ordinary ammunition type must occupy a 0.6 percent interval of a compatible utility draw");
+    Check(ArsenalLootPool.Pick(16, "tool", invalidRoll) == null, "Invalid probability inputs must never generate loot");
+var traderTool = ArsenalLootPool.Entries(16, "tool").ToDictionary(e => e.Id, e => e.Chance);
+var crateContainer = ArsenalLootPool.Entries(8, "container").ToDictionary(e => e.Id, e => e.Chance);
+var capsuleUtility = ArsenalLootPool.Entries(128, "utility").ToDictionary(e => e.Id, e => e.Chance);
+Check(traderTool[Registration.DragonId] == 0.01 && traderTool[Registration.WrenchId] == 0.002 && traderTool[Registration.PickaxeId] == 0.01
+    && traderTool[Registration.SmelterId] == 0.0075 && traderTool[Registration.ShieldId] == 0.008,
+    "Merchant tool-slot rates must be dragon 1 percent, wrench 0.2 percent, pickaxe 1 percent, smelter 0.75 percent and shield 0.8 percent");
+Check(crateContainer[Registration.BeltId] == 0.001 && capsuleUtility[Registration.GunId] == 0.001 && capsuleUtility[Registration.ChargeGunId] == 0.001
+    && capsuleUtility[Registration.CellId] == 0.002 && capsuleUtility[SpatialCatalog.ChargerId] == 0.001 && capsuleUtility[Registration.NutritionId] == 0.003,
+    "Matching slots must produce belt 0.1 percent, cell 0.2 percent, charger 0.1 percent, nutrition 0.3 percent and each gun 0.1 percent");
+Check(capsuleUtility[CannonAmmoState.BioId] == 0.005 && capsuleUtility[CannonAmmoState.DemolitionId] == 0.005 && capsuleUtility[CannonAmmoState.ExplosiveId] == 0.005,
+    "Each ordinary ammunition type must occupy a 0.5 percent interval of a compatible utility draw");
 LootRateChecks.Run(Check);
 SupplyCrateChecks.Run(Check);
-int crateDragons=0;for(int rollIndex=0;rollIndex<100000;rollIndex++)if(LootRules.Select(8,"tool",(rollIndex+0.5)/100000)==Registration.DragonId)crateDragons++;
-Check(crateDragons==500,"Supply-crate dragon chance must be exactly 0.5 percent per tool-category draw");
+Check(ArsenalLootPool.Entries(8, "tool").Single(e => e.Id == Registration.DragonId).Chance == 0.005, "Supply-crate dragon chance must be exactly 0.5 percent per tool-category draw");
 var bossClaim = new BossDropGate();
 Check(bossClaim.TryClaim() && !bossClaim.TryClaim(), "One defeated elder can award its sealed crates only once");
 Check(new BossDropGate().TryClaim(), "A second elder has its own independent sealed-crate claim");
@@ -1317,7 +1313,7 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     Check(content.Value<string>("beltLowEnergy") == "龙源心量卡：能源储备低", "Low-energy warning must use the renamed energy card");
     foreach (string key in new[] { "matterRecipe", "cellRecipe", "gunRecipe", "beltRecipe", "refillRecipe", "pickaxeRecipe" })
         Check((content.Value<string>(key)!.Contains("可龙化100单位") || content.Value<string>(key)!.Contains("可龙化200单位")) && !content.Value<string>(key)!.Contains("%耐久"), "Dragonization recipes disclose required units and leave durability cost to native quality information");
-    Check(content.Value<string>("dragonRecipe")!.Contains("25%") && content.Value<string>("matterDescription")!.Contains("只能"), "Catalog must disclose the exclusive dragon sources and crafted-only matter");
+    Check(content.Value<string>("dragonRecipe")!.Contains("50%") && !content.Value<string>("dragonRecipe")!.Contains("25%") && content.Value<string>("matterDescription")!.Contains("只能"), "Catalog must disclose the exclusive dragon sources and crafted-only matter");
     Check(content.Value<string>("refillName") == "重装填龙域-龙源心量卡", "Refill recipe must retain the requested display name");
     Check(content.Value<string>("beltName") == "龙域武库-龙翼腰带", "Belt display name must use the new dragon-wing name");
 }

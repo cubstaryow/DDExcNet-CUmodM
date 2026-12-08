@@ -213,8 +213,7 @@ internal static class SupplyCrateChecks
             && catalogBuild.Any(i => i.Operand as string == SupplyCrateRules.SealedId)
             && catalogBuild.Any(i => i.Operand as string == SupplyCrateRules.OpenId),
             "Random supplies must include registered mods and exclude both crate IDs from their own contents");
-        var naturalIds = types.Single(t => t.Name == "LootRules").Methods.Single(m => m.Name == "Select").Body.Instructions
-            .Concat(types.Single(t => t.Name == "ArsenalLootPool").Methods.Single(m => m.Name == "Entries").Body.Instructions)
+        var naturalIds = types.Single(t => t.Name == "ArsenalLootPool").Methods.Single(m => m.Name == "Entries").Body.Instructions
             .Select(i => i.Operand as string).ToArray();
         check(!naturalIds.Contains(SupplyCrateRules.SealedId) && !naturalIds.Contains(SupplyCrateRules.OpenId),
             "Neither crate may be selected through ordinary rare drops or the CCL bonus branch");

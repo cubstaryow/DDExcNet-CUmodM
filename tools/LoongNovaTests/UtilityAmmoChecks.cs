@@ -73,11 +73,11 @@ internal static class UtilityAmmoChecks
         while(!large.Step(8192))check(++frames<20,"Large drainage must make bounded progress without recursion");
         check(large.Cells.Count==102400&&large.Cells.Select(c=>(c.X,c.Y)).Distinct().Count()==102400,
             "Drainage must cross former radius/volume limits and include boundary cells exactly once");
+        var merchantAmmo=ArsenalLootPool.Entries(16,"ammo").Select(e=>e.Id).ToHashSet();
         foreach(int index in Enumerable.Range(0,LootRules.RoundCount))
         {
             var id=LootRules.BonusRound(index);
-            double roll=index==6?0.0365:(index+0.5)*0.006;
-            check(CannonAmmoState.IsRound(id)&&LootRules.Select(16,"ammo",roll)==id,
+            check(CannonAmmoState.IsRound(id)&&merchantAmmo.Contains(id),
                 "All seven rounds must be available through random spawn bonuses and rare merchant ammo slots");
         }
     }
