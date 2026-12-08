@@ -1,5 +1,84 @@
 # DS Tool Extension 变更记录
 
+## v1.9.1 · 2026-12-08
+
+合并外部代码审计（GPT 生成的 1.8.1 修复包）中经复核成立的 8 项改进，并修复此前源码编辑遗留的编码损伤。已游戏实测通过。
+
+**联机安全**
+
+- **霰弹枪请求节流**：按玩家 `Body` 的 `ConditionalWeakTable` 弱引用节流，0.35 秒一次，且在解析包体与查找同步对象**之前**执行，畸形/高频包不能强迫主机重复做事。
+- **归属校验加严**：要求弹药带与霰弹枪都位于请求者的 `Body` 层级（`GetComponentInParent<Body>()`），不再仅校验距离。
+- **syncId 前置校验**：客机发送前用 `checked` 强转并拒绝 0 与相同值，避免无效包占带宽。
+
+**数值与状态防御**
+
+- **负重原始值保存**：`BatteryEncumbranceMode` 记录接管前的 `encumberanceMult`，关闭功能或组件失效时精确还原（原为硬编码 `1f`）。
+- **NaN/Infinity 防御**：`AmmoBeltRules.Fits` 校验物品重量、单体上限、已装重量、总容量四项，任一异常即判定装不下。
+- **掉落判定防御**：`TryPick` / `Pick` 增加 `IsInfinity` 检查。
+- **电池判断统一**：`BatteryEncumbranceMode` 改为 `hasBattery && hasCharge`，与自动装填、头灯一致。
+
+**资源加载**
+
+- **冰玩偶音效重试**：仅在两个音效都加载成功时置 `_loaded`，否则每 10 秒重试一次，警告只报一次（原为无条件置位，资源缺失即永久失效）。
+
+**源码卫生**
+
+- 修复 `LootPool.cs` 6 处中文注释乱码、`AwardChance` 常量注释与代码粘连。
+- 移除 `AmmoBelt.cs` 的 UTF-8 BOM。
+- 全部 12 个 `.cs` 文件现为无 BOM、无坏字符、引号配对。
+
+**未采纳的审计建议**（复核后判定为倒退或与现状重复）
+
+- 移除 `_lastAllFull` 扫描缓存 —— 该缓存修的是「弹匣装满后再也不补」的缺陷。
+- 移除 `AmmoBeltAutoReload.All` 静态列表 —— 多弹药带遍历依赖它。
+- `LootPool` 内联 `IsRemoteClient` —— 已统一在 `NetState`，不应重复实现。
+- `MultiplayerRole` 的 fail-closed 语义 —— 联机插件存在但角色 API 读不到时按客机处理；虽更安全，但 Together 改 API 时会导致自动装填/掉落静默失效，经确认保持 `NetState` 现有放行策略。
+
+验证边界：Release 编译 0 警告 0 错误；**已游戏实测**（联机霰弹枪装填与节流、负重倍率与还原、龙源心量卡装取、冰玩偶音效重试、黎明钻机全部功能）。
+
+## v1.9.0 · 2026-12-07
+
+新增物品：黎明重构钻机（`DawnReconstructionDrillRig`），实验性钛合金钻机的升级型号。
+
+**物品属性**
+
+- 分类/标签 `tool`，重量 3，价值 60，识别 INT 15。
+- `onlyHoldInHands`、`usableWithLMB`、`autoAttack` 开启，`usableOnLimb` 关闭。
+- `destroyAtZeroCondition = false`（耐久归零停止工作而非销毁）。
+- 贴图 `figure/Dawn Reconstruction Drill Rig.png`（64×60），`SpriteScale = 0.5` 使显示尺寸接近原钻机（30×30×1.0）。
+- `VisualOffset = (0, 0.12)`：手持时略微上移。
+- `DropPool.None`：不掉落，仅可合成（配方待补）。
+
+**攻击数值**
+
+- `damage 300`、`structuralDamage 325`、`attackCooldownMult 0.1`、`distance 5`、`knockBack 80`、`cooldown 0.1`、`volume 0.6`、`rotateAmount 2`。
+- `staminaUse 0`、`piercing/physicalSwing/doAttackAnim` 均为 false、`attackAnim` 为 null、`swingSounds` 空数组。
+- `metalMoreDamage = true`：同为等离子切割器的对金属十倍伤害特性。
+
+**电池与耗电**
+
+- `SpawnWithBattery = false`：出厂不带电池。
+- 每次攻击耗电：普通电池 `0.003`，龙源心量卡 `0.0025`。
+- 新增 `DawnDrillBattery.cs`：原版 `BatteryItem.LoadBattery` 会拒绝 `maxCharge > maxAllowedCharge`（Large 预设上限 300），龙源心量卡容量 1000 会被拒；该补丁只对黎明钻机放行龙源心量卡，其它电池仍走原版校验。
+
+**音效**
+
+- 复用 `DrillLoopSound`（2D、本地音量 1、他人 0.5、范围 12 格、评估 0.2s、渐入渐出 3/1.3、停止音调 0.2）。
+- `LoadClipFor` 按物品 id 选择音效：黎明钻机用 `audio/DawnDrillLoop.wav`，钛合金钻机沿用原版 `drillLoop`；专属音效缺失时回退到原版并告警。
+
+**音效设计说明**
+
+- `audio/DawnDrillLoop.wav` 以原版 `drillLoop` 为底（权重 0.62），只做辅助增强，不做任何周期性振幅调制。
+- 分析发现原版"钻机感"来自 150 Hz 基频的完整谐波序列，且振幅恒定（RMS 稳定在 0.100），因此本音效的所有新增层要么取自原版自身频段（100–340 Hz 低频重量 0.20、2.4–5.2 kHz 金属锐度 0.18），要么精确落在 150 Hz 谐波网格上（2250 Hz 纯音，为第 15 次谐波，权重 0.09），外加 6–9 kHz 微量高频气息（0.045）。
+- 响度对齐原版（RMS -20.0 dBFS，峰值 -9.0 dBFS，原版为 -9.2）。
+- 此前的失败方案已全部废弃：v7–v12 的"从零合成"因引入周期调制而出现螺旋桨/吹风机/风扇听感；v14–v17 的高频科技层（8.2–9.8 kHz 纯音、金属谐振群）被判定刺耳；v18 的低沉能量嗡鸣（75–300 Hz 谐波叠加）经试听后未采用。最终定为纯增强版（原版为主 + 四层辅助）。
+
+**双语文本**
+
+- `zh-CN.json` / `EN.json` 各新增 `DawnReconstructionDrillRig` 与 `...dsc` 两键（共 20 键）；中英名称为「黎明重构钻机 / Dawn Reconstruction Drill Rig」。
+
+验证边界：Release 编译 0 警告 0 错误。音效方向已由用户试听确认（"以原版为底 + 辅助增强"）。**尚未游戏实测**：物品生成与外观、攻击数值与耗电、龙源心量卡装载、循环音效播放。
+
 ## v1.8.1 · 2026-12-07
 
 代码审查与漏洞修复，配置键与物品 id 全部不变。

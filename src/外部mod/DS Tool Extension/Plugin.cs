@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Linq;
@@ -20,7 +20,7 @@ namespace DsToolExtension
     /// 第二件：实验性等离子束发射器（Experimentalplasmaemitter）——等离子切割器升级版。
     /// CCL 前置、多人兼容、DDEN L1 软接入（实验性 + 中英双语）。
     /// </summary>
-    [BepInPlugin(Guid, "DS Tool Extension", "1.8.0")]
+    [BepInPlugin(Guid, "DS Tool Extension", "1.9.1")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("com.a4kk.enhancedtools", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
@@ -35,9 +35,12 @@ namespace DsToolExtension
         public const string FoldableBoxItemId = "Foldabletoolbox";
         public const string PortableBoxItemId = "Portablecollapsiblebox";
         public const string GravityBoxItemId = "Collapsiblegravitybox";
+        public const string DawnDrillItemId = "DawnReconstructionDrillRig";
 
         internal const string DrillFallbackName = "实验性钛合金钻机";
         internal const string DrillFallbackDescription = "重型钻机的钛合金升级版本，钻头自加热，效率更高";
+        internal const string DawnDrillFallbackName = "黎明重构钻机";
+        internal const string DawnDrillFallbackDescription = "实验性钛合金钻机的重构型号。三重强化钻头配合高能驱动，破坏力成倍提升，对金属结构尤为致命；兼容龙源心量卡，能耗更低";
         internal const string PlasmaFallbackName = "实验性等离子束发射器";
         internal const string PlasmaFallbackDescription = "去掉了等离子流的限制模块，采用钛合金重做散热系统以达到在相同时间内可以射出更多的等离子束";
         internal const string LegPackFallbackName = "实验性特种腿包";
@@ -63,6 +66,12 @@ namespace DsToolExtension
         internal static void LogInfo(string message) => Log?.LogInfo(message);
         internal static void LogWarning(string message) => Log?.LogWarning(message);
 
+        /// <summary>总开关。补丁内统一用它判断，避免各处重复写 null 检查。</summary>
+        internal static bool IsOn => Enabled != null && Enabled.Value;
+
+        /// <summary>调试日志开关。</summary>
+        internal static bool IsDebug => DebugLog != null && DebugLog.Value;
+
         // 钻机表现字段（沿用重型钻机）
         private const float DrillKnockBack = 180f;
         private const float DrillRotateAmount = 6f;
@@ -74,14 +83,36 @@ namespace DsToolExtension
         {
             Instance = this;
             Log = Logger;
+
+            // 补丁优先挂载：即使物品注册失败，白名单/掉落/组合等既有功能仍应生效。
             try
             {
-                Enabled = Config.Bind("DS Tool Extension", "Enabled", true, "启用 DS 工具扩展。");
+                var harmony = new Harmony(Guid);
+                harmony.PatchAll(typeof(Plugin).Assembly);   // 扫描整个程序集，含独立的补丁类
+                foreach (var m in harmony.GetPatchedMethods())
+                    Logger.LogInfo("[DS Tool Extension] patched: " + (m.DeclaringType != null ? m.DeclaringType.Name : "?") + "." + m.Name);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError("[DS Tool Extension] 补丁失败：" + ex);
+            }
+
+            bool hasET = Chainloader.PluginInfos.ContainsKey("com.a4kk.enhancedtools");
+            try
+            {
+                Enabled = Config.Bind("DS Tool Extension", "Enabled", true, "启用 DS 工具扩展（物品注册改动需重启游戏生效）。");
                 DebugLog = Config.Bind("DS Tool Extension", "DebugLog", false, "输出循环音效等调试日志（默认关闭）。");
-                bool hasET = Chainloader.PluginInfos.ContainsKey("com.a4kk.enhancedtools");
+
+                // 物品注册在 Awake 完成，运行中无法安全增删，因此开关只提示重启；
+                // 白名单/掉落/组合等补丁会立即按新值生效。
+                Enabled.SettingChanged += (_, __) =>
+                    Logger.LogInfo("[DS Tool Extension] Enabled 已改为 " + Enabled.Value
+                        + "：补丁立即生效，物品注册需重启游戏。");
+
                 if (Enabled.Value)
                 {
                     RegisterDrill();
+                    RegisterDawnDrill();
                     RegisterPlasmaEmitter();
                     RegisterLegPack();
                     RegisterAutoBelt();
@@ -94,23 +125,29 @@ namespace DsToolExtension
                     RegisterPortableBoxRecipe(hasET);
                     RegisterGravityBoxRecipe(hasET);
                     RegisterDrillRecipe(hasET);
+                    RegisterDawnDrillRecipe(hasET);
                     RegisterPlasmaRecipe(hasET);
                     RegisterLegPackRecipe(hasET);
                     RegisterAutoBeltRecipe(hasET);
                     RegisterBlastHelmetRecipe(hasET);
                     RegisterIceRecipe();
                 }
-                var harmony = new Harmony(Guid);
-                harmony.PatchAll(typeof(Plugin).Assembly);   // 扫描整个程序集，含独立的补丁类
-                foreach (var m in harmony.GetPatchedMethods())
-                    Logger.LogInfo("[DS Tool Extension] patched: " + (m.DeclaringType != null ? m.DeclaringType.Name : "?") + "." + m.Name);
-                DdenBridge.DdenDocs();
-                Logger.LogInfo($"[DS Tool Extension] 已加载：钻机 + 等离子束发射器（钻机配方={(hasET ? "ET 版" : "普通版")}）。");
             }
             catch (Exception ex)
             {
-                Logger.LogError("[DS Tool Extension] 初始化失败：" + ex);
+                Logger.LogError("[DS Tool Extension] 物品注册失败（补丁仍已生效）：" + ex);
             }
+
+            try
+            {
+                DdenBridge.DdenDocs();
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning("[DS Tool Extension] DDEN 文档登记失败：" + ex.Message);
+            }
+
+            Logger.LogInfo($"[DS Tool Extension] 已加载：钻机 + 等离子束发射器（钻机配方={(hasET ? "ET 版" : "普通版")}）。");
         }
 
         private void Update()
@@ -186,6 +223,87 @@ namespace DsToolExtension
             info.AddSpawnComponent<DrillLoopSound>();
             ItemRegistry.Register(DrillItemId, info, sprite);
         }
+
+        /// <summary>
+        /// 黎明重构钻机：实验性钛合金钻机的升级版。
+        /// 伤害 300/结构 325、冷却 0.1×0.1、距离 5、击退 80；
+        /// 每次攻击耗电 0.003，装龙源心量卡时 0.0025（卡容量 1000）；
+        /// 与等离子切割器一致，对金属造成十倍伤害。
+        /// 贴图 64×60（原钻机 30×30），SpriteScale 0.7；物品栏按 1.2 显示。
+        /// </summary>
+        private void RegisterDawnDrill()
+        {
+            Sprite sprite = AssetLoader.LoadSpriteFromPluginFolder(this, "figure/Dawn Reconstruction Drill Rig.png", 8f);
+            if (sprite == null)
+                Logger.LogWarning("[DS Tool Extension] 未找到图标 'figure/Dawn Reconstruction Drill Rig.png'（应与 DLL 同目录）。");
+
+            var info = new CustomItemInfo
+            {
+                fullName = DawnDrillFallbackName,
+                description = DawnDrillFallbackDescription,
+                category = "tool",
+                tags = "tool",
+                weight = 3f,
+                value = 60,
+                usable = true,
+                usableWithLMB = true,
+                usableOnLimb = false,
+                destroyAtZeroCondition = false,
+                autoAttack = true,
+                onlyHoldInHands = true,
+                slotRotation = 0f,
+                rec = new Recognition(15),
+                qualities = new List<CraftingQuality> { new CraftingQuality("hammering", 100f) },
+                Battery = new BatteryProperties
+                {
+                    Preset = BatteryItem.BatteryPreset.Large,
+                    MaxCharge = 300f,
+                    SpawnWithBattery = false
+                },
+                SpriteScale = 0.7f,
+                InventoryIconScale = 1.714f,
+                VisualOffset = new Vector2(0.56f, 0.64f),
+                DropPool = DropPool.None,
+                useAction = delegate (Body body, Item item)
+                {
+                    if (item.condition > 0f && body.Attack(new AttackInfo
+                    {
+                        damage = 300f,
+                        structuralDamage = 325f,
+                        attackCooldownMult = 0.1f,
+                        distance = 5f,
+                        knockBack = 80f,
+                        cooldown = 0.1f,
+                        attackAnim = null,
+                        staminaUse = 0f,
+                        piercing = false,
+                        swingSounds = new string[1],
+                        volume = 0.6f,
+                        physicalSwing = false,
+                        rotateAmount = 2f,
+                        doAttackAnim = false,
+                        metalMoreDamage = true
+                    }, 0))
+                    {
+                        item.battery.DrainCharge(IsDragonCell(item) ? 0.0025f : 0.003f);
+                    }
+                }
+            };
+
+            info.AddSpawnComponent<DrillLoopSound>();
+            ItemRegistry.Register(DawnDrillItemId, info, sprite);
+        }
+
+        /// <summary>当前装入的电池是否为龙域武库的龙源心量卡（按物品 id 判定）。</summary>
+        private static bool IsDragonCell(Item item)
+        {
+            if (item == null || item.battery == null) return false;
+            return item.battery.batteryType == DragonCellId;
+        }
+
+        /// <summary>龙域武库的龙源心量卡 id。</summary>
+        internal const string DragonCellId = "dden.loongnova.dragon-breath-cell";
+
 
         private void RegisterPlasmaEmitter()
         {
@@ -852,6 +970,50 @@ namespace DsToolExtension
         }
 
         /// <summary>
+        /// 黎明重构钻机配方（INT 17）：
+        /// 实验性钛合金钻机 + 等离子束发射器各一、厚钛板 ×2、大电池（≥25%）、
+        /// 一捆导线 ×2、电路板（≥80%）×2、加工铜 ×2；
+        /// ET 版用工程化 2 / 可改造 4，普通版用可捶打 4 / 可切割 4。
+        /// </summary>
+        private static void RegisterDawnDrillRecipe(bool hasET)
+        {
+            var recipe = new Recipe
+            {
+                INT = 17,
+                category = (Recipes.RecipeCategory)1,
+                result = new RecipeResult
+                {
+                    id = DawnDrillItemId,
+                    amount = 1,
+                    isLiquid = false,
+                    resultCondition = 1f
+                },
+                items = new List<RecipeItem>
+                {
+                    new RecipeItem(0f) { specific = true, specificId = DrillItemId },
+                    new RecipeItem(0f) { specific = true, specificId = PlasmaItemId },
+                    new RecipeItem(0f) { specific = true, specificId = "titaniumslab" },
+                    new RecipeItem(0f) { specific = true, specificId = "titaniumslab" },
+                    new RecipeItem(0.25f) { specific = true, specificId = "largebattery" },
+                    new RecipeItem(0f) { specific = true, specificId = "bundleofwires" },
+                    new RecipeItem(0f) { specific = true, specificId = "bundleofwires" },
+                    new RecipeItem(0.8f) { specific = true, specificId = "circuitboard" },
+                    new RecipeItem(0.8f) { specific = true, specificId = "circuitboard" },
+                    new RecipeItem(0f) { specific = true, specificId = "processedcopper" },
+                    new RecipeItem(0f) { specific = true, specificId = "processedcopper" },
+                    hasET
+                        ? new RecipeItem(0f) { quality = new CraftingQuality("engineering", 2f), destroyItem = false }
+                        : new RecipeItem(0f) { quality = new CraftingQuality("hammering", 4f), destroyItem = false },
+                    hasET
+                        ? new RecipeItem(0f) { quality = new CraftingQuality("modification", 4f), destroyItem = false }
+                        : new RecipeItem(0f) { quality = new CraftingQuality("cutting", 4f), destroyItem = false }
+                }
+            };
+            RecipeRegistry.Register(recipe);
+        }
+
+
+        /// <summary>
         /// 等离子束发射器配方（INT 17，同钻机）：等离子切割器、加工铜、中型电池（≥25%）、
         /// 电路板（≥80%）、一捆导线 ×4、铁钉 ×2、厚钛板、钛板 ×2、生化流体 50mL；
         /// 普通版用可捶打/可切割，ET 版用工程化/可改造。
@@ -975,6 +1137,7 @@ namespace DsToolExtension
             try
             {
                 UpdateItemText(DrillItemId, DrillFallbackName, DrillFallbackDescription);
+                UpdateItemText(DawnDrillItemId, DawnDrillFallbackName, DawnDrillFallbackDescription);
                 UpdateItemText(PlasmaItemId, PlasmaFallbackName, PlasmaFallbackDescription);
                 UpdateItemText(LegPackItemId, LegPackFallbackName, LegPackFallbackDescription);
                 UpdateItemText(AutoBeltItemId, AutoBeltFallbackName, AutoBeltFallbackDescription);

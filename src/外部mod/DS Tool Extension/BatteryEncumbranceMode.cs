@@ -14,6 +14,10 @@ namespace DsToolExtension
         private Container _container;
         private float _next;
 
+        /// <summary>组件接管前的原始倍率，用于关闭功能时精确还原。</summary>
+        private float _originalMult = 1f;
+        private bool _originalCaptured;
+
         /// <summary>有电池且有电时的负重倍率；-1 表示该物品没有电控负重。</summary>
         internal static float Charged(string id)
         {
@@ -34,21 +38,50 @@ namespace DsToolExtension
 
         private void Awake()
         {
-            _item = GetComponent<Item>();
-            _container = GetComponent<Container>();
+            EnsureRefs();
+        }
+
+        /// <summary>组件可能比 Item/Container 先挂载，因此按需解析并缓存。</summary>
+        private void EnsureRefs()
+        {
+            if (_item == null) _item = GetComponent<Item>();
+            if (_container == null) _container = GetComponent<Container>();
+            if (_container != null && !_originalCaptured)
+            {
+                _originalMult = _container.encumberanceMult;
+                _originalCaptured = true;
+            }
+        }
+
+        private void OnDisable()
+        {
+            // 组件失效时还原原始倍率，避免容器被复用时残留自定义值。
+            if (_container != null && _originalCaptured)
+                _container.encumberanceMult = _originalMult;
         }
 
         private void Update()
         {
             if (Time.unscaledTime < _next) return;
             _next = Time.unscaledTime + CheckInterval;
+
+            EnsureRefs();
             if (_item == null || _container == null) return;
 
-            bool charged = _item.battery != null && _item.battery.hasCharge;
+            // 功能关闭时还原原始值（而不是硬编码 1f）。
+            if (!Plugin.IsOn)
+            {
+                if (_originalCaptured) _container.encumberanceMult = _originalMult;
+                return;
+            }
+
+            // 与自动装填、头灯统一：要求电池已安装且有电。
+            bool charged = _item.battery != null && _item.battery.hasBattery && _item.battery.hasCharge;
             float target = charged ? Charged(_item.id) : Unpowered(_item.id);
             if (target < 0f) return;
-            if (Mathf.Abs(_container.encumberanceMult - target) > 0.0001f)
-                _container.encumberanceMult = target;
+            if (Mathf.Abs(_container.encumberanceMult - target) <= 0.0001f) return;
+
+            _container.encumberanceMult = target;
         }
     }
 }

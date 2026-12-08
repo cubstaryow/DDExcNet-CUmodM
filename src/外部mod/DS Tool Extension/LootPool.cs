@@ -52,7 +52,7 @@ namespace DsToolExtension
         private static bool _netValue;
         private static float _netNext;
 
-        /// <summary>客机不参与判定，由主机执行后同步结果。</summary>
+        /// <summary>瀹㈡満涓嶅弬涓庡垽瀹氾紝鐢变富鏈烘墽琛屽悗鍚屾缁撴灉銆?/summary>
         internal static bool IsRemoteClient()
         {
             if (Time.unscaledTime < _netNext) return _netValue;
@@ -108,7 +108,7 @@ namespace DsToolExtension
             new Entry(Plugin.IceItemId, DsLootRules.IceChance)
         };
 
-        /// <summary>静态数组，避免每次抽取都分配枚举器。</summary>
+        /// <summary>客机不参与判定，由主机执行后同步结果。</summary>
         internal static Entry[] Entries(int source, string category)
         {
             if (!DsLootRules.Eligible(source, category)) return Empty;
@@ -129,14 +129,14 @@ namespace DsToolExtension
 
         internal static string TryPick(int source, string category, double awardRoll, double weightRoll)
         {
-            if (double.IsNaN(awardRoll) || awardRoll < 0 || awardRoll > 1) return null;
+            if (double.IsNaN(awardRoll) || double.IsInfinity(awardRoll) || awardRoll < 0 || awardRoll > 1) return null;
             if (DsLootRules.AwardChance < 1 && awardRoll >= DsLootRules.AwardChance) return null;
             return Pick(source, category, weightRoll);
         }
 
         internal static string Pick(int source, string category, double roll)
         {
-            if (double.IsNaN(roll) || roll < 0 || roll > 1) return null;
+            if (double.IsNaN(roll) || double.IsInfinity(roll) || roll < 0 || roll > 1) return null;
             Entry[] entries = Entries(source, category);
             double total = 0;
             for (int i = 0; i < entries.Length; i++) total += entries[i].Weight;

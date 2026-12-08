@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
@@ -32,12 +32,7 @@ namespace DsToolExtension
         private static readonly List<AmmoScript> Mags = new List<AmmoScript>();
         private static readonly List<AmmoScript> Rounds = new List<AmmoScript>();
         private static readonly Dictionary<string, GameObject> PrefabCache = new Dictionary<string, GameObject>();
-        private static bool _netValue;
-        private static float _netNext;
 
-        private static Type _netType;
-        private static PropertyInfo _isRunning;
-        private static PropertyInfo _isClient;
 
         private void Awake()
         {
@@ -91,31 +86,7 @@ namespace DsToolExtension
             return false;
         }
 
-        private static bool IsRemoteClient()
-        {
-            if (Time.unscaledTime < _netNext) return _netValue;
-            _netNext = Time.unscaledTime + 5f;
-            try
-            {
-                if (_netType == null)
-                {
-                    foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
-                    {
-                        if (asm.GetName().Name != "CasualtiesMP") continue;
-                        _netType = asm.GetType("Together.Net");
-                        break;
-                    }
-                    if (_netType != null)
-                    {
-                        _isRunning = _netType.GetProperty("IsRunning", BindingFlags.Public | BindingFlags.Static);
-                        _isClient = _netType.GetProperty("IsClient", BindingFlags.Public | BindingFlags.Static);
-                    }
-                }
-                if (_netType == null || _isRunning == null || _isClient == null) return _netValue = false;
-                return _netValue = (bool)_isRunning.GetValue(null) && (bool)_isClient.GetValue(null);
-            }
-            catch { return _netValue = false; }
-        }
+        private static bool IsRemoteClient() => NetState.IsRemoteClient();
 
         private void Update()
         {
@@ -232,6 +203,8 @@ namespace DsToolExtension
                     {
                         Item item = Items[i];
                         if (item == null || item == candidate) continue;
+                        // Items 是转移前的快照，MoveToBelt 会移走物品，跳过已在本带内的避免重复处理。
+                        if (item.transform.IsChildOf(belt.transform)) continue;
                         if (AmmoBeltRules.IsAllowed(item)) moved += MoveToBelt(belt, item);
                     }
 
@@ -269,12 +242,31 @@ namespace DsToolExtension
 
         private static int MoveToBelt(Container belt, Item item)
         {
-            if (belt == null || item == null || !belt.CanHoldItem(item)) return 0;
-            item.transform.SetParent(null, false);
-            item.transform.position = belt.transform.position;
-            item.rb.simulated = true;
-            belt.LoadItem(item);
-            return 1;
+            if (belt == null || item == null) return 0;
+            // 先判容量再动父级，避免判定失败后物品已被 SetParent(null) 掉到地上。
+            if (!belt.CanHoldItem(item)) return 0;
+
+            Transform previous = item.transform.parent;
+            try
+            {
+                item.transform.SetParent(null, false);
+                item.transform.position = belt.transform.position;
+                if (item.rb != null) item.rb.simulated = true;
+                belt.LoadItem(item);
+                return 1;
+            }
+            catch (Exception ex)
+            {
+                Plugin.LogWarning("[DS Tool Extension] move to belt failed: " + ex.Message);
+                // 失败时尽量放回原位，避免物品凭空消失。
+                try
+                {
+                    if (previous != null && item.transform.parent != previous)
+                        item.transform.SetParent(previous, false);
+                }
+                catch { }
+                return 0;
+            }
         }
 
         private static void FillItems(Body body, Container skip)

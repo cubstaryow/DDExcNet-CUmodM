@@ -33,7 +33,7 @@ namespace DsToolExtension
             All.Add(this);
             item = GetComponent<Item>();
             source = gameObject.AddComponent<AudioSource>();
-            source.clip = LoadDrillClip();
+            source.clip = LoadClipFor(item);
             source.loop = true;
             source.volume = 0f;
             source.playOnAwake = false;
@@ -42,9 +42,35 @@ namespace DsToolExtension
             source.maxDistance = 500f;
             RefreshSlot();
             if (source.clip == null)
-                Plugin.LogWarning("[DS Tool Extension] DrillLoopSound: 未找到音效 'drillLoop'。");
-            else if (Plugin.DebugLog != null && Plugin.DebugLog.Value)
+                Plugin.LogWarning("[DS Tool Extension] DrillLoopSound: 未找到音效。");
+            else if (Plugin.IsDebug)
                 Plugin.LogInfo($"[DS Tool Extension] DrillLoopSound ready: clip={source.clip.name}, item={(item != null ? item.id : "null")}");
+        }
+
+        /// <summary>按物品选择循环音效：黎明重构钻机用专属音效，其它（钛合金钻机）沿用原版 drillLoop。</summary>
+        private static AudioClip LoadClipFor(Item owner)
+        {
+            if (owner != null && owner.id == Plugin.DawnDrillItemId)
+            {
+                AudioClip dawn = LoadDawnClip();
+                if (dawn != null) return dawn;
+                Plugin.LogWarning("[DS Tool Extension] 黎明钻机音效缺失，回退到原版 drillLoop。");
+            }
+            return LoadDrillClip();
+        }
+
+        private static AudioClip _dawnClip;
+
+        /// <summary>黎明重构钻机专属音效（audio/DawnDrillLoop.wav）；加载失败返回 null。</summary>
+        private static AudioClip LoadDawnClip()
+        {
+            if (_dawnClip != null) return _dawnClip;
+            try
+            {
+                _dawnClip = Plugin.LoadAudio("audio/DawnDrillLoop.wav");
+            }
+            catch { }
+            return _dawnClip;
         }
 
         private void OnDestroy()
@@ -60,7 +86,7 @@ namespace DsToolExtension
         private void OnEnable()
         {
             // 被重新启用时刷新一次槽位，避免 Parent 变化未触发时长期失效。
-            if (slot == null) RefreshSlot();
+            RefreshSlot();
         }
 
         private void RefreshSlot()
@@ -102,7 +128,6 @@ namespace DsToolExtension
             _cachedClip = Resources.Load<AudioClip>("drillLoop");
             return _cachedClip;
         }
-
         private void Update()
         {
             if (source == null) return;

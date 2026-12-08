@@ -24,8 +24,35 @@ namespace DsToolExtension
         {
             return item != null && item.Stats != null && Allowed.Contains(item.id);
         }
+
+        /// <summary>
+        /// 白名单 + 单体重量 + 总重量三项判定（CanHoldItem 与 LoadItem 共用）。
+        /// 任一数值为 NaN/Infinity/负数时按"装不下"处理，避免污染容器重量计算。
+        /// </summary>
+        internal static bool Fits(Container container, Item item)
+        {
+            if (container == null || item == null) return false;
+            if (!IsAllowed(item)) return false;
+
+            float itemWeight = item.totalWeight;
+            float maxItemWeight = container.maxWeightPerItem;
+            float holdingWeight = container.GetHoldingWeight();
+            float maxWeight = container.maxWeight;
+
+            if (float.IsNaN(itemWeight) || float.IsInfinity(itemWeight) || itemWeight < 0f) return false;
+            if (float.IsNaN(maxItemWeight) || float.IsInfinity(maxItemWeight) || maxItemWeight < 0f) return false;
+            if (float.IsNaN(holdingWeight) || float.IsInfinity(holdingWeight) || holdingWeight < 0f) return false;
+            if (float.IsNaN(maxWeight) || float.IsInfinity(maxWeight) || maxWeight < 0f) return false;
+
+            return itemWeight <= maxItemWeight
+                && holdingWeight + itemWeight <= maxWeight + CapacityTolerance;
+        }
     }
 
+    /// <summary>
+    /// 容器 → 其自身 Item 的缓存。
+    /// ConditionalWeakTable 在并发 Add 同 key 时会抛异常，故用 GetValue（天然幂等）。
+    /// </summary>
     internal static class ContainerItemCache
     {
         private static readonly ConditionalWeakTable<Container, Item> Cache =
@@ -34,10 +61,7 @@ namespace DsToolExtension
         internal static Item Get(Container container)
         {
             if (container == null) return null;
-            if (Cache.TryGetValue(container, out Item item)) return item;
-            item = container.GetComponent<Item>();
-            if (item != null) Cache.Add(container, item);
-            return item;
+            return Cache.GetValue(container, c => c.GetComponent<Item>());
         }
     }
 
@@ -50,18 +74,15 @@ namespace DsToolExtension
         [HarmonyPriority(Priority.First)]
         private static bool AmmoBeltOnly(Container __instance, Item item, ref bool __result)
         {
+            if (!Plugin.IsOn) return true;
             if (__instance == null) return true;
             Item containerItem = ContainerItemCache.Get(__instance);
             if (containerItem == null || containerItem.id != Plugin.AutoBeltItemId) return true;
 
-            bool allowed = item != null && AmmoBeltRules.IsAllowed(item);
-            bool fits = allowed
-                && item.totalWeight <= __instance.maxWeightPerItem
-                && __instance.GetHoldingWeight() + item.totalWeight <= __instance.maxWeight + AmmoBeltRules.CapacityTolerance;
-            __result = fits;
-            if (Plugin.DebugLog != null && Plugin.DebugLog.Value)
+            __result = AmmoBeltRules.Fits(__instance, item);
+            if (Plugin.IsDebug)
                 Plugin.LogInfo("[DS Tool Extension] CanHold check: item=" + (item != null ? item.id : "null")
-                    + " fits=" + fits + " total=" + (item != null ? item.totalWeight : 0f)
+                    + " fits=" + __result + " total=" + (item != null ? item.totalWeight : 0f)
                     + " holding=" + __instance.GetHoldingWeight() + " max=" + __instance.maxWeight
                     + " perItem=" + __instance.maxWeightPerItem);
             return false;
@@ -76,15 +97,13 @@ namespace DsToolExtension
         [HarmonyPriority(Priority.First)]
         private static bool OnlyAllowed(Container __instance, Item item)
         {
+            if (!Plugin.IsOn) return true;
             if (__instance == null) return true;
             Item containerItem = ContainerItemCache.Get(__instance);
             if (containerItem == null || containerItem.id != Plugin.AutoBeltItemId) return true;
 
-            bool allowed = item != null && AmmoBeltRules.IsAllowed(item);
-            bool fits = allowed
-                && item.totalWeight <= __instance.maxWeightPerItem
-                && __instance.GetHoldingWeight() + item.totalWeight <= __instance.maxWeight + AmmoBeltRules.CapacityTolerance;
-            if (Plugin.DebugLog != null && Plugin.DebugLog.Value)
+            bool fits = AmmoBeltRules.Fits(__instance, item);
+            if (Plugin.IsDebug)
                 Plugin.LogInfo("[DS Tool Extension] LoadItem check: item=" + (item != null ? item.id : "null")
                     + " fits=" + fits + " total=" + (item != null ? item.totalWeight : 0f)
                     + " holding=" + __instance.GetHoldingWeight() + " max=" + __instance.maxWeight
