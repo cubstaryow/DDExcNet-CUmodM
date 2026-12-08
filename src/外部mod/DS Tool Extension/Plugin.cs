@@ -20,7 +20,7 @@ namespace DsToolExtension
     /// 第二件：实验性等离子束发射器（Experimentalplasmaemitter）——等离子切割器升级版。
     /// CCL 前置、多人兼容、DDEN L1 软接入（实验性 + 中英双语）。
     /// </summary>
-    [BepInPlugin(Guid, "DS Tool Extension", "1.9.1")]
+    [BepInPlugin(Guid, "DS Tool Extension", "1.9.2")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("com.a4kk.enhancedtools", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
@@ -36,11 +36,16 @@ namespace DsToolExtension
         public const string PortableBoxItemId = "Portablecollapsiblebox";
         public const string GravityBoxItemId = "Collapsiblegravitybox";
         public const string DawnDrillItemId = "DawnReconstructionDrillRig";
+        public const string DawnMicrochipItemId = "dawn.dawnmicrochip";
+        public const string DawnQualityId = "dawnification";
+        public const string LoongNovaGuid = "com.dden.loongnova";
 
         internal const string DrillFallbackName = "实验性钛合金钻机";
         internal const string DrillFallbackDescription = "重型钻机的钛合金升级版本，钻头自加热，效率更高";
         internal const string DawnDrillFallbackName = "黎明重构钻机";
         internal const string DawnDrillFallbackDescription = "实验性钛合金钻机的重构型号。三重强化钻头配合高能驱动，破坏力成倍提升，对金属结构尤为致命；兼容龙源心量卡，能耗更低";
+        internal const string DawnMicrochipFallbackName = "黎明芯片";
+        internal const string DawnMicrochipFallbackDescription = "一颗你从未见过的高科技芯片，你只在背面发现了黎明这两个字";
         internal const string PlasmaFallbackName = "实验性等离子束发射器";
         internal const string PlasmaFallbackDescription = "去掉了等离子流的限制模块，采用钛合金重做散热系统以达到在相同时间内可以射出更多的等离子束";
         internal const string LegPackFallbackName = "实验性特种腿包";
@@ -111,8 +116,12 @@ namespace DsToolExtension
 
                 if (Enabled.Value)
                 {
+                    // 自定义合成品质必须先注册显示名，否则界面显示 "cqdawnification"。
+                    LocaleRegistry.RegisterCraftingQuality(DawnQualityId, "黎明化");
+
                     RegisterDrill();
                     RegisterDawnDrill();
+                    RegisterDawnMicrochip();
                     RegisterPlasmaEmitter();
                     RegisterLegPack();
                     RegisterAutoBelt();
@@ -292,6 +301,46 @@ namespace DsToolExtension
 
             info.AddSpawnComponent<DrillLoopSound>();
             ItemRegistry.Register(DawnDrillItemId, info, sprite);
+        }
+
+        /// <summary>
+        /// 黎明芯片：高科技材料。
+        /// 分类 custom、标签 material，重量 0.3、价值 60、识别 INT 14，可交易。
+        /// 自带 1 点「黎明化」品质（dawnification），供后续配方作为门槛。
+        /// 贴图 25×25：场景 SpriteScale 0.5，物品栏 InventoryIconScale 2.0（乘积 1.0）。
+        /// </summary>
+        private void RegisterDawnMicrochip()
+        {
+            Sprite sprite = AssetLoader.LoadSpriteFromPluginFolder(this, "figure/Dawn Microchip.png", 8f);
+            if (sprite == null)
+                Logger.LogWarning("[DS Tool Extension] 未找到图标 'figure/Dawn Microchip.png'（应与 DLL 同目录）。");
+
+            var info = new CustomItemInfo
+            {
+                fullName = DawnMicrochipFallbackName,
+                description = DawnMicrochipFallbackDescription,
+                category = "custom",
+                tags = "material",
+                weight = 0.3f,
+                value = 60,
+                rec = new Recognition(14),
+                destroyAtZeroCondition = true,
+                untradeable = false,          // 可交易
+                usable = false,
+                usableOnLimb = false,
+                slotRotation = 0f,
+                qualities = new List<CraftingQuality> { new CraftingQuality(DawnQualityId, 1f) },
+                SpriteScale = 0.3f,
+                InventoryIconScale = 3.333f,  // 0.3 × 3.333 = 1.0（物品栏标准大小）
+                // 只走商人池：Trader1 | Trader2（Trader3 = character 2 = dune，不卖本物品）。
+                // 走 DropPool 显式池后不会进入原版类别池，因此不会出现在箱子/尸体里。
+                // FractionalSpawnFrequency 在 WorldPreprocess 期间掷骰：0.05 = 约 5% 的世界才会进货。
+                DropPool = DropPool.Trader1 | DropPool.Trader2,
+                FractionalSpawnFrequency = 0.05f,
+                WorldSpawnPerChunk = 0
+            };
+
+            ItemRegistry.Register(DawnMicrochipItemId, info, sprite);
         }
 
         /// <summary>当前装入的电池是否为龙域武库的龙源心量卡（按物品 id 判定）。</summary>
@@ -977,17 +1026,27 @@ namespace DsToolExtension
         /// </summary>
         private static void RegisterDawnDrillRecipe(bool hasET)
         {
-            var recipe = new Recipe
+            bool hasLN = Chainloader.PluginInfos.ContainsKey(LoongNovaGuid);
+
+            List<RecipeItem> items;
+            if (hasLN)
             {
-                INT = 17,
-                category = (Recipes.RecipeCategory)1,
-                result = new RecipeResult
+                // 龙域武库版：用 LN 的三件核心组件 + 龙化/黎明化双品质门槛。
+                items = new List<RecipeItem>
                 {
-                    id = DawnDrillItemId,
-                    amount = 1,
-                    isLiquid = false,
-                    resultCondition = 1f
-                },
+                    new RecipeItem(0f) { specific = true, specificId = DrillItemId },
+                    new RecipeItem(0f) { specific = true, specificId = PlasmaItemId },
+                    new RecipeItem(0f) { specific = true, specificId = "dden.loongnova.heavy-engineering-component" },
+                    new RecipeItem(0f) { specific = true, specificId = "dden.loongnova.quantum-data-register" },
+                    new RecipeItem(0f) { specific = true, specificId = "dden.loongnova.electromagnetic-drive-component" },
+                    new RecipeItem(0f) { specific = true, specificId = "titaniumslab" },
+                    new RecipeItem(0f) { quality = new CraftingQuality("loongnova.dragonization", 200f), destroyItem = false },
+                    new RecipeItem(0f) { quality = new CraftingQuality(DawnQualityId, 1f), destroyItem = false }
+                };
+            }
+            else
+            {
+                // 普通版：原配方材料，另加 1 点黎明化性质。
                 items = new List<RecipeItem>
                 {
                     new RecipeItem(0f) { specific = true, specificId = DrillItemId },
@@ -1001,15 +1060,29 @@ namespace DsToolExtension
                     new RecipeItem(0.8f) { specific = true, specificId = "circuitboard" },
                     new RecipeItem(0f) { specific = true, specificId = "processedcopper" },
                     new RecipeItem(0f) { specific = true, specificId = "processedcopper" },
+                    new RecipeItem(0f) { quality = new CraftingQuality(DawnQualityId, 1f), destroyItem = false },
                     hasET
                         ? new RecipeItem(0f) { quality = new CraftingQuality("engineering", 2f), destroyItem = false }
                         : new RecipeItem(0f) { quality = new CraftingQuality("hammering", 4f), destroyItem = false },
                     hasET
                         ? new RecipeItem(0f) { quality = new CraftingQuality("modification", 4f), destroyItem = false }
                         : new RecipeItem(0f) { quality = new CraftingQuality("cutting", 4f), destroyItem = false }
-                }
-            };
-            RecipeRegistry.Register(recipe);
+                };
+            }
+
+            RecipeRegistry.Register(new Recipe
+            {
+                INT = 17,
+                category = (Recipes.RecipeCategory)1,
+                result = new RecipeResult
+                {
+                    id = DawnDrillItemId,
+                    amount = 1,
+                    isLiquid = false,
+                    resultCondition = 1f
+                },
+                items = items
+            });
         }
 
 
@@ -1138,6 +1211,7 @@ namespace DsToolExtension
             {
                 UpdateItemText(DrillItemId, DrillFallbackName, DrillFallbackDescription);
                 UpdateItemText(DawnDrillItemId, DawnDrillFallbackName, DawnDrillFallbackDescription);
+                UpdateItemText(DawnMicrochipItemId, DawnMicrochipFallbackName, DawnMicrochipFallbackDescription);
                 UpdateItemText(PlasmaItemId, PlasmaFallbackName, PlasmaFallbackDescription);
                 UpdateItemText(LegPackItemId, LegPackFallbackName, LegPackFallbackDescription);
                 UpdateItemText(AutoBeltItemId, AutoBeltFallbackName, AutoBeltFallbackDescription);
