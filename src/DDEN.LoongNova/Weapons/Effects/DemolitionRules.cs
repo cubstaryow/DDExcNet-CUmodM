@@ -54,8 +54,8 @@ namespace DDEN.LoongNova
 
     internal static class DemolitionRules
     {
-        internal const float StepDrag = 25f;
-        internal const int MaxTilesFullCharge = 10;
+        internal const float StepDrag = 70f;
+        internal const int MaxTilesFullCharge = 8;
         internal const float TipBurstFraction = 0.25f;
         internal const int MaxVisualBursts = 12;
 

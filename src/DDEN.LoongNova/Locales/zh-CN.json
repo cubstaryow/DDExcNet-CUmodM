@@ -269,6 +269,8 @@
     "dden.loongnova.tacticalElderSignal": "长老 · {0:0}m",
     "dden.loongnova.tacticalTraderSignal": "商人 · {0:0}m",
     "dden.loongnova.tacticalSoundCharging": "声波炮蓄能",
+    "dden.loongnova.tacticalRadLine": "辐射线 · {0:0}m",
+    "dden.loongnova.tacticalRadLineInside": "处于辐射区内",
     "dden.loongnova.smelterCard": "可熔炼／火源\n熔炼／热源各500 · 每次熔炼10",
     "dden.loongnova.smelterRecipe": "INT 18\nLN-能源组件 ×1、LN-电磁动力构件 ×1、厚钛板 ×1、加工铜 ×1、LN-计算芯片 ×1、LN-龙息物质 ×2。需要可龙化200单位，产出1件。",
     "dden.loongnova.smeltingQuality": "可熔炼",

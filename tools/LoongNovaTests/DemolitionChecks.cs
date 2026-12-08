@@ -26,35 +26,36 @@ internal static class DemolitionChecks
             _ => 0f
         };
 
-        // 1. Full charge (1000 structure damage) penetrates 8 lightrock tiles along the ray + tip burst.
+        // 1. Full charge (1000 structure damage) penetrates 6 lightrock tiles along the ray + tip burst.
         var rockMap = new ushort[30, 20];
         for (int x = 5; x <= 20; x++)
         for (int y = 5; y <= 15; y++)
             rockMap[x, y] = 1;
         var fullPlan = DemolitionRules.Simulate(rockMap, Health, 1.5, 10.5,
             new[] { (1.0, 0.0) }, 1000f, 5f, 5f, 200, () => 0f);
-        check(fullPlan.Pellets.Count == 1 && fullPlan.Pellets[0].BrokenCount == 8 && fullPlan.Destroyed.Count == 11,
-            "Full-charge demolition needle must pierce 8 lightrock tiles and crack 3 orthogonal tip neighbors");
-        check(fullPlan.Bursts.Count == 1 && fullPlan.Bursts[0].X == 12 && fullPlan.Bursts[0].Y == 10,
+        check(fullPlan.Pellets.Count == 1 && fullPlan.Pellets[0].BrokenCount == 6 && fullPlan.Destroyed.Count == 9,
+            "Full-charge demolition needle must pierce 6 lightrock tiles and crack 3 orthogonal tip neighbors");
+        check(fullPlan.Bursts.Count == 1 && fullPlan.Bursts[0].X == 10 && fullPlan.Bursts[0].Y == 10,
             "Tip burst must anchor at the final penetrated cell");
         check(fullPlan.Drops.Count == 0, "Ordinary rock must not drop loot");
 
-        // 2. Uncharged (200 structure damage) pierces 1 lightrock tile; tip burst finishes the 2nd tile.
+        // 2. Uncharged (200 structure damage) pierces 1 lightrock tile; tip burst leaves 80 on tile 2 and 50 on side neighbors.
         var basePlan = DemolitionRules.Simulate(rockMap, Health, 1.5, 10.5,
             new[] { (1.0, 0.0) }, 200f, 1f, 5f, 200, () => 0f);
-        check(basePlan.Pellets[0].BrokenCount == 1 && basePlan.Destroyed.Count == 2
+        check(basePlan.Pellets[0].BrokenCount == 1 && basePlan.Destroyed.Count == 1
+            && basePlan.Residuals.Any(r => r.X == 6 && r.Y == 10 && Math.Abs(r.Damage - 80f) < 0.01f)
             && basePlan.Residuals.Any(r => r.X == 5 && r.Y == 9 && Math.Abs(r.Damage - 50f) < 0.01f),
             "Uncharged demolition needle pierces 1 lightrock tile and leaves residual burst damage on neighbors");
 
-        // 3. Soft block (gravel = 25) is capped at 10 ray tiles at full charge.
+        // 3. Soft block (gravel = 25) is capped at 8 ray tiles at full charge.
         var gravelMap = new ushort[30, 20];
         for (int x = 5; x <= 25; x++)
         for (int y = 5; y <= 15; y++)
             gravelMap[x, y] = 2;
         var softPlan = DemolitionRules.Simulate(gravelMap, Health, 1.5, 10.5,
             new[] { (1.0, 0.0) }, 1000f, 5f, 5f, 200, () => 0f);
-        check(softPlan.Pellets[0].BrokenCount == 10 && softPlan.Destroyed.Count == 13,
-            "Soft-block penetration along the ray must respect the 10-tile cap");
+        check(softPlan.Pellets[0].BrokenCount == 8 && softPlan.Destroyed.Count == 11,
+            "Soft-block penetration along the ray must respect the 8-tile cap");
 
         // 4. Indestructible blocks (14, 42) stop needles immediately.
         foreach (ushort solid in new ushort[] { 14, 42 })

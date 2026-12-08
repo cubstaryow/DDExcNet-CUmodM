@@ -20,6 +20,7 @@
     <Compile Include="../../src/DDEN.LoongNova/Equipment/SmelterRepairRules.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Equipment/SmelterComfortRules.cs" Link="SmelterComfortRules.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Equipment/Tactical/TacticalScreenGeometry.cs" Link="TacticalScreenGeometry.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Equipment/Tactical/TacticalTerrainContour.cs" Link="TacticalTerrainContour.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Equipment/Tactical/TacticalRules.cs" Link="TacticalRules.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Equipment/BeltActivitySession.cs" Link="BeltActivitySession.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Integration/StateDelta.cs" Link="StateDelta.cs" />

@@ -269,6 +269,8 @@
     "dden.loongnova.tacticalElderSignal": "Elder · {0:0}m",
     "dden.loongnova.tacticalTraderSignal": "Trader · {0:0}m",
     "dden.loongnova.tacticalSoundCharging": "SONIC CANNON CHARGING",
+    "dden.loongnova.tacticalRadLine": "Rad Line · {0:0}m",
+    "dden.loongnova.tacticalRadLineInside": "IN RADIATION ZONE",
     "dden.loongnova.smelterCard": "Smelting / Heat Source\nSmelting / heat capacity 500 each · 10 per smelt",
     "dden.loongnova.smelterRecipe": "INT 18\nLN-Energy Component ×1, LN-Electromagnetic Drive Component ×1, Titanium slab ×1, Processed copper ×1, LN-Compute Chip ×1, LN-Dragonbreath Matter ×2. Requires 200 dragonization units. Produces 1.",
     "dden.loongnova.smeltingQuality": "Smelting",
