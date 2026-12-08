@@ -79,5 +79,6 @@
     <Compile Include="../../src/DDEN.LoongNova/Medical/HealingFieldEffects.cs" Link="HealingFieldEffects.cs" />
     <Compile Include="../../src/DDEN.LoongNova/UI/InventoryStateVisuals.cs" Link="InventoryStateVisuals.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Weapons/Effects/BreachTargets.cs" Link="BreachTargets.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Weapons/Effects/DemolitionRules.cs" Link="DemolitionRules.cs" />
   </ItemGroup>
 </Project>

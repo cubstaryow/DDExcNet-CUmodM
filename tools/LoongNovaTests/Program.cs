@@ -794,6 +794,7 @@ Check(capsuleUtility[CannonAmmoState.BioId] == 0.005 && capsuleUtility[CannonAmm
     "Each ordinary ammunition type must occupy a 0.5 percent interval of a compatible utility draw");
 LootRateChecks.Run(Check);
 SupplyCrateChecks.Run(Check);
+DemolitionChecks.Run(Check);
 Check(ArsenalLootPool.Entries(8, "tool").Single(e => e.Id == Registration.DragonId).Chance == 0.005, "Supply-crate dragon chance must be exactly 0.5 percent per tool-category draw");
 var bossClaim = new BossDropGate();
 Check(bossClaim.TryClaim() && !bossClaim.TryClaim(), "One defeated elder can award its sealed crates only once");
@@ -929,6 +930,7 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
         "The live firing path must invoke the native explosion API for multiplayer terrain/effect synchronization");
     Check(chargeBuilder.Body.Instructions.Any(i => i.Operand is string s && s == CannonAmmoState.ExplosiveId),
         "Explosive ammunition must be registered by the actual plugin initialization");
+    DemolitionChecks.Inspect(assembly, Check);
     var chargeAudio = types.Single(t => t.Name == "CannonChargeAudio");
     Check(chargeBuilder.Body.Instructions.Any(i => i.Operand is Mono.Cecil.GenericInstanceMethod m && m.GenericArguments.Any(t => t.Name == "CannonChargeAudio"))
         && chargeAudio.Methods.Single(m => m.Name == "Update").Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "ListenerGain"),
@@ -1085,8 +1087,8 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     {
         Check(!method.Body.Instructions.Any(instruction => instruction.OpCode == Mono.Cecil.Cil.OpCodes.Stfld
             && instruction.Operand is Mono.Cecil.FieldReference field && field.Name == "hearingLoss"), "Weapon must never write hearing damage");
-        Check(type.Name == "CannonBlast" || type.Name == "CannonBreach" || type.Name == "CannonRevival" || !method.Body.Instructions.Any(instruction => instruction.Operand is Mono.Cecil.MethodReference call
-            && call.DeclaringType.FullName == "UnityEngine.Physics2D" && call.Name.Contains("Raycast")), "Only dedicated explosive/breach/revival impact paths may perform their own raycasts; ordinary weapons and sights reuse the native query");
+        Check(type.Name == "CannonBlast" || type.Name == "CannonBreach" || type.Name == "CannonRevival" || type.Name == "CannonDemolition" || !method.Body.Instructions.Any(instruction => instruction.Operand is Mono.Cecil.MethodReference call
+            && call.DeclaringType.FullName == "UnityEngine.Physics2D" && call.Name.Contains("Raycast")), "Only dedicated explosive/breach/revival/demolition impact paths may perform their own raycasts; ordinary weapons and sights reuse the native query");
     }
     var register = types.Single(type => type.Name == "Registration").Methods.Single(method => method.Name == "RegisterRecipes");
     var fluids = new List<float>();
