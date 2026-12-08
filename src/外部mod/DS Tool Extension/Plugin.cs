@@ -332,11 +332,10 @@ namespace DsToolExtension
                 qualities = new List<CraftingQuality> { new CraftingQuality(DawnQualityId, 1f) },
                 SpriteScale = 0.3f,
                 InventoryIconScale = 3.333f,  // 0.3 × 3.333 = 1.0（物品栏标准大小）
-                // 只走商人池：Trader1 | Trader2（Trader3 = character 2 = dune，不卖本物品）。
-                // 走 DropPool 显式池后不会进入原版类别池，因此不会出现在箱子/尸体里。
-                // FractionalSpawnFrequency 在 WorldPreprocess 期间掷骰：0.05 = 约 5% 的世界才会进货。
-                DropPool = DropPool.Trader1 | DropPool.Trader2,
-                FractionalSpawnFrequency = 0.05f,
+                // 走 DS 自己的 CCL 稀释入口（LootPool.cs 的 MaterialEntries，权重 0.001）。
+                // DropPool.None + 不设 WorldSpawnPerChunk → 不进 CCL 的类别池与显式池，
+                // 因此不会被箱子/尸体抽到；出货完全由 ArsenalLootPool 在商人抽取时决定。
+                DropPool = DropPool.None,
                 WorldSpawnPerChunk = 0
             };
 
@@ -1031,7 +1030,7 @@ namespace DsToolExtension
             List<RecipeItem> items;
             if (hasLN)
             {
-                // 龙域武库版：用 LN 的三件核心组件 + 龙化/黎明化双品质门槛。
+                // 龙域武库版：三件 LN 核心组件 + 龙化/黎明化双品质门槛。
                 items = new List<RecipeItem>
                 {
                     new RecipeItem(0f) { specific = true, specificId = DrillItemId },
@@ -1046,7 +1045,7 @@ namespace DsToolExtension
             }
             else
             {
-                // 普通版：原配方材料，另加 1 点黎明化性质。
+                // 原版：不使用 EnhancedTools 的工程化/可改造，固定为可捶打 + 可切割。
                 items = new List<RecipeItem>
                 {
                     new RecipeItem(0f) { specific = true, specificId = DrillItemId },
@@ -1061,12 +1060,8 @@ namespace DsToolExtension
                     new RecipeItem(0f) { specific = true, specificId = "processedcopper" },
                     new RecipeItem(0f) { specific = true, specificId = "processedcopper" },
                     new RecipeItem(0f) { quality = new CraftingQuality(DawnQualityId, 1f), destroyItem = false },
-                    hasET
-                        ? new RecipeItem(0f) { quality = new CraftingQuality("engineering", 2f), destroyItem = false }
-                        : new RecipeItem(0f) { quality = new CraftingQuality("hammering", 4f), destroyItem = false },
-                    hasET
-                        ? new RecipeItem(0f) { quality = new CraftingQuality("modification", 4f), destroyItem = false }
-                        : new RecipeItem(0f) { quality = new CraftingQuality("cutting", 4f), destroyItem = false }
+                    new RecipeItem(0f) { quality = new CraftingQuality("hammering", 4f), destroyItem = false },
+                    new RecipeItem(0f) { quality = new CraftingQuality("cutting", 4f), destroyItem = false }
                 };
             }
 

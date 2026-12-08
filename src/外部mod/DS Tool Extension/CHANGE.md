@@ -12,18 +12,17 @@
 - 贴图 25×25：场景 `SpriteScale = 0.3`，物品栏 `InventoryIconScale = 3.333`（乘积 = 1.0）。
 - 无合成配方，仅商人出售。
 
-**商人出售机制**
+**商人出售机制（复用 DS 的 CCL 稀释入口）**
 
-- `DropPool = Trader1 | Trader2`：只挂前两个商人的显式池。`Trader3` 对应 `character == 2`，即 dune（界面用 `Sprites/dunehaggle` 图标），故排除。
-- 走显式 `DropPool` 后 `UsesVanillaCategoryFallback` 返回 false，芯片不会进入原版类别池，因此**不会出现在箱子、尸体或世界散落中**。
-- `FractionalSpawnFrequency = 0.05`：该字段的小数部分在 `WorldGeneration.WorldPreprocess` 期间（`generationActive == true`）按世界掷一次骰，命中才把 1 条加入池。即约 **5% 的世界**才会进货，其余世界完全不会出现。
-- 商人生成一件物品时，先 `Random(0,8)` 选类别（1/8 命中 `custom`），再从该类别池抽 1 条，最多重试 24 次；且要求 `value > 0` 与 `untradeable == false`，芯片均满足。
+- 芯片保持 `DropPool.None` + `WorldSpawnPerChunk = 0`：不进 CCL 的类别池与显式池，因此**不会被箱子、尸体或世界散落抽到**。
+- 在 `LootPool.cs` 新增 `material` 分支（对应原版 `custom` 类别）：新增 `MaterialChance = 0.001` 与 `MaterialEntries` 表；`Eligible` 对 `custom` 只放行商人，并**排除 `DropPool.Trader3`**（= `TraderScript.character == 2`，即 dune）；`BaselineEntries("custom") = 104`。
+- 结算沿用现有公式：`EntryChance = min(1, 总和 × Dilution / 0.4)`，命中后仍过 40% 门槛。`custom` 池未稀释时 `Dilution = 1.0`，故 **0.001 × 1.0 / 0.4 × 0.4 = 0.1%** 的实际出货率，比腿包/子弹带（0.25%）稀有 2.5 倍。
+- 好处：与 DS 其它物品共用同一套稀释保护，其它模组往 `custom` 池塞物品时会同步稀释，无需维护两套逻辑。
 
 **黎明重构钻机配方分化（INT 17 不变）**
 
 - **龙域武库版**（检测到 `com.dden.loongnova` 时）：实验性钛合金钻机、实验性等离子束发射器、LN-重型工程组件、LN-量子数据寄存器、LN-电磁动力构件、厚钛板 ×1、龙化性质 200、黎明化性质 1。
-- **原版**（未装 LoongNova）：保留原有材料（厚钛板 ×2、大电池 ≥25%、导线 ×2、电路板 ≥80% ×2、加工铜 ×2、可捶打/可切割或工程化/可改造），**新增黎明化性质 1**。
-- 原 ET 版专有材料（工程化 2 / 可改造 4）仅在未装 LoongNova 且装了 EnhancedTools 时作为工具门槛保留。
+- **原版**（未装 LoongNova）：保留原有材料（厚钛板 ×2、大电池 ≥25%、导线 ×2、电路板 ≥80% ×2、加工铜 ×2），**新增黎明化性质 1**；工具门槛固定为可捶打 4 + 可切割 4，**不再随 EnhancedTools 切换为工程化/可改造**。
 
 验证边界：Release 编译 0 警告 0 错误。**尚未游戏实测**：黎明芯片的商人出现率与图标大小、黎明化品质在合成界面与物品详情的显示、两套配方按 LoongNova 有无的切换。
 

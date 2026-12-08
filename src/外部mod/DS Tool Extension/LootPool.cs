@@ -17,6 +17,8 @@ namespace DsToolExtension
         internal const double IceChance = 0.005;
         internal const double FoldableBoxChance = 0.005;
         internal const double PortableBoxChance = 0.004;
+        /// <summary>黎明芯片：高价值材料，比其它物品更稀有（实际出货率 0.1%）。</summary>
+        internal const double MaterialChance = 0.001;
 
         // 入口命中后的出货门槛（同 DDEN.LoongNova 的 AwardChance）。
         internal const double AwardChance = 0.4;
@@ -24,8 +26,14 @@ namespace DsToolExtension
         internal static bool IsTrader(int source) => source == 16 || source == 32 || source == 64 || source == 112;
         internal static bool IsContainer(int source) => source == 8 || source == 128 || source == 256;
         internal static bool Eligible(int source, string category)
-            => (IsTrader(source) || IsContainer(source))
-               && (category == "tool" || category == "container" || category == "utility");
+        {
+            // 材料（custom 类别）只走商人，不进箱子/尸体。
+            // Trader3 对应 TraderScript.character == 2，即 dune，按需求排除。
+            if (category == "custom")
+                return IsTrader(source) && source != (int)DropPool.Trader3;
+            return (IsTrader(source) || IsContainer(source))
+                && (category == "tool" || category == "container" || category == "utility");
+        }
 
         /// <summary>原版 1.0.2 各类别池的条目数；实际池更大时按比例稀释。</summary>
         internal static int BaselineEntries(string category)
@@ -36,6 +44,7 @@ namespace DsToolExtension
                 case "utility": return 57;
                 case "medical": return 28;
                 case "container": return 17;
+                case "custom": return 104;
                 default: return 1;
             }
         }
@@ -107,6 +116,10 @@ namespace DsToolExtension
         {
             new Entry(Plugin.IceItemId, DsLootRules.IceChance)
         };
+        private static readonly Entry[] MaterialEntries =
+        {
+            new Entry(Plugin.DawnMicrochipItemId, DsLootRules.MaterialChance)
+        };
 
         /// <summary>客机不参与判定，由主机执行后同步结果。</summary>
         internal static Entry[] Entries(int source, string category)
@@ -115,6 +128,7 @@ namespace DsToolExtension
             if (category == "tool") return ToolEntries;
             if (category == "container") return ContainerEntries;
             if (category == "utility") return UtilityEntries;
+            if (category == "custom") return MaterialEntries;
             return Empty;
         }
 
