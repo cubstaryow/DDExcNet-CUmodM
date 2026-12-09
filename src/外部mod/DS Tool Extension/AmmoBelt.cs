@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using UnityEngine;
 
 namespace DsToolExtension
@@ -19,10 +18,8 @@ namespace DsToolExtension
 
         private Container _container;
         private Item _item;
-        private int _lastScanCount = -1;
-        private bool _lastAllFull;
         private float _nextReload;
-        private float _nextTransfer;
+        private static float _nextTransferAll = -1f;
 
         // 复用列表，避免每轮转移重新分配。
         private static readonly List<AmmoBeltAutoReload> All = new List<AmmoBeltAutoReload>();
@@ -40,7 +37,8 @@ namespace DsToolExtension
             _item = GetComponent<Item>();
             All.Add(this);
             _nextReload = Time.unscaledTime + ReloadInterval;
-            _nextTransfer = Time.unscaledTime + TransferInterval;
+            if (_nextTransferAll < 0f)
+                _nextTransferAll = Time.unscaledTime + TransferInterval;
         }
 
         private void OnDestroy()
@@ -72,15 +70,25 @@ namespace DsToolExtension
 
         private bool ComputeWorn()
         {
-            Transform parent = transform.parent;
-            if (parent != null && parent.GetComponent<Limb>() != null) return true;
-            Body body = PlayerCamera.main != null ? PlayerCamera.main.body : null;
-            if (body == null || _item == null) return false;
-            for (int i = 0; i < body.limbs.Length; i++)
+            if (_item == null) return false;
+
+            // 优先按正式 wearable slot 判断，避免把手持/普通背包中的弹药带误认为已穿戴。
+            Body owner = _item.GetComponentInParent<Body>();
+            if (owner != null)
+                return owner.GetWearableBySlotID("bandolier") == _item;
+
+            // 兼容部分版本中本地玩家穿戴层级没有直接挂在 Body 根节点下的情况。
+            Body localBody = PlayerCamera.main != null ? PlayerCamera.main.body : null;
+            if (localBody == null || localBody.limbs == null) return false;
+
+            for (int i = 0; i < localBody.limbs.Length; i++)
             {
-                foreach (Transform child in body.limbs[i].transform)
+                Limb limb = localBody.limbs[i];
+                if (limb == null) continue;
+                foreach (Transform child in limb.transform)
                 {
-                    if (child != null && child.GetComponent<Item>() == _item) return true;
+                    if (child != null && child.GetComponent<Item>() == _item)
+                        return localBody.GetWearableBySlotID("bandolier") == _item;
                 }
             }
             return false;
@@ -90,31 +98,32 @@ namespace DsToolExtension
 
         private void Update()
         {
+            if (!Plugin.IsOn) return;
+
             float now = Time.unscaledTime;
-            if (now < _nextReload && now < _nextTransfer) return;
             if (now >= _nextReload)
             {
                 _nextReload = now + ReloadInterval;
                 TryReload();
             }
-            if (now >= _nextTransfer)
+
+            // 所有弹药带共用一个调度器；避免每个组件都重复遍历 All，造成 N² 扫描。
+            if (now >= _nextTransferAll)
             {
-                _nextTransfer = now + TransferInterval;
-                TryTransfer();
+                _nextTransferAll = now + TransferInterval;
+                TryTransferAll();
             }
         }
 
         private void TryReload()
         {
-            if (_container == null || !IsWorn() || !HasPower() || IsRemoteClient()) return;
+            if (!Plugin.IsOn || _container == null || !IsWorn() || !HasPower() || IsRemoteClient()) return;
             try
             {
                 Transform root = _container.transform;
-                int count = root.childCount;
-                // 上次扫描时弹夹全满且容器内容没变 → 无需重扫（增删物品会改 childCount，自动解除跳过）。
-                if (count == _lastScanCount && _lastAllFull) return;
-                _lastScanCount = count;
 
+                // 必须重新读取实际 rounds：射击会改变弹药数，但不会改变容器 childCount。
+                // 不能用 childCount + 上次“全满”结果短路，否则弹匣射空后会永远不再装填。
                 var mags = Mags;
                 var rounds = Rounds;
                 mags.Clear();
@@ -131,12 +140,11 @@ namespace DsToolExtension
                     {
                         if (ammo.rounds < ammo.maxRounds) mags.Add(ammo);
                     }
-                    else if (ammo.itemType == AmmoScript.AmmoItemType.Round)
+                    else if (ammo.itemType == AmmoScript.AmmoItemType.Round && ammo.rounds > 0)
                     {
                         rounds.Add(ammo);
                     }
                 }
-                _lastAllFull = mags.Count == 0;
                 if (mags.Count == 0 || rounds.Count == 0) return;
 
                 int loaded = 0;
@@ -161,22 +169,30 @@ namespace DsToolExtension
             }
         }
 
-        private void TryTransfer()
+        private static void TryTransferAll()
         {
-            if (!HasPower() || IsRemoteClient()) return;   // 无电不收纳；主机/单机统一处理所有玩家
-            try
+            if (!Plugin.IsOn || NetState.IsRemoteClient()) return;   // 客机不执行；主机统一处理所有玩家
+
+            // 单次遍历所有穿戴且有电的弹药带。调度器是静态的，不再由每条弹药带重复执行。
+            for (int b = All.Count - 1; b >= 0; b--)
             {
-                // 遍历所有穿戴中的子弹带，按各自的主人处理其容器。
-                for (int b = All.Count - 1; b >= 0; b--)
+                AmmoBeltAutoReload comp = All[b];
+                if (comp == null)
                 {
-                    AmmoBeltAutoReload comp = All[b];
-                    if (comp == null) { All.RemoveAt(b); continue; }
+                    All.RemoveAt(b);
+                    continue;
+                }
+
+                try
+                {
                     Item candidate = comp._item;
-                    if (candidate == null || candidate.id != Plugin.AutoBeltItemId) continue;
+                    if (candidate == null || candidate.id != Plugin.AutoBeltItemId ||
+                        comp._container == null || !comp.HasPower() || !comp.IsWorn())
+                        continue;
+
                     Container belt = comp._container;
-                    if (belt == null) continue;
                     Body body = candidate.GetComponentInParent<Body>();
-                    if (body == null) continue;   // 未穿戴
+                    if (body == null) continue;   // 无法确定所属玩家
 
                     Containers.Clear();
                     body.GetComponentsInChildren<Container>(true, Containers);
@@ -208,13 +224,14 @@ namespace DsToolExtension
                         if (AmmoBeltRules.IsAllowed(item)) moved += MoveToBelt(belt, item);
                     }
 
-                    if ((moved > 0 || unloaded > 0) && Plugin.DebugLog != null && Plugin.DebugLog.Value)
+                    if ((moved > 0 || unloaded > 0) && Plugin.IsDebug)
                         Plugin.LogInfo("[DS Tool Extension] ammo transfer: moved " + moved + ", unloaded " + unloaded + ".");
                 }
-            }
-            catch (Exception ex)
-            {
-                Plugin.LogWarning("[DS Tool Extension] ammo transfer failed: " + ex.Message);
+                catch (Exception ex)
+                {
+                    // 某个玩家/容器结构异常时只跳过这条弹药带，不阻断其他玩家的转移。
+                    Plugin.LogWarning("[DS Tool Extension] ammo transfer failed: " + ex.Message);
+                }
             }
         }
 
@@ -222,22 +239,54 @@ namespace DsToolExtension
         private static int UnloadRoundInto(Container belt, AmmoScript box)
         {
             if (belt == null || box == null || box.rounds <= 0) return 0;
+
             string id = AmmoScript.AmmoTypeToItem(box.ammoType);
+            if (string.IsNullOrWhiteSpace(id)) return 0;
+
             if (!PrefabCache.TryGetValue(id, out GameObject prefab) || prefab == null)
             {
                 prefab = Resources.Load<GameObject>(id);
                 if (prefab == null) return 0;
                 PrefabCache[id] = prefab;
             }
-            GameObject go = UnityEngine.Object.Instantiate(prefab);
-            Item item = go.GetComponent<Item>();
-            if (item == null) { UnityEngine.Object.Destroy(go); return 0; }
-            item.transform.position = belt.transform.position;
-            item.condition = 1f;
-            if (!belt.CanHoldItem(item)) { UnityEngine.Object.Destroy(go); return 0; }
-            belt.LoadItem(item);
-            box.rounds--;
-            return 1;
+
+            GameObject go = null;
+            try
+            {
+                go = UnityEngine.Object.Instantiate(prefab);
+                Item item = go != null ? go.GetComponent<Item>() : null;
+                if (item == null)
+                {
+                    if (go != null) UnityEngine.Object.Destroy(go);
+                    return 0;
+                }
+
+                item.transform.position = belt.transform.position;
+                item.condition = 1f;
+                if (!belt.CanHoldItem(item))
+                {
+                    UnityEngine.Object.Destroy(go);
+                    return 0;
+                }
+
+                belt.LoadItem(item);
+                // 只有确认弹药确实进入子弹带后才扣除盒内数量，避免失败时吞弹。
+                if (item == null || !item.transform.IsChildOf(belt.transform))
+                {
+                    if (item != null) UnityEngine.Object.Destroy(item.gameObject);
+                    else if (go != null) UnityEngine.Object.Destroy(go);
+                    return 0;
+                }
+
+                box.rounds--;
+                return 1;
+            }
+            catch (Exception ex)
+            {
+                if (go != null) UnityEngine.Object.Destroy(go);
+                Plugin.LogWarning("[DS Tool Extension] unload shotgun shell failed: " + ex.Message);
+                return 0;
+            }
         }
 
         private static int MoveToBelt(Container belt, Item item)
@@ -247,22 +296,61 @@ namespace DsToolExtension
             if (!belt.CanHoldItem(item)) return 0;
 
             Transform previous = item.transform.parent;
+            Container sourceContainer = previous != null ? previous.GetComponent<Container>() : null;
+            Vector3 previousLocalPosition = item.transform.localPosition;
+            Quaternion previousLocalRotation = item.transform.localRotation;
+            Vector3 previousWorldPosition = item.transform.position;
+            Rigidbody2D body = item.rb;
+            bool previousSimulated = body != null && body.simulated;
+
             try
             {
-                item.transform.SetParent(null, false);
+                // 若物品原本位于容器中，优先走容器卸载 API，避免只改 Transform 而遗留容器状态。
+                if (sourceContainer != null)
+                    sourceContainer.UnloadItem(item);
+
+                if (item.transform.parent != null)
+                    item.transform.SetParent(null, false);
+
                 item.transform.position = belt.transform.position;
-                if (item.rb != null) item.rb.simulated = true;
+                if (body != null) body.simulated = true;
                 belt.LoadItem(item);
+
+                if (!item.transform.IsChildOf(belt.transform))
+                    throw new InvalidOperationException("Container.LoadItem did not attach the item.");
+
                 return 1;
             }
             catch (Exception ex)
             {
                 Plugin.LogWarning("[DS Tool Extension] move to belt failed: " + ex.Message);
-                // 失败时尽量放回原位，避免物品凭空消失。
+
+                // 失败时尽量恢复原父级、局部变换和刚体状态，避免物品凭空丢失。
                 try
                 {
-                    if (previous != null && item.transform.parent != previous)
-                        item.transform.SetParent(previous, false);
+                    if (item != null)
+                    {
+                        if (sourceContainer != null && !item.transform.IsChildOf(sourceContainer.transform))
+                        {
+                            try { sourceContainer.LoadItem(item); }
+                            catch { }
+                        }
+
+                        if (previous != null && item.transform.parent != previous)
+                            item.transform.SetParent(previous, false);
+
+                        if (previous != null)
+                        {
+                            item.transform.localPosition = previousLocalPosition;
+                            item.transform.localRotation = previousLocalRotation;
+                        }
+                        else
+                        {
+                            item.transform.position = previousWorldPosition;
+                        }
+
+                        if (item.rb != null) item.rb.simulated = previousSimulated;
+                    }
                 }
                 catch { }
                 return 0;
@@ -273,18 +361,30 @@ namespace DsToolExtension
         {
             Items.Clear();
             Seen.Clear();
-            for (int i = 0; i < body.slots.Length; i++)
+            if (body == null) return;
+
+            if (body.slots != null)
             {
-                Item item = body.GetItem(i);
-                if (item != null && Seen.Add(item.GetInstanceID())) Items.Add(item);
-            }
-            for (int i = 0; i < body.limbs.Length; i++)
-            {
-                foreach (Transform child in body.limbs[i].transform)
+                for (int i = 0; i < body.slots.Length; i++)
                 {
-                    if (child == null) continue;
-                    Item item = child.GetComponent<Item>();
+                    Item item = body.GetItem(i);
                     if (item != null && Seen.Add(item.GetInstanceID())) Items.Add(item);
+                }
+            }
+
+            if (body.limbs != null)
+            {
+                for (int i = 0; i < body.limbs.Length; i++)
+                {
+                    Limb limb = body.limbs[i];
+                    if (limb == null) continue;
+
+                    foreach (Transform child in limb.transform)
+                    {
+                        if (child == null) continue;
+                        Item item = child.GetComponent<Item>();
+                        if (item != null && Seen.Add(item.GetInstanceID())) Items.Add(item);
+                    }
                 }
             }
             for (int c = 0; c < Containers.Count; c++)

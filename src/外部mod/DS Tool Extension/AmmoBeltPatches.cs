@@ -55,13 +55,26 @@ namespace DsToolExtension
     /// </summary>
     internal static class ContainerItemCache
     {
-        private static readonly ConditionalWeakTable<Container, Item> Cache =
-            new ConditionalWeakTable<Container, Item>();
+        private sealed class CacheEntry
+        {
+            internal Item Item;
+        }
+
+        private static readonly ConditionalWeakTable<Container, CacheEntry> Cache =
+            new ConditionalWeakTable<Container, CacheEntry>();
 
         internal static Item Get(Container container)
         {
             if (container == null) return null;
-            return Cache.GetValue(container, c => c.GetComponent<Item>());
+
+            // CWT 的 value 必须是非 null 对象；缓存失效（Unity 对象被销毁）时重新解析。
+            CacheEntry entry = Cache.GetValue(container,
+                c => new CacheEntry { Item = c.GetComponent<Item>() });
+
+            if (entry.Item == null)
+                entry.Item = container.GetComponent<Item>();
+
+            return entry.Item;
         }
     }
 

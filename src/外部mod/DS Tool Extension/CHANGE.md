@@ -1,5 +1,43 @@
 # DS Tool Extension 变更记录
 
+## v1.9.3 · 2026-12-09
+
+采纳外部代码审计（GPT 生成的 1.9.3 优化包）作为新基线。该版修复了 1.9.2 中 8 个真实缺陷，并保留全部既有功能。已编译验证（0 警告 0 错误）。
+
+**联机（严重）**
+
+- **`NetState` 解析失败永久锁定**：1.9.2 在一次找不到 `CasualtiesMP` 后即永久返回"非客机"，导致客机被误判为单机、本地执行主机权威操作。改为 `ResolveRetryInterval = 5s` 定期重试解析 + `StateRefreshInterval = 0.5s` 刷新状态；反射目标失效时 `ClearResolution()` 后允许重新解析。
+- **补软依赖声明**：新增 `[BepInDependency("CasualtiesMP", SoftDependency)]` 与 `[BepInDependency("com.dden.loongnova", SoftDependency)]`，由 BepInEx 保证 Together / LoongNova 先于本模组加载，从根本消除加载顺序问题。
+- **龙源心量卡取卡失败仍清空状态**：1.9.2 在 `SpawnCustomItem` 返回 null 时仍执行 `owner.condition = 0` 等清理，导致心量卡凭空消失。改为先生成、成功后才清空；失败时保留已安装电池并告警。
+- **取卡拾取用错玩家**：1.9.2 用 `PlayerCamera.main.body`，主机处理远端请求时会指向主机自己。改为 `owner.GetComponentInParent<Body>()`，拾取到钻机真正所属的玩家。
+- **霰弹枪请求**：新增包长校验（`reader.AvailableBytes < sizeof(ushort) * 2`）与客户端本地归属校验；距离判定改用平方距离。
+
+**组件（中等）**
+
+- **`BlastHelmetLight` 失败永不重试**：`_built = true` 曾位于 try 开头，资源缺失后永久失效。改为初始化成功后置位、失败按 `BuildRetryInterval = 5s` 重试，并清理失败的克隆对象；`Awake`/`OnEnable`/父级变化时重新识别穿戴者。
+- **`DrillLoopSound` 循环音效残留**：组件因离开玩家槽位被禁用后 `Update` 不再运行，`AudioSource` 仍在播放。新增 `OnDisable` → `StopAudio()`；音效资源加载失败时按 `ClipRetryInterval = 5s` 重试；未持电时不发声。
+- **`AmmoBelt` 重复扫描**：1.9.2 每个弹药带组件的 `Update` 都遍历整个 `All` 列表（N 个带 = N² 次）。改为静态调度器 `_nextTransferAll` + `TryTransferAll()`，全局每 10 秒只遍历一次。
+- **`LootPool` 的 custom 判断漏过 AllTraders**：1.9.2 用 `IsTrader(source) && source != Trader3`，而 `IsTrader` 含 `AllTraders(112)`，`112 != 64` 为真导致漏过。改为精确匹配 `source == Trader1 || source == Trader2`。
+
+**健壮性**
+
+- 注册容错框架：`TryRun` / `TryRegisterItem` / `TryRegisterRecipe`，单个物品或配方异常不再阻断后续注册；物品注册失败时跳过对应配方，并检查配方依赖的 DS 物品是否都已注册。
+- 掉落池只收录注册成功的物品：`RefreshRegisteredItems` + `FilterRegistered`，避免掉出不存在的物品 ID。
+- 新增 `Plugin.HasBatteryCharge(Item)` 统一电池供电判断（钻机、黎明钻机、等离子束发射器、头灯共用）。
+- 电池数值防御：`maxCharge` / `condition` 的 NaN/Infinity 检查。
+- `IcePlush` 碰撞判定改用平方距离并受 `IsOn` 约束。
+
+**构建工程**
+
+- 资源引用修正为仓库平铺结构（`figure\`、`audio\`、`zh-CN.json`、`EN.json`）。
+- 统一使用仓库 `Directory.Build.props` 的 `GameDir` / `ManagedDir` / `BepInExCoreDir` / `BepInExPluginsDir` / `CoreLibDll`，不引入第二套 `GameRoot` / `DS.Local.props` 配置机制。
+
+**保留的既有功能**（逐项核对无缺失）
+
+黎明重构钻机（攻击 300/结构 325/距离 5/INT 17/rec 15/耗电 0.0025:0.003）、黎明芯片（缩放 0.3/物品栏 3.333/重量 0.3/价值 60/INT 14）、黎明化品质（`dawnification`）、龙域武库版配方（LN 三组件 + 电磁动力构件 ×2 + LN 能源组件 + 龙化 200）、material 掉落池（`MaterialChance = 0.001`，仅 Trader1/2）、龙源心量卡装卸、按物品区分的循环音效。
+
+验证边界：Release 编译 0 警告 0 错误（用 Together 5.5.7 引用）。**尚未游戏实测**：联机客机判定、多弹药带并发、取卡失败路径、头盔重试、trader 分布。
+
 ## v1.9.2 · 2026-12-08
 
 新增材料「黎明芯片」，并把黎明重构钻机的配方分化为龙域武库版与原版。

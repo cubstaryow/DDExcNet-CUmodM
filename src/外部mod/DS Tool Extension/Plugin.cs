@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using System.Linq;
 using BepInEx;
 using BepInEx.Bootstrap;
@@ -20,9 +19,11 @@ namespace DsToolExtension
     /// 第二件：实验性等离子束发射器（Experimentalplasmaemitter）——等离子切割器升级版。
     /// CCL 前置、多人兼容、DDEN L1 软接入（实验性 + 中英双语）。
     /// </summary>
-    [BepInPlugin(Guid, "DS Tool Extension", "1.9.2")]
+    [BepInPlugin(Guid, "DS Tool Extension", "1.9.3")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.HardDependency)]
+    [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("com.a4kk.enhancedtools", BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency("com.dden.loongnova", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "com.dstool.extension";
@@ -77,6 +78,61 @@ namespace DsToolExtension
         /// <summary>调试日志开关。</summary>
         internal static bool IsDebug => DebugLog != null && DebugLog.Value;
 
+        /// <summary>电池供电设备的统一有效电量判断，避免空电池/未安装电池仍执行动作。</summary>
+        internal static bool HasBatteryCharge(Item item)
+        {
+            return item != null && item.battery != null &&
+                item.battery.hasBattery && item.battery.hasCharge;
+        }
+
+        private readonly HashSet<string> _registeredItems =
+            new HashSet<string>(StringComparer.Ordinal);
+        private bool _dawnQualityRegistered;
+
+        private void TryRun(string label, Action action)
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError("[DS Tool Extension] " + label + "失败：" + ex);
+            }
+        }
+
+        private void TryRegisterItem(string id, Action action)
+        {
+            TryRun("物品注册 " + id, () =>
+            {
+                action();
+                _registeredItems.Add(id);
+            });
+        }
+
+        private void TryRegisterRecipe(string resultId, Action action, params string[] requiredDsItems)
+        {
+            if (!_registeredItems.Contains(resultId))
+            {
+                Logger.LogWarning("[DS Tool Extension] 跳过配方 " + resultId +
+                    "：对应物品未成功注册。");
+                return;
+            }
+
+            if (requiredDsItems != null)
+            {
+                for (int i = 0; i < requiredDsItems.Length; i++)
+                {
+                    if (_registeredItems.Contains(requiredDsItems[i])) continue;
+                    Logger.LogWarning("[DS Tool Extension] 跳过配方 " + resultId +
+                        "：依赖的 DS 物品 " + requiredDsItems[i] + " 未成功注册。");
+                    return;
+                }
+            }
+
+            TryRun("配方注册 " + resultId, action);
+        }
+
         // 钻机表现字段（沿用重型钻机）
         private const float DrillKnockBack = 180f;
         private const float DrillRotateAmount = 6f;
@@ -102,49 +158,63 @@ namespace DsToolExtension
                 Logger.LogError("[DS Tool Extension] 补丁失败：" + ex);
             }
 
-            bool hasET = Chainloader.PluginInfos.ContainsKey("com.a4kk.enhancedtools");
+            bool hasET = Chainloader.PluginInfos != null &&
+                Chainloader.PluginInfos.ContainsKey("com.a4kk.enhancedtools");
             try
             {
                 Enabled = Config.Bind("DS Tool Extension", "Enabled", true, "启用 DS 工具扩展（物品注册改动需重启游戏生效）。");
                 DebugLog = Config.Bind("DS Tool Extension", "DebugLog", false, "输出循环音效等调试日志（默认关闭）。");
 
-                // 物品注册在 Awake 完成，运行中无法安全增删，因此开关只提示重启；
-                // 白名单/掉落/组合等补丁会立即按新值生效。
+                // 物品注册在 Awake 完成，运行中无法安全增删；运行时行为由各组件统一读取 IsOn。
                 Enabled.SettingChanged += (_, __) =>
                     Logger.LogInfo("[DS Tool Extension] Enabled 已改为 " + Enabled.Value
-                        + "：补丁立即生效，物品注册需重启游戏。");
+                        + "：运行时功能立即切换，物品注册/注销需重启游戏。");
 
                 if (Enabled.Value)
                 {
-                    // 自定义合成品质必须先注册显示名，否则界面显示 "cqdawnification"。
-                    LocaleRegistry.RegisterCraftingQuality(DawnQualityId, "黎明化");
+                    // 每个注册步骤独立隔离：单个物品/配方异常不再阻断后续注册。
+                    TryRun("品质注册 " + DawnQualityId, () =>
+                    {
+                        LocaleRegistry.RegisterCraftingQuality(DawnQualityId, "黎明化");
+                        _dawnQualityRegistered = true;
+                    });
 
-                    RegisterDrill();
-                    RegisterDawnDrill();
-                    RegisterDawnMicrochip();
-                    RegisterPlasmaEmitter();
-                    RegisterLegPack();
-                    RegisterAutoBelt();
-                    RegisterBlastHelmet();
-                    RegisterIce();
-                    RegisterFoldableToolbox();
-                    RegisterPortableBox();
-                    RegisterGravityBox();
-                    RegisterFoldableBoxRecipe();
-                    RegisterPortableBoxRecipe(hasET);
-                    RegisterGravityBoxRecipe(hasET);
-                    RegisterDrillRecipe(hasET);
-                    RegisterDawnDrillRecipe(hasET);
-                    RegisterPlasmaRecipe(hasET);
-                    RegisterLegPackRecipe(hasET);
-                    RegisterAutoBeltRecipe(hasET);
-                    RegisterBlastHelmetRecipe(hasET);
-                    RegisterIceRecipe();
+                    TryRegisterItem(DrillItemId, RegisterDrill);
+                    TryRegisterItem(DawnDrillItemId, RegisterDawnDrill);
+                    if (_dawnQualityRegistered)
+                        TryRegisterItem(DawnMicrochipItemId, RegisterDawnMicrochip);
+                    else
+                        Logger.LogWarning("[DS Tool Extension] 跳过黎明芯片：自定义品质注册失败。");
+                    TryRegisterItem(PlasmaItemId, RegisterPlasmaEmitter);
+                    TryRegisterItem(LegPackItemId, RegisterLegPack);
+                    TryRegisterItem(AutoBeltItemId, RegisterAutoBelt);
+                    TryRegisterItem(BlastHelmetItemId, RegisterBlastHelmet);
+                    TryRegisterItem(IceItemId, RegisterIce);
+                    TryRegisterItem(FoldableBoxItemId, RegisterFoldableToolbox);
+                    TryRegisterItem(PortableBoxItemId, RegisterPortableBox);
+                    TryRegisterItem(GravityBoxItemId, RegisterGravityBox);
+
+                    // 掉落池只保留本次确实注册成功的 ID，避免注册失败后生成无效物品。
+                    ArsenalLootPool.RefreshRegisteredItems(_registeredItems);
+
+                    TryRegisterRecipe(FoldableBoxItemId, RegisterFoldableBoxRecipe);
+                    TryRegisterRecipe(PortableBoxItemId, () => RegisterPortableBoxRecipe(hasET), FoldableBoxItemId);
+                    TryRegisterRecipe(GravityBoxItemId, () => RegisterGravityBoxRecipe(hasET), PortableBoxItemId);
+                    TryRegisterRecipe(DrillItemId, () => RegisterDrillRecipe(hasET));
+                    if (_dawnQualityRegistered)
+                        TryRegisterRecipe(DawnDrillItemId, () => RegisterDawnDrillRecipe(hasET), DrillItemId, PlasmaItemId);
+                    else
+                        Logger.LogWarning("[DS Tool Extension] 跳过黎明重构钻机配方：自定义品质注册失败。");
+                    TryRegisterRecipe(PlasmaItemId, () => RegisterPlasmaRecipe(hasET));
+                    TryRegisterRecipe(LegPackItemId, () => RegisterLegPackRecipe(hasET));
+                    TryRegisterRecipe(AutoBeltItemId, () => RegisterAutoBeltRecipe(hasET));
+                    TryRegisterRecipe(BlastHelmetItemId, () => RegisterBlastHelmetRecipe(hasET));
+                    TryRegisterRecipe(IceItemId, RegisterIceRecipe);
                 }
             }
             catch (Exception ex)
             {
-                Logger.LogError("[DS Tool Extension] 物品注册失败（补丁仍已生效）：" + ex);
+                Logger.LogError("[DS Tool Extension] 初始化配置失败（补丁仍已生效）：" + ex);
             }
 
             try
@@ -205,7 +275,8 @@ namespace DsToolExtension
                 DropPool = DropPool.None,
                 useAction = delegate (Body body, Item item)
                 {
-                    if (item.condition > 0f && body.Attack(new AttackInfo
+                    if (Plugin.IsOn && body != null && item != null && item.condition > 0f &&
+                        HasBatteryCharge(item) && body.Attack(new AttackInfo
                     {
                         damage = 125f,
                         structuralDamage = 150f,
@@ -275,7 +346,8 @@ namespace DsToolExtension
                 DropPool = DropPool.None,
                 useAction = delegate (Body body, Item item)
                 {
-                    if (item.condition > 0f && body.Attack(new AttackInfo
+                    if (Plugin.IsOn && body != null && item != null && item.condition > 0f &&
+                        HasBatteryCharge(item) && body.Attack(new AttackInfo
                     {
                         damage = 300f,
                         structuralDamage = 325f,
@@ -385,7 +457,8 @@ namespace DsToolExtension
                 DropPool = DropPool.None,
                 useAction = delegate (Body body, Item item)
                 {
-                    if (item.condition > 0f && body.Attack(new AttackInfo
+                    if (Plugin.IsOn && body != null && item != null && item.condition > 0f &&
+                        HasBatteryCharge(item) && body.Attack(new AttackInfo
                     {
                         damage = 40f,
                         structuralDamage = 30f,
@@ -410,14 +483,14 @@ namespace DsToolExtension
                 },
                 useLimbAction = delegate (Limb limb, Item item)
                 {
-                    if (item.condition > 0f)
-                    {
-                        item.battery.DrainCharge(0.001f);
-                        limb.skinHealth -= 12f;
-                        limb.bleedAmount *= 0.2f;
-                        limb.pain += 45f;
-                        Sound.Play("laser", limb.transform.position);
-                    }
+                    if (!Plugin.IsOn || limb == null || item == null ||
+                        item.condition <= 0f || !HasBatteryCharge(item)) return;
+
+                    item.battery.DrainCharge(0.001f);
+                    limb.skinHealth = Mathf.Max(0f, limb.skinHealth - 12f);
+                    limb.bleedAmount *= 0.2f;
+                    limb.pain += 45f;
+                    Sound.Play("laser", limb.transform.position);
                 }
             };
 
@@ -520,7 +593,7 @@ namespace DsToolExtension
 
 
         /// <summary>
-        /// 冰玩偶配方（INT 10）：冰敷包（不消耗）、流体 250、MP3 播放器。
+        /// 冰玩偶配方（INT 6）：冰敷包（不消耗）、流体 250、MP3 播放器。
         /// </summary>
         private static void RegisterIceRecipe()
         {
@@ -570,6 +643,7 @@ namespace DsToolExtension
                 DropPool = DropPool.None,
                 useAction = delegate (Body body, Item item)
                 {
+                    if (!Plugin.IsOn || item == null) return;
                     IcePlush plush = item.GetComponent<IcePlush>();
                     if (plush != null) plush.Squeak();
                 }
@@ -775,7 +849,7 @@ namespace DsToolExtension
 
 
         /// <summary>
-        /// 折叠重力箱双配方（INT 15）：
+        /// 折叠重力箱双配方（INT 16）：
         /// ET 版：重力袋 x1、生化流体 45mL、可改造 2、工程化 1；
         /// 普通版：重力袋 x2、生化流体 55mL、可切割 2、可捶打 2。
         /// 公共材料：便携折叠箱、厚钛板、钛棒 x2、柔性玻璃 x2、一捆导线 x3、加工铜。
@@ -880,7 +954,7 @@ namespace DsToolExtension
         }
 
         /// <summary>
-        /// 改装防爆头盔双配方（INT 15）：
+        /// 改装防爆头盔双配方（INT 18）：
         /// ET 版：可改造 4 / 可切割 2；普通版：可切割 2 / 可捶打 2。
         /// 材料：防暴头盔、头灯、厚钛板、加工铜、电路板（≥80%）、一捆导线、柔性玻璃、生化流体。
         /// </summary>
@@ -929,7 +1003,7 @@ namespace DsToolExtension
         }
 
         /// <summary>
-        /// 自动装填子弹带双配方（INT 14）：
+        /// 自动装填子弹带双配方（INT 15）：
         /// ET 版：工程化 1 / 可改造 4 / 可切割 2；普通版：可切割 2 / 可捶打 2。
         /// </summary>
         private static void RegisterAutoBeltRecipe(bool hasET)
@@ -1128,7 +1202,7 @@ namespace DsToolExtension
         }
 
         /// <summary>
-        /// 实验性特种腿包双配方（INT 14）：
+        /// 实验性特种腿包双配方（INT 15）：
         /// ET 版用工程化/可改造/可切割；普通版用可切割/可捶打。
         /// </summary>
         private static void RegisterLegPackRecipe(bool hasET)
@@ -1289,9 +1363,9 @@ namespace DsToolExtension
                 switch (pair.Key.Key)
                 {
                     case "Enabled":
-                        what = "启用后注册实验性钛合金钻机、等离子束发射器与实验性特种腿包，并注入箱子/商人战利品池。";
-                        fixes = "关闭后三件物品与配方不再出现。";
-                        how = "通过 CCL 注册物品，并在指定战利品池中低概率生成。";
+                        what = "启用后注册 DS 的自定义工具、容器、装备、材料和配方，并注入指定战利品池。";
+                        fixes = "关闭后立即停用自动装填、枪械装填交互和头灯，并停止电池状态驱动的负重倍率切换；已注册物品与配方不会从当前存档移除，需重启重新注册。";
+                        how = "通过 CCL 注册物品与配方，指定战利品池由 DS 的动态稀释逻辑处理。";
                         restart = true;
                         break;
                     case "DebugLog":
@@ -1323,15 +1397,16 @@ namespace DsToolExtension
             switch (zh)
             {
                 case "启用 DS 工具扩展。": return "Enable DS Tool Extension.";
+                case "启用 DS 工具扩展（物品注册改动需重启游戏生效）。": return "Enable DS Tool Extension (item registration changes require a restart).";
                 case "输出循环音效等调试日志（默认关闭）。": return "Output debug logs such as the loop sound (off by default).";
                 case "启用": return "Enable";
                 case "日志": return "Log";
                 case "尸体刷新": return "Corpse spawn";
                 case "未加载": return "Not loaded";
                 case "运行中": return "Running";
-                case "启用后注册实验性钛合金钻机、等离子束发射器与实验性特种腿包，并注入箱子/商人战利品池。": return "Registers the Experimental Ti-alloy drill, the Experimental plasma emitter and the Experimental special leg pack, and injects them into container/trader loot pools.";
-                case "关闭后三件物品与配方不再出现。": return "When disabled, the three items and their recipes no longer appear.";
-                case "通过 CCL 注册物品，并在指定战利品池中低概率生成。": return "Items are registered through CCL and spawned at a low chance in the selected loot pools.";
+                case "启用后注册 DS 的自定义工具、容器、装备、材料和配方，并注入指定战利品池。": return "Registers DS custom tools, containers, equipment, materials and recipes, and adds eligible items to selected loot pools.";
+                case "关闭后立即停用自动装填、枪械装填交互和头灯，并停止电池状态驱动的负重倍率切换；已注册物品与配方不会从当前存档移除，需重启重新注册。": return "Disables auto-reloading, shotgun loading and the helmet light, and stops battery-driven encumbrance switching. Already registered items and recipes remain until restart.";
+                case "通过 CCL 注册物品与配方，指定战利品池由 DS 的动态稀释逻辑处理。": return "Registers items and recipes through CCL and uses DS dynamic dilution for eligible loot pools.";
                 case "输出循环音效等调试日志。": return "Output debug logs such as the loop sound.";
                 case "排查音效问题时开启。": return "Enable when troubleshooting sound issues.";
                 case "仅影响日志输出，不影响功能。": return "Only affects log output, not functionality.";

@@ -14,7 +14,7 @@ namespace DsToolExtension
     {
         private static bool Prefix(Item it1, Item it2, ref bool __result)
         {
-            if (!BeltShotgunRules.IsPair(it1, it2)) return true;
+            if (!Plugin.IsOn || !BeltShotgunRules.IsPair(it1, it2)) return true;
             __result = true;
             return false;
         }
@@ -28,7 +28,7 @@ namespace DsToolExtension
         private static bool Prefix(Body __instance, Item it1, Item it2)
         {
             if (!BeltShotgunRules.IsPair(it1, it2)) return true;
-            if (Plugin.Enabled != null && !Plugin.Enabled.Value) return true;
+            if (!Plugin.IsOn) return true;
 
             if (DsLootRules.IsRemoteClient())
             {

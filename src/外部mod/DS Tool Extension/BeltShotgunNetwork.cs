@@ -35,7 +35,7 @@ namespace DsToolExtension
 
         internal static void Tick()
         {
-            if (_registered || !Available) return;
+            if (!Plugin.IsOn || _registered || !Available) return;
             if (Time.unscaledTime < _retryAt) return;
             _retryAt = Time.unscaledTime + 5f;
             try
@@ -53,8 +53,15 @@ namespace DsToolExtension
         /// <summary>客机请求主机执行带子装填霰弹枪。</summary>
         internal static bool RequestLoad(Item beltItem, Item gunItem)
         {
-            if (!Available || beltItem == null || gunItem == null) return false;
+            if (!Plugin.IsOn || !Available || beltItem == null || gunItem == null) return false;
             if (!BeltShotgunRules.IsPair(beltItem, gunItem)) return false;
+
+            // 客户端先做本地归属校验，减少无效请求；服务端仍会独立重复校验。
+            Body localBody = PlayerCamera.main != null ? PlayerCamera.main.body : null;
+            if (localBody == null ||
+                beltItem.GetComponentInParent<Body>() != localBody ||
+                gunItem.GetComponentInParent<Body>() != localBody)
+                return false;
 
             try
             {
@@ -92,12 +99,14 @@ namespace DsToolExtension
                 Body body = plr != null ? plr.body : null;
                 if (body == null || !body.alive || !body.conscious) return;
 
-                // 节流放在解析与注册表查找之前：畸形/高频包不能强迫主机反复做事。
-                if (!AllowRequest(body)) return;
-
+                // 先检查最小包长并解析固定字段，避免畸形包消耗正常玩家的请求冷却。
+                if (reader.AvailableBytes < sizeof(ushort) * 2) return;
                 reader.Get(out ushort beltId);
                 reader.Get(out ushort gunId);
                 if (beltId == 0 || gunId == 0 || beltId == gunId) return;
+
+                // 节流放在注册表查找之前，防止合法格式的高频请求占用主机资源。
+                if (!AllowRequest(body)) return;
 
                 if (!NetObjectRegistry.TryGetSyncInfo(new knetid(beltId), out SyncInfo beltSi) || beltSi == null || beltSi.go == null) return;
                 if (!NetObjectRegistry.TryGetSyncInfo(new knetid(gunId), out SyncInfo gunSi) || gunSi == null || gunSi.go == null) return;
@@ -146,7 +155,8 @@ namespace DsToolExtension
         private static bool Reachable(Vector2 at, Item item)
         {
             if (item == null) return false;
-            return Vector2.Distance(at, item.transform.position) <= MaxReach;
+            Vector2 delta = (Vector2)item.transform.position - at;
+            return delta.sqrMagnitude <= MaxReach * MaxReach;
         }
     }
 }

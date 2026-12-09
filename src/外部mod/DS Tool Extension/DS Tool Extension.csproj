@@ -1,47 +1,41 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    路径变量全部来自仓库 Directory.Build.props：
+      GameDir / ManagedDir / BepInExCoreDir / BepInExPluginsDir / CoreLibDll
+    换机器时用 -p:GameDir=... 覆盖，不引入第二套配置机制。
+  -->
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
     <AssemblyName>DS Tool Extension</AssemblyName>
     <RootNamespace>DsToolExtension</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
-    <Version>1.9.2</Version>
-    <AssemblyVersion>1.9.2.0</AssemblyVersion>
-    <FileVersion>1.9.2.0</FileVersion>
+    <Version>1.9.3</Version>
+    <AssemblyVersion>1.9.3.0</AssemblyVersion>
+    <FileVersion>1.9.3.0</FileVersion>
     <Company>MornJor</Company>
+
+    <TogetherDir>$(BepInExPluginsDir)\Together</TogetherDir>
   </PropertyGroup>
+
   <ItemGroup>
-    <Reference Include="BepInEx"><HintPath>E:\Steam\steamapps\common\Casualties Unknown\BepInEx\core\BepInEx.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="0Harmony"><HintPath>E:\Steam\steamapps\common\Casualties Unknown\BepInEx\core\0Harmony.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="Assembly-CSharp"><HintPath>E:\Steam\steamapps\common\Casualties Unknown\CasualtiesUnknown_Data\Managed\Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="UnityEngine"><HintPath>E:\Steam\steamapps\common\Casualties Unknown\CasualtiesUnknown_Data\Managed\UnityEngine.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="UnityEngine.Physics2DModule">
-      <HintPath>E:\Steam\steamapps\common\Casualties Unknown\CasualtiesUnknown_Data\Managed\UnityEngine.Physics2DModule.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="Unity.RenderPipelines.Universal.Runtime">
-      <HintPath>E:\Steam\steamapps\common\Casualties Unknown\CasualtiesUnknown_Data\Managed\Unity.RenderPipelines.Universal.Runtime.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="UnityEngine.CoreModule"><HintPath>E:\Steam\steamapps\common\Casualties Unknown\CasualtiesUnknown_Data\Managed\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="UnityEngine.AudioModule"><HintPath>E:\Steam\steamapps\common\Casualties Unknown\CasualtiesUnknown_Data\Managed\UnityEngine.AudioModule.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="CasualtiesMP">
-      <HintPath>E:\Steam\steamapps\common\Casualties Unknown\BepInEx\plugins\Together\CasualtiesMP.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="LiteNetLib">
-      <HintPath>E:\Steam\steamapps\common\Casualties Unknown\BepInEx\plugins\Together\LiteNetLib.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="LiteEntitySystem">
-      <HintPath>E:\Steam\steamapps\common\Casualties Unknown\BepInEx\plugins\Together\LiteEntitySystem.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="CUCoreLib"><HintPath>E:\Steam\steamapps\common\Casualties Unknown\BepInEx\plugins\CUCoreLib.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="BepInEx"><HintPath>$(BepInExCoreDir)\BepInEx.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(BepInExCoreDir)\0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Assembly-CSharp"><HintPath>$(ManagedDir)\Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(ManagedDir)\UnityEngine.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.Physics2DModule"><HintPath>$(ManagedDir)\UnityEngine.Physics2DModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Unity.RenderPipelines.Universal.Runtime"><HintPath>$(ManagedDir)\Unity.RenderPipelines.Universal.Runtime.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(ManagedDir)\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.AudioModule"><HintPath>$(ManagedDir)\UnityEngine.AudioModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="CasualtiesMP"><HintPath>$(TogetherDir)\CasualtiesMP.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="LiteNetLib"><HintPath>$(TogetherDir)\LiteNetLib.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="LiteEntitySystem"><HintPath>$(TogetherDir)\LiteEntitySystem.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="CUCoreLib"><HintPath>$(CoreLibDll)</HintPath><Private>false</Private></Reference>
   </ItemGroup>
+
+  <!-- 资源与本工程同目录（仓库为平铺结构）。 -->
   <ItemGroup>
     <None Include="figure\*.png">
-      <Link>figure\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <None Include="zh-CN.json">
@@ -51,52 +45,7 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <None Include="audio\*.*">
-      <Link>audio\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
 </Project>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

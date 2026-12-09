@@ -54,6 +54,7 @@ namespace DsToolExtension
         /// <summary>按 99% / 1% 选音效并播放。</summary>
         internal void Squeak()
         {
+            if (!Plugin.IsOn) return;
             LoadClips();
             AudioClip clip = (UnityEngine.Random.value < RareChance && _rareClip != null) ? _rareClip : _mainClip;
             if (clip == null)
@@ -67,7 +68,9 @@ namespace DsToolExtension
 
         private void OnCollisionEnter2D(Collision2D collision)
         {
-            if (collision.relativeVelocity.magnitude > CollisionThreshold) Squeak();
+            if (Plugin.IsOn && collision != null &&
+                collision.relativeVelocity.sqrMagnitude > CollisionThreshold * CollisionThreshold)
+                Squeak();
         }
     }
 }

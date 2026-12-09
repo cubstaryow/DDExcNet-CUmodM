@@ -1,5 +1,4 @@
 using System;
-using System.Reflection;
 using CUCoreLib.Data;
 using CUCoreLib.Helpers;
 using HarmonyLib;
@@ -40,7 +39,14 @@ namespace DsToolExtension
                     Plugin.LogWarning("[DS Tool Extension] 生成自定义物品失败：" + id);
                     return null;
                 }
-                return go.GetComponent<Item>();
+                Item item = go.GetComponent<Item>();
+                if (item == null)
+                {
+                    UnityEngine.Object.Destroy(go);
+                    Plugin.LogWarning("[DS Tool Extension] 自定义物品没有 Item 组件：" + id);
+                    return null;
+                }
+                return item;
             }
             catch (Exception ex)
             {
@@ -65,12 +71,17 @@ namespace DsToolExtension
 
             if (__instance.hasBattery) return true;
             if (!(battery.Stats is BatteryInfo info)) return true;
+            Item owner = __instance.GetComponent<Item>();
+            if (owner == null || float.IsNaN(info.maxCharge) || float.IsInfinity(info.maxCharge) ||
+                info.maxCharge <= 0f || float.IsNaN(battery.condition) || float.IsInfinity(battery.condition))
+                return true;
 
             // 复刻原版流程，跳过 maxCharge > maxAllowedCharge 的比较。
-            Sound.Play("batteryinsert", __instance.transform.position);
+            try { Sound.Play("batteryinsert", __instance.transform.position); }
+            catch { }
             __instance.batteryType = battery.id;
             __instance.maxCharge = info.maxCharge;
-            __instance.GetComponent<Item>().condition = battery.condition;
+            owner.condition = battery.condition;
             __instance.batteryWasFavourited = battery.favourited;
             UnityEngine.Object.Destroy(battery.gameObject);
             return false;
@@ -92,22 +103,44 @@ namespace DsToolExtension
             if (!__instance.hasBattery) return true;
 
             Item owner = __instance.GetComponent<Item>();
+            if (owner == null) return true;
+
             if (!skipSpawn)
             {
-                // 用 CCL 生成，而不是 Resources.Load。
+                // 先成功生成电池，再清空钻机状态；生成失败时保留已安装电池，避免资源丢失。
+                if (float.IsNaN(owner.condition) || float.IsInfinity(owner.condition)) return false;
+
                 Item cell = DawnDrillBatteryCompat.SpawnCustomItem(
                     Plugin.DragonCellId, __instance.transform.position, owner.condition);
-                if (cell != null)
+                if (cell == null)
                 {
-                    cell.favourited = __instance.batteryWasFavourited;
-                    Body body = PlayerCamera.main != null ? PlayerCamera.main.body : null;
-                    if (body != null) body.AutoPickUpItem(cell);
-                    else cell.transform.position = __instance.transform.position;
+                    Plugin.LogWarning("[DS Tool Extension] 龙源心量卡未能生成，已保留钻机内电池状态。");
+                    return false;
                 }
-                Sound.Play("batteryinsert", __instance.transform.position);
+
+                cell.favourited = __instance.batteryWasFavourited;
+
+                // 必须使用这件钻机所属玩家，而不是 PlayerCamera.main（主机处理远端请求时会指向主机）。
+                Body body = owner.GetComponentInParent<Body>();
+                if (body != null)
+                {
+                    try { body.AutoPickUpItem(cell); }
+                    catch
+                    {
+                        if (cell != null && cell.GetComponentInParent<Body>() != body)
+                            cell.transform.position = __instance.transform.position;
+                    }
+                }
+                else
+                {
+                    cell.transform.position = __instance.transform.position;
+                }
+
+                try { Sound.Play("batteryinsert", __instance.transform.position); }
+                catch { }
             }
 
-            // 与原版一致地清空状态
+            // 与原版一致地清空状态；skipSpawn 用于游戏内部明确要求不生成电池的路径。
             __instance.batteryWasFavourited = false;
             owner.condition = 0f;
             __instance.maxCharge = 0f;
