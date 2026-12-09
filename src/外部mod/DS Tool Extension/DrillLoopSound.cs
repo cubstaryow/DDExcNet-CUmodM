@@ -64,13 +64,13 @@ namespace DsToolExtension
 
         private static AudioClip _dawnClip;
 
-        /// <summary>黎明重构钻机专属音效（audio/DawnDrillLoop.wav）；加载失败返回 null。</summary>
+        /// <summary>黎明重构钻机专属音效（audio/DawnDrillLoop.ogg）；加载失败返回 null。</summary>
         private static AudioClip LoadDawnClip()
         {
             if (_dawnClip != null) return _dawnClip;
             try
             {
-                _dawnClip = Plugin.LoadAudio("audio/DawnDrillLoop.wav");
+                _dawnClip = Plugin.LoadAudio("audio/DawnDrillLoop.ogg");
             }
             catch { }
             return _dawnClip;
