@@ -93,7 +93,7 @@ namespace DDExcNet.CUmodM
                 new ConfigDescription("挡点击时那层暗色的深浅（0 = 完全透明，只是挡住点击）。",
                     new AcceptableValueRange<float>(0f, 0.8f)));
             CfgIgnoreEnv = Config.Bind("兼容性", "忽略核对环境版本（IgnoreEnvVersion）", false,
-                "默认关闭。本次核对联机组件 5.5.6，保留5.5.5兼容；未知版本下相关模块会停手。各实验功能仍独立检查兼容性。");
+                "默认关闭。本次核对联机组件 5.5.8，保留 5.5.5／5.5.6 兼容；未知版本下相关模块会停手。各实验功能仍独立检查兼容性。");
             CfgVerbose = Config.Bind("调试", "详细日志（Verbose）", false, "输出更详细的日志。");
             CfgLanguage = Config.Bind("UI", "Language", ManagerLanguage.Chinese,
                 "界面语言 / UI language: Chinese, English. 管理器、MPfix、性能跟踪器共用；不改游戏语言、配置键或联机设置。");

@@ -103,4 +103,4 @@ dotnet run --no-build --project tools/DamageRepairTests/DamageRepairTests.csproj
 
 离线通过后仍须真实双端验证：主机开无芯片／客机仍有芯片的复现与同步；x3及低倍率、不同种族／力量的三条近战分支；名称游戏字库。离场物品剔除广播已放弃，不作为待验收功能；外部ET笼子由独立模组维护者单独验收。记录主客机版本、开关、复现步骤与日志；不以菜单无异常代替多人验收。
 
-减速器线程／产物边界检查：`dotnet run --project tools/ReducerTests -c Release`；ModLoader 控制桥检查继续使用 `tools/BootstrapClientTests`。5.5.6 核对记录见 [兼容说明](together-5.5.6-compatibility.md)。
+减速器线程／产物边界检查：`dotnet run --project tools/ReducerTests -c Release`；ModLoader 控制桥检查继续使用 `tools/BootstrapClientTests`。最新核对目标为 **Together 5.5.8**（保留 5.5.5／5.5.6 兼容）。

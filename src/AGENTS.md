@@ -5,7 +5,7 @@
 | 目录 | 职责 |
 | --- | --- |
 | `DDEN.Shared` | 模块契约、配置绘制、兼容、反射／联机桥、存档编解码与日志 |
-| `DDEN.ExAPP/DDEN.SteamBridge` | 实验性同机 Steam 转接；本机菜单入口、房间权限与 SteamID 存档适配。Gateway 保持 MP 客户端，各远端独立转发到专服；朋友端不改协议；仅核对的 Together 5.5.5／5.5.6 MVID，真实 Steam 多人尚待验收 |
+| `DDEN.ExAPP/DDEN.SteamBridge` | 实验性同机 Steam 转接；本机菜单入口、房间权限与 SteamID 存档适配。Gateway 保持 MP 客户端，各远端独立转发到专服；朋友端不改协议；仅核对的 Together 5.5.5／5.5.6／5.5.8 MVID，真实 Steam 多人尚待验收 |
 | `DDEN.ExAPP/DDEN.ServerManager` | 独立 Windows 专服文件管理器；建立／同步、配置桥插件与手动启动；构建输出独立 dist/ServerManager-v版本目录 |
 | `DDEN.ExAPP/DDEN.ServerManager.Support` | 随工具附带的专服专项插件，配置时只装 server/BepInEx/plugins/DDENServerManager；QoL 多槽位保存／加载和单机档 SteamID 归属适配，固定构建核验，沿用原格式；专服跳过本地角色存活／站立检测，保留槽位事务保护 |
 | `DDEN.ExAPP/DDEN.DualProcess.Isolation` | 专服副本的独立配置／存档路径隔离前置组件 |

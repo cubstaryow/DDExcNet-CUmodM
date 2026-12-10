@@ -51,6 +51,7 @@ namespace DDEN.LoongNova
                 SaveRegistry.RegisterBodyProvider(Guid + ".recipes.v1", new RecipeUnlocks.SaveProvider());
                 SaveRegistry.RegisterBodyProvider(Guid + ".jiahao.v1", new JiahaoCommands.SaveProvider());
                 _harmony = new Harmony(Guid);
+                MultiSlotSaveCompat.Install(_harmony);
                 _harmony.PatchAll(typeof(JiahaoItemAlias));
                 _harmony.PatchAll(typeof(JiahaoCommands));
                 _harmony.PatchAll(typeof(WeaponPatches));

@@ -1318,6 +1318,58 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     Check(content.Value<string>("dragonRecipe")!.Contains("50%") && !content.Value<string>("dragonRecipe")!.Contains("25%") && content.Value<string>("matterDescription")!.Contains("只能"), "Catalog must disclose the exclusive dragon sources and crafted-only matter");
     Check(content.Value<string>("refillName") == "重装填龙域-龙源心量卡", "Refill recipe must retain the requested display name");
     Check(content.Value<string>("beltName") == "龙域武库-龙翼腰带", "Belt display name must use the new dragon-wing name");
+    Check(!assembly.MainModule.AssemblyReferences.Any(r => r.Name == "CasualtiesMP" || r.Name.Contains("QoL")),
+        "LoongNova must remain softly coupled to Together and QoL Unknown");
+    string rootDir = Path.Combine(Path.GetTempPath(), "dden-msave");
+    string mpDir = Path.Combine(rootDir, "mp_save");
+    string hostDir = Path.Combine(rootDir, "mp_host_save");
+    string debugDir = Path.Combine(rootDir, "mp_debug_save", "Arena1");
+    Check(MultiSlotSaveRules.ResolveMpScope(false, false, rootDir, debugDir, mpDir, hostDir, rootDir, out string d0) == ResolvedSaveScope.NotActive
+        && MultiSlotSaveRules.NormalizeDir(d0) == MultiSlotSaveRules.NormalizeDir(rootDir), "Singleplayer scope must resolve to NotActive");
+    Check(MultiSlotSaveRules.ResolveMpScope(true, true, mpDir, mpDir, mpDir, hostDir, rootDir, out _) == ResolvedSaveScope.Client,
+        "Multiplayer client scope must resolve to Client");
+    Check(MultiSlotSaveRules.ResolveMpScope(true, false, mpDir, mpDir, mpDir, hostDir, rootDir, out string d1) == ResolvedSaveScope.Shared
+        && MultiSlotSaveRules.NormalizeDir(d1) == MultiSlotSaveRules.NormalizeDir(mpDir), "mp_save root resolves to Shared");
+    Check(MultiSlotSaveRules.ResolveMpScope(true, false, Path.Combine(mpDir, "STEAM_1"), mpDir, mpDir, hostDir, rootDir, out string d2) == ResolvedSaveScope.Player
+        && MultiSlotSaveRules.NormalizeDir(d2) == MultiSlotSaveRules.NormalizeDir(Path.Combine(mpDir, "STEAM_1")), "mp_save player dir resolves to Player");
+    Check(MultiSlotSaveRules.ResolveMpScope(true, false, hostDir, hostDir, hostDir, hostDir, rootDir, out string d3) == ResolvedSaveScope.Shared
+        && MultiSlotSaveRules.NormalizeDir(d3) == MultiSlotSaveRules.NormalizeDir(hostDir), "Together 5.5.8 mp_host_save root resolves to Shared");
+    Check(MultiSlotSaveRules.ResolveMpScope(true, false, Path.Combine(hostDir, "STEAM_1"), mpDir, mpDir, hostDir, rootDir, out _) == ResolvedSaveScope.Player,
+        "HostTransfer player dir resolves to Player even when mp_save differs");
+    Check(MultiSlotSaveRules.ResolveMpScope(true, false, debugDir, debugDir, mpDir, hostDir, rootDir, out _) == ResolvedSaveScope.Shared
+        && MultiSlotSaveRules.ResolveMpScope(true, false, Path.Combine(debugDir, "STEAM_1"), debugDir, mpDir, hostDir, rootDir, out _) == ResolvedSaveScope.Player,
+        "Together 5.5.8 mp_debug_save/<DebugMapName> resolves Shared and Player instead of Unsupported");
+    Check(MultiSlotSaveRules.ResolveMpScope(true, false, rootDir, debugDir, mpDir, hostDir, rootDir, out _) == ResolvedSaveScope.NotActive,
+        "Host vanilla snapshot redirect preserves CUCoreLib provider capture");
+    Check(MultiSlotSaveRules.ResolveMpScope(true, false, Path.Combine(rootDir, "unrelated"), debugDir, mpDir, hostDir, rootDir, out _) == ResolvedSaveScope.Unsupported,
+        "Unrelated save folder stays Unsupported");
+    Check(MultiSlotSaveRules.ResolveLiveMpFolder(mpDir, hostDir, hostDir, true, false) == hostDir
+        && MultiSlotSaveRules.ResolveLiveMpFolder(mpDir, hostDir, hostDir, false, false) == hostDir
+        && MultiSlotSaveRules.ResolveLiveMpFolder(mpDir, debugDir, mpDir, true, true) == debugDir
+        && MultiSlotSaveRules.ResolveLiveMpFolder(mpDir, mpDir, mpDir, true, false) == mpDir,
+        "QoL live MP folder resolver respects Together 5.5.8 mp_host_save and mp_debug_save");
+    var energyPayload = JObject.Parse("{\"version\":1,\"payload\":{\"loaded\":true,\"energy\":850.5,\"favourite\":true,\"revision\":4}}");
+    var hostPlayerSave = new JObject
+    {
+        ["CUCoreLib"] = new JObject
+        {
+            ["version"] = 1,
+            ["body"] = new JObject { ["com.dden.loongnova.recipes.v1"] = new JObject { ["version"] = 1, ["payload"] = new JArray() } },
+            ["limbs"] = new JArray(),
+            ["items"] = new JObject { ["wear:belt"] = new JObject { ["com.dden.loongnova.energy.v1"] = energyPayload } }
+        }
+    };
+    var sharedRootSave = new JObject { ["CUCoreLib"] = new JObject { ["version"] = 1, ["global"] = new JObject { ["test"] = 1 } } };
+    Check(MultiSlotSaveRules.MergeHostPlayerDataIntoRoot(sharedRootSave, hostPlayerSave)
+        && sharedRootSave["CUCoreLib"]!["items"]!["wear:belt"]!["com.dden.loongnova.energy.v1"]!["payload"]!["energy"]!.Value<double>() == 850.5
+        && sharedRootSave["CUCoreLib"]!["global"]!["test"]!.Value<int>() == 1
+        && !MultiSlotSaveRules.MergeHostPlayerDataIntoRoot(sharedRootSave, hostPlayerSave),
+        "Host bundle root merges installed Dragonheart Energy Card payload once without overwriting global data");
+    var clientSnapshot = new JObject { ["CUCoreLib"] = new JObject { ["version"] = 1, ["body"] = new JObject { ["x"] = 1 } } };
+    Check(MultiSlotSaveRules.MergeCapturedItemsIntoSnapshot(clientSnapshot, (JObject)hostPlayerSave["CUCoreLib"]!["items"]!)
+        && MultiSlotSaveRules.ExtractSnapshotItems(clientSnapshot)!["wear:belt"]!["com.dden.loongnova.energy.v1"]!["payload"]!["energy"]!.Value<double>() == 850.5
+        && clientSnapshot["CUCoreLib"]!["body"]!["x"]!.Value<int>() == 1,
+        "Client multi-slot snapshot round-trips installed Dragonheart Energy Card payload alongside body state");
 }
 Console.WriteLine($"PASS {checks} LoongNova gun/belt energy/save/recipes/prices/hearing/performance checks");
 

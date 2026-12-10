@@ -1,3 +1,14 @@
+## 2026-12-10 · Together 5.5.8 兼容核对与龙域武库多存档位保存修复
+
+- **Together 5.5.8 兼容核对与标记更新**：核对 `CasualtiesMP 5.5.8.0`（MVID `a7ff0e26-0642-4ca2-92d6-660abe5130ce`）与随附 `LiteEntitySystem 1.2.2.0`（MVID `c220114e-f2e2-485b-b00b-aec422ac9195`）及 `CUCoreLib 1.2.0.0`、`QoL Unknown 1.1.6`。
+  - `DDEN.Shared.DdenGate.ExpectedMp` 更新为 `5.5.8`，`AcceptsMpVersion` 放行 `5.5.5 / 5.5.6 / 5.5.8`；`DDExcNet.CUmodM` 配置说明同步。
+  - `DDEN.SteamBridge.MpAdapter.ReviewedBuild` 与 `DDEN.ServerManager.Support` 补充 Together 5.5.8 MVID、`LiteEntitySystem 1.2.2.0` `DedicatedLesOrder` 守卫支持，以及中英文支持文本。
+  - `PerfEnhancerTests` 更新 5.5.8 缺失 `HeaterMultiplayerRewrite.Tick` 与 `ChunkSleep.Tick / EnsureRenderers / WakeFreshChunks` 槽位及 10 个对端诊断目标的 IL `CodeSize` 校验；`MPfixSafetyTests` 与 `SteamBridgeTests` 同步适配 5.5.8 与 QoL 1.1.6。
+- **修复 `DDEN.LoongNova` 龙源心量卡等物品数据在 Together 5.5.8 多存档位保存时丢失**：
+  - 新增 `Integration/MultiSlotSaveRules.cs` 与 `Integration/MultiSlotSaveCompat.cs`，通过软反射修补 `CUCoreLib.Networking.MultiplayerBridge.GetKrokMpSaveScope` 对 Together 5.5.8 `mp_host_save`（HostTransfer）、`mp_debug_save/<DebugMapName>`、`PinFolder` 及主机单机镜像目录的识别，避免 `SaveCoordinator` 判定为 `Unsupported` 而跳过 `IItemSaveProvider` 读写。
+  - 适配 QoL 1.1.6 的 `MultiplayerSaveBundle.GetLiveMpSavePath`（跟随 `SessionSaveFolder` / `mpsavefolder`）、`SaveHostBundle`（将主机个人 `save.sv` 的 `CUCoreLib.items/body/limbs` 合并入槽位根 `save.sv`）与 `CuCoreLibTransitionCompat.CaptureBodyState/RestoreBodyState`（在客机多槽位快照中也读写 `CUCoreLib.items`）。
+  - 验证：Release 编译 0 错误 0 警告，重点离线合同与单元测试通过；真实游戏内 Together 5.5.8 多存档位往返尚待实机验收。
+
 ## 2026-12-06 · 核对 CUCoreLib 1.2（CCL 更新）→ 兼容
 
 - 目标：本机新装的 `CUCoreLib.dll` **1.2.0.0**，MVID `2aca967c-4e2a-4021-851f-08956ef2062e`，1,332,224 B（旧版 1.1.0.0 / `1afc0720-3c12-4604-87cd-a913865c58b9` / 1,222,144 B 存档于 `artifacts/together-version-compare/5.5.5/`）。
