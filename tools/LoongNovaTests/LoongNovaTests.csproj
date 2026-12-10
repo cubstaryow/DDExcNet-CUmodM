@@ -26,6 +26,7 @@
     <Compile Include="../../src/DDEN.LoongNova/Integration/StateDelta.cs" Link="StateDelta.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Integration/NetworkReadBudget.cs" Link="NetworkReadBudget.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Integration/MultiSlotSaveRules.cs" Link="MultiSlotSaveRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/UI/CannonHudRules.cs" Link="CannonHudRules.cs" />
     <Reference Remove="@(Reference)" />
     <Reference Include="Newtonsoft.Json"><HintPath>$(ManagedDir)/Newtonsoft.Json.dll</HintPath><Private>true</Private></Reference>
     <Reference Include="Mono.Cecil"><HintPath>$(BepInExCoreDir)/Mono.Cecil.dll</HintPath><Private>true</Private></Reference>

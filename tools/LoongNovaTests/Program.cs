@@ -1370,6 +1370,56 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
         && MultiSlotSaveRules.ExtractSnapshotItems(clientSnapshot)!["wear:belt"]!["com.dden.loongnova.energy.v1"]!["payload"]!["energy"]!.Value<double>() == 850.5
         && clientSnapshot["CUCoreLib"]!["body"]!["x"]!.Value<int>() == 1,
         "Client multi-slot snapshot round-trips installed Dragonheart Energy Card payload alongside body state");
+
+    Check(Enum.GetValues<CannonHudStyle>().Length == 3
+        && (int)CannonHudStyle.RailGauge == 0 && (int)CannonHudStyle.ReticleArc == 1 && (int)CannonHudStyle.HexCore == 2,
+        "All 3 cannon vector HUD styles are defined with RailGauge (A) as default index 0");
+    foreach (CannonHudStyle style in Enum.GetValues<CannonHudStyle>())
+    {
+        var desc = typeof(CannonHudStyle).GetField(style.ToString())!.GetCustomAttributes(typeof(System.ComponentModel.DescriptionAttribute), false);
+        Check(desc.Length == 1, "Each cannon HUD style carries a dropdown Description label: " + style);
+    }
+    Check(CannonHudRules.GlyphOf(null) == CannonGlyphKind.Empty
+        && CannonHudRules.GlyphOf("") == CannonGlyphKind.Empty
+        && CannonHudRules.GlyphOf(CannonAmmoState.CarrierId) == CannonGlyphKind.Spent
+        && CannonHudRules.GlyphOf(CannonAmmoState.BioId) == CannonGlyphKind.Bio
+        && CannonHudRules.GlyphOf(CannonAmmoState.DemolitionId) == CannonGlyphKind.Demolition
+        && CannonHudRules.GlyphOf(CannonAmmoState.ExplosiveId) == CannonGlyphKind.Explosive
+        && CannonHudRules.GlyphOf(CannonAmmoState.DrillId) == CannonGlyphKind.Drill
+        && CannonHudRules.GlyphOf(CannonAmmoState.DrainId) == CannonGlyphKind.Drain
+        && CannonHudRules.GlyphOf(CannonAmmoState.BreachId) == CannonGlyphKind.Breach
+        && CannonHudRules.GlyphOf(CannonAmmoState.RevivalId) == CannonGlyphKind.Revival
+        && CannonHudRules.GlyphOf("custom.round") == CannonGlyphKind.Unknown,
+        "Vector HUD glyph mapper must distinguish all 7 built-in rounds, spent casing, empty chamber and custom fallback");
+    Check(CannonHudRules.ScalesWithCharge(CannonAmmoState.DemolitionId)
+        && CannonHudRules.ScalesWithCharge(CannonAmmoState.BioId)
+        && !CannonHudRules.ScalesWithCharge(CannonAmmoState.ExplosiveId)
+        && !CannonHudRules.ScalesWithCharge(CannonAmmoState.DrillId),
+        "Charge scaling flag must distinguish amplifying rounds from utility/explosive rounds");
+    Check(CannonHudRules.SegmentHeightRatio(0, 24, false) == 1f
+        && CannonHudRules.SegmentHeightRatio(12, 24, false) < 1f
+        && CannonHudRules.SegmentHeightRatio(12, 24, true) == 1f,
+        "Utility/explosive rounds flatten post-0.7s rail segments to signal constant ready output");
+    Check(CannonHudRules.ReticleSpread(0f) > CannonHudRules.ReticleSpread(1f)
+        && CannonHudRules.ArcSpanDegrees(0f) == 0f && CannonHudRules.ArcSpanDegrees(1f) == 110f
+        && CannonHudRules.BoostWingFraction(0.8f, true) == 0f
+        && CannonHudRules.BoostWingFraction(3.0f, true) == 1f
+        && CannonHudRules.ChamberAlpha(true, false) == 0.35f
+        && CannonHudRules.ChamberAlpha(true, true) == 1f,
+        "Reticle spread, arc sweep, hex boost wings and chamber fade math stay bounded");
+    CannonHudRules.MultiplierPips(CannonAmmoState.DemolitionId, 3.0f, out int demoLit, out int demoTotal);
+    Check(demoTotal == 4 && demoLit == 4, "Demolition round shows 4 lit amplification pips above 1x at 3.0s (x5)");
+    CannonHudRules.MultiplierPips(CannonAmmoState.DrillId, 3.0f, out int drillLit, out int drillTotal);
+    Check(drillTotal == 0 && drillLit == 0, "Utility round shows zero amplification pips");
+
+    Check(types.Single(t => t.Name == "LoongNovaPlugin").Methods.Single(m => m.Name == "Awake").Body.Instructions
+        .Any(i => i.Operand is Mono.Cecil.MethodReference m && m.DeclaringType.Name == "CannonHudConfig" && m.Name == "Initialize"),
+        "LoongNovaPlugin.Awake registers the CannonHudStyle config entry");
+    var hudDraw = chargeHud.Methods.Single(m => m.Name == "Draw").Body.Instructions;
+    Check(hudDraw.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "DrawRailGauge")
+        && hudDraw.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "DrawReticleMode")
+        && hudDraw.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "DrawHexCore"),
+        "ChargeHud dispatches all three configurable vector HUD renderers");
 }
 Console.WriteLine($"PASS {checks} LoongNova gun/belt energy/save/recipes/prices/hearing/performance checks");
 

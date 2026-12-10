@@ -52,6 +52,7 @@ namespace DDEN.MPfix
 
         // ===== 物品物理保险 =====
         internal static AuthoritySetting<bool> CfgPhysicsGuard;
+        internal static AuthoritySetting<bool> CfgFixCpuAdvSandbox;
 
         // ===== 联机修正（商人商品表 / 挖块） =====
         internal static AuthoritySetting<bool> CfgTraderSnapshot;
@@ -283,6 +284,12 @@ namespace DDEN.MPfix
                 "丢出去的物品穿过地板和墙体一路掉出地图。",
                 "只在“丢出”这一下把被关掉的碰撞体打开；不挪位置、不改物理模式，正压在实体里时不动。",
                 isExperimental: false, performanceImpact: DdenPerformanceImpact.None, performanceNote: "只在丢东西那一下执行");
+            DdenDocs.AddStructured("物品物理",
+                "单人沙盒防 CpuAdv 误卸载（FixCpuAdvSandboxUnload）",
+                "单人教程/沙盒/调试模式跳过 Together 的 CpuAdv 物体裁剪，并保护手持/穿戴/容器内/机械臂抓取物品不被隐藏。",
+                "Together 5.5.8 的 CpuAdv 在单人沙盒里仍持续裁剪物体，且单人模式不执行重新唤醒，导致生成、传送或拾取的物品被错误隐藏卸载。",
+                "单人沙盒/教程/调试图绕过 CullWorld 并立即恢复已隐藏物体；同时在 Flip 阶段阻止隐藏挂在角色/容器下或机械臂抓取中的物体。不影响联机和普通洞层优化。",
+                isExperimental: false, performanceImpact: DdenPerformanceImpact.None, performanceNote: "仅单人沙盒绕过，不影响正常洞层");
 
             DdenDocs.AddStructured("联机修正",
                 "打开商人时对齐商品表（TraderSnapshotOnOpen）",
@@ -374,6 +381,8 @@ namespace DDEN.MPfix
 
             CfgPhysicsGuard = Config.Bind("物品物理", "丢弃物解除穿墙（GuardDropPhysics）", true,
                 "玩家亲手丢出物品时，补开被关掉的碰撞体。");
+            CfgFixCpuAdvSandbox = Config.Bind("物品物理", "单人沙盒防 CpuAdv 误卸载（FixCpuAdvSandboxUnload）", true,
+                "单人教程/沙盒/调试模式停用 Together 的 CpuAdv 裁剪，并阻止其隐藏手持、穿戴、容器内或机械臂抓取的物品。");
 
             CfgTraderSnapshot = Config.Bind("联机修正", "打开商人时对齐商品表（TraderSnapshotOnOpen）", false,
                 "每次打开商人界面，向主机要一份最新的商品表。");
@@ -578,6 +587,7 @@ namespace DDEN.MPfix
                 (L("玩家名称显示"), StateOf(CfgFixPlayerNames.Value, true, "玩家名称"), null),
                 (L("物品网络登记"), StateOf(true, false), null),
                 (L("物品物理保险"), StateOf(CfgPhysicsGuard.Value, false, "物品掉落物理保险（丢出）"), null),
+                (L("单人沙盒防误卸载"), StateOf(CfgFixCpuAdvSandbox.Value, false, CpuAdvSandboxFix.PatchLabel), NoteOf(CpuAdvSandboxFix.PatchLabel)),
                 (L("挖方块伤害重算"), StateOf(CfgBlockBreakSync.Value), null),
                 (L("打单位伤害重算"), StateOf(CfgSyncBuildingDamage.Value), null),
                 (L("打角色/肢体伤害重算"), StateOf(CfgSyncBodyDamage.Value), null),
@@ -927,6 +937,8 @@ namespace DDEN.MPfix
                 if (ReferenceEquals(entry, CfgMasterEnabled) || ReferenceEquals(entry, CfgFixPlayerNames.Local)) PlayerNameRepair.Invalidate();
                 if (ReferenceEquals(entry, CfgMasterEnabled) || ReferenceEquals(entry, CfgTraderSnapshot.Local))
                     TraderSnapshotFix.Reset();
+                if (ReferenceEquals(entry, CfgMasterEnabled) || ReferenceEquals(entry, CfgFixCpuAdvSandbox.Local))
+                    CpuAdvSandboxFix.RestoreIfNeeded();
 
                 // 无芯片那组：立刻推一次，不用等 watchdog
                 if (entry.Definition != null && entry.Definition.Section == "无芯片同步")
@@ -955,6 +967,7 @@ namespace DDEN.MPfix
                 if (!PlayerNameRepair.Install(harmony)) NotePatchError("玩家名称", "名称显示入口不可用");
                 TryPatch(harmony, typeof(ItemPhysicsGuard.Body_DropItem_GuardPatch), "物品掉落物理保险（丢出）");
                 TryPatch(harmony, typeof(ItemPhysicsGuard.Body_DropWearable_GuardPatch), "物品掉落物理保险（卸下）");
+                CpuAdvSandboxFix.Install(harmony);
 
                 BlockDamageRelax.Install(harmony);
                 BuildingDamageRelax.Install(harmony);

@@ -282,6 +282,7 @@ namespace DDExcNet.CUmodM
         public void Toggle()
         {
             _visible = !_visible;
+            if (!_visible) DdenUI.CloseDropdown();
             if (_visible && CfgScanOnStart.Value)
             {
                 try { Compat.Rescan(); } catch { /* ignored */ }
@@ -304,7 +305,11 @@ namespace DDExcNet.CUmodM
                     Toggle();
                     Log.Info("[Hotkey] polling: " + _effectiveKey + "; visible=" + _visible);
                 }
-                if (_visible && Input.GetKeyDown(KeyCode.Escape)) _visible = false;
+                if (_visible && Input.GetKeyDown(KeyCode.Escape))
+                {
+                    if (DdenUI.DropdownOpen) DdenUI.CloseDropdown();
+                    else _visible = false;
+                }
                 UpdateBlocker();
             }
             catch (Exception ex)

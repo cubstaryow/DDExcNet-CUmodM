@@ -240,7 +240,7 @@ namespace DDEN.Shared
         private static string _tip;
 
         /// <summary>每帧开始清一次，避免上一帧的提示粘在鼠标上。</summary>
-        public static void BeginFrame() { _tip = null; ScrollFrames.Clear(); }
+        public static void BeginFrame() { _tip = null; ScrollFrames.Clear(); _dropdownSeenThisFrame = false; }
 
         public static void Hover(Rect r, string text)
         {
@@ -255,6 +255,7 @@ namespace DDEN.Shared
         /// <summary>在窗口内画提示（自动贴边，不会跑到窗口外的游戏界面上）。支持多行（\n 分隔）。</summary>
         public static void DrawTooltip(Rect bounds)
         {
+            if (DrawDropdownOverlay(bounds)) return;
             if (string.IsNullOrEmpty(_tip) || Event.current == null) return;
 
             Vector2 mp = Event.current.mousePosition;
@@ -476,7 +477,8 @@ namespace DDEN.Shared
         {
             if (entry == null) return 0f;
 
-            const float ctrlW = 120f;
+            bool isDropdown = TryGetDropdownOptions(entry, policy, out object[] ddOptions, out string[] ddLabels);
+            float ctrlW = isDropdown ? 168f : 120f;
             const float ctrlH = 18f;
             const float barW = 3f;
 
@@ -508,6 +510,10 @@ namespace DDEN.Shared
                     DrawCheckBox(new Rect(field.x, field.y, 18f, ctrlH), bo, false);
                     GUI.Label(new Rect(field.x + 24f, field.y, field.width - 24f, ctrlH), DdenLocalization.Common(bo ? "开" : "关"), DisabledRow);
                 }
+                else if (isDropdown)
+                {
+                    DrawDropdownTrigger(field, entry, value, ddOptions, ddLabels, false);
+                }
                 else
                 {
                     GUI.Label(field, Convert.ToString(value), DisabledRow);
@@ -520,6 +526,10 @@ namespace DDEN.Shared
                 {
                     bool nv = CheckBoxLabeled(field, b, DdenLocalization.Common(b ? "开" : "关"));
                     if (nv != b) entry.BoxedValue = nv;
+                }
+                else if (isDropdown)
+                {
+                    DrawDropdownTrigger(field, entry, value, ddOptions, ddLabels, true);
                 }
                 else if (value is int i && entry.SettingType == typeof(int))
                 {

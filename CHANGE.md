@@ -1,3 +1,11 @@
+## 2026-12-10 · 狙击炮三种矢量 HUD 与管理器下拉选单
+
+- **`DDEN.Shared` / `DDExcNet.CUmodM` 真实枚举下拉选单**：新增 [DdenDropdown.cs](src/DDEN.Shared/DdenDropdown.cs) 并接入 `DdenUI.ConfigRow` / `DrawTooltip`，为所有 Enum 与 `AcceptableValueList` 配置项提供不裁剪浮动下拉菜单（支持键盘 `Esc` 先关下拉再关面板、中英双语描述分离）。
+- **`DDEN.LoongNova` 蓄能狙击炮三种矢量 HUD**（配置 `HUD/CannonHudStyle`，默认 **A · 精密工业导轨仪**）：
+  - **A · 精密工业导轨仪（`RailGauge`）**：左侧「膛内 + 备弹」双联切角弹槽 + 纯矢量 7 弹种/空壳图标，右侧 24 格蓄力光栅（`0.7s` / `1.0s` 刻度、实时游标、纯矢量倍率格与功能弹恒定样式）。
+  - **B · 准星伴随双弧仪（`ReticleArc`）**：跟随鼠标准星的左右对称收束双弧、动态 4 向准星与微距双弹壳轮廓指示（主菜单/UI 悬停时自动隐藏）。
+  - **C · 龙域棱晶核心翼（`HexCore`）**：六边形主膛核 + 右上备弹副六边形 + 对称展开能量翼（超过 `1.0s` 点亮二次增幅翼、满蓄外扩脉冲六边环）。
+
 ## 2026-12-10 · Together 5.5.8 兼容核对与龙域武库多存档位保存修复
 
 - **Together 5.5.8 兼容核对与标记更新**：核对 `CasualtiesMP 5.5.8.0`（MVID `a7ff0e26-0642-4ca2-92d6-660abe5130ce`）与随附 `LiteEntitySystem 1.2.2.0`（MVID `c220114e-f2e2-485b-b00b-aec422ac9195`）及 `CUCoreLib 1.2.0.0`、`QoL Unknown 1.1.6`。

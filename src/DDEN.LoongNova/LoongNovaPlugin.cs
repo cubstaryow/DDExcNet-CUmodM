@@ -114,6 +114,7 @@ namespace DDEN.LoongNova
                 _harmony.PatchAll(typeof(FluidTransferPatches.WoundUsable));
                 _harmony.PatchAll(typeof(FluidVisualPatches.TransferBarColor));
                 _harmony.PatchAll(typeof(FluidVisualPatches.SlotLine));
+                CannonHudConfig.Initialize(Config);
                 ExoFeature.Initialize(Config);
             }
             catch (Exception error)

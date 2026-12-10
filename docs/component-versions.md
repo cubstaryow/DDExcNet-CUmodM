@@ -9,7 +9,7 @@
 | ServerManager.Support | 0.1.6-alpha | 专服 QoL 多槽位适配，随工具安装到 plugins/DDENServerManager；Shared≥2.0.1、API v1；**QoL 1.1.5／1.1.6 与 MP 5.5.5、5.5.6 固定构建均已核对**（`tools/QolContractCheck` 15/15 反射契约齐全：槽位菜单 RefreshSlots／DoSaveCore／DoLoadCore、多人包 StageSingleplayerSlotAsHostBundle、主机身份／世界状态／延时传送、计时与模组快照）；专服独立检查点保存，跳过本地角色存活／站立要求，保留事务保护；真实多人往返待验收 |
 | ServerManager | 1.0.2-beta | 独立 Windows 工具，建立/同步专服、配置转接两端、手动启动服务器；源码归入 DDEN.ExAPP，构建自动输出独立目录；启动／同步时更新专服隔离组件，无需重建副本；.NET 10 Desktop Runtime；不自动创建房间 |
 | DDExcNet管理器 | 2.1.2 | 修正热键匹配并增加GUI事件兜底，支持API v1 |
-| MPfix | 1.9.2 | 本次核对 Together 5.5.6；声明管理器≥2.0.0、Shared≥2.0.2、API v1 |
+| MPfix | 1.9.2 | 本次核对 Together 5.5.8（保留 5.5.5／5.5.6 兼容）；声明管理器≥2.0.0、Shared≥2.0.2、API v1 |
 | 性能跟踪器 | 2.3.2 | 增加可选协调桥与客机负担标签；声明管理器≥2.0.0、Shared≥2.0.1、API v1 |
 | 存档编辑器 | 2.0.1-alpha | 声明管理器≥2.0.0、Shared≥2.0.1、API v1 |
 | UnitListMgr | 0.1.2-alpha | 声明管理器≥2.0.0、Shared≥2.0.1、API v1 |

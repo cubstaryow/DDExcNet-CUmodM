@@ -17,7 +17,7 @@
 | 物理保险仍写HeldQuiet被动恢复、生成时扫描 | 只处理实际DropItem／DropWearable，自由物品且检查足够时补碰撞；不挪位置 | `ItemPhysicsGuard` |
 | 仍称离场广播清理能解决其他客机掉帧，或将其列为待验收功能 | 原方案实测无效，v1.7.1 已移除并放弃此项修复；原版背包流程负责处理，本包不保证解决掉帧 | `GhostItemRelay`／配置／频道已移除；仅本地 `decomp/backup-ghostitems/` 保留备份 |
 | 把物理步／帧当物理压力、等待当GPU根因 | 调度、准确计时、对象状态与观察者开销分开；等待／数量只能提供线索 | `PhysicsTiming/FrameStages/ObjectCensus/PerfAlerts` |
-| Unity 2022.3被当成游戏版本 | 引擎版本与产品版本分开；当前门槛实际只核对Together 5.5.5 | `DdenGate.VersionOk/ExpectedGame` |
+| Unity 2022.3被当成游戏版本 | 引擎版本与产品版本分开；当前门槛放行Together 5.5.5／5.5.6／5.5.8 | `DdenGate.VersionOk/ExpectedGame` |
 | 快捷键仍沿用旧F8口径 | 默认F11；冲突向F10至F1查找，F12留给Steam截图，保留用户已有自定义键 | 管理器Config.Bind与 `ManagerHotkeyPolicy` |
 | “四个／五个／六个”组件数量不一 | DDExcNet v1.7.5 包含六个 DLL（含 Shared 和 UnitListMgr）；仓库另有ET-Fix与JDI-DDEN，二者独立版本且不在包中 | `CUmod.slnx`、发布产物映射 |
 | 编辑器默认不部署／不发布与当前脚本矛盾 | 完整构建部署默认含编辑器；`--no-saveeditor`可排除，发布包仍含它 | `scripts/build.sh`、`scripts/release.ps1` |

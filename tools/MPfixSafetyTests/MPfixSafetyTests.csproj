@@ -4,6 +4,7 @@
     <Reference Update="BepInEx;Newtonsoft.Json;UnityEngine;UnityEngine.CoreModule"><Private>true</Private></Reference>
     <Reference Include="Mono.Cecil"><HintPath>$(BepInExCoreDir)\Mono.Cecil.dll</HintPath><Private>true</Private></Reference>
     <Compile Include="../../src/DDEN.MPfix/NameDisplayRules.cs" Link="NameDisplayRules.cs" />
+    <Compile Include="../../src/DDEN.MPfix/CpuAdvSandboxRules.cs" Link="CpuAdvSandboxRules.cs" />
     <Compile Include="../../src/DDEN.MPfix/FeatureDependencies.cs" Link="FeatureDependencies.cs" />
     <Compile Include="../../src/DDEN.MPfix/AuthoritySetting.cs" Link="AuthoritySetting.cs" />
     <Compile Include="../../src/DDEN.MPfix/AuthoritySnapshot.cs" Link="AuthoritySnapshot.cs" />

@@ -19,8 +19,8 @@ internal static class Program
         Directory.CreateDirectory(dir);
         try
         {
-            Names(); Dependencies(dir); Assemblies(root); DirectionNameReads(root);
-            Console.WriteLine("PASS " + _checks + " checks (names, missing dependencies, authority override, installed API contracts, compiled spawn/identity boundaries)");
+            Names(); SandboxCullRules(); Dependencies(dir); Assemblies(root); DirectionNameReads(root);
+            Console.WriteLine("PASS " + _checks + " checks (names, sandbox cpuadv guard, missing dependencies, authority override, installed API contracts, compiled spawn/identity boundaries)");
         }
         finally
         {
@@ -29,6 +29,38 @@ internal static class Program
                 || !Path.GetFileName(target).StartsWith("DDEN-mpfix-safety-", StringComparison.Ordinal)) throw new Exception("unexpected cleanup path");
             Directory.Delete(target, true);
         }
+    }
+    private static void SandboxCullRules()
+    {
+        Check(CpuAdvSandboxRules.ShouldBypassCullWorld(true, false, true, false, 1),
+            "singleplayer tutorial/sandbox mode bypasses CpuAdv CullWorld");
+        Check(CpuAdvSandboxRules.ShouldBypassCullWorld(true, false, true, false, 2),
+            "singleplayer debug map bypasses CpuAdv CullWorld");
+        Check(!CpuAdvSandboxRules.ShouldBypassCullWorld(false, false, true, false, 1),
+            "disabled guard never alters CpuAdv behavior");
+        Check(!CpuAdvSandboxRules.ShouldBypassCullWorld(true, true, true, false, 1),
+            "multiplayer tutorial/sandbox keeps Together CullWorld active");
+        Check(!CpuAdvSandboxRules.ShouldBypassCullWorld(true, false, true, false, 0),
+            "normal singleplayer cave layers keep CpuAdv active");
+        Check(!CpuAdvSandboxRules.ShouldBypassCullWorld(true, false, false, false, 1),
+            "uninitialized world is not bypassed");
+        Check(!CpuAdvSandboxRules.ShouldBypassCullWorld(true, false, true, true, 1),
+            "generating world is not bypassed");
+
+        Check(!CpuAdvSandboxRules.ShouldBlockDeactivate(true, true, true, true, true, true),
+            "activating an entry is never blocked");
+        Check(!CpuAdvSandboxRules.ShouldBlockDeactivate(false, true, false, true, true, true),
+            "disabled guard never blocks deactivation");
+        Check(CpuAdvSandboxRules.ShouldBlockDeactivate(true, true, false, false, false, false),
+            "sandbox world bypass blocks deactivation");
+        Check(CpuAdvSandboxRules.ShouldBlockDeactivate(true, false, false, true, false, false),
+            "held/worn item under Body/Limb is never deactivated");
+        Check(CpuAdvSandboxRules.ShouldBlockDeactivate(true, false, false, false, true, false),
+            "item nested inside a parent Container is never deactivated");
+        Check(CpuAdvSandboxRules.ShouldBlockDeactivate(true, false, false, false, false, true),
+            "item grabbed by TutorialHandler claw arm is never deactivated");
+        Check(!CpuAdvSandboxRules.ShouldBlockDeactivate(true, false, false, false, false, false),
+            "normal distant world prop in standard cave can still deactivate");
     }
     private static void Names()
     {
@@ -253,6 +285,42 @@ internal static class Program
             ("Together.Chat/ChatMsgContainer", "Compile"),
             ("Together.PlayerCamera_TryCraft_MultiplayerPatch", "RecipeResult_SpawnResult") })
             Check(nativeTypes.TryGetValue(spec.Item1, out var nativeType) && nativeType.Methods.Any(m => m.Name == spec.Item2), "installed MP hook exists: " + spec);
+        Check(mpfix.MainModule.Types.Single(t => t.FullName == "DDEN.MPfix.MPfixPlugin")
+            .Methods.Single(m => m.Name == "InstallRuntimeSupport").Body.Instructions
+            .Any(i => i.Operand is MethodReference m && m.DeclaringType.Name == "CpuAdvSandboxFix" && m.Name == "Install"),
+            "MPfix runtime installation wires CpuAdvSandboxFix");
+        var sandboxFix = all.Single(t => t.FullName == "DDEN.MPfix.CpuAdvSandboxFix");
+        Check(sandboxFix.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions)
+            .Any(i => i.Operand is string s && s == "Together.CullWorld"),
+            "CpuAdvSandboxFix targets Together.CullWorld via reflection");
+        if (nativeTypes.TryGetValue("Together.CullWorld", out var cullWorld))
+        {
+            Check(cullWorld.Methods.Any(m => m.Name == "Watching" && m.Parameters.Count == 1)
+                && cullWorld.Methods.Any(m => m.Name == "Tick" && m.Parameters.Count == 0)
+                && cullWorld.Methods.Any(m => m.Name == "Flip" && m.Parameters.Count == 3)
+                && cullWorld.Methods.Any(m => m.Name == "RestoreAndClear" && m.Parameters.Count == 1)
+                && cullWorld.Fields.Any(f => f.Name == "Entries")
+                && cullWorld.Fields.Any(f => f.Name == "_scanned")
+                && nativeTypes.TryGetValue("Together.CullWorld/Entry", out var cullEntry)
+                && cullEntry.Fields.Any(f => f.Name == "Go"),
+                "Installed Together.CullWorld culling hooks and fields match CpuAdvSandboxFix");
+        }
+        string decompMp = Path.Combine(root, "decomp/MPMod_5.5.8_fullgame1.0.2_bepinex5.4.23.5/mod/BepInEx/plugins/Together/CasualtiesMP.dll");
+        if (File.Exists(decompMp))
+        {
+            using var mp558 = AssemblyDefinition.ReadAssembly(decompMp);
+            var mp558Types = Types(mp558.MainModule.Types).ToDictionary(t => t.FullName);
+            var cw558 = mp558Types["Together.CullWorld"];
+            var cwEntry558 = mp558Types["Together.CullWorld/Entry"];
+            Check(cw558.Methods.Any(m => m.Name == "Watching" && m.Parameters.Count == 1)
+                && cw558.Methods.Any(m => m.Name == "Tick" && m.Parameters.Count == 0)
+                && cw558.Methods.Any(m => m.Name == "Flip" && m.Parameters.Count == 3)
+                && cw558.Methods.Any(m => m.Name == "RestoreAndClear" && m.Parameters.Count == 1)
+                && cw558.Fields.Any(f => f.Name == "Entries")
+                && cw558.Fields.Any(f => f.Name == "_scanned")
+                && cwEntry558.Fields.Any(f => f.Name == "Go"),
+                "Together 5.5.8 CullWorld contract matches CpuAdvSandboxFix");
+        }
         var bridge = Types(ccl.MainModule.Types).Single(t => t.FullName == "CUCoreLib.Networking.MultiplayerBridge");
         foreach (var spec in new[] {
             ("Broadcast", new[] { "System.String", "System.Object", "System.Boolean", "System.Boolean" }),
