@@ -13,6 +13,22 @@ namespace DDEN.LoongNova
         HexCore = 2
     }
 
+    public enum GogglesScanIconStyle
+    {
+        [Description("S1 · 雷达扫掠 / S1 · Radar Sweep")]
+        RadarSweep = 0,
+        [Description("S2 · 取景框扫描线 / S2 · Scan Bracket")]
+        ScanBracket = 1
+    }
+
+    public enum EquipmentBadgeLayout
+    {
+        [Description("U1 · 主武器两侧耳翼 / U1 · Weapon Flanks")]
+        WeaponFlanks = 0,
+        [Description("U2 · 主武器正下方居中 / U2 · Bottom Center Row")]
+        BottomRow = 1
+    }
+
     internal enum CannonGlyphKind
     {
         Empty,
@@ -40,6 +56,18 @@ namespace DDEN.LoongNova
     internal static class CannonHudRules
     {
         internal const int SegmentCount = 24;
+        internal const float RailWidth = 310f;
+        internal const float RailHeight = 76f;
+        internal const float HexWidth = 340f;
+        internal const float HexHeight = 94f;
+        internal const float ReticleRadius = 34f;
+        internal const float ScorchWidth = 276f;
+        internal const float ScorchHeight = 58f;
+        internal const float ShieldWidth = 248f;
+        internal const float ShieldHeight = 54f;
+        internal const float GogglesWidth = 156f;
+        internal const float GogglesHeight = 26f;
+        internal const float BadgeSize = 40f;
 
         internal static CannonGlyphKind GlyphOf(string id)
         {
@@ -99,7 +127,27 @@ namespace DDEN.LoongNova
             => !scales && SegmentMidSeconds(index, count) > (float)ChargeCycle.Minimum ? 0.58f : 1f;
 
         internal static float ReticleSpread(float fraction)
-            => 24f - Clamp01(fraction) * 11f;
+            => 17f - Clamp01(fraction) * 7.5f;
+
+        internal static bool SpecialHudAllowed(bool requireGoggles, bool gogglesActive)
+            => !requireGoggles || gogglesActive;
+
+        internal static Rgba BatteryColor(float fraction, bool cardLoaded, bool safe = false)
+        {
+            if (!cardLoaded) return new Rgba(0.28f, 0.33f, 0.41f);
+            if (safe) return new Rgba(0.39f, 0.45f, 0.55f);
+            float f = Clamp01(fraction);
+            if (f <= 0.201f) return new Rgba(0.94f, 0.27f, 0.27f);
+            if (f <= 0.401f) return new Rgba(0.96f, 0.62f, 0.04f);
+            return new Rgba(0.22f, 0.74f, 0.97f);
+        }
+
+        internal static float CellFillRatio(float energy, float capacity, int cellIndex, int totalCells)
+        {
+            if (capacity <= 0f || totalCells <= 0 || cellIndex < 0 || cellIndex >= totalCells) return 0f;
+            float perCell = capacity / totalCells;
+            return Clamp01((energy - cellIndex * perCell) / perCell);
+        }
 
         internal static float ArcSpanDegrees(float fraction)
             => Clamp01(fraction) * 110f;

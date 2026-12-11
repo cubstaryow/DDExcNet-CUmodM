@@ -12,6 +12,22 @@ namespace DDEN.LoongNova
         internal const float ViewMarginX = 16f, ViewMarginTop = 12f, ViewMarginBottom = 24f;
         internal const float RadiationViewMarginX = 12f, RadiationViewMarginY = 10f;
         internal static bool LocatorAvailable(bool sceneLoaded, bool living) => sceneLoaded && living;
+        internal static bool ShouldScanDisplay(
+            bool hasCamera,
+            bool hasCanvas,
+            bool worldReady,
+            bool paused,
+            bool hubOpen,
+            bool craftingOpen,
+            bool radialOpen,
+            bool woundOpen,
+            bool tradeOpen,
+            bool saveOpen,
+            bool minigameOpen)
+        {
+            return hasCamera && hasCanvas && worldReady && !paused
+                && !hubOpen && !craftingOpen && !radialOpen && !woundOpen && !tradeOpen && !saveOpen && !minigameOpen;
+        }
         internal static bool TraderSignal(float squared) => squared >= 0 && squared <= TraderRange * TraderRange;
         internal static bool ElderSignal(int biome, bool living, bool active, float distanceSquared) => biome == ElderBiome
             && living && active && distanceSquared >= 0 && distanceSquared <= ElderRange * ElderRange;

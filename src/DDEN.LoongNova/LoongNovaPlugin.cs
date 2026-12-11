@@ -60,6 +60,7 @@ namespace DDEN.LoongNova
                 _harmony.PatchAll(typeof(CannonSightPatch));
                 _harmony.PatchAll(typeof(TacticalGogglesPatches));
                 gameObject.AddComponent<TacticalGogglesOverlay>();
+                MicroSpaceCrate.GogglesScanActive = TacticalGogglesOverlay.IsScanActiveFor;
                 _harmony.PatchAll(typeof(CannonInterruption));
                 _harmony.PatchAll(typeof(CellRefillMatching));
                 _harmony.PatchAll(typeof(EquipmentPatches));

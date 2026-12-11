@@ -23,6 +23,15 @@ namespace DDEN.LoongNova
             _indices.Clear();
         }
 
+        internal static void ApplyClickThrough(GameObject go)
+        {
+            if (go == null) return;
+            go.layer = 0;
+            var group = go.GetComponent<CanvasGroup>() ?? go.AddComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+            group.interactable = false;
+        }
+
         internal void Finish() => SetVerticesDirty();
 
         internal static Color ToColor(Rgba c, float alphaScale = 1f)
@@ -343,6 +352,180 @@ namespace DDEN.LoongNova
                 case CannonGlyphKind.Empty:
                     DashedLine(center + new Vector2(-s * 0.48f, 0), center + new Vector2(s * 0.48f, 0), lw, stroke, Mathf.Max(2f, s * 0.22f), Mathf.Max(1.5f, s * 0.18f));
                     break;
+            }
+        }
+
+        internal void PieSector(Vector2 center, float radius, float startDeg, float endDeg, Color col, int steps = 10)
+        {
+            if (steps < 2 || Mathf.Abs(endDeg - startDeg) < 0.5f) return;
+            Vector2 prev = PointOnCircle(center, radius, startDeg);
+            for (int i = 1; i <= steps; i++)
+            {
+                float deg = Mathf.Lerp(startDeg, endDeg, (float)i / steps);
+                Vector2 cur = PointOnCircle(center, radius, deg);
+                Triangle(center, prev, cur, col);
+                prev = cur;
+            }
+        }
+
+        internal void DrawRadarSweepIcon(Vector2 center, float radius, Color col, bool active, float time)
+        {
+            CircleOutline(center, radius, 1.15f, col, 18, dashed: !active);
+            CircleOutline(center, radius * 0.50f, 0.85f, new Color(col.r, col.g, col.b, col.a * 0.45f), 14);
+            if (active)
+            {
+                float angle = -((time / 1.6f) * 360f) % 360f;
+                Vector2 tip = PointOnCircle(center, radius, angle);
+                PieSector(center, radius, angle, angle + 55f, new Color(col.r, col.g, col.b, col.a * 0.28f), 10);
+                Line(center, tip, 1.25f, col);
+                float blink = 0.40f + 0.60f * Mathf.Abs(Mathf.Sin(time * 2.5f));
+                Vector2 echo = PointOnCircle(center, radius * 0.66f, 155f);
+                CircleFill(echo, 1.15f, new Color(0.29f, 0.87f, 0.50f, col.a * blink), 8);
+            }
+            CircleFill(center, 1.15f, col, 8);
+        }
+
+        internal void DrawScanBracketIcon(Vector2 center, float halfSize, Color col, bool active, float time)
+        {
+            float arm = halfSize * 0.44f;
+            float lw = 1.2f;
+            Line(center + new Vector2(-halfSize + arm, halfSize), center + new Vector2(-halfSize, halfSize), lw, col);
+            Line(center + new Vector2(-halfSize, halfSize), center + new Vector2(-halfSize, halfSize - arm), lw, col);
+            Line(center + new Vector2(halfSize - arm, halfSize), center + new Vector2(halfSize, halfSize), lw, col);
+            Line(center + new Vector2(halfSize, halfSize), center + new Vector2(halfSize, halfSize - arm), lw, col);
+            Line(center + new Vector2(-halfSize + arm, -halfSize), center + new Vector2(-halfSize, -halfSize), lw, col);
+            Line(center + new Vector2(-halfSize, -halfSize), center + new Vector2(-halfSize, -halfSize + arm), lw, col);
+            Line(center + new Vector2(halfSize - arm, -halfSize), center + new Vector2(halfSize, -halfSize), lw, col);
+            Line(center + new Vector2(halfSize, -halfSize), center + new Vector2(halfSize, -halfSize + arm), lw, col);
+
+            if (active)
+            {
+                float sy = center.y + Mathf.Sin(time * 2.4f) * halfSize * 0.72f;
+                float span = (halfSize - 1.3f) * 2f;
+                Rect(new Vector2(center.x, sy), span, 2.2f, new Color(col.r, col.g, col.b, col.a * 0.22f));
+                Line(new Vector2(center.x - halfSize + 1.1f, sy), new Vector2(center.x + halfSize - 1.1f, sy), 1.2f, col);
+            }
+            else
+            {
+                DashedLine(center + new Vector2(-halfSize * 0.45f, 0f), center + new Vector2(halfSize * 0.45f, 0f), 1.0f, col, 1.8f, 1.4f);
+            }
+        }
+
+        internal void DrawCardChipGlyph(Vector2 center, float scale, Color col, bool loaded)
+        {
+            var outer = new Vector2[8];
+            ChamferPoints(center, 20f * scale, 14f * scale, 2.5f * scale, outer);
+            if (loaded) PolygonFill(outer, new Color(col.r, col.g, col.b, col.a * 0.16f));
+            PolygonOutline(outer, 1.15f, col, dashed: !loaded, dash: 2.6f, gap: 1.8f);
+            RectOutline(center, 10f * scale, 6.5f * scale, 0.95f, col);
+            Line(center + new Vector2(-8f * scale, 0f), center + new Vector2(-5f * scale, 0f), 1f, col);
+            Line(center + new Vector2(5f * scale, 0f), center + new Vector2(8f * scale, 0f), 1f, col);
+        }
+
+        internal void DrawShieldGlyph(Vector2 center, float radius, Color col, bool guardAura)
+        {
+            var shield = new[]
+            {
+                center + new Vector2(0f, radius),
+                center + new Vector2(radius * 0.85f, radius * 0.36f),
+                center + new Vector2(radius * 0.66f, -radius * 0.56f),
+                center + new Vector2(0f, -radius),
+                center + new Vector2(-radius * 0.66f, -radius * 0.56f),
+                center + new Vector2(-radius * 0.85f, radius * 0.36f)
+            };
+            PolygonFill(shield, new Color(col.r, col.g, col.b, col.a * 0.22f));
+            PolygonOutline(shield, 1.2f, col);
+            if (guardAura)
+            {
+                CircleOutline(center, radius * 1.42f, 0.95f, new Color(0.22f, 0.74f, 0.97f, col.a * 0.9f), 16, dashed: true);
+            }
+        }
+
+        internal void DrawBeltWingGlyph(Vector2 center, float scale, Color col, bool flying)
+        {
+            float lw = 1.25f;
+            Polyline(new[]
+            {
+                center + new Vector2(-7.8f * scale, 4.4f * scale),
+                center + new Vector2(-2.1f * scale, 0f),
+                center + new Vector2(-7.0f * scale, -5.0f * scale)
+            }, lw, col);
+            Polyline(new[]
+            {
+                center + new Vector2(7.8f * scale, 4.4f * scale),
+                center + new Vector2(2.1f * scale, 0f),
+                center + new Vector2(7.0f * scale, -5.0f * scale)
+            }, lw, col);
+            Rect(center, 3.6f * scale, 5.4f * scale, col);
+            if (flying)
+            {
+                Color lift = new Color(0.29f, 0.87f, 0.50f, col.a);
+                Polyline(new[]
+                {
+                    center + new Vector2(-3.5f * scale, 7.6f * scale),
+                    center + new Vector2(0f, 10.6f * scale),
+                    center + new Vector2(3.5f * scale, 7.6f * scale)
+                }, 1.3f, lift);
+            }
+        }
+
+        internal void DrawExoFrameGlyph(Vector2 center, float scale, Color col)
+        {
+            float lw = 1.3f;
+            Line(center + new Vector2(0f, -7.2f * scale), center + new Vector2(0f, 7.4f * scale), lw * 1.15f, col);
+            Polyline(new[]
+            {
+                center + new Vector2(-6.5f * scale, 4.2f * scale),
+                center + new Vector2(0f, 1.2f * scale),
+                center + new Vector2(6.5f * scale, 4.2f * scale)
+            }, lw, col);
+            Polyline(new[]
+            {
+                center + new Vector2(-5.8f * scale, -2.8f * scale),
+                center + new Vector2(0f, -5.0f * scale),
+                center + new Vector2(5.8f * scale, -2.8f * scale)
+            }, lw, col);
+        }
+
+        internal void DrawIconRingBadge(
+            Vector2 center,
+            float size,
+            int iconKind,
+            float energyFraction,
+            bool cardLoaded,
+            bool activeHighlight,
+            float durabilityOrNeg,
+            float pulse,
+            Vector2[] chamferScratch)
+        {
+            Rgba baseRgba = CannonHudRules.BatteryColor(energyFraction, cardLoaded);
+            Color col = iconKind == 2 && activeHighlight && cardLoaded
+                ? new Color(0.98f, 0.75f, 0.14f, pulse)
+                : ToColor(baseRgba, pulse);
+            Color frameCol = activeHighlight && cardLoaded
+                ? col
+                : new Color(0.15f, 0.21f, 0.29f, 0.90f);
+
+            ChamferPoints(center, size, size, 7f, chamferScratch);
+            PolygonFill(chamferScratch, new Color(0.031f, 0.051f, 0.078f, 0.93f));
+            PolygonOutline(chamferScratch, activeHighlight && cardLoaded ? 1.4f : 1.0f, frameCol, dashed: !cardLoaded, dash: 3.5f, gap: 2.5f);
+
+            // 270-degree perimeter arc with bottom gap (225 deg CW to -45 deg in Unity Y-up angles)
+            float arcRadius = size * 0.37f;
+            Arc(center, arcRadius, 225f, -45f, 3.0f, new Color(0.095f, 0.135f, 0.195f, 0.9f), 20);
+            float clamped = Mathf.Clamp01(energyFraction);
+            if (cardLoaded && clamped > 0.01f)
+            {
+                Arc(center, arcRadius, 225f, 225f - 270f * clamped, 3.0f, col, 20);
+            }
+
+            if (iconKind == 0) DrawBeltWingGlyph(center, 0.92f, col, activeHighlight && cardLoaded);
+            else if (iconKind == 1) DrawExoFrameGlyph(center, 0.92f, col);
+            else DrawShieldGlyph(center, 7.2f, col, activeHighlight && cardLoaded);
+
+            if (durabilityOrNeg >= 0f && durabilityOrNeg <= 0.25f)
+            {
+                CircleFill(center + new Vector2(0f, -arcRadius - 0.5f), 2.3f, new Color(0.94f, 0.27f, 0.27f, pulse), 8);
             }
         }
 

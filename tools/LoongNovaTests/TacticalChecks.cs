@@ -13,6 +13,27 @@ internal static class TacticalChecks
         check(TacticalScreenGeometry.Span(0,5,10,5,4,4,6,6,out float enter,out float exit)&&Math.Abs(enter-0.4f)<0.001&&Math.Abs(exit-0.6f)<0.001,"HUD clipping removes only the intersecting part of a terrain edge");
         check(!TacticalScreenGeometry.Span(0,0,10,0,4,4,6,6,out _,out _),"Terrain outside protected native UI remains unchanged");
         check(TacticalRules.LocatorAvailable(true,true)&&!TacticalRules.LocatorAvailable(false,true)&&!TacticalRules.LocatorAvailable(true,false),"Locator data requires a live actor in a loaded scene, not enabled simulation components");
+        check(TacticalRules.ShouldScanDisplay(true,true,true,false,false,false,false,false,false,false,false),
+            "Goggles scan is active when world/camera/canvas are ready and no suppressing UI is open");
+        check(!TacticalRules.ShouldScanDisplay(false,true,true,false,false,false,false,false,false,false,false)
+            && !TacticalRules.ShouldScanDisplay(true,true,true,true,false,false,false,false,false,false,false)
+            && !TacticalRules.ShouldScanDisplay(true,true,true,false,true,false,false,false,false,false,false)
+            && !TacticalRules.ShouldScanDisplay(true,true,true,false,false,true,false,false,false,false,false)
+            && !TacticalRules.ShouldScanDisplay(true,true,true,false,false,false,true,false,false,false,false)
+            && !TacticalRules.ShouldScanDisplay(true,true,true,false,false,false,false,true,false,false,false)
+            && !TacticalRules.ShouldScanDisplay(true,true,true,false,false,false,false,false,true,false,false)
+            && !TacticalRules.ShouldScanDisplay(true,true,true,false,false,false,false,false,false,true,false)
+            && !TacticalRules.ShouldScanDisplay(true,true,true,false,false,false,false,false,false,false,true),
+            "Goggles scan stops when paused or suppressed by any modal/menu UI");
+        var gogglesState = new SpatialPowerState();
+        gogglesState.Load(1000f, false);
+        gogglesState.Advance(10, TacticalRules.ShouldScanDisplay(true, true, true, false, false, false, false, false, false, false, false));
+        check(Math.Abs(gogglesState.Energy - 999.0) < 1e-6, "Goggles drain when scan overlay is visible");
+        gogglesState.Advance(20, TacticalRules.ShouldScanDisplay(true, true, true, false, false, true, false, false, false, false, false));
+        gogglesState.Advance(15, TacticalRules.ShouldScanDisplay(true, true, true, false, false, false, false, true, false, false, false));
+        check(Math.Abs(gogglesState.Energy - 999.0) < 1e-6, "Goggles stop draining while suppressed by crafting/wound UI");
+        gogglesState.Advance(5, TacticalRules.ShouldScanDisplay(true, true, true, false, false, false, false, false, false, false, false));
+        check(Math.Abs(gogglesState.Energy - 998.5) < 1e-6, "Goggles resume draining when scan overlay becomes visible again");
         check(TacticalRules.TraderSignal(500*500)&&!TacticalRules.TraderSignal(500*500+1)
             &&!TacticalRules.TraderSignal(float.NaN),"Trader guidance stops at exactly 500m and rejects invalid distances");
         foreach(var kind in Enum.GetValues<TacticalKind>())
@@ -108,5 +129,15 @@ internal static class TacticalChecks
         var registration=types.Single(t=>t.Name=="Registration").Methods.Single(m=>m.Name=="RegisterTacticalGoggles").Body.Instructions;
         check(registration.Any(i=>i.Operand as string=="nospawn")&&registration.Any(i=>i.Operand as string=="eyes"),"Direct-spawn-only goggles use the native eyes wear slot");
         check(!types.Single(t=>t.Name=="ArsenalRecipes").Methods.Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions).Any(i=>i.Operand as string==Registration.TacticalGogglesId),"Tactical goggles must not acquire a crafting recipe");
+        var pluginAwake = types.Single(t => t.Name == "LoongNovaPlugin").Methods.Single(m => m.Name == "Awake").Body.Instructions;
+        check(pluginAwake.Any(i => i.Operand is FieldReference f && f.Name == "GogglesScanActive")
+            && pluginAwake.Any(i => i.Operand is MethodReference m && m.DeclaringType.Name == "TacticalGogglesOverlay" && m.Name == "IsScanActiveFor"),
+            "LoongNovaPlugin.Awake wires goggles battery drain directly to visible scan state");
+        var crateType = types.Single(t => t.Name == "MicroSpaceCrate");
+        var operatingGogglesGetter = crateType.Methods.Single(m => m.Name == "get_OperatingGoggles").Body.Instructions;
+        var crateSettle = crateType.Methods.Single(m => m.Name == "Settle").Body.Instructions;
+        check(operatingGogglesGetter.Any(i => i.Operand is FieldReference f && f.Name == "GogglesScanActive")
+            && crateSettle.Count(i => i.Operand is MethodReference m && m.Name == "get_OperatingGoggles") >= 2,
+            "MicroSpaceCrate gates both authoritative and client-predicted goggles drain on OperatingGoggles");
     }
 }

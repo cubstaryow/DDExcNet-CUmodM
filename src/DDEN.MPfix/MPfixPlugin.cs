@@ -25,6 +25,7 @@ namespace DDEN.MPfix
     [BepInPlugin(Guid, "DDEN MP Fix", "1.9.2")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency("com.local.cpuoptimizationadv", BepInDependency.DependencyFlags.SoftDependency)]
     public class MPfixPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion, IDdenModuleActivity, IDdenModuleGate, IDdenModuleHealth, IDdenConfigPolicy, IDdenConfigAvailability
     {
         public const string Guid = "com.dden.mpfix";

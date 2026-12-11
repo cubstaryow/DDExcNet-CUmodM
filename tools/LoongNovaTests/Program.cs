@@ -1379,6 +1379,42 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
         var desc = typeof(CannonHudStyle).GetField(style.ToString())!.GetCustomAttributes(typeof(System.ComponentModel.DescriptionAttribute), false);
         Check(desc.Length == 1, "Each cannon HUD style carries a dropdown Description label: " + style);
     }
+    Check(Enum.GetValues<GogglesScanIconStyle>().Length == 2
+        && (int)GogglesScanIconStyle.RadarSweep == 0 && (int)GogglesScanIconStyle.ScanBracket == 1,
+        "S1 (RadarSweep) and S2 (ScanBracket) goggles scan icons are selectable");
+    foreach (GogglesScanIconStyle iconStyle in Enum.GetValues<GogglesScanIconStyle>())
+    {
+        var desc = typeof(GogglesScanIconStyle).GetField(iconStyle.ToString())!.GetCustomAttributes(typeof(System.ComponentModel.DescriptionAttribute), false);
+        Check(desc.Length == 1, "Each goggles scan icon style carries a dropdown Description label: " + iconStyle);
+    }
+    Check(Enum.GetValues<EquipmentBadgeLayout>().Length == 2
+        && (int)EquipmentBadgeLayout.WeaponFlanks == 0 && (int)EquipmentBadgeLayout.BottomRow == 1,
+        "U1 (WeaponFlanks) and U2 (BottomRow) badge layouts are selectable");
+    foreach (EquipmentBadgeLayout layoutStyle in Enum.GetValues<EquipmentBadgeLayout>())
+    {
+        var desc = typeof(EquipmentBadgeLayout).GetField(layoutStyle.ToString())!.GetCustomAttributes(typeof(System.ComponentModel.DescriptionAttribute), false);
+        Check(desc.Length == 1, "Each equipment badge layout carries a dropdown Description label: " + layoutStyle);
+    }
+    Check(CannonHudRules.SpecialHudAllowed(false, false)
+        && CannonHudRules.SpecialHudAllowed(false, true)
+        && !CannonHudRules.SpecialHudAllowed(true, false)
+        && CannonHudRules.SpecialHudAllowed(true, true),
+        "Goggles-gated special HUD config permits HUD only when goggles are active");
+    Check(CannonHudRules.RailWidth == 310f && CannonHudRules.HexWidth == 340f
+        && CannonHudRules.ReticleRadius == 34f && CannonHudRules.ScorchWidth == 276f
+        && CannonHudRules.ShieldWidth == 248f && CannonHudRules.GogglesWidth == 156f
+        && CannonHudRules.BadgeSize == 40f,
+        "Compact unified HUD geometry constants match v3 design specs");
+    var colNoCard = CannonHudRules.BatteryColor(0.8f, false);
+    var colLow = CannonHudRules.BatteryColor(0.15f, true);
+    var colMid = CannonHudRules.BatteryColor(0.32f, true);
+    var colHigh = CannonHudRules.BatteryColor(0.75f, true);
+    Check(colLow.R > colLow.B && colHigh.B > colHigh.R && colMid.R > colMid.B && colNoCard.B < 0.5f,
+        "Battery color gradient distinguishes unloaded, critical red, warning amber, and healthy cyan");
+    Check(CannonHudRules.CellFillRatio(680f, 1000f, 5, 10) == 1f
+        && Math.Abs(CannonHudRules.CellFillRatio(680f, 1000f, 6, 10) - 0.8f) < 0.001f
+        && CannonHudRules.CellFillRatio(680f, 1000f, 7, 10) == 0f,
+        "10-cell battery rail resolves partial 20-energy frontier discharge cleanly");
     Check(CannonHudRules.GlyphOf(null) == CannonGlyphKind.Empty
         && CannonHudRules.GlyphOf("") == CannonGlyphKind.Empty
         && CannonHudRules.GlyphOf(CannonAmmoState.CarrierId) == CannonGlyphKind.Spent
@@ -1414,12 +1450,33 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
 
     Check(types.Single(t => t.Name == "LoongNovaPlugin").Methods.Single(m => m.Name == "Awake").Body.Instructions
         .Any(i => i.Operand is Mono.Cecil.MethodReference m && m.DeclaringType.Name == "CannonHudConfig" && m.Name == "Initialize"),
-        "LoongNovaPlugin.Awake registers the CannonHudStyle config entry");
+        "LoongNovaPlugin.Awake registers HUD config entries");
+    var hudConfigInit = types.Single(t => t.Name == "CannonHudConfig").Methods.Single(m => m.Name == "Initialize").Body.Instructions;
+    Check(hudConfigInit.Any(i => i.Operand is string s && s == "RequireTacticalGoggles")
+        && hudConfigInit.Any(i => i.Operand is string s && s == "GogglesIconStyle")
+        && hudConfigInit.Any(i => i.Operand is string s && s == "ShowExoHud"),
+        "CannonHudConfig registers goggles-gate, S1/S2 scan icon, and experimental exo toggle");
+    var hudDocs = types.Single(t => t.Name == "CannonHudConfig").Methods.Single(m => m.Name == "RegisterDocs").Body.Instructions;
+    Check(hudDocs.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.DeclaringType.Name == "DdenDocs" && m.Name == "AddStructured")
+        && hudDocs.Any(i => i.Operand is string s && s.Contains("Experimental")),
+        "ShowExoHud documents experimental status in DdenDocs");
     var hudDraw = chargeHud.Methods.Single(m => m.Name == "Draw").Body.Instructions;
     Check(hudDraw.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "DrawRailGauge")
         && hudDraw.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "DrawReticleMode")
         && hudDraw.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "DrawHexCore"),
         "ChargeHud dispatches all three configurable vector HUD renderers");
+    var hudCreate = chargeHud.Methods.Single(m => m.Name == "Create").Body.Instructions;
+    Check(hudCreate.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "ApplyClickThrough")
+        && hudCreate.Any(i => i.Operand is Mono.Cecil.FieldReference f && f.Name == "mainCanvas"),
+        "ChargeHud mounts on mainCanvas with click-through protection");
+    var equipHud = types.Single(t => t.Name == "ArsenalEquipmentHud");
+    Check(equipHud.Methods.Single(m => m.Name == "OnDestroy").HasBody
+        && !equipHud.Methods.Where(m => m.HasBody).Any(m => m.Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference call && call.Name == "set_text"))
+        && equipHud.Methods.Single(m => m.Name == "CreateLayerRoot").Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "ApplyClickThrough"),
+        "ArsenalEquipmentHud has lifecycle cleanup, zero text writes, and click-through roots");
+    Check(types.Single(t => t.Name == "ChargeHudPatch").Methods.Single(m => m.Name == "Postfix").Body.Instructions
+        .Any(i => i.Operand is Mono.Cecil.GenericInstanceMethod m && m.Name == "AddComponent" && m.GenericArguments.Any(t => t.Name == "ArsenalEquipmentHud")),
+        "ChargeHudPatch drives ArsenalEquipmentHud");
 }
 Console.WriteLine($"PASS {checks} LoongNova gun/belt energy/save/recipes/prices/hearing/performance checks");
 

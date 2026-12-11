@@ -229,8 +229,38 @@ namespace DDEN.LoongNova
             var cacti = Object.FindObjectsByType<CactusScript>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             for (int i = 0; i < cacti.Length; i++) ObserveStandalone(cacti[i]);
         }
-        private bool VisibleOverlay() => _camera != null && (TacticalGogglesPatches.Active(PlayerCamera.main)||SupplyAccessCard.Active(PlayerCamera.main)) && !PauseHandler.paused
-            && PlayerCamera.main.mainCanvas!=null && !DdenHub.AnyPanelVisible && (PlayerCamera.main.craftingPanel==null || !PlayerCamera.main.craftingPanel.activeSelf) && !PlayerCamera.main.radialOpen && !PlayerCamera.main.woundView.activeSelf && !PlayerCamera.main.tradeMenu.activeSelf;
+        internal static bool IsLocalScanDisplayAllowed(PlayerCamera cam)
+        {
+            var world = WorldGeneration.world;
+            bool worldReady = world != null && world.worldExists && !world.generatingWorld;
+            bool saveOpen = world != null && world.savePanel != null && world.savePanel.activeSelf;
+            bool minigameOpen = MinigameBase.main != null && MinigameBase.main.currentMinigame != null;
+            return TacticalRules.ShouldScanDisplay(
+                Camera.main != null,
+                cam != null && cam.mainCanvas != null,
+                worldReady,
+                PauseHandler.paused,
+                DdenHub.AnyPanelVisible,
+                cam != null && cam.craftingPanel != null && cam.craftingPanel.activeSelf,
+                cam != null && cam.radialOpen,
+                cam != null && cam.woundView != null && cam.woundView.activeSelf,
+                cam != null && cam.tradeMenu != null && cam.tradeMenu.activeSelf,
+                saveOpen,
+                minigameOpen);
+        }
+
+        internal static bool IsScanActiveFor(Body body)
+        {
+            var world = WorldGeneration.world;
+            if (world == null || !world.worldExists || world.generatingWorld || PauseHandler.paused) return false;
+            var cam = PlayerCamera.main;
+            if (cam != null && body == cam.body) return IsLocalScanDisplayAllowed(cam);
+            return true;
+        }
+
+        private bool VisibleOverlay() => _camera != null && IsLocalScanDisplayAllowed(PlayerCamera.main)
+            && (PlayerCamera.main.craftingPanel == null || !PlayerCamera.main.craftingPanel.activeSelf)
+            && (TacticalGogglesPatches.Active(PlayerCamera.main) || SupplyAccessCard.Active(PlayerCamera.main));
         private void LateUpdate()
         {
             _camera = Camera.main;

@@ -61,6 +61,19 @@ internal static class Program
             "item grabbed by TutorialHandler claw arm is never deactivated");
         Check(!CpuAdvSandboxRules.ShouldBlockDeactivate(true, false, false, false, false, false),
             "normal distant world prop in standard cave can still deactivate");
+
+        Check(CpuAdvSandboxRules.ShouldFallbackSingleplayerSimRange(true, false, false, true, false),
+            "singleplayer false WorldInSimRange triggers local fallback");
+        Check(!CpuAdvSandboxRules.ShouldFallbackSingleplayerSimRange(false, false, false, true, false)
+            && !CpuAdvSandboxRules.ShouldFallbackSingleplayerSimRange(true, true, false, true, false)
+            && !CpuAdvSandboxRules.ShouldFallbackSingleplayerSimRange(true, false, true, true, false)
+            && !CpuAdvSandboxRules.ShouldFallbackSingleplayerSimRange(true, false, false, false, false)
+            && !CpuAdvSandboxRules.ShouldFallbackSingleplayerSimRange(true, false, false, true, true),
+            "WorldInSimRange fallback respects feature gate, multiplayer, ready world, and existing true results");
+        Check(CpuAdvSandboxRules.ShouldSyncSandboxBuildingBody(true, false)
+            && !CpuAdvSandboxRules.ShouldSyncSandboxBuildingBody(false, false)
+            && !CpuAdvSandboxRules.ShouldSyncSandboxBuildingBody(true, true),
+            "sandbox BuildingEntity Rigidbody2D sync only runs when sandbox bypass is active and not ignored");
     }
     private static void Names()
     {
@@ -290,9 +303,13 @@ internal static class Program
             .Any(i => i.Operand is MethodReference m && m.DeclaringType.Name == "CpuAdvSandboxFix" && m.Name == "Install"),
             "MPfix runtime installation wires CpuAdvSandboxFix");
         var sandboxFix = all.Single(t => t.FullName == "DDEN.MPfix.CpuAdvSandboxFix");
-        Check(sandboxFix.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions)
-            .Any(i => i.Operand is string s && s == "Together.CullWorld"),
-            "CpuAdvSandboxFix targets Together.CullWorld via reflection");
+        var sandboxStrings = sandboxFix.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions)
+            .Select(i => i.Operand as string).Where(s => s != null).ToHashSet();
+        Check(sandboxStrings.Contains("Together.CullWorld")
+            && sandboxStrings.Contains("CpuOptimizationAdv.CullWorld")
+            && sandboxStrings.Contains("Together.SharedMain")
+            && sandboxStrings.Contains("WorldInSimRange"),
+            "CpuAdvSandboxFix targets Together/standalone CullWorld and SharedMain.WorldInSimRange via reflection");
         if (nativeTypes.TryGetValue("Together.CullWorld", out var cullWorld))
         {
             Check(cullWorld.Methods.Any(m => m.Name == "Watching" && m.Parameters.Count == 1)
@@ -305,6 +322,14 @@ internal static class Program
                 && cullEntry.Fields.Any(f => f.Name == "Go"),
                 "Installed Together.CullWorld culling hooks and fields match CpuAdvSandboxFix");
         }
+        if (nativeTypes.TryGetValue("Together.SharedMain", out var sharedMain)
+            && nativeTypes.TryGetValue("Together.BuildingEntity_Update_MultiplayerPatch", out var buildingPatch))
+        {
+            Check(sharedMain.Methods.Any(m => m.Name == "WorldInSimRange" && m.Parameters.Count == 1)
+                && sharedMain.Methods.Any(m => m.Name == "PositionIsInSimulatedChunk" && m.Parameters.Count == 1)
+                && buildingPatch.Methods.Any(m => m.Name == "NoteWindowMoved" && m.Parameters.Count == 0),
+                "Installed Together.SharedMain sim-range hooks match CpuAdvSandboxFix");
+        }
         string decompMp = Path.Combine(root, "decomp/MPMod_5.5.8_fullgame1.0.2_bepinex5.4.23.5/mod/BepInEx/plugins/Together/CasualtiesMP.dll");
         if (File.Exists(decompMp))
         {
@@ -312,14 +337,19 @@ internal static class Program
             var mp558Types = Types(mp558.MainModule.Types).ToDictionary(t => t.FullName);
             var cw558 = mp558Types["Together.CullWorld"];
             var cwEntry558 = mp558Types["Together.CullWorld/Entry"];
+            var sm558 = mp558Types["Together.SharedMain"];
+            var bp558 = mp558Types["Together.BuildingEntity_Update_MultiplayerPatch"];
             Check(cw558.Methods.Any(m => m.Name == "Watching" && m.Parameters.Count == 1)
                 && cw558.Methods.Any(m => m.Name == "Tick" && m.Parameters.Count == 0)
                 && cw558.Methods.Any(m => m.Name == "Flip" && m.Parameters.Count == 3)
                 && cw558.Methods.Any(m => m.Name == "RestoreAndClear" && m.Parameters.Count == 1)
                 && cw558.Fields.Any(f => f.Name == "Entries")
                 && cw558.Fields.Any(f => f.Name == "_scanned")
-                && cwEntry558.Fields.Any(f => f.Name == "Go"),
-                "Together 5.5.8 CullWorld contract matches CpuAdvSandboxFix");
+                && cwEntry558.Fields.Any(f => f.Name == "Go")
+                && sm558.Methods.Any(m => m.Name == "WorldInSimRange" && m.Parameters.Count == 1)
+                && sm558.Methods.Any(m => m.Name == "PositionIsInSimulatedChunk" && m.Parameters.Count == 1)
+                && bp558.Methods.Any(m => m.Name == "NoteWindowMoved" && m.Parameters.Count == 0),
+                "Together 5.5.8 CullWorld and SharedMain contract match CpuAdvSandboxFix");
         }
         var bridge = Types(ccl.MainModule.Types).Single(t => t.FullName == "CUCoreLib.Networking.MultiplayerBridge");
         foreach (var spec in new[] {
