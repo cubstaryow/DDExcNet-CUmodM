@@ -24,6 +24,31 @@ namespace DDEN.Shared
         public static readonly Color Text = new Color(0.88f, 0.90f, 0.94f, 1f);
         public static readonly Color TextDim = new Color(0.62f, 0.66f, 0.72f, 1f);
 
+        // ===== 字体接口（外部模组可注入自定义字体）=====
+
+        /// <summary>已创建的全部文字样式，供切换字体时统一刷新。</summary>
+        private static readonly List<GUIStyle> _created = new List<GUIStyle>();
+
+        /// <summary>当前生效的外部字体；null 表示使用游戏/GUI.skin 默认字体。</summary>
+        public static Font FontOverride { get; private set; }
+
+        /// <summary>
+        /// 设置 DDEN 界面使用的字体。传入 null 恢复默认。
+        /// 已创建的样式会立即刷新，之后新建的样式自动沿用。
+        /// </summary>
+        public static void SetFont(Font font)
+        {
+            FontOverride = font;
+            for (int i = 0; i < _created.Count; i++)
+            {
+                var s = _created[i];
+                if (s != null) s.font = font;
+            }
+        }
+
+        /// <summary>恢复默认字体。</summary>
+        public static void ClearFont() => SetFont(null);
+
         private static GUIStyle _title, _sub, _row, _small, _wrap, _icon, _tab;
 
         public static GUIStyle Title => _title ??= Make(15, FontStyle.Bold, TextAnchor.MiddleLeft);
@@ -56,6 +81,8 @@ namespace DDEN.Shared
             };
             s.padding = new RectOffset(0, 0, 1, 1);
             s.normal.textColor = color ?? Text;
+            if (FontOverride != null) s.font = FontOverride;
+            _created.Add(s);
             return s;
         }
 
@@ -213,7 +240,7 @@ namespace DDEN.Shared
         private static string _tip;
 
         /// <summary>每帧开始清一次，避免上一帧的提示粘在鼠标上。</summary>
-        public static void BeginFrame() { _tip = null; ScrollFrames.Clear(); }
+        public static void BeginFrame() { _tip = null; ScrollFrames.Clear(); _dropdownSeenThisFrame = false; }
 
         public static void Hover(Rect r, string text)
         {
@@ -228,6 +255,7 @@ namespace DDEN.Shared
         /// <summary>在窗口内画提示（自动贴边，不会跑到窗口外的游戏界面上）。支持多行（\n 分隔）。</summary>
         public static void DrawTooltip(Rect bounds)
         {
+            if (DrawDropdownOverlay(bounds)) return;
             if (string.IsNullOrEmpty(_tip) || Event.current == null) return;
 
             Vector2 mp = Event.current.mousePosition;
@@ -300,6 +328,8 @@ namespace DDEN.Shared
             s.hover.textColor = Text;
             s.active.textColor = Text;
             s.focused.textColor = Accent;
+            if (FontOverride != null) s.font = FontOverride;
+            _created.Add(s);
             return s;
         }
 
@@ -447,7 +477,8 @@ namespace DDEN.Shared
         {
             if (entry == null) return 0f;
 
-            const float ctrlW = 120f;
+            bool isDropdown = TryGetDropdownOptions(entry, policy, out object[] ddOptions, out string[] ddLabels);
+            float ctrlW = isDropdown ? 168f : 120f;
             const float ctrlH = 18f;
             const float barW = 3f;
 
@@ -479,6 +510,10 @@ namespace DDEN.Shared
                     DrawCheckBox(new Rect(field.x, field.y, 18f, ctrlH), bo, false);
                     GUI.Label(new Rect(field.x + 24f, field.y, field.width - 24f, ctrlH), DdenLocalization.Common(bo ? "开" : "关"), DisabledRow);
                 }
+                else if (isDropdown)
+                {
+                    DrawDropdownTrigger(field, entry, value, ddOptions, ddLabels, false);
+                }
                 else
                 {
                     GUI.Label(field, Convert.ToString(value), DisabledRow);
@@ -491,6 +526,10 @@ namespace DDEN.Shared
                 {
                     bool nv = CheckBoxLabeled(field, b, DdenLocalization.Common(b ? "开" : "关"));
                     if (nv != b) entry.BoxedValue = nv;
+                }
+                else if (isDropdown)
+                {
+                    DrawDropdownTrigger(field, entry, value, ddOptions, ddLabels, true);
                 }
                 else if (value is int i && entry.SettingType == typeof(int))
                 {

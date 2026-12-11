@@ -15,6 +15,12 @@
     "Foldabletoolbox": "Foldable toolbox",
     "Foldabletoolboxdsc": "The toolbox split into three sections, joined together with hinges.",
     "Portablecollapsiblebox": "Portable collapsible box",
-    "Portablecollapsibleboxdsc": "Reassembled and expanded: more capacity while staying easier to carry."
+    "Portablecollapsibleboxdsc": "Reassembled and expanded: more capacity while staying easier to carry.",
+    "Collapsiblegravitybox": "Collapsible gravity box",
+    "Collapsiblegravityboxdsc": "Fused with a gravity bag during crafting, so a battery can also cut the weight of the contents.",
+    "DawnReconstructionDrillRig": "Dawn Reconstruction Drill Rig",
+    "DawnReconstructionDrillRigdsc": "A rebuilt take on the experimental Ti-alloy drill. Tripled cutting heads and a high-energy drive multiply its destructive output and make it especially lethal against metal structures. Accepts Dragonheart Energy Cards for lower energy draw.",
+    "dawn.dawnmicrochip": "Dawn Microchip",
+    "dawn.dawnmicrochipdsc": "A high-tech chip unlike anything you have ever seen. All you found on its back were the two words: Dawn."
   }
 }

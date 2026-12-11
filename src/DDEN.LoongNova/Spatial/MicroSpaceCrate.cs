@@ -16,6 +16,7 @@ namespace DDEN.LoongNova
         internal bool Known;
         private SpriteRenderer _renderer;
         private Sprite _visibleSprite;
+        internal static Func<Body, bool> GogglesScanActive;
         private bool IsCharger => Item != null && Item.id == SpatialCatalog.ChargerId;
         private bool IsGoggles => Item != null && Item.id == Registration.TacticalGogglesId;
         private bool OperatingGoggles
@@ -25,7 +26,8 @@ namespace DDEN.LoongNova
                 if (!IsGoggles) return false;
                 var body = Item.GetComponentInParent<Body>();
                 var head = body != null && body.conscious ? body.LimbByName("Head") : null;
-                return head != null && !head.dismembered && body.GetWearableBySlotID("eyes", head) == Item;
+                return head != null && !head.dismembered && body.GetWearableBySlotID("eyes", head) == Item
+                    && (GogglesScanActive == null || GogglesScanActive(body));
             }
         }
         private Container _container;
@@ -74,7 +76,7 @@ namespace DDEN.LoongNova
             if (Item == null) return;
             if (Mp.IsRunning && !Mp.IsServer)
             {
-                if (Known && _remoteMode == 1) State.Advance(elapsed, true, IsGoggles ? 1 : SpatialCatalog.DrainPerSecond);
+                if (Known && _remoteMode == 1 && (!IsGoggles || OperatingGoggles)) State.Advance(elapsed, true, IsGoggles ? 1 : SpatialCatalog.DrainPerSecond);
                 else if (Known && _remoteMode == 2) State.SelfCharge(elapsed);
                 Refresh(); return;
             }
@@ -225,6 +227,6 @@ namespace DDEN.LoongNova
             box._revision = revision; box._remoteMode = data.Value<int?>("energyMode") ?? 0;
             box.Known = true; box._lastTime = Time.timeAsDouble; box._readAt = Time.unscaledTime + 60; box.Refresh();
         }
-        internal static void ClearRegistry() { Live.Clear(); Snapshot.Clear(); }
+        internal static void ClearRegistry() { Live.Clear(); Snapshot.Clear(); GogglesScanActive = null; }
     }
 }

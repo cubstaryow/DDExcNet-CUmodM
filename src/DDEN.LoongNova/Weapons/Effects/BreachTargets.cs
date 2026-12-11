@@ -11,7 +11,8 @@ namespace DDEN.LoongNova
             "CeilingTurret", "TurretScript", "SawbladeScript", "GroundGlass", "DamagingCrate",
             "StalactiteDropper", "ScrapEaterScript", "BatteryRecharger", "GuardSpawner", "GeyserScript",
             "CrystalBehaviour", "RadioactiveObject", "LampScript", "GrabberPlant", "BounceShroom",
-            "SoundCannon", "JumpPadScript", "PistonScript", "BarbedFence", "BananaPlantSlip"
+            "SoundCannon", "JumpPadScript", "PistonScript", "BarbedFence", "BananaPlantSlip",
+            "CactusScript", "BloodSuckerScript", "CrystalEnemy"
         };
         // Some mushroom hazards reuse generic collision/animation components rather than their own script.
         private static readonly HashSet<string> TrapIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -19,7 +20,7 @@ namespace DDEN.LoongNova
             "grabbershroom", "mushroomdropper", "bouncecap", "fungalibungali", "mushroomplatform",
             "spikestabber", "sidestabber", "sidestabberflip", "skullcrusher", "jumppad", "soundcannon",
             "turret", "ceilingturret", "gunmine", "landmine", "coil", "fan", "sawblade",
-            "piston", "pistonright", "pistonleft", "barbedwirefence", "spentfuel", "bloodsuckerden"
+            "piston", "pistonright", "pistonleft", "barbedwirefence", "spentfuel", "radbarrel", "bloodsuckerden", "cactus"
         };
         internal static bool IsScript(string name) => name != null && Scripts.Contains(name);
         internal static bool IsTrapId(string id) => id != null && TrapIds.Contains(id);

@@ -17,6 +17,8 @@ namespace DsToolExtension
         internal const double IceChance = 0.005;
         internal const double FoldableBoxChance = 0.005;
         internal const double PortableBoxChance = 0.004;
+        /// <summary>黎明芯片：高价值材料，比其它物品更稀有（实际出货率 0.1%）。</summary>
+        internal const double MaterialChance = 0.001;
 
         // 入口命中后的出货门槛（同 DDEN.LoongNova 的 AwardChance）。
         internal const double AwardChance = 0.4;
@@ -24,8 +26,14 @@ namespace DsToolExtension
         internal static bool IsTrader(int source) => source == 16 || source == 32 || source == 64 || source == 112;
         internal static bool IsContainer(int source) => source == 8 || source == 128 || source == 256;
         internal static bool Eligible(int source, string category)
-            => (IsTrader(source) || IsContainer(source))
-               && (category == "tool" || category == "container" || category == "utility");
+        {
+            // 材料（custom 类别）只走商人，不进箱子/尸体。
+            // Trader3 对应 TraderScript.character == 2，即 dune，按需求排除。
+            if (category == "custom")
+                return (source == (int)DropPool.Trader1 || source == (int)DropPool.Trader2);
+            return (IsTrader(source) || IsContainer(source))
+                && (category == "tool" || category == "container" || category == "utility");
+        }
 
         /// <summary>原版 1.0.2 各类别池的条目数；实际池更大时按比例稀释。</summary>
         internal static int BaselineEntries(string category)
@@ -36,6 +44,7 @@ namespace DsToolExtension
                 case "utility": return 57;
                 case "medical": return 28;
                 case "container": return 17;
+                case "custom": return 104;
                 default: return 1;
             }
         }
@@ -46,38 +55,8 @@ namespace DsToolExtension
             return (double)baseline / Math.Max(baseline, ordinaryEntries);
         }
 
-        private static Type _netType;
-        private static PropertyInfo _isRunning;
-        private static PropertyInfo _isClient;
-        private static bool _netValue;
-        private static float _netNext;
-
         /// <summary>客机不参与判定，由主机执行后同步结果。</summary>
-        internal static bool IsRemoteClient()
-        {
-            if (Time.unscaledTime < _netNext) return _netValue;
-            _netNext = Time.unscaledTime + 5f;
-            try
-            {
-                if (_netType == null)
-                {
-                    foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
-                    {
-                        if (asm.GetName().Name != "CasualtiesMP") continue;
-                        _netType = asm.GetType("Together.Net");
-                        break;
-                    }
-                    if (_netType != null)
-                    {
-                        _isRunning = _netType.GetProperty("IsRunning", BindingFlags.Public | BindingFlags.Static);
-                        _isClient = _netType.GetProperty("IsClient", BindingFlags.Public | BindingFlags.Static);
-                    }
-                }
-                if (_netType == null || _isRunning == null || _isClient == null) return _netValue = false;
-                return _netValue = (bool)_isRunning.GetValue(null) && (bool)_isClient.GetValue(null);
-            }
-            catch { return _netValue = false; }
-        }
+        internal static bool IsRemoteClient() => NetState.IsRemoteClient();
     }
 
     /// <summary>动态稀释的 CCL 虚拟入口（同 DDEN.LoongNova 的 ArsenalLootPool）。</summary>
@@ -107,14 +86,49 @@ namespace DsToolExtension
         {
             new Entry(Plugin.IceItemId, DsLootRules.IceChance)
         };
+        private static readonly Entry[] MaterialEntries =
+        {
+            new Entry(Plugin.DawnMicrochipItemId, DsLootRules.MaterialChance)
+        };
 
-        /// <summary>静态数组，避免每次抽取都分配枚举器。</summary>
+        // 只有成功注册的 DS 物品才允许进入虚拟掉落池，防止部分注册失败时掉出不存在的 ID。
+        private static Entry[] _activeToolEntries = Empty;
+        private static Entry[] _activeContainerEntries = Empty;
+        private static Entry[] _activeUtilityEntries = Empty;
+        private static Entry[] _activeMaterialEntries = Empty;
+
+        internal static void RefreshRegisteredItems(ISet<string> registeredItems)
+        {
+            _activeToolEntries = FilterRegistered(ToolEntries, registeredItems);
+            _activeContainerEntries = FilterRegistered(ContainerEntries, registeredItems);
+            _activeUtilityEntries = FilterRegistered(UtilityEntries, registeredItems);
+            _activeMaterialEntries = FilterRegistered(MaterialEntries, registeredItems);
+        }
+
+        private static Entry[] FilterRegistered(Entry[] source, ISet<string> registeredItems)
+        {
+            if (source == null || source.Length == 0 || registeredItems == null ||
+                registeredItems.Count == 0) return Empty;
+
+            List<Entry> result = null;
+            for (int i = 0; i < source.Length; i++)
+            {
+                if (!registeredItems.Contains(source[i].Id)) continue;
+                if (result == null) result = new List<Entry>(source.Length);
+                result.Add(source[i]);
+            }
+
+            return result == null ? Empty : result.ToArray();
+        }
+
+        /// <summary>客机不参与判定，由主机执行后同步结果。</summary>
         internal static Entry[] Entries(int source, string category)
         {
             if (!DsLootRules.Eligible(source, category)) return Empty;
-            if (category == "tool") return ToolEntries;
-            if (category == "container") return ContainerEntries;
-            if (category == "utility") return UtilityEntries;
+            if (category == "tool") return _activeToolEntries;
+            if (category == "container") return _activeContainerEntries;
+            if (category == "utility") return _activeUtilityEntries;
+            if (category == "custom") return _activeMaterialEntries;
             return Empty;
         }
 
@@ -129,14 +143,14 @@ namespace DsToolExtension
 
         internal static string TryPick(int source, string category, double awardRoll, double weightRoll)
         {
-            if (double.IsNaN(awardRoll) || awardRoll < 0 || awardRoll > 1) return null;
+            if (double.IsNaN(awardRoll) || double.IsInfinity(awardRoll) || awardRoll < 0 || awardRoll > 1) return null;
             if (DsLootRules.AwardChance < 1 && awardRoll >= DsLootRules.AwardChance) return null;
             return Pick(source, category, weightRoll);
         }
 
         internal static string Pick(int source, string category, double roll)
         {
-            if (double.IsNaN(roll) || roll < 0 || roll > 1) return null;
+            if (double.IsNaN(roll) || double.IsInfinity(roll) || roll < 0 || roll > 1) return null;
             Entry[] entries = Entries(source, category);
             double total = 0;
             for (int i = 0; i < entries.Length; i++) total += entries[i].Weight;
@@ -161,15 +175,25 @@ namespace DsToolExtension
         private static MethodBase TargetMethod()
         {
             Type registry = AccessTools.TypeByName("CUCoreLib.Registries.DropPoolRegistry");
-            _sourcePools = (IDictionary<DropPool, List<string>>)AccessTools.Field(registry, "ExplicitPools")?.GetValue(null);
-            return AccessTools.Method(registry, "TryGetRandomItemId");
+            if (registry == null)
+                throw new MissingMemberException("CUCoreLib.Registries.DropPoolRegistry was not found.");
+
+            FieldInfo poolsField = AccessTools.Field(registry, "ExplicitPools");
+            _sourcePools = poolsField != null
+                ? poolsField.GetValue(null) as IDictionary<DropPool, List<string>>
+                : null;
+
+            MethodBase target = AccessTools.Method(registry, "TryGetRandomItemId");
+            if (target == null)
+                throw new MissingMethodException("DropPoolRegistry.TryGetRandomItemId was not found.");
+
+            return target;
         }
 
         /// <summary>动态稀释入口：池变大时按 B/max(B,N) 缩小，命中后再过 40% 门槛。</summary>
-        private static bool Prefix(DropPool source, string fallbackCategory, ref string itemId, ref bool __result, out bool __state)
+        private static bool Prefix(DropPool source, string fallbackCategory, ref string itemId, ref bool __result)
         {
-            __state = false;
-            if (Plugin.Enabled != null && !Plugin.Enabled.Value) return true;
+            if (!Plugin.IsOn) return true;
             if (DsLootRules.IsRemoteClient()) return true;
             if (!DsLootRules.Eligible((int)source, fallbackCategory)) return true;
 
@@ -185,7 +209,6 @@ namespace DsToolExtension
             if (rare == null) return true;
             itemId = rare;
             __result = true;
-            __state = true;
             return false;
         }
 

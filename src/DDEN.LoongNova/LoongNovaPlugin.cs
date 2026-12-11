@@ -47,9 +47,11 @@ namespace DDEN.LoongNova
                 Registration.Register();
                 DdenLocalization.Changed += LoongLocalization.RefreshItems;
                 SaveRegistry.RegisterItemProvider(Guid + ".energy.v1", new GunSaveProvider());
+                SaveRegistry.RegisterItemProvider(Guid + ".fluid.v1", new FluidSlotSaveProvider());
                 SaveRegistry.RegisterBodyProvider(Guid + ".recipes.v1", new RecipeUnlocks.SaveProvider());
                 SaveRegistry.RegisterBodyProvider(Guid + ".jiahao.v1", new JiahaoCommands.SaveProvider());
                 _harmony = new Harmony(Guid);
+                MultiSlotSaveCompat.Install(_harmony);
                 _harmony.PatchAll(typeof(JiahaoItemAlias));
                 _harmony.PatchAll(typeof(JiahaoCommands));
                 _harmony.PatchAll(typeof(WeaponPatches));
@@ -58,6 +60,7 @@ namespace DDEN.LoongNova
                 _harmony.PatchAll(typeof(CannonSightPatch));
                 _harmony.PatchAll(typeof(TacticalGogglesPatches));
                 gameObject.AddComponent<TacticalGogglesOverlay>();
+                MicroSpaceCrate.GogglesScanActive = TacticalGogglesOverlay.IsScanActiveFor;
                 _harmony.PatchAll(typeof(CannonInterruption));
                 _harmony.PatchAll(typeof(CellRefillMatching));
                 _harmony.PatchAll(typeof(EquipmentPatches));
@@ -100,6 +103,9 @@ namespace DDEN.LoongNova
                 _harmony.PatchAll(typeof(CannonDropAmmoPatch));
                 _harmony.PatchAll(typeof(ElderDragonDrop));
                 _harmony.PatchAll(typeof(FluidSlotScroll));
+                FluidDrainSync.Install(_harmony);
+                _harmony.PatchAll(typeof(FluidDrainSync.DragScope));
+                _harmony.PatchAll(typeof(FluidDrainSync.TrackDrain));
                 _harmony.PatchAll(typeof(FluidTransferPatches.Pour));
                 _harmony.PatchAll(typeof(FluidTransferPatches.Drink));
                 _harmony.PatchAll(typeof(FluidTransferPatches.ApplyToLimb));
@@ -109,6 +115,7 @@ namespace DDEN.LoongNova
                 _harmony.PatchAll(typeof(FluidTransferPatches.WoundUsable));
                 _harmony.PatchAll(typeof(FluidVisualPatches.TransferBarColor));
                 _harmony.PatchAll(typeof(FluidVisualPatches.SlotLine));
+                CannonHudConfig.Initialize(Config);
                 ExoFeature.Initialize(Config);
             }
             catch (Exception error)

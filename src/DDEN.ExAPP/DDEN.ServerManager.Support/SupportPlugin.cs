@@ -30,7 +30,7 @@ namespace DDEN.ServerManager.Support
         private string _status = "等待初始化";
         public string Id => "serversupport";
         public string DisplayName => T("专服存档适配");
-        public string Version => "0.1.5-alpha";
+        public string Version => "0.1.6-alpha";
         public string Summary => T(_status);
         public bool Ready { get; private set; }
         public string MinimumManagerVersion => "2.0.0";
@@ -54,14 +54,16 @@ namespace DDEN.ServerManager.Support
             {
                 var net = Reflect.Type("Together.Net");
                 var server = Reflect.Type("LiteEntitySystem.ServerEntityManager");
-                if (net?.Assembly.ManifestModule.ModuleVersionId.ToString("D") == "bc7fb9ce-a635-410e-87b8-006459d9580a"
-                    && server?.Assembly.ManifestModule.ModuleVersionId.ToString("D") == "fe6734cb-c5e6-48d3-aca3-4fc9130a5a27")
+                string lesLabel = ReviewedLesOrderLabel(
+                    net?.Assembly.ManifestModule.ModuleVersionId.ToString("D"),
+                    server?.Assembly.ManifestModule.ModuleVersionId.ToString("D"));
+                if (lesLabel != null)
                 {
                     DedicatedLesOrder.Active = () => _lesOrder.Value && (bool)net.GetProperty("IsDedicatedServer").GetValue(null);
                     _lesHarmony = new Harmony(Guid + ".les-order");
                     DedicatedLesOrder.Install(_lesHarmony, server, Reflect.Type("LiteEntitySystem.Internal.InternalEntity"),
                         Reflect.Type("Together.SyncInfo"), Reflect.Type("LiteEntitySystem.SyncableField"));
-                    _log.Info("Dedicated LES initialization order guard installed (Together 5.5.6).");
+                    _log.Info("Dedicated LES initialization order guard installed (" + lesLabel + ").");
                 }
             }
             catch (Exception error) { _lesHarmony?.UnpatchSelf(); _log.Exception(error, "Dedicated LES order guard unavailable; original behavior retained"); }
@@ -70,7 +72,8 @@ namespace DDEN.ServerManager.Support
                 Type menu = Reflect.Type("QoL_Unknown.SaveSaveMenuPatcher");
                 _net = Reflect.Type("Together.Net"); _player = Reflect.Type("Together.ScavPlayer");
                 if (menu == null) { _status = "未安装 QoL，多存档适配未启用"; return; }
-                if (menu.Assembly.ManifestModule.ModuleVersionId.ToString("D") != "00541570-251e-48b6-bb5f-335d505c5a9a"
+                string qolMvid = menu.Assembly.ManifestModule.ModuleVersionId.ToString("D");
+                if (!ReviewedQolBuild(qolMvid)
                     || !ReviewedMpBuild(_net?.Assembly.ManifestModule.ModuleVersionId.ToString("D")))
                     throw new NotSupportedException("QoL／MP 构建未核对，保留原存档逻辑。");
                 QolDedicatedHooks.Active = () => _enabled.Value && (bool)_net.GetProperty("IsDedicatedServer").GetValue(null);
@@ -82,12 +85,23 @@ namespace DDEN.ServerManager.Support
                 QolDedicatedHooks.Install(_harmony, menu, Reflect.Type("QoL_Unknown.MultiplayerSaveBundle"), Reflect.Type("QoL_Unknown.MultiplayerCompat"));
                 InstallRoleGuard();
                 Ready = true; _status = "QoL 专服槽位适配就绪；保存／加载使用 QoL 原界面";
-                _log.Info(T(_status));
+                _log.Info(T(_status) + " [" + ReviewedQolName(qolMvid) + " · "
+                    + menu.Assembly.GetName().Version + " · " + qolMvid + "]");
             }
             catch (Exception error) { _harmony?.UnpatchSelf(); _status = error.Message; _log.Exception(error, "QoL dedicated adapter unavailable"); }
         }
+        // 已核对的 QoL 构建身份：1.1.5 与 1.1.6 的反射契约（槽位菜单、多人包、主机世界状态、要塞/种子/计时/模组快照）
+        // 逐项核对过，见 tools/QolContractCheck（15/15 齐全）；换新版本时先跑这个检查再补 MVID。
+        internal static bool ReviewedQolBuild(string mvid) => mvid == "00541570-251e-48b6-bb5f-335d505c5a9a"
+            || mvid == "5ea3cb5d-6f49-4b39-b234-4693418f5c9d";
+        internal static string ReviewedQolName(string mvid) => mvid == "5ea3cb5d-6f49-4b39-b234-4693418f5c9d" ? "QoL 1.1.6" : "QoL 1.1.5";
+        internal static string ReviewedLesOrderLabel(string mpMvid, string lesMvid) =>
+            mpMvid == "bc7fb9ce-a635-410e-87b8-006459d9580a" && lesMvid == "fe6734cb-c5e6-48d3-aca3-4fc9130a5a27" ? "Together 5.5.6"
+            : mpMvid == "a7ff0e26-0642-4ca2-92d6-660abe5130ce" && lesMvid == "c220114e-f2e2-485b-b00b-aec422ac9195" ? "Together 5.5.8"
+            : null;
         internal static bool ReviewedMpBuild(string mvid) => mvid == "b3b58466-cc0d-42b6-910c-d744dd135db2"
-            || mvid == "bc7fb9ce-a635-410e-87b8-006459d9580a";
+            || mvid == "bc7fb9ce-a635-410e-87b8-006459d9580a"
+            || mvid == "a7ff0e26-0642-4ca2-92d6-660abe5130ce";
         private ulong OwnerSteamId()
         {
             if (_ownerId.Value != 0) return _ownerId.Value;
@@ -99,7 +113,7 @@ namespace DDEN.ServerManager.Support
             GUI.Label(area, Summary + "\n\n" + T("在专服 QoL 界面保存和加载槽位。单机档归属游玩账号的 SteamID。")
                 + "\n" + T("专服模式跳过本地角色／存活／站立检测，保存实际玩家检查点。")
                 + "\n" + T("保存前的旧槽位保留在 DDEN-Profile/dden-slot-history。")
-                + "\n" + T("只支持已核对的 QoL 1.1.5／MP 5.5.5、5.5.6；不新增自动存档。"), DdenUI.Wrap);
+                + "\n" + T("只支持已核对的 QoL 1.1.5／1.1.6 与 MP 5.5.5／5.5.6／5.5.8；不新增自动存档。"), DdenUI.Wrap);
         }
         public bool DrawSettings(Rect area) => false;
         private void OnDestroy() { _lesHarmony?.UnpatchSelf(); _harmony?.UnpatchSelf(); DdenLocalization.Unregister(Config); }

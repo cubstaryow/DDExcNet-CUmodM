@@ -11,7 +11,7 @@ namespace DDEN.LoongNova
         /// 多槽流体容器：CCL 见到 capacity&gt;0 会自动挂 WaterContainerItem，
         /// 模板沿用原版 waterbottle（含液体填充视觉），这里只给数值和用途。
         /// 液体本身仍是原版 LiquidStack，所以「全部槽位参与合成」不需要额外代码。
-        /// 刷新率与“便携龙焰熔构”一致：DropPool.None + WorldSpawnPerChunk 0 + spawnFrequency 0（只可制作，不自然刷新）。
+        /// 刷新控制：DropPool.None + WorldSpawnPerChunk 0 + spawnFrequency 0（不进入常规箱子/商人池，仅可制作或从一次性补给箱获得）。
         /// </summary>
         internal static void RegisterFluid()
         {

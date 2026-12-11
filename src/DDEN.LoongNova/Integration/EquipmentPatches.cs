@@ -86,7 +86,6 @@ namespace DDEN.LoongNova
             && recipe.items != null && recipe.items.Any(item => item.specificId == Registration.CellId && item.noMaxCondition);
     }
 
-    // Only the virtual CCL entry is active; direct replacement is retained below but not patched.
     [HarmonyPatch]
     internal static class LootPoolPatches
     {
@@ -97,9 +96,8 @@ namespace DDEN.LoongNova
             _sourcePools = (IDictionary<DropPool, List<string>>)AccessTools.Field(registry, "ExplicitPools").GetValue(null);
             return AccessTools.Method(registry, "TryGetRandomItemId");
         }
-        private static bool Prefix(DropPool source, string fallbackCategory, ref string itemId, ref bool __result, out bool __state)
+        private static bool Prefix(DropPool source, string fallbackCategory, ref string itemId, ref bool __result)
         {
-            __state = false;
             if (Mp.IsRunning && !Mp.IsServer || !LootRules.Eligible((int)source, fallbackCategory)) return true;
             List<string> category = null;
             ItemLootPool.pool?.TryGetValue(fallbackCategory, out category);
@@ -109,15 +107,8 @@ namespace DDEN.LoongNova
             if (Random.value >= ArsenalLootPool.EntryChance((int)source, fallbackCategory, ordinaryEntries)) return true;
             string rare = ArsenalLootPool.TryPick((int)source, fallbackCategory, Random.value, Random.value);
             if (rare == null) return true;
-            itemId = rare; __result = true; __state = true;
+            itemId = rare; __result = true;
             return false;
-        }
-        private static void LegacyDirectReplacement(DropPool source, string fallbackCategory, ref string itemId, ref bool __result, bool __state)
-        {
-            if (__state || !__result || string.IsNullOrWhiteSpace(itemId) || Mp.IsRunning && !Mp.IsServer
-                || !LootRules.Eligible((int)source, fallbackCategory)) return;
-            string rare = LootRules.Select((int)source, fallbackCategory, Random.value);
-            if (rare != null) itemId = rare;
         }
     }
 }

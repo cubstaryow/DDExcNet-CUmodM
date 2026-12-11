@@ -42,18 +42,32 @@ namespace DDEN.LoongNova
             if (!IsCarrier(item)) return null;
             var container = Container(item);
             if (container.stack == null || container.stack.Count == 0) return null;
-            string wanted = null;
-            if (Selections.TryGetValue(item, out var selection)) wanted = selection.LiquidId;
-            else if (ItemRegistry.TryGetCustomData(item, FluidCatalog.SlotKey, out string saved) && !string.IsNullOrEmpty(saved))
-            {
-                wanted = saved;   // 读档后首次访问：把存档里的选择回填进运行期缓存
-                Selections.Remove(item);
-                Selections.Add(item, new Selection { LiquidId = saved });
-            }
+            string wanted = Peek(item);
             if (string.IsNullOrEmpty(wanted)) return null;
             foreach (var stack in container.stack)
                 if (stack != null && stack.liquidId == wanted) return wanted;
             return null;
+        }
+
+        /// <summary>记录里的选中液体（运行期缓存优先；兼容旧存档读一次 CCL 的 fluidSelected，只读不写）。</summary>
+        internal static string Peek(Item item)
+        {
+            if (item == null) return null;
+            if (Selections.TryGetValue(item, out var selection)) return selection.LiquidId;
+            if (ItemRegistry.TryGetCustomData(item, FluidCatalog.SlotKey, out string saved) && !string.IsNullOrEmpty(saved))
+            {
+                SetCache(item, saved);
+                return saved;
+            }
+            return null;
+        }
+
+        /// <summary>只写运行期缓存：不碰存档、不触发 CCL 快照广播。</summary>
+        internal static void SetCache(Item item, string liquidId)
+        {
+            if (item == null) return;
+            Selections.Remove(item);
+            Selections.Add(item, new Selection { LiquidId = liquidId });
         }
 
         /// <summary>
@@ -78,12 +92,8 @@ namespace DDEN.LoongNova
 
         internal static void Select(Item item, string liquidId)
         {
-            if (item == null) return;
-            Selections.Remove(item);
-            if (!string.IsNullOrEmpty(liquidId)) Selections.Add(item, new Selection { LiquidId = liquidId });
-            // 运行期缓存之外再落一份到物品自定义数据：读档后槽位选择仍在。
-            ItemRegistry.SetCustomData(item, FluidCatalog.SlotKey, liquidId ?? string.Empty);
-            // 客机侧：登记给主机。短时连续变化（滚轮连滚）不立刻发，稳定后才发最终值。
+            SetCache(item, liquidId);
+            // 客机侧：登记给主机。短时连续变化（滚轮连滚、倒空）不立刻发，稳定后才发最终值。
             FluidSlotSync.MarkDirty(item);
         }
 
@@ -144,9 +154,8 @@ namespace DDEN.LoongNova
         }
 
         /// <summary>
-        /// 倒空时的扣减分配：**优先从选中槽扣**，选中槽不够时把余量按比例分摊到其它槽。
-        /// 客机每帧预算很小（≈0.2×dt×容量），通常只走第一段＝纯按槽位扣；
-        /// 主机处理 Together 的“累计差值”时才会用到余量分摊，保证总量守恒、不会回弹。
+        /// 倒空时的扣减分配：**只从选中槽扣**，最多扣到该槽当前存量，绝不牵连其它槽。
+        /// 客机记录实际扣量，通过携带液体 ID 的专用请求让主机结算；不再使用原生累计总量。
         /// </summary>
         internal static List<float> CalculateDrainSelectedFirst(WaterContainerItem container, string liquidId, float budget)
         {
@@ -156,29 +165,16 @@ namespace DDEN.LoongNova
             for (int i = 0; i < container.stack.Count; i++)
                 if (container.stack[i] != null && container.stack[i].liquidId == liquidId) { index = i; break; }
             if (index < 0) return result;
-            float slot = container.stack[index].amount;
-            float fromSlot = Mathf.Min(slot, budget);
-            result[index] = fromSlot;
-            float left = budget - fromSlot;
-            if (left <= 0.0001f) return result;
-            float otherTotal = container.CurrentTotal - slot;
-            if (otherTotal <= 0.0001f) return result;
-            float take = Mathf.Min(left, otherTotal);
-            for (int i = 0; i < container.stack.Count; i++)
-            {
-                if (i == index) continue;
-                var other = container.stack[i];
-                if (other == null) continue;
-                result[i] = other.amount * (take / otherTotal);
-            }
+            result[index] = Mathf.Min(container.stack[index].amount, budget);
             return result;
         }
 
-        /// <summary>客机正在倒空自己的容器时，让主机尽快知道“倒的是哪一槽”（短 settle，不逐帧发包）。</summary>
-        internal static void MarkDraining(Item item)
+        /// <summary>原生液体动作前刷新选槽；专用倒空请求不依赖该消息的顺序。</summary>
+        internal static void SyncSelectionForAction(Item item)
         {
-            if (!Mp.IsRunning || Mp.IsServer) return;
+            if (!Mp.IsRunning || Mp.IsServer || !IsCarrier(item)) return;
             FluidSlotSync.MarkDirty(item, urgent: true);
+            FluidSlotSync.FlushNow();
         }
 
         internal static Color LiquidColor(string liquidId)        {

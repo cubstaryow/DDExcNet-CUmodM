@@ -1,3 +1,82 @@
+## 2026-12-10 · 狙击炮三种矢量 HUD 与管理器下拉选单
+
+- **`DDEN.Shared` / `DDExcNet.CUmodM` 真实枚举下拉选单**：新增 [DdenDropdown.cs](src/DDEN.Shared/DdenDropdown.cs) 并接入 `DdenUI.ConfigRow` / `DrawTooltip`，为所有 Enum 与 `AcceptableValueList` 配置项提供不裁剪浮动下拉菜单（支持键盘 `Esc` 先关下拉再关面板、中英双语描述分离）。
+- **`DDEN.LoongNova` 蓄能狙击炮三种矢量 HUD**（配置 `HUD/CannonHudStyle`，默认 **A · 精密工业导轨仪**）：
+  - **A · 精密工业导轨仪（`RailGauge`）**：左侧「膛内 + 备弹」双联切角弹槽 + 纯矢量 7 弹种/空壳图标，右侧 24 格蓄力光栅（`0.7s` / `1.0s` 刻度、实时游标、纯矢量倍率格与功能弹恒定样式）。
+  - **B · 准星伴随双弧仪（`ReticleArc`）**：跟随鼠标准星的左右对称收束双弧、动态 4 向准星与微距双弹壳轮廓指示（主菜单/UI 悬停时自动隐藏）。
+  - **C · 龙域棱晶核心翼（`HexCore`）**：六边形主膛核 + 右上备弹副六边形 + 对称展开能量翼（超过 `1.0s` 点亮二次增幅翼、满蓄外扩脉冲六边环）。
+
+## 2026-12-10 · Together 5.5.8 兼容核对与龙域武库多存档位保存修复
+
+- **Together 5.5.8 兼容核对与标记更新**：核对 `CasualtiesMP 5.5.8.0`（MVID `a7ff0e26-0642-4ca2-92d6-660abe5130ce`）与随附 `LiteEntitySystem 1.2.2.0`（MVID `c220114e-f2e2-485b-b00b-aec422ac9195`）及 `CUCoreLib 1.2.0.0`、`QoL Unknown 1.1.6`。
+  - `DDEN.Shared.DdenGate.ExpectedMp` 更新为 `5.5.8`，`AcceptsMpVersion` 放行 `5.5.5 / 5.5.6 / 5.5.8`；`DDExcNet.CUmodM` 配置说明同步。
+  - `DDEN.SteamBridge.MpAdapter.ReviewedBuild` 与 `DDEN.ServerManager.Support` 补充 Together 5.5.8 MVID、`LiteEntitySystem 1.2.2.0` `DedicatedLesOrder` 守卫支持，以及中英文支持文本。
+  - `PerfEnhancerTests` 更新 5.5.8 缺失 `HeaterMultiplayerRewrite.Tick` 与 `ChunkSleep.Tick / EnsureRenderers / WakeFreshChunks` 槽位及 10 个对端诊断目标的 IL `CodeSize` 校验；`MPfixSafetyTests` 与 `SteamBridgeTests` 同步适配 5.5.8 与 QoL 1.1.6。
+- **修复 `DDEN.LoongNova` 龙源心量卡等物品数据在 Together 5.5.8 多存档位保存时丢失**：
+  - 新增 `Integration/MultiSlotSaveRules.cs` 与 `Integration/MultiSlotSaveCompat.cs`，通过软反射修补 `CUCoreLib.Networking.MultiplayerBridge.GetKrokMpSaveScope` 对 Together 5.5.8 `mp_host_save`（HostTransfer）、`mp_debug_save/<DebugMapName>`、`PinFolder` 及主机单机镜像目录的识别，避免 `SaveCoordinator` 判定为 `Unsupported` 而跳过 `IItemSaveProvider` 读写。
+  - 适配 QoL 1.1.6 的 `MultiplayerSaveBundle.GetLiveMpSavePath`（跟随 `SessionSaveFolder` / `mpsavefolder`）、`SaveHostBundle`（将主机个人 `save.sv` 的 `CUCoreLib.items/body/limbs` 合并入槽位根 `save.sv`）与 `CuCoreLibTransitionCompat.CaptureBodyState/RestoreBodyState`（在客机多槽位快照中也读写 `CUCoreLib.items`）。
+  - 验证：Release 编译 0 错误 0 警告，重点离线合同与单元测试通过；真实游戏内 Together 5.5.8 多存档位往返尚待实机验收。
+
+## 2026-12-06 · 核对 CUCoreLib 1.2（CCL 更新）→ 兼容
+
+- 目标：本机新装的 `CUCoreLib.dll` **1.2.0.0**，MVID `2aca967c-4e2a-4021-851f-08956ef2062e`，1,332,224 B（旧版 1.1.0.0 / `1afc0720-3c12-4604-87cd-a913865c58b9` / 1,222,144 B 存档于 `artifacts/together-version-compare/5.5.5/`）。
+- 方法一（编译期）：新增 `tools/ApiSurfaceDump` 导出 public API 快照，1.1 = 1104 项、1.2 = 1414 项。逐项 diff 只有 **1 项消失**：`CUCoreLib.Data.CustomLiquidTileInfo.Texture : String`（1.2 改为 `HighResImage : Texture2D`）；新增 311 项。全仓搜索 `CustomLiquidTileInfo／VisualSprite／HighResImage` **零引用**，该破坏项不影响 DDEN、也不影响冻结中的外部模组。
+- 方法二（运行期反射面）：DDEN 通过反射用到的类型与成员在 1.2 元数据里全部仍在 —— `Registries.ItemRegistry`、`Registries.ConsoleCommandRegistry.Register`、`Helpers.CustomInstantiate`（`GetOrCreateTemplate` 等）、`Networking.MultiplayerBridge`（`RegisterClientHandler／RegisterServerHandler／Broadcast／SendToServer／RequestServer` 签名不变）、`Networking.MultiplayerApi`、`Networking.MultiplayerSyncRegistry`、`Patches.ItemRegistryPatches.ApplyCustomItemRuntime`、`Patches.KrokMpCompatibilityPatches／QoLUnknownCompatibilityPatches`。
+- 方法三（真编译）：12 个项目以**本机 1.2 的 dll 为编译输入**全部 Release 0 错误、0 警告 —— Shared、管理器、MPfix、物品工具、存档工具、龙域武库、跟踪器、跟踪器增强、减速器、ModLoader、SteamBridge、专服 Support。
+- 离线检查：`RuntimeReadinessTests` PASS 44、`UnitListTests` PASS 411、`LoongNovaTests` PASS 347,480、`MPfixSafetyTests` PASS 102、`ManagerLocalizationTests` PASS 1,501、`ManagerPolicyTests` PASS 75、`HostAuthorityTests` PASS 40、`DamageRepairTests` PASS 11,647、`DedicatedLesTests`（netfx）PASS。
+- 唯一未过：`SteamBridgeTests` 卡在本地回环 `bounded loopback completion`（LiteNetLib UDP 回环，5 秒内没连上），与 CCL 无关，属网络／环境问题，记在这里待复测。
+- 文档同步：`docs/cucorelib-api.md` 增加 1.2 核对结论与 diff 明细；`docs/development.md` 核对目标改为 Together 5.5.6 + CUCoreLib 1.2；`docs/release-page.md` 前置改为 CUCoreLib 1.2（1.1 兼容）。未启动游戏，联机实测仍待验收。
+## 2026-12-06 · 龙域武库独立制作分栏（CCL 1.2 CraftingTabRegistry）
+
+- 接入 CCL 1.2 的 `CraftingTabRegistry.Register(string id, Sprite icon, string displayName, string description)`：新增 `Content/CraftingTabRegistration.cs`，用 `dden.loongnova` 这个 id 注册一个分栏，名称/描述取 `module`（龙域武库／DDArsenal）与 `summary`，图标复用 `dragon_cloud.png`；返回值就是 `Recipes.RecipeCategory`（自定义分类从 5 起，排在原版 5 类之后）。
+- 所有龙域配方统一归入该分栏：`AddRecipe` 默认分类改为 `CraftingTab`；`ArsenalRecipes.Create()` 与 `BalancedRecipes.Create()` 在注册前统一覆写 `recipe.category`；熔炼炉的 `SmelterRegistration` 也改用同一分类。原先 `(Recipes.RecipeCategory)1/2` 的强回复用不再影响分栏归属。
+- 兼容与回退：通过反射查找 `CUCoreLib.Registries.CraftingTabRegistry`，旧版 CCL 或注册失败时 `CraftingTab` 保持原版“工具”分类（配方仍可见，只是不分栏），并在日志留一条 warning；CCL 的 `categoryTab` 字段会按 id 同步配方分类，跨端一致。
+- 验证：Release 构建 0 警告 0 错误；`LoongNovaTests` 全量 **PASS 347492**。已部署（SHA256 前缀 `B9A89BF6`）。游戏内标签条渲染与点击切换待实机确认。
+
+## 2026-12-06 · 结构生成跳过结局实验室；哔哔机补句
+
+- 遗留设施/中继站的**自动生成跳过结局实验室层**：原版在 `biomeDepth == 11` 生成 `Special/EndLab`（`WorldGeneration` 的同层分支），`RelicFacility` 现在在该层不 Claim、不生成（`EndLabDepth = 11`，`Update` 与 `GenerateLayer` 各一道判断）；手动命令 `dden-maintenance [种子]` 不受影响，仍可在任何层手动放置。
+- 哔哔机指令列表追加 4 条：`...使用.扳手.敲死长老...`、`...保持镇静.吾在看着汝...`、`...向前走.切莫回头...`、`...指令加护...`，列表共 18 条（内嵌 `Locales/beeper-lines.txt`，外部 `LoongNova-BeeperLines.txt` 仍可覆盖）。
+- 验证：Release 构建 0 警告 0 错误；`LoongNovaTests` 全量 **PASS 347480**。已部署（SHA256 前缀 `2A3D2C5D`），游戏内需实机确认第 11 层不再出现自动设施。
+
+## 2026-12-05 · 魔法哔哔机文本重做（幼龙云语气 + 动态列表）
+
+- 删除全部与“嘉豪”相关的显示文本：`jiahaoLine0/3/4/5/8/12` 等 15 条旧指令从中英文本表移除，控制台与物品描述里本就没有嘉豪字样，无需处理；代码标识符（`Jiahao*` 类名、物品代号）保留，不显示给玩家。
+- 开机序列固定三条、不走列表：`jiahaoBoot0 = ...SYSTEM INIT...`、`jiahaoBoot1 = ...READY...`、`jiahaoBoot2 = ...CLEAR...`（中英同文），每次穿戴按此顺序播种，之后每 12 秒一条。
+- 随机指令改为**动态读取列表文件**：内嵌 `Locales/beeper-lines.txt`（14 条幼龙云语气句子），可用 `BepInEx/plugins/DDEN/LoongNova-BeeperLines.txt` 覆盖（每行一句，`#`/`//` 开头为注释），每 5 秒比对文件时间，改完几秒内生效；列表为空时回退内置三条。随机仍避免与上一句重复，间隔 45–75 秒，停机后只播开机序列。
+- 代码侧：`JiahaoPrescripts` 改为纯索引数学（`BootCount=3`、`Count(lines)`、`BootKey(line)`、`RandomLine(previous, lines, choose)`），新增 `nova/BeeperLines.cs` 负责磁盘/内嵌读取与缓存；`JiahaoOutfit` 按行号解析文本（开机走本地化键、其余走列表），联机广播仍只传行号。
+- 验证：Release 构建 0 警告 0 错误；`LoongNovaTests` 全量 **PASS 347480**（`JiahaoChecks` 的随机/边界断言已按新签名更新）。
+- **未部署**：构建时游戏仍在运行，DLL 被映射锁定。`dist/` 现为 v1.9.3 正式发布产物（`DDEN-*-v1.9.3*.zip`、`MANIFEST-v1.9.3.txt`），本轮未向其追加临时包。
+
+## 2026-12-05 · 专服 Support 标记兼容 QoL 1.1.6
+
+- 核对方式：新增 `tools/QolContractCheck`（Cecil 静态核对），对已安装 `QoL Unknown 1.1.6` 逐项检查专服 Support 反射用到的 15 个成员，**PASS 15/15**：`SaveSaveMenuPatcher.RefreshSlots／DoSaveCore／DoLoadCore`、`MultiplayerSaveBundle.StageSingleplayerSlotAsHostBundle`、`MultiplayerCompat.TryGetExpectedHostPersistentPlayerId／TeleportClientsToHostAfterDelay／TryTeleportClientsToHost／TryCaptureHostWorldgenState`、`TimerMenuPatcher.GetIGT／GetRTA`、`ModManagementSettings.CaptureLoadedMods`、`SeedManager.InputString／CurrentSeed／SeedFormatVersion`、`SaveSystemPatcher.LoadedFromMenu`。
+- 方法签名同形核对：`DoSaveCore(String, Int32)`／`DoLoadCore(String, Int32)`（前缀只取 `__0`）、`StageSingleplayerSlotAsHostBundle(String, String, SaveMetadata)`、`TryGetExpectedHostPersistentPlayerId() → String`、`TryCaptureHostWorldgenState(out String) → Boolean`、`TeleportClientsToHostAfterDelay(Single)`／`TryTeleportClientsToHost()`，与现有前后缀、终结器签名一致，无需改挂钩逻辑。
+- 构建身份闸门：QoL 1.1.6 的 MVID 为 `5ea3cb5d-6f49-4b39-b234-4693418f5c9d`，原代码只认 1.1.5 的 `00541570-251e-48b6-bb5f-335d505c5a9a`，会以「QoL／MP 构建未核对」停用适配。现改为白名单 `ReviewedQolBuild`（1.1.5 + 1.1.6），启用日志会打印「QoL 1.1.6 · 版本号 · MVID」；MP 侧仍是已核对的 5.5.6（MVID `bc7fb9ce-a635-410e-87b8-006459d9580a`）。
+- 版本：Support 0.1.5-alpha → **0.1.6-alpha**；页面说明改为「QoL 1.1.5／1.1.6 与 MP 5.5.5／5.5.6」。
+- 验证：`dotnet build` Release 0 错误；`tools/ServerSupportTests`（netfx 夹具）**PASS 35**；`tools/QolContractCheck` **PASS 15/15**；未启动游戏，专服实机保存／读档仍待验收。
+## 2026-12-05 · LoongNova 动态储罐联机倒空与选槽同步修复
+
+- 根因：Together 的倒空是「拖到倒空区 → 松手后一次性发剩余总量」，主机用 `CalculateDrain` 按整罐比例扣；客机选中的是哪一槽要等 0.35 秒去抖才发，且桥接消息与 Together 原生消息不在同一有序通道，主机按旧槽／错误槽结算；拖到一半切槽时，两个槽的累计量会一起算到后选的那槽。
+- 倒空改为**携带液体 ID 的专用请求**：客机在倒空区间内记录 `WaterContainerItem.Drain` 实际扣量（按液体 id 合并，单包上限 5000mL），经 `dden.loongnova.fluid.v1` 用 `RequestServer` 发给主机并等确认（失败每秒重试）；主机只扣该 id（`CalculateDrainSingleLiquid`），再用 `SyncInfo.WriteObjectIntoPacket` 同步状态，且**不改动玩家选的槽**。主机侧在原生 `Server_DrainWaterContainer` 作用域内把 `CalculateDrain` 结果清零，避免重复扣／错扣。
+- 选槽同步改用带发送者重载注册，并按 `ItemSync.CheckIfBodyReachThisItem` 鉴权（手持或可触及的地面／容器物品，与原版一致，不再只认随身物品）；空字符串表示清除选择；选择包带确认与重试，丢包后不会长期停在旧槽。倒液／喝／敷肢体／注射前仍在同一帧强制 flush 当前槽。
+- 原生接收器缺失时客机**不预测倒空**（宁可不倒，也不在主机侧静默丢液），并按 2 秒间隔重试安装，规避插件加载顺序问题。
+- 验证：`dotnet build` Release 0 警告 0 错误；`tools/LoongNovaFluidCheck` **PASS 14/14**（新增 `WaterContainerItem.Drain` 前后缀、`FluidDrainSync+DragScope` 前缀绑定检查，并用真实 `CasualtiesMP.dll` 反查 `Server_DrainWaterContainer` 及 `BeginNative/EndNative` 签名）；`LoongNovaTests` **PASS 347491**（新增断言：倒空按液体记录、主机只扣指定液体、主机发布状态且不改选槽、选槽走确认重试）。未启动游戏，双端实测待验收。
+- 已部署：`BepInEx/plugins/DDEN/DDEN.LoongNova.dll` = `bin/Release` 产物（SHA256 前缀 `BDD56FA1`，575,488 B）；旧版 `C9654EA1` 备份为 `artifacts/deploy-backup-20261205/DDEN.LoongNova.C9654EA1.dll.bak`；`dist/LoongNova-v1.2.5-20261205/` 与 `dist/DDEN-LoongNova-v1.2.5-20261205.zip` 同步更新。游戏内与双开仍待实测。
+
+## 2026-12-05 · 新增外部模组 DDEN.zpix
+
+- 新增 `src/外部mod/DDEN.zpix/`：把 DDEN 管理器界面渲染为 zpix 像素字体，单 DLL 发布。
+- 字体通过 AssetBundle 承载（zpix.ttf 写入 Font 资产 `m_FontData`，并补 `m_Container` 索引）；LZMA 压缩 1.59 MB 内嵌 DLL，解压后缓存复用。
+- 挂载优先走 `DdenUI.SetFont`，旧版 Shared 回退反射；图集 `FilterMode.Point` 保证像素锐利，字体重建后自动重套。
+- 配置页提供「启用 / 调试日志」两项，中英双语，开关即时生效且可逆（同时还原 `GUI.skin.global font`）。
+- 已验证：单机字体生效、开关即时切换、英文无残留；未验证：联机、极端 UI 缩放。
+## 2026-12-05 · DdenUI 字体接口
+
+- 新增 `DdenUI.FontOverride` 属性、`SetFont(Font)` 与 `ClearFont()` 方法：外部模组可把自定义字体注入 DDEN 管理器界面。
+- `Make`/`MakeField` 创建样式时自动套用当前字体，并登记到内部列表；`SetFont` 会立即刷新已创建的全部样式。
+- 纯新增成员，现有依赖 DDEN.Shared 的插件无需重新编译。
+- 配套发布外部模组 `DDEN.zpix`（像素字体 zpix 注入，AssetBundle 载体，单 DLL）。
 ## 2026-12-04 · LoongNova 多槽流体容器
 
 - 新增 `dden.loongnova.fluid-carrier`（LN-多槽流体罐）：共享 3000mL 总容量、最多 5 种液体并列存放。槽位直接用原版 `WaterContainerItem.stack` 的每条 `LiquidStack` 表示，因此**“全部槽位参与合成”是原版行为**——`RecipeItem.GetMatchingItem/UseItem` 本来就逐条匹配、逐条扣减，且液体容器不进 `Recipe.GetItemsForRecipe` 的排他表，同一条配方可由同一个容器同时供多种液体。
@@ -51,7 +130,13 @@
 - 补充说明：`SupplyLootCatalog` 的生成预算用的是 `Item.GlobalItems[id].weight`（注册值），与运行时 `totalWeight` 不同源，这是“能生成但放不进去”的根因；以后新增内容物需两者都核。
 - 御守龙圣盾（`dden.loongnova.blast-shield`）两条防御规则：**受击结算限流**（`ShieldResources.Spend` 加每面盾 2 秒冷却 `ShieldRules.SpendInterval = 2f`，持续伤害/辐射逐帧触发时最多每 2 秒扣一次电量或耐久，遮挡与反馈照旧）；**守护模式免疫辐射消耗**（`ShieldDamageRules` 把 `radiationSickness` 单独归为 `Radiation`，转译期按字段名取常量，经 `FieldWrite → Block → Protects` 传到 `Spend`；有电时不扣电也不占那 2 秒冷却，无电时仍按原逻辑不拦截辐射）。
 - 御守龙圣盾：**守护模式提供 360° 全向防御**（有电时跳过朝向筛选，背面/侧后来袭同样拦截；无电仍只挡盾面一侧）；**物理模式耐久损耗减半**（`ShieldRules.BlockWear` 250 → 125，即每次 1.25%），守护模式维持只扣电、不掉耐久。
-- 验证：Release 构建 0 警告 0 错误；`LoongNovaTests` 全量 **PASS 347404**。已部署（SHA256 前缀 `C9654EA1`），dist 同步更新为同一产物。
+- 修「动态储罐 MP 巨量卡顿」：根因是选中槽写在 CCL 的物品自定义数据里（`ItemRegistry.SetCustomData`），而 CCL 每次写入都会 `QueueHostSnapshotBroadcast()` → 主机周期性重发**全量物品定义快照**（`CaptureNetworkSnapshot` 会把每个 CCL 物品的图标、持握/穿戴 sprite 都编码进包），联机时随着切槽与倒空变成周期性大包。现改为：
+  - 新增 `FluidSlotSaveProvider`（`IItemSaveProvider`，键 `com.dden.loongnova.fluid.v1`）负责选中槽存档，与其它装置的 provider 一致；
+  - `FluidSlots.Select` 只写运行期缓存 + 登记网络同步，**不再调用 `ItemRegistry.SetCustomData`**；旧存档里的 `fluidSelected` 仍能读（只读兜底，不触发广播）；
+  - 倒空期间的选槽同步从 0.05s 一档放宽到 0.2s，滚轮切换仍是 0.35s 稳定后发最终值。
+- 修「联机倒空变成整罐倒空」：上一版给 `CalculateDrain` 加的“选中槽不够就把余量按比例摊给其它槽”在联机下会放大成整罐一起减少（`Server_DrainWaterContainer` 传的是总量差值）。现改为**只从选中槽扣，最多扣到该槽存量**，其它槽一律不动；选中槽扣空即停，与单机语义一致。
+- 选槽同步时序收紧：`MarkDirty` 在值未变化时不再重置计时/置脏，`MarkDraining` 首帧走 `FlushNow` 立即发一次（倒空开始就把“倒的是哪一槽”送到主机），之后值不变不再发包 —— 既减少流量也让主机结算用对槽。
+- 验证：Release 构建 0 警告 0 错误；`LoongNovaTests` 全量 **PASS 347428**。dist 已更新（SHA256 前缀 `08983EEF`）；**未部署**：游戏仍在运行，DLL 被映射锁定。
 - 已部署 Release 产物（SHA256 前缀 `2BAE622C`），并顺手打了一份 dist：`dist/LoongNova-v1.2.5-20261205/DDEN.LoongNova.dll` + `dist/DDEN-LoongNova-v1.2.5-20261205.zip`（语言文件内嵌，故包内只有 DLL；与已安装文件 SHA256 一致）。未走 `scripts/package-suite.ps1`，避免重编 9 个项目并覆盖既有 dist 产物。
 - 另新增 `tools/HarmonyPrefixOrderProbe` 与 `artifacts/cu-decomp-harmony`：把「prefix 是否短路」这件事从文档说法变成可复核的源码结论（`HarmonyLib.Public.Patching.HarmonyManipulator.WritePrefixes`）。
 
@@ -548,5 +633,7 @@ ETR 配方等级兼容：原版读档后将高于配方定义的 ETR INT 恢复�
 - 新增计算芯片、能源组件、量子数据寄存器和电磁动力构件，已接入双语物品卡和调试生成。四件材料目前没有制造或掉落途径，也不参与交易。
 - 四张独立 PNG 放在 LoongNova 的 images 目录，使用原版电路板、项目现有心量卡与原版无标识罐头的原尺寸像素作为重绘底稿。dist/RecipeMap.md 汇总 32 种物品、24 条已注册配方和待讨论的材料用途。
 - Release 编译零警告、零错误，22,536 项离线检查通过。实机尚未验证。
+
+
 
 

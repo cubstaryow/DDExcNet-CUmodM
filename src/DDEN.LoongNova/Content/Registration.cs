@@ -38,6 +38,7 @@ namespace DDEN.LoongNova
 
         internal static void Register()
         {
+            RegisterCraftingTab();
             var gun = new CustomItemInfo
             {
                 fullName = Text("gunName"), description = Text("gunDescription"),
@@ -316,13 +317,13 @@ namespace DDEN.LoongNova
         {
             RecipeRegistry.Register(new Recipe
             {
-                INT = intelligence, isRepair = isRepair, category = (Recipes.RecipeCategory)1,
+                INT = intelligence, isRepair = isRepair, category = CraftingTab,
                 result = new RecipeResult { id = result, amount = 1, resultCondition = 1 }, items = items
             });
         }
         private static void RegisterRecipes()
         {
-            foreach (var recipe in ArsenalRecipes.Create()) RecipeRegistry.Register(recipe);
+            foreach (var recipe in ArsenalRecipes.Create()) { recipe.category = CraftingTab; RecipeRegistry.Register(recipe); }
             AddRecipe(MatterId, new List<RecipeItem>
             {
                 Material("flammablepowder"), Fluid(50), Material("titaniumsheet"),
@@ -338,7 +339,7 @@ namespace DDEN.LoongNova
                 Material("scraptube"), Material("scraptube"), Material("scraptube"), Material("string"), Material("string"),
                 Material("canvas"), Material("canvas"), Material(DragonId), Tool("hammering"), Tool("cutting")
             }, 14);
-            foreach (var recipe in BalancedRecipes.Create()) RecipeRegistry.Register(recipe);
+            foreach (var recipe in BalancedRecipes.Create()) { recipe.category = CraftingTab; RecipeRegistry.Register(recipe); }
             RegisterSpatialRecipes();
             RegisterSmeltingRecipes();
         }

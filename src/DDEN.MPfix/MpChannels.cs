@@ -11,7 +11,9 @@ namespace DDEN.MPfix
 {
     /// <summary>
     /// 联机频道小工具：带“发送者”的服务端处理器注册 + 常用反射（Body 解析 / knetid 构造）。
-    /// CUCoreLib 的 sender-aware 重载是 internal，这里靠反射拿到；拿不到就退回无 sender 版本（返回 false）。
+    /// CUCoreLib 1.2 起 <c>RegisterServerHandler(string, Func&lt;uint, JToken, JToken&gt;)</c> 已是 public，
+    /// 直接按签名取这个公开重载；CCL 1.1（仍为 internal）才退回按形状扫描。
+    /// MPfix 对 CCL 是软依赖，所以这里保持零程序集引用（调用一律走反射）。
     /// </summary>
     internal static class MpChannels
     {
@@ -26,26 +28,38 @@ namespace DDEN.MPfix
                 Type bridge = AccessTools.TypeByName("CUCoreLib.Networking.MultiplayerBridge");
                 if (bridge == null) return false;
 
-                MethodInfo reg = null;
-                foreach (MethodInfo m in bridge.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
+                // 首选：CCL 1.2 的公开重载（string, Func<uint, JToken, JToken>）
+                MethodInfo reg = bridge.GetMethod("RegisterServerHandler",
+                    BindingFlags.Static | BindingFlags.Public, null,
+                    new[] { typeof(string), typeof(Func<uint, JToken, JToken>) }, null);
+
+                // 兜底：CCL 1.1 该重载是 internal，按参数形状扫描
+                if (reg == null)
                 {
-                    if (m.Name != "RegisterServerHandler") continue;
-                    ParameterInfo[] ps = m.GetParameters();
-                    if (ps.Length == 2 && ps[0].ParameterType == typeof(string) && ps[1].ParameterType != typeof(Func<JToken, JToken>))
+                    foreach (MethodInfo m in bridge.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
                     {
-                        reg = m;
-                        break;
+                        if (m.Name != "RegisterServerHandler") continue;
+                        ParameterInfo[] ps = m.GetParameters();
+                        if (ps.Length == 2 && ps[0].ParameterType == typeof(string) && ps[1].ParameterType != typeof(Func<JToken, JToken>))
+                        {
+                            reg = m;
+                            break;
+                        }
                     }
                 }
                 if (reg == null) return false;
 
                 Type delType = reg.GetParameters()[1].ParameterType;
-                Delegate del = Delegate.CreateDelegate(delType, handler.Target, handler.Method, false);
-                if (del == null) return false;
+                Delegate del = handler as Delegate;
+                if (delType != handler.GetType())
+                {
+                    del = Delegate.CreateDelegate(delType, handler.Target, handler.Method, false);
+                    if (del == null) return false;
+                }
 
                 reg.Invoke(null, new object[] { channel, del });
                 Kept[channel] = del;      // 保住委托，避免被 GC
-                MPfixPlugin.Log.Info($"[频道] 已注册带发送者的 '{channel}'。");
+                MPfixPlugin.Log.Info($"[频道] 已注册带发送者的 '{channel}'（{(reg.IsPublic ? "CCL 1.2 公开重载" : "CCL 1.1 内部重载")}）。");
                 return true;
             }
             catch (Exception ex)

@@ -198,7 +198,10 @@ finally { foreach (var client in clients) client.Stop(); server.Stop(); }
 string game = args[0];
 using var mp = AssemblyDefinition.ReadAssembly(Path.Combine(game, "BepInEx/plugins/Together/CasualtiesMP.dll"));
 Check(MpAdapter.ReviewedBuild(mp.MainModule.Mvid.ToString("D")), "audited build");
-Check(MpAdapter.ReviewedBuild("b3b58466-cc0d-42b6-910c-d744dd135db2") && MpAdapter.ReviewedBuild("bc7fb9ce-a635-410e-87b8-006459d9580a") && !MpAdapter.ReviewedBuild(System.Guid.NewGuid().ToString()), "only two audited binaries accepted");
+Check(MpAdapter.ReviewedBuild("b3b58466-cc0d-42b6-910c-d744dd135db2")
+    && MpAdapter.ReviewedBuild("bc7fb9ce-a635-410e-87b8-006459d9580a")
+    && MpAdapter.ReviewedBuild("a7ff0e26-0642-4ca2-92d6-660abe5130ce")
+    && !MpAdapter.ReviewedBuild(System.Guid.NewGuid().ToString()), "only audited MP binaries accepted");
 TypeDefinition T(string name) => mp.MainModule.Types.Single(t => t.FullName == "Together." + name);
 foreach (var pair in new[] { ("BasePlayer","ServerCreatePlayer"), ("Net","ValidateNewClientHandshake"), ("Multiplayer","GetClientConnectIntroductionPacket"), ("Multiplayer","GetModGUIDs"), ("KSteam","CheckSteam"), ("KSteam","Server_UpdateLobbyData"), ("TransportLiteNetLib","OnWantToConnect"), ("TransportSteamworks","OnWantToHostLobby"), ("TransportSteamworks","OnWantToJoinLobby") })
     Check(T(pair.Item1).Methods.Count(m => m.Name == pair.Item2) == 1, "unique integration entry " + pair.Item2);
@@ -214,9 +217,12 @@ Check(T("UIMainMenu").Fields.Single(f => f.Name == "_USE_STEAM_MENU").FieldType.
 Check(T("UIMainMenu").Methods.Single(m => m.Name == "_GUI__DirectConnect").Parameters.Single().ParameterType.FullName == "UnityEngine.Rect", "local menu drawing contract");
 using var plugin = AssemblyDefinition.ReadAssembly(Path.GetFullPath("src/DDEN.ExAPP/DDEN.SteamBridge/bin/Release/DDEN.SteamBridge.dll"));
 Check(!plugin.MainModule.AssemblyReferences.Any(a => a.Name == "CasualtiesMP"), "no MP hard reference");
-using (var qol = AssemblyDefinition.ReadAssembly(Path.Combine(game, "BepInEx/plugins/QoL Unknown 1.1.5 - 实验剪切版.dll")))
+string qolPath = Path.Combine(game, "BepInEx/plugins/QoL Unknown.dll");
+if (!File.Exists(qolPath)) qolPath = Path.Combine(game, "BepInEx/plugins/QoL Unknown 1.1.5 - 实验剪切版.dll");
+using (var qol = AssemblyDefinition.ReadAssembly(qolPath))
 {
-    Check(qol.MainModule.Mvid.ToString("D") == "00541570-251e-48b6-bb5f-335d505c5a9a", "audited dedicated QoL build");
+    string qolMvid = qol.MainModule.Mvid.ToString("D");
+    Check(qolMvid == "5ea3cb5d-6f49-4b39-b234-4693418f5c9d" || qolMvid == "00541570-251e-48b6-bb5f-335d505c5a9a", "audited dedicated QoL build");
     var compat = qol.MainModule.Types.Single(t => t.FullName == "QoL_Unknown.MultiplayerCompat");
     Check(compat.Methods.Single(m => m.Name == "TeleportClientsToHostAfterDelay").Parameters.Single().ParameterType.FullName == "System.Single", "QoL delayed regroup scheduling signature");
     var regroup = compat.Methods.Single(m => m.Name == "TryTeleportClientsToHost");

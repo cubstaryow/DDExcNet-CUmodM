@@ -771,7 +771,7 @@ foreach (int source in new[] { 0, 1, 2, 4, 8, 16, 32, 64, 112, 128, 256, 511 })
 foreach (string category in new[] { "tool", "utility", "container", "food", "medical", "custom", "ammo", "", null! })
 foreach (double roll in new[] { 0d, 0.0005, 0.001, 0.0015, 0.005, 0.006, 0.5, 1 })
 {
-    string chosen = LootRules.Select(source, category, roll);
+    string chosen = ArsenalLootPool.Pick(source, category, roll);
     Check(chosen != Registration.MatterId && chosen != CannonAmmoState.CarrierId, "Manufactured matter and crafted shells must never be selected from any natural pool");
     Check(chosen != Registration.DragonId || (LootRules.IsTrader(source) || source == 8) && category == "tool", "Dragon must appear only in merchant or supply-crate tool slots outside its boss reward");
     Check(chosen == null || LootRules.Eligible(source, category), "Unsupported sources and mismatched categories must preserve the original draw");
@@ -780,25 +780,22 @@ foreach (double roll in new[] { 0d, 0.0005, 0.001, 0.0015, 0.005, 0.006, 0.5, 1 
     if (chosen == Registration.GunId || chosen == Registration.ChargeGunId || chosen == Registration.CellId) Check(category == "utility", "Energy equipment must match utility slots");
 }
 foreach (double invalidRoll in new[] { -1d, double.NaN, double.PositiveInfinity })
-    Check(LootRules.Select(16, "tool", invalidRoll) == null, "Invalid probability inputs must never generate loot");
-var counts = new Dictionary<string, int>();
-void CountLoot(string id) { if (id != null) counts[id] = counts.GetValueOrDefault(id) + 1; }
-for (int i = 0; i < 1000000; i++)
-{
-    double roll = (i + 0.5) / 1000000;
-    CountLoot(LootRules.Select(16, "tool", roll));
-    CountLoot(LootRules.Select(8, "container", roll));
-    CountLoot(LootRules.Select(128, "utility", roll));
-}
-Check(counts[Registration.DragonId] == 10000 && counts[Registration.WrenchId] == 5000 && counts[Registration.PickaxeId] == 20000, "Merchant tool-slot rates must be dragon 1 percent, wrench 0.5 percent and pickaxe 2 percent");
-Check(counts[Registration.BeltId] == 1000 && counts[Registration.GunId] == 1000 && counts[Registration.ChargeGunId] == 1000 && counts[Registration.CellId] == 8000,
-    "Matching slots must produce belt 0.1 percent, cell 0.8 percent and each gun 0.1 percent");
-Check(counts[CannonAmmoState.BioId]==6000 && counts[CannonAmmoState.DemolitionId]==6000 && counts[CannonAmmoState.ExplosiveId]==6000,
-    "Each ordinary ammunition type must occupy a 0.6 percent interval of a compatible utility draw");
+    Check(ArsenalLootPool.Pick(16, "tool", invalidRoll) == null, "Invalid probability inputs must never generate loot");
+var traderTool = ArsenalLootPool.Entries(16, "tool").ToDictionary(e => e.Id, e => e.Chance);
+var crateContainer = ArsenalLootPool.Entries(8, "container").ToDictionary(e => e.Id, e => e.Chance);
+var capsuleUtility = ArsenalLootPool.Entries(128, "utility").ToDictionary(e => e.Id, e => e.Chance);
+Check(traderTool[Registration.DragonId] == 0.01 && traderTool[Registration.WrenchId] == 0.002 && traderTool[Registration.PickaxeId] == 0.01
+    && traderTool[Registration.SmelterId] == 0.0075 && traderTool[Registration.ShieldId] == 0.008,
+    "Merchant tool-slot rates must be dragon 1 percent, wrench 0.2 percent, pickaxe 1 percent, smelter 0.75 percent and shield 0.8 percent");
+Check(crateContainer[Registration.BeltId] == 0.001 && capsuleUtility[Registration.GunId] == 0.001 && capsuleUtility[Registration.ChargeGunId] == 0.001
+    && capsuleUtility[Registration.CellId] == 0.002 && capsuleUtility[SpatialCatalog.ChargerId] == 0.001 && capsuleUtility[Registration.NutritionId] == 0.003,
+    "Matching slots must produce belt 0.1 percent, cell 0.2 percent, charger 0.1 percent, nutrition 0.3 percent and each gun 0.1 percent");
+Check(capsuleUtility[CannonAmmoState.BioId] == 0.005 && capsuleUtility[CannonAmmoState.DemolitionId] == 0.005 && capsuleUtility[CannonAmmoState.ExplosiveId] == 0.005,
+    "Each ordinary ammunition type must occupy a 0.5 percent interval of a compatible utility draw");
 LootRateChecks.Run(Check);
 SupplyCrateChecks.Run(Check);
-int crateDragons=0;for(int rollIndex=0;rollIndex<100000;rollIndex++)if(LootRules.Select(8,"tool",(rollIndex+0.5)/100000)==Registration.DragonId)crateDragons++;
-Check(crateDragons==500,"Supply-crate dragon chance must be exactly 0.5 percent per tool-category draw");
+DemolitionChecks.Run(Check);
+Check(ArsenalLootPool.Entries(8, "tool").Single(e => e.Id == Registration.DragonId).Chance == 0.005, "Supply-crate dragon chance must be exactly 0.5 percent per tool-category draw");
 var bossClaim = new BossDropGate();
 Check(bossClaim.TryClaim() && !bossClaim.TryClaim(), "One defeated elder can award its sealed crates only once");
 Check(new BossDropGate().TryClaim(), "A second elder has its own independent sealed-crate claim");
@@ -844,6 +841,7 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     ProgressionChecks.Inspect(assembly,Check,root);
     SpatialChecks.Inspect(assembly,Check);
     RevivalChecks.Inspect(assembly,Check,root);
+    FluidSyncChecks.Inspect(assembly,Check);
     var types = assembly.MainModule.Types;
     var pluginType = types.Single(type => type.Name == "LoongNovaPlugin");
     Check(assembly.Name.Version == new Version(1, 2, 5, 0), "LoongNova assembly must be version 1.2.5.0");
@@ -932,6 +930,7 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
         "The live firing path must invoke the native explosion API for multiplayer terrain/effect synchronization");
     Check(chargeBuilder.Body.Instructions.Any(i => i.Operand is string s && s == CannonAmmoState.ExplosiveId),
         "Explosive ammunition must be registered by the actual plugin initialization");
+    DemolitionChecks.Inspect(assembly, Check);
     var chargeAudio = types.Single(t => t.Name == "CannonChargeAudio");
     Check(chargeBuilder.Body.Instructions.Any(i => i.Operand is Mono.Cecil.GenericInstanceMethod m && m.GenericArguments.Any(t => t.Name == "CannonChargeAudio"))
         && chargeAudio.Methods.Single(m => m.Name == "Update").Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "ListenerGain"),
@@ -1088,8 +1087,8 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     {
         Check(!method.Body.Instructions.Any(instruction => instruction.OpCode == Mono.Cecil.Cil.OpCodes.Stfld
             && instruction.Operand is Mono.Cecil.FieldReference field && field.Name == "hearingLoss"), "Weapon must never write hearing damage");
-        Check(type.Name == "CannonBlast" || type.Name == "CannonBreach" || type.Name == "CannonRevival" || !method.Body.Instructions.Any(instruction => instruction.Operand is Mono.Cecil.MethodReference call
-            && call.DeclaringType.FullName == "UnityEngine.Physics2D" && call.Name.Contains("Raycast")), "Only dedicated explosive/breach/revival impact paths may perform their own raycasts; ordinary weapons and sights reuse the native query");
+        Check(type.Name == "CannonBlast" || type.Name == "CannonBreach" || type.Name == "CannonRevival" || type.Name == "CannonDemolition" || !method.Body.Instructions.Any(instruction => instruction.Operand is Mono.Cecil.MethodReference call
+            && call.DeclaringType.FullName == "UnityEngine.Physics2D" && call.Name.Contains("Raycast")), "Only dedicated explosive/breach/revival/demolition impact paths may perform their own raycasts; ordinary weapons and sights reuse the native query");
     }
     var register = types.Single(type => type.Name == "Registration").Methods.Single(method => method.Name == "RegisterRecipes");
     var fluids = new List<float>();
@@ -1316,9 +1315,168 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     Check(content.Value<string>("beltLowEnergy") == "龙源心量卡：能源储备低", "Low-energy warning must use the renamed energy card");
     foreach (string key in new[] { "matterRecipe", "cellRecipe", "gunRecipe", "beltRecipe", "refillRecipe", "pickaxeRecipe" })
         Check((content.Value<string>(key)!.Contains("可龙化100单位") || content.Value<string>(key)!.Contains("可龙化200单位")) && !content.Value<string>(key)!.Contains("%耐久"), "Dragonization recipes disclose required units and leave durability cost to native quality information");
-    Check(content.Value<string>("dragonRecipe")!.Contains("25%") && content.Value<string>("matterDescription")!.Contains("只能"), "Catalog must disclose the exclusive dragon sources and crafted-only matter");
+    Check(content.Value<string>("dragonRecipe")!.Contains("50%") && !content.Value<string>("dragonRecipe")!.Contains("25%") && content.Value<string>("matterDescription")!.Contains("只能"), "Catalog must disclose the exclusive dragon sources and crafted-only matter");
     Check(content.Value<string>("refillName") == "重装填龙域-龙源心量卡", "Refill recipe must retain the requested display name");
     Check(content.Value<string>("beltName") == "龙域武库-龙翼腰带", "Belt display name must use the new dragon-wing name");
+    Check(!assembly.MainModule.AssemblyReferences.Any(r => r.Name == "CasualtiesMP" || r.Name.Contains("QoL")),
+        "LoongNova must remain softly coupled to Together and QoL Unknown");
+    string rootDir = Path.Combine(Path.GetTempPath(), "dden-msave");
+    string mpDir = Path.Combine(rootDir, "mp_save");
+    string hostDir = Path.Combine(rootDir, "mp_host_save");
+    string debugDir = Path.Combine(rootDir, "mp_debug_save", "Arena1");
+    Check(MultiSlotSaveRules.ResolveMpScope(false, false, rootDir, debugDir, mpDir, hostDir, rootDir, out string d0) == ResolvedSaveScope.NotActive
+        && MultiSlotSaveRules.NormalizeDir(d0) == MultiSlotSaveRules.NormalizeDir(rootDir), "Singleplayer scope must resolve to NotActive");
+    Check(MultiSlotSaveRules.ResolveMpScope(true, true, mpDir, mpDir, mpDir, hostDir, rootDir, out _) == ResolvedSaveScope.Client,
+        "Multiplayer client scope must resolve to Client");
+    Check(MultiSlotSaveRules.ResolveMpScope(true, false, mpDir, mpDir, mpDir, hostDir, rootDir, out string d1) == ResolvedSaveScope.Shared
+        && MultiSlotSaveRules.NormalizeDir(d1) == MultiSlotSaveRules.NormalizeDir(mpDir), "mp_save root resolves to Shared");
+    Check(MultiSlotSaveRules.ResolveMpScope(true, false, Path.Combine(mpDir, "STEAM_1"), mpDir, mpDir, hostDir, rootDir, out string d2) == ResolvedSaveScope.Player
+        && MultiSlotSaveRules.NormalizeDir(d2) == MultiSlotSaveRules.NormalizeDir(Path.Combine(mpDir, "STEAM_1")), "mp_save player dir resolves to Player");
+    Check(MultiSlotSaveRules.ResolveMpScope(true, false, hostDir, hostDir, hostDir, hostDir, rootDir, out string d3) == ResolvedSaveScope.Shared
+        && MultiSlotSaveRules.NormalizeDir(d3) == MultiSlotSaveRules.NormalizeDir(hostDir), "Together 5.5.8 mp_host_save root resolves to Shared");
+    Check(MultiSlotSaveRules.ResolveMpScope(true, false, Path.Combine(hostDir, "STEAM_1"), mpDir, mpDir, hostDir, rootDir, out _) == ResolvedSaveScope.Player,
+        "HostTransfer player dir resolves to Player even when mp_save differs");
+    Check(MultiSlotSaveRules.ResolveMpScope(true, false, debugDir, debugDir, mpDir, hostDir, rootDir, out _) == ResolvedSaveScope.Shared
+        && MultiSlotSaveRules.ResolveMpScope(true, false, Path.Combine(debugDir, "STEAM_1"), debugDir, mpDir, hostDir, rootDir, out _) == ResolvedSaveScope.Player,
+        "Together 5.5.8 mp_debug_save/<DebugMapName> resolves Shared and Player instead of Unsupported");
+    Check(MultiSlotSaveRules.ResolveMpScope(true, false, rootDir, debugDir, mpDir, hostDir, rootDir, out _) == ResolvedSaveScope.NotActive,
+        "Host vanilla snapshot redirect preserves CUCoreLib provider capture");
+    Check(MultiSlotSaveRules.ResolveMpScope(true, false, Path.Combine(rootDir, "unrelated"), debugDir, mpDir, hostDir, rootDir, out _) == ResolvedSaveScope.Unsupported,
+        "Unrelated save folder stays Unsupported");
+    Check(MultiSlotSaveRules.ResolveLiveMpFolder(mpDir, hostDir, hostDir, true, false) == hostDir
+        && MultiSlotSaveRules.ResolveLiveMpFolder(mpDir, hostDir, hostDir, false, false) == hostDir
+        && MultiSlotSaveRules.ResolveLiveMpFolder(mpDir, debugDir, mpDir, true, true) == debugDir
+        && MultiSlotSaveRules.ResolveLiveMpFolder(mpDir, mpDir, mpDir, true, false) == mpDir,
+        "QoL live MP folder resolver respects Together 5.5.8 mp_host_save and mp_debug_save");
+    var energyPayload = JObject.Parse("{\"version\":1,\"payload\":{\"loaded\":true,\"energy\":850.5,\"favourite\":true,\"revision\":4}}");
+    var hostPlayerSave = new JObject
+    {
+        ["CUCoreLib"] = new JObject
+        {
+            ["version"] = 1,
+            ["body"] = new JObject { ["com.dden.loongnova.recipes.v1"] = new JObject { ["version"] = 1, ["payload"] = new JArray() } },
+            ["limbs"] = new JArray(),
+            ["items"] = new JObject { ["wear:belt"] = new JObject { ["com.dden.loongnova.energy.v1"] = energyPayload } }
+        }
+    };
+    var sharedRootSave = new JObject { ["CUCoreLib"] = new JObject { ["version"] = 1, ["global"] = new JObject { ["test"] = 1 } } };
+    Check(MultiSlotSaveRules.MergeHostPlayerDataIntoRoot(sharedRootSave, hostPlayerSave)
+        && sharedRootSave["CUCoreLib"]!["items"]!["wear:belt"]!["com.dden.loongnova.energy.v1"]!["payload"]!["energy"]!.Value<double>() == 850.5
+        && sharedRootSave["CUCoreLib"]!["global"]!["test"]!.Value<int>() == 1
+        && !MultiSlotSaveRules.MergeHostPlayerDataIntoRoot(sharedRootSave, hostPlayerSave),
+        "Host bundle root merges installed Dragonheart Energy Card payload once without overwriting global data");
+    var clientSnapshot = new JObject { ["CUCoreLib"] = new JObject { ["version"] = 1, ["body"] = new JObject { ["x"] = 1 } } };
+    Check(MultiSlotSaveRules.MergeCapturedItemsIntoSnapshot(clientSnapshot, (JObject)hostPlayerSave["CUCoreLib"]!["items"]!)
+        && MultiSlotSaveRules.ExtractSnapshotItems(clientSnapshot)!["wear:belt"]!["com.dden.loongnova.energy.v1"]!["payload"]!["energy"]!.Value<double>() == 850.5
+        && clientSnapshot["CUCoreLib"]!["body"]!["x"]!.Value<int>() == 1,
+        "Client multi-slot snapshot round-trips installed Dragonheart Energy Card payload alongside body state");
+
+    Check(Enum.GetValues<CannonHudStyle>().Length == 3
+        && (int)CannonHudStyle.RailGauge == 0 && (int)CannonHudStyle.ReticleArc == 1 && (int)CannonHudStyle.HexCore == 2,
+        "All 3 cannon vector HUD styles are defined with RailGauge (A) as default index 0");
+    foreach (CannonHudStyle style in Enum.GetValues<CannonHudStyle>())
+    {
+        var desc = typeof(CannonHudStyle).GetField(style.ToString())!.GetCustomAttributes(typeof(System.ComponentModel.DescriptionAttribute), false);
+        Check(desc.Length == 1, "Each cannon HUD style carries a dropdown Description label: " + style);
+    }
+    Check(Enum.GetValues<GogglesScanIconStyle>().Length == 2
+        && (int)GogglesScanIconStyle.RadarSweep == 0 && (int)GogglesScanIconStyle.ScanBracket == 1,
+        "S1 (RadarSweep) and S2 (ScanBracket) goggles scan icons are selectable");
+    foreach (GogglesScanIconStyle iconStyle in Enum.GetValues<GogglesScanIconStyle>())
+    {
+        var desc = typeof(GogglesScanIconStyle).GetField(iconStyle.ToString())!.GetCustomAttributes(typeof(System.ComponentModel.DescriptionAttribute), false);
+        Check(desc.Length == 1, "Each goggles scan icon style carries a dropdown Description label: " + iconStyle);
+    }
+    Check(Enum.GetValues<EquipmentBadgeLayout>().Length == 2
+        && (int)EquipmentBadgeLayout.WeaponFlanks == 0 && (int)EquipmentBadgeLayout.BottomRow == 1,
+        "U1 (WeaponFlanks) and U2 (BottomRow) badge layouts are selectable");
+    foreach (EquipmentBadgeLayout layoutStyle in Enum.GetValues<EquipmentBadgeLayout>())
+    {
+        var desc = typeof(EquipmentBadgeLayout).GetField(layoutStyle.ToString())!.GetCustomAttributes(typeof(System.ComponentModel.DescriptionAttribute), false);
+        Check(desc.Length == 1, "Each equipment badge layout carries a dropdown Description label: " + layoutStyle);
+    }
+    Check(CannonHudRules.SpecialHudAllowed(false, false)
+        && CannonHudRules.SpecialHudAllowed(false, true)
+        && !CannonHudRules.SpecialHudAllowed(true, false)
+        && CannonHudRules.SpecialHudAllowed(true, true),
+        "Goggles-gated special HUD config permits HUD only when goggles are active");
+    Check(CannonHudRules.RailWidth == 310f && CannonHudRules.HexWidth == 340f
+        && CannonHudRules.ReticleRadius == 34f && CannonHudRules.ScorchWidth == 276f
+        && CannonHudRules.ShieldWidth == 248f && CannonHudRules.GogglesWidth == 156f
+        && CannonHudRules.BadgeSize == 40f,
+        "Compact unified HUD geometry constants match v3 design specs");
+    var colNoCard = CannonHudRules.BatteryColor(0.8f, false);
+    var colLow = CannonHudRules.BatteryColor(0.15f, true);
+    var colMid = CannonHudRules.BatteryColor(0.32f, true);
+    var colHigh = CannonHudRules.BatteryColor(0.75f, true);
+    Check(colLow.R > colLow.B && colHigh.B > colHigh.R && colMid.R > colMid.B && colNoCard.B < 0.5f,
+        "Battery color gradient distinguishes unloaded, critical red, warning amber, and healthy cyan");
+    Check(CannonHudRules.CellFillRatio(680f, 1000f, 5, 10) == 1f
+        && Math.Abs(CannonHudRules.CellFillRatio(680f, 1000f, 6, 10) - 0.8f) < 0.001f
+        && CannonHudRules.CellFillRatio(680f, 1000f, 7, 10) == 0f,
+        "10-cell battery rail resolves partial 20-energy frontier discharge cleanly");
+    Check(CannonHudRules.GlyphOf(null) == CannonGlyphKind.Empty
+        && CannonHudRules.GlyphOf("") == CannonGlyphKind.Empty
+        && CannonHudRules.GlyphOf(CannonAmmoState.CarrierId) == CannonGlyphKind.Spent
+        && CannonHudRules.GlyphOf(CannonAmmoState.BioId) == CannonGlyphKind.Bio
+        && CannonHudRules.GlyphOf(CannonAmmoState.DemolitionId) == CannonGlyphKind.Demolition
+        && CannonHudRules.GlyphOf(CannonAmmoState.ExplosiveId) == CannonGlyphKind.Explosive
+        && CannonHudRules.GlyphOf(CannonAmmoState.DrillId) == CannonGlyphKind.Drill
+        && CannonHudRules.GlyphOf(CannonAmmoState.DrainId) == CannonGlyphKind.Drain
+        && CannonHudRules.GlyphOf(CannonAmmoState.BreachId) == CannonGlyphKind.Breach
+        && CannonHudRules.GlyphOf(CannonAmmoState.RevivalId) == CannonGlyphKind.Revival
+        && CannonHudRules.GlyphOf("custom.round") == CannonGlyphKind.Unknown,
+        "Vector HUD glyph mapper must distinguish all 7 built-in rounds, spent casing, empty chamber and custom fallback");
+    Check(CannonHudRules.ScalesWithCharge(CannonAmmoState.DemolitionId)
+        && CannonHudRules.ScalesWithCharge(CannonAmmoState.BioId)
+        && !CannonHudRules.ScalesWithCharge(CannonAmmoState.ExplosiveId)
+        && !CannonHudRules.ScalesWithCharge(CannonAmmoState.DrillId),
+        "Charge scaling flag must distinguish amplifying rounds from utility/explosive rounds");
+    Check(CannonHudRules.SegmentHeightRatio(0, 24, false) == 1f
+        && CannonHudRules.SegmentHeightRatio(12, 24, false) < 1f
+        && CannonHudRules.SegmentHeightRatio(12, 24, true) == 1f,
+        "Utility/explosive rounds flatten post-0.7s rail segments to signal constant ready output");
+    Check(CannonHudRules.ReticleSpread(0f) > CannonHudRules.ReticleSpread(1f)
+        && CannonHudRules.ArcSpanDegrees(0f) == 0f && CannonHudRules.ArcSpanDegrees(1f) == 110f
+        && CannonHudRules.BoostWingFraction(0.8f, true) == 0f
+        && CannonHudRules.BoostWingFraction(3.0f, true) == 1f
+        && CannonHudRules.ChamberAlpha(true, false) == 0.35f
+        && CannonHudRules.ChamberAlpha(true, true) == 1f,
+        "Reticle spread, arc sweep, hex boost wings and chamber fade math stay bounded");
+    CannonHudRules.MultiplierPips(CannonAmmoState.DemolitionId, 3.0f, out int demoLit, out int demoTotal);
+    Check(demoTotal == 4 && demoLit == 4, "Demolition round shows 4 lit amplification pips above 1x at 3.0s (x5)");
+    CannonHudRules.MultiplierPips(CannonAmmoState.DrillId, 3.0f, out int drillLit, out int drillTotal);
+    Check(drillTotal == 0 && drillLit == 0, "Utility round shows zero amplification pips");
+
+    Check(types.Single(t => t.Name == "LoongNovaPlugin").Methods.Single(m => m.Name == "Awake").Body.Instructions
+        .Any(i => i.Operand is Mono.Cecil.MethodReference m && m.DeclaringType.Name == "CannonHudConfig" && m.Name == "Initialize"),
+        "LoongNovaPlugin.Awake registers HUD config entries");
+    var hudConfigInit = types.Single(t => t.Name == "CannonHudConfig").Methods.Single(m => m.Name == "Initialize").Body.Instructions;
+    Check(hudConfigInit.Any(i => i.Operand is string s && s == "RequireTacticalGoggles")
+        && hudConfigInit.Any(i => i.Operand is string s && s == "GogglesIconStyle")
+        && hudConfigInit.Any(i => i.Operand is string s && s == "ShowExoHud"),
+        "CannonHudConfig registers goggles-gate, S1/S2 scan icon, and experimental exo toggle");
+    var hudDocs = types.Single(t => t.Name == "CannonHudConfig").Methods.Single(m => m.Name == "RegisterDocs").Body.Instructions;
+    Check(hudDocs.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.DeclaringType.Name == "DdenDocs" && m.Name == "AddStructured")
+        && hudDocs.Any(i => i.Operand is string s && s.Contains("Experimental")),
+        "ShowExoHud documents experimental status in DdenDocs");
+    var hudDraw = chargeHud.Methods.Single(m => m.Name == "Draw").Body.Instructions;
+    Check(hudDraw.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "DrawRailGauge")
+        && hudDraw.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "DrawReticleMode")
+        && hudDraw.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "DrawHexCore"),
+        "ChargeHud dispatches all three configurable vector HUD renderers");
+    var hudCreate = chargeHud.Methods.Single(m => m.Name == "Create").Body.Instructions;
+    Check(hudCreate.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "ApplyClickThrough")
+        && hudCreate.Any(i => i.Operand is Mono.Cecil.FieldReference f && f.Name == "mainCanvas"),
+        "ChargeHud mounts on mainCanvas with click-through protection");
+    var equipHud = types.Single(t => t.Name == "ArsenalEquipmentHud");
+    Check(equipHud.Methods.Single(m => m.Name == "OnDestroy").HasBody
+        && !equipHud.Methods.Where(m => m.HasBody).Any(m => m.Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference call && call.Name == "set_text"))
+        && equipHud.Methods.Single(m => m.Name == "CreateLayerRoot").Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "ApplyClickThrough"),
+        "ArsenalEquipmentHud has lifecycle cleanup, zero text writes, and click-through roots");
+    Check(types.Single(t => t.Name == "ChargeHudPatch").Methods.Single(m => m.Name == "Postfix").Body.Instructions
+        .Any(i => i.Operand is Mono.Cecil.GenericInstanceMethod m && m.Name == "AddComponent" && m.GenericArguments.Any(t => t.Name == "ArsenalEquipmentHud")),
+        "ChargeHudPatch drives ArsenalEquipmentHud");
 }
 Console.WriteLine($"PASS {checks} LoongNova gun/belt energy/save/recipes/prices/hearing/performance checks");
 

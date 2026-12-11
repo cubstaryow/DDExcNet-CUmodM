@@ -14,7 +14,7 @@ namespace DsToolExtension
     {
         private static bool Prefix(Item it1, Item it2, ref bool __result)
         {
-            if (!BeltShotgunRules.IsPair(it1, it2)) return true;
+            if (!Plugin.IsOn || !BeltShotgunRules.IsPair(it1, it2)) return true;
             __result = true;
             return false;
         }
@@ -28,7 +28,7 @@ namespace DsToolExtension
         private static bool Prefix(Body __instance, Item it1, Item it2)
         {
             if (!BeltShotgunRules.IsPair(it1, it2)) return true;
-            if (Plugin.Enabled != null && !Plugin.Enabled.Value) return true;
+            if (!Plugin.IsOn) return true;
 
             if (DsLootRules.IsRemoteClient())
             {
@@ -38,7 +38,7 @@ namespace DsToolExtension
                 return !BeltShotgunNetwork.RequestLoad(beltItem, gunItem);
             }
 
-            BeltShotgunRules.LoadFromBelt(__instance, it1, it2);
+            BeltShotgunRules.LoadFromBelt(it1, it2);
             return false;
         }
     }
@@ -64,7 +64,7 @@ namespace DsToolExtension
         }
 
         /// <summary>把带内 12 号霰弹逐发压进枪，直到枪满或子弹用尽。</summary>
-        internal static void LoadFromBelt(Body body, Item it1, Item it2)
+        internal static void LoadFromBelt(Item it1, Item it2)
         {
             Item beltItem = IsBelt(it1) ? it1 : it2;
             Item gunItem = beltItem == it1 ? it2 : it1;

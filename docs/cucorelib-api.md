@@ -1,6 +1,6 @@
 # CUCoreLib API 速查 · DDEN v1.7.2
 
-> 对照本机CUCoreLib 1.1（GUID `net.cucorelib`）的public接口整理；这是安装版本的阅读记录，不是对未来版本的承诺。含`...`或斜线并列的是速记，不能原样编译。加号 `+` 表示嵌套类型。实际参数／返回值以对应DLL为准。
+> 对照本机CUCoreLib 1.1／1.2（GUID `net.cucorelib`）的public接口整理；这是安装版本的阅读记录，不是对未来版本的承诺。**1.2 已核对（2026-12-06）**：`tools/ApiSurfaceDump` 比对 1.1（1104 项）与 1.2（1414 项），public 接口只少一项 `CUCoreLib.Data.CustomLiquidTileInfo.Texture : String`（1.2 改成 `HighResImage : Texture2D`，DDEN 全仓未使用该字段），新增 311 项；反射用到的 `Patches.ItemRegistryPatches.ApplyCustomItemRuntime`、`Registries.ItemRegistry`、`Registries.ConsoleCommandRegistry`、`Helpers.CustomInstantiate`、`Networking.MultiplayerBridge／MultiplayerApi／MultiplayerSyncRegistry`、`Patches.KrokMpCompatibilityPatches／QoLUnknownCompatibilityPatches` 在 1.2 元数据里均仍在。含`...`或斜线并列的是速记，不能原样编译。加号 `+` 表示嵌套类型。实际参数／返回值以对应DLL为准。
 
 ## 1. 联机：判定 + 频道
 

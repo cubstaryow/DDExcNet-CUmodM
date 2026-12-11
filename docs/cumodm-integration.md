@@ -97,7 +97,7 @@ bool DrawSettings(UnityEngine.Rect area);
 | `IDdenConfigPresentation` | 与配置策略一起提供规范化元数据及显示翻译，供通用配置页绘制 |
 | `IDdenConfigAvailability` | 对禁用项提供原因 |
 
-参与环境核对的模块显式 `DdenGate.RegisterParticipant(id)`，自行尊重Blocked。当前VersionOk仅比较Together 5.5.5，Blocked还要求已安装Together且未选择忽略；不比较Unity版本，也不能把忽略开关当作测试通过。
+参与环境核对的模块显式 `DdenGate.RegisterParticipant(id)`，自行尊重Blocked。当前VersionOk比较Together联机组件版本（现状放行 5.5.5／5.5.6／5.5.8），Blocked还要求已安装Together且未选择忽略；不比较Unity版本，也不能把忽略开关当作测试通过。
 
 ## 3. 公共能力与安全边界
 

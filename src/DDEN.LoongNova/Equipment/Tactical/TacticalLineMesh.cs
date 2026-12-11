@@ -1,50 +1,162 @@
 using System.Collections.Generic;
 using UnityEngine;
+
 namespace DDEN.LoongNova
 {
     // Screen-space quads avoid world bloom, color grading and one-pixel hardware lines.
     internal sealed class TacticalLineMesh
     {
-        private struct Segment { internal Vector2 A,B; internal Color Color; }
-        private List<Segment> _front=new List<Segment>(4096),_back=new List<Segment>(4096);
-        private readonly List<Segment> _projected=new List<Segment>(4096);
-        private readonly TacticalCanvasSurface _shadow,_color;
-        private readonly float _width;
+        private struct Segment { internal Vector2 A, B, Inward; internal Color Color; }
+
+        private List<Segment> _front = new List<Segment>(2048), _back = new List<Segment>(2048);
+        private readonly List<Segment> _projected = new List<Segment>(2048);
+        private readonly TacticalCanvasSurface _surface;
+        private readonly float _width, _shadowPad;
+        private readonly Color _shadowColor;
         private bool _shown;
-        internal TacticalLineMesh(string name,int order,Transform owner)
-        { _width=order>=96?2.5f:2f;_shadow=new TacticalCanvasSurface(name+" outline");_color=new TacticalCanvasSurface(name); }
-        internal void Begin()=>_back.Clear();
-        internal void Line(Vector2 a,Vector2 b,Color color)
-        {if(_back.Count<16384)_back.Add(new Segment{A=a,B=b,Color=color});}
-        internal void Box(Bounds bounds,Color color)
+        private int _version, _drawnVersion = -1;
+        private Vector2 _lastOrigin, _lastUx, _lastUy;
+        private int _lastWidth, _lastHeight;
+
+        internal TacticalLineMesh(string name, int order, Transform owner)
         {
-            Vector2 a=bounds.min,b=bounds.max;
-            Line(a,new Vector2(b.x,a.y),color);Line(new Vector2(b.x,a.y),b,color);
-            Line(b,new Vector2(a.x,b.y),color);Line(new Vector2(a.x,b.y),a,color);
+            bool hazard = order >= 96;
+            _width = hazard ? 2.2f : 2.0f;
+            _shadowPad = hazard ? 2.0f : 1.8f;
+            _shadowColor = hazard ? new Color(0.01f, 0.02f, 0.03f, 0.85f) : new Color(0.01f, 0.02f, 0.03f, 0.78f);
+            _surface = new TacticalCanvasSurface(name);
         }
-        internal void Commit(){var previous=_front;_front=_back;_back=previous;}
-        internal void Show(bool show){_shown=show;_shadow.Show(show);_color.Show(show);}
+
+        internal void Begin() => _back.Clear();
+
+        internal void Line(Vector2 a, Vector2 b, Color color) => Line(a, b, color, Vector2.zero);
+
+        internal void Line(Vector2 a, Vector2 b, Color color, Vector2 inward)
+        {
+            if (_back.Count < 5000) _back.Add(new Segment { A = a, B = b, Inward = inward, Color = color });
+        }
+
+        internal void Box(Bounds bounds, Color color)
+        {
+            Vector2 a = bounds.min, b = bounds.max;
+            Line(a, new Vector2(b.x, a.y), color);
+            Line(new Vector2(b.x, a.y), b, color);
+            Line(b, new Vector2(a.x, b.y), color);
+            Line(new Vector2(a.x, b.y), a, color);
+        }
+
+        internal void BracketBox(Bounds bounds, Color color)
+        {
+            Vector2 min = bounds.min, max = bounds.max;
+            float w = max.x - min.x, h = max.y - min.y;
+            float leg = Mathf.Clamp(Mathf.Min(w, h) * 0.28f, 0.22f, 0.9f);
+            leg = Mathf.Min(leg, w * 0.45f, h * 0.45f);
+            if (leg <= 0.001f) return;
+
+            Line(min, new Vector2(min.x + leg, min.y), color);
+            Line(min, new Vector2(min.x, min.y + leg), color);
+
+            Line(new Vector2(max.x, min.y), new Vector2(max.x - leg, min.y), color);
+            Line(new Vector2(max.x, min.y), new Vector2(max.x, min.y + leg), color);
+
+            Line(new Vector2(min.x, max.y), new Vector2(min.x + leg, max.y), color);
+            Line(new Vector2(min.x, max.y), new Vector2(min.x, max.y - leg), color);
+
+            Line(max, new Vector2(max.x - leg, max.y), color);
+            Line(max, new Vector2(max.x, max.y - leg), color);
+        }
+
+        internal void Commit()
+        {
+            var previous = _front;
+            _front = _back;
+            _back = previous;
+            _version++;
+        }
+
+        internal void Show(bool show)
+        {
+            _shown = show;
+            _surface.Show(show);
+        }
+
         internal void Draw(Camera camera)
         {
-            if(!_shown||camera==null)return;
-            _projected.Clear();
-            foreach(var line in _front)
+            if (!_shown || camera == null) return;
+            Vector3 o3 = camera.WorldToScreenPoint(Vector3.zero);
+            if (o3.z <= 0f) return;
+            Vector3 x3 = camera.WorldToScreenPoint(Vector3.right);
+            Vector3 y3 = camera.WorldToScreenPoint(Vector3.up);
+            float screenH = Screen.height;
+            Vector2 origin = new Vector2(o3.x, screenH - o3.y);
+            Vector2 ux = new Vector2(x3.x - o3.x, (screenH - x3.y) - origin.y);
+            Vector2 uy = new Vector2(y3.x - o3.x, (screenH - y3.y) - origin.y);
+
+            if (_drawnVersion == _version
+                && _lastWidth == Screen.width && _lastHeight == Screen.height
+                && (origin - _lastOrigin).sqrMagnitude < 1e-4f
+                && (ux - _lastUx).sqrMagnitude < 1e-4f
+                && (uy - _lastUy).sqrMagnitude < 1e-4f)
             {
-                var a=camera.WorldToScreenPoint(line.A);var c=camera.WorldToScreenPoint(line.B);
-                if(a.z<=0||c.z<=0)continue;
-                a.y=Screen.height-a.y;c.y=Screen.height-c.y;
-                if(Mathf.Max(a.x,c.x)<-8||Mathf.Min(a.x,c.x)>Screen.width+8||Mathf.Max(a.y,c.y)<-8||Mathf.Min(a.y,c.y)>Screen.height+8)continue;
-                // Terrain edges use stable pixel centers; oblique weapon beams retain their true angle.
-                if(Mathf.Abs(a.x-c.x)<0.01f||Mathf.Abs(a.y-c.y)<0.01f)
-                {a.x=Mathf.Round(a.x)+0.5f;a.y=Mathf.Round(a.y)+0.5f;c.x=Mathf.Round(c.x)+0.5f;c.y=Mathf.Round(c.y)+0.5f;}
-                Project(a,c,line.Color);
+                return;
             }
-            _shadow.Begin();_color.Begin();
-            foreach(var line in _projected)_shadow.Line(line.A,line.B,_width+2.5f,new Color(0.015f,0.025f,0.035f,0.94f));
-            foreach(var line in _projected)_color.Line(line.A,line.B,_width,line.Color);
-            _shadow.Finish();_color.Finish();
+
+            _drawnVersion = _version;
+            _lastOrigin = origin;
+            _lastUx = ux;
+            _lastUy = uy;
+            _lastWidth = Screen.width;
+            _lastHeight = Screen.height;
+
+            _projected.Clear();
+            float maxW = Screen.width + 8f, maxH = screenH + 8f;
+            for (int i = 0; i < _front.Count; i++)
+            {
+                var line = _front[i];
+                Vector2 a = origin + ux * line.A.x + uy * line.A.y;
+                Vector2 c = origin + ux * line.B.x + uy * line.B.y;
+                if (Mathf.Max(a.x, c.x) < -8f || Mathf.Min(a.x, c.x) > maxW
+                    || Mathf.Max(a.y, c.y) < -8f || Mathf.Min(a.y, c.y) > maxH)
+                    continue;
+                if (Mathf.Abs(a.x - c.x) < 0.01f || Mathf.Abs(a.y - c.y) < 0.01f)
+                {
+                    a.x = Mathf.Round(a.x) + 0.5f;
+                    a.y = Mathf.Round(a.y) + 0.5f;
+                    c.x = Mathf.Round(c.x) + 0.5f;
+                    c.y = Mathf.Round(c.y) + 0.5f;
+                }
+                Vector2 inward = Vector2.zero;
+                if (line.Inward.sqrMagnitude > 0.5f)
+                {
+                    Vector2 iw = ux * line.Inward.x + uy * line.Inward.y;
+                    if (iw.sqrMagnitude > 1e-6f) inward = iw.normalized;
+                }
+                _projected.Add(new Segment { A = a, B = c, Inward = inward, Color = line.Color });
+            }
+
+            _surface.Begin();
+            for (int i = 0; i < _projected.Count; i++)
+            {
+                var seg = _projected[i];
+                if (seg.Inward.sqrMagnitude < 0.5f) continue;
+                Vector2 offset = seg.Inward * 2.75f;
+                _surface.Line(seg.A + offset, seg.B + offset, 5.5f,
+                    new Color(seg.Color.r, seg.Color.g, seg.Color.b, seg.Color.a * 0.24f));
+            }
+            float shadowWidth = _width + _shadowPad;
+            for (int i = 0; i < _projected.Count; i++)
+                _surface.Line(_projected[i].A, _projected[i].B, shadowWidth, _shadowColor);
+            for (int i = 0; i < _projected.Count; i++)
+                _surface.Line(_projected[i].A, _projected[i].B, _width, _projected[i].Color);
+            _surface.Finish();
         }
-        private void Project(Vector2 a,Vector2 c,Color color)=>_projected.Add(new Segment{A=a,B=c,Color=color});
-        internal void Dispose(){_shadow.Dispose();_color.Dispose();_front.Clear();_back.Clear();_projected.Clear();}
+
+        internal void Dispose()
+        {
+            _surface.Dispose();
+            _front.Clear();
+            _back.Clear();
+            _projected.Clear();
+        }
     }
 }

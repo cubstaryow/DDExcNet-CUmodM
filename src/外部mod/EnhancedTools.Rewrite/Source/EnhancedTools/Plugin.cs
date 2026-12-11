@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using BepInEx;
 using BepInEx.Logging;
@@ -125,5 +125,6 @@ public class Plugin : BaseUnityPlugin
 		FixSettings.Changed -= OnFixSettingsChanged;
 	}
 }
+
 
 

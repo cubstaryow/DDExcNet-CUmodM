@@ -12,7 +12,7 @@
 
 控件由 `DdenUI` 自绘；滚动、裁剪与输入隔离共用Shared实现。`UiGuardPatch`拦截游戏菜单的直接鼠标点击，`DdenBlocker`处理其它界面遮罩。默认快捷键F11，冲突时从F10至F1向前查找，F12留给Steam截图；全部功能页由管理器打开，保留物品生成轮盘操作键。
 
-`DdenGate.ExpectedMp`当前为5.5.5。`VersionOk`实际只比较联机组件版本；`ExpectedGame`为展示参考，Unity 2022.3.62f3是引擎版本。忽略检查只允许继续尝试，不是兼容性证明。
+`DdenGate.ExpectedMp`当前为5.5.8（放行 5.5.5／5.5.6／5.5.8）。`VersionOk`实际只比较联机组件版本；`ExpectedGame`为展示参考，Unity 2022.3.62f3是引擎版本。忽略检查只允许继续尝试，不是兼容性证明。
 
 ## 2. 无芯片规则同步
 

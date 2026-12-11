@@ -6,7 +6,7 @@ namespace DsToolExtension
     /// <summary>
     /// 重型钻机同款循环音效（Resources 里的 drillLoop）。
     /// 性能优化版：缓存 clip / InventorySlot / 本地 Body，状态每 0.2 秒评估一次；
-    /// 不在玩家槽位时禁用自身（每 1 秒由 Plugin 兜底重新检查），静默时 Update 早退。
+    /// 不在玩家槽位时禁用自身（每 3 秒由 Plugin 兜底重新检查），静默时 Update 早退。
     /// </summary>
     public class DrillLoopSound : MonoBehaviour
     {
@@ -14,6 +14,7 @@ namespace DsToolExtension
         private const float OtherPlayerVolume = 0.5f;
         private const float LocalRefreshInterval = 0.5f;
         private const float EvaluateInterval = 0.2f;
+        private const float ClipRetryInterval = 5f;
 
         private static readonly List<DrillLoopSound> All = new List<DrillLoopSound>();
         private static AudioClip _cachedClip;
@@ -25,6 +26,7 @@ namespace DsToolExtension
         private float nextLocalRefresh;
         private float nextEvaluate;
         private float nextLog;
+        private float nextClipRetry;
         private bool on;
         private float targetVolume = 1f;
 
@@ -33,7 +35,8 @@ namespace DsToolExtension
             All.Add(this);
             item = GetComponent<Item>();
             source = gameObject.AddComponent<AudioSource>();
-            source.clip = LoadDrillClip();
+            source.clip = LoadClipFor(item);
+            if (source.clip == null) nextClipRetry = Time.unscaledTime + ClipRetryInterval;
             source.loop = true;
             source.volume = 0f;
             source.playOnAwake = false;
@@ -42,14 +45,57 @@ namespace DsToolExtension
             source.maxDistance = 500f;
             RefreshSlot();
             if (source.clip == null)
-                Plugin.LogWarning("[DS Tool Extension] DrillLoopSound: 未找到音效 'drillLoop'。");
-            else if (Plugin.DebugLog != null && Plugin.DebugLog.Value)
+                Plugin.LogWarning("[DS Tool Extension] DrillLoopSound: 未找到音效。");
+            else if (Plugin.IsDebug)
                 Plugin.LogInfo($"[DS Tool Extension] DrillLoopSound ready: clip={source.clip.name}, item={(item != null ? item.id : "null")}");
+        }
+
+        /// <summary>按物品选择循环音效：黎明重构钻机用专属音效，其它（钛合金钻机）沿用原版 drillLoop。</summary>
+        private static AudioClip LoadClipFor(Item owner)
+        {
+            if (owner != null && owner.id == Plugin.DawnDrillItemId)
+            {
+                AudioClip dawn = LoadDawnClip();
+                if (dawn != null) return dawn;
+                Plugin.LogWarning("[DS Tool Extension] 黎明钻机音效缺失，回退到原版 drillLoop。");
+            }
+            return LoadDrillClip();
+        }
+
+        private static AudioClip _dawnClip;
+
+        /// <summary>黎明重构钻机专属音效（audio/DawnDrillLoop.ogg）；加载失败返回 null。</summary>
+        private static AudioClip LoadDawnClip()
+        {
+            if (_dawnClip != null) return _dawnClip;
+            try
+            {
+                _dawnClip = Plugin.LoadAudio("audio/DawnDrillLoop.ogg");
+            }
+            catch { }
+            return _dawnClip;
         }
 
         private void OnDestroy()
         {
+            StopAudio();
             All.Remove(this);
+        }
+
+        private void OnDisable()
+        {
+            // RefreshSlot 会在物品离开玩家槽位时禁用组件；必须同时停止 AudioSource，
+            // 否则被禁用的 Update 不再运行，循环音效会一直残留。
+            StopAudio();
+        }
+
+        private void StopAudio()
+        {
+            on = false;
+            if (source == null) return;
+            source.Stop();
+            source.volume = 0f;
+            source.pitch = 1f;
         }
 
         private void OnTransformParentChanged()
@@ -60,14 +106,16 @@ namespace DsToolExtension
         private void OnEnable()
         {
             // 被重新启用时刷新一次槽位，避免 Parent 变化未触发时长期失效。
-            if (slot == null) RefreshSlot();
+            RefreshSlot();
         }
 
         private void RefreshSlot()
         {
             slot = transform.parent != null ? transform.parent.GetComponent<InventorySlot>() : null;
             // 不在任何玩家的槽位里（地上/普通容器）就没有播放意义，直接停掉 Update。
-            enabled = slot != null && slot.body != null;
+            bool shouldRun = slot != null && slot.body != null;
+            if (!shouldRun) StopAudio();
+            enabled = shouldRun;
         }
 
         internal static void SweepAll()
@@ -102,12 +150,17 @@ namespace DsToolExtension
             _cachedClip = Resources.Load<AudioClip>("drillLoop");
             return _cachedClip;
         }
-
         private void Update()
         {
             if (source == null) return;
 
             float now = Time.unscaledTime;
+            if (source.clip == null && now >= nextClipRetry)
+            {
+                nextClipRetry = now + ClipRetryInterval;
+                source.clip = LoadClipFor(item);
+            }
+            if (source.clip == null) return;
             if (now >= nextLocalRefresh)
             {
                 nextLocalRefresh = now + LocalRefreshInterval;
@@ -149,7 +202,8 @@ namespace DsToolExtension
         private void Evaluate()
         {
             on = false;
-            if (item == null || local == null || slot == null || slot.body == null) return;
+            if (!Plugin.IsOn || item == null || !Plugin.HasBatteryCharge(item) ||
+                local == null || slot == null || slot.body == null) return;
             Body owner = slot.body;
             if (owner.GetItem(owner.handSlot) != item || owner.attackCooldown <= -0.1f) return;
             if (WorldGeneration.world != null && WorldGeneration.world.generatingWorld) return;

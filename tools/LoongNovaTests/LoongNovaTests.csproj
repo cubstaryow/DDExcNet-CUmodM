@@ -20,10 +20,13 @@
     <Compile Include="../../src/DDEN.LoongNova/Equipment/SmelterRepairRules.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Equipment/SmelterComfortRules.cs" Link="SmelterComfortRules.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Equipment/Tactical/TacticalScreenGeometry.cs" Link="TacticalScreenGeometry.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Equipment/Tactical/TacticalTerrainContour.cs" Link="TacticalTerrainContour.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Equipment/Tactical/TacticalRules.cs" Link="TacticalRules.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Equipment/BeltActivitySession.cs" Link="BeltActivitySession.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Integration/StateDelta.cs" Link="StateDelta.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Integration/NetworkReadBudget.cs" Link="NetworkReadBudget.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Integration/MultiSlotSaveRules.cs" Link="MultiSlotSaveRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/UI/CannonHudRules.cs" Link="CannonHudRules.cs" />
     <Reference Remove="@(Reference)" />
     <Reference Include="Newtonsoft.Json"><HintPath>$(ManagedDir)/Newtonsoft.Json.dll</HintPath><Private>true</Private></Reference>
     <Reference Include="Mono.Cecil"><HintPath>$(BepInExCoreDir)/Mono.Cecil.dll</HintPath><Private>true</Private></Reference>
@@ -79,5 +82,6 @@
     <Compile Include="../../src/DDEN.LoongNova/Medical/HealingFieldEffects.cs" Link="HealingFieldEffects.cs" />
     <Compile Include="../../src/DDEN.LoongNova/UI/InventoryStateVisuals.cs" Link="InventoryStateVisuals.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Weapons/Effects/BreachTargets.cs" Link="BreachTargets.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Weapons/Effects/DemolitionRules.cs" Link="DemolitionRules.cs" />
   </ItemGroup>
 </Project>

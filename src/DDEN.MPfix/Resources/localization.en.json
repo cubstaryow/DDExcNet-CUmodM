@@ -180,5 +180,14 @@
   "限制客机背包同步重试造成的长帧。": "Reduce long client frames caused by inventory synchronization retries.",
   "其他玩家离开后，背包同步等待任务重复积压，客机持续掉帧。": "Duplicate inventory synchronization waits can accumulate after a peer leaves and cause sustained client stutter.",
   "合并同一同步对象的重复等待任务；每次最多处理64项，约2毫秒后让剩余任务等待后续帧，保留原超时和挂接流程。": "Merge duplicate waits for the same sync object; process up to 64 entries or about 2 ms per pass, preserving original timeouts and attachment logic.",
+  "仅单人沙盒绕过，不影响正常洞层": "Singleplayer sandbox bypass only; normal layers unaffected",
+  "无（仅单人沙盒绕过，不影响正常洞层）": "None (singleplayer sandbox bypass only; normal layers unaffected)",
+  "单人沙盒防误卸载": "Sandbox CpuAdv unload guard",
+  "单人沙盒 CpuAdv 卸载防护": "Singleplayer sandbox CpuAdv unload guard",
+  "单人沙盒防 CpuAdv 误卸载（FixCpuAdvSandboxUnload）": "Guard sandbox items from CpuAdv unload (FixCpuAdvSandboxUnload)",
+  "单人教程/沙盒/调试模式停用 Together 的 CpuAdv 裁剪，并阻止其隐藏手持、穿戴、容器内或机械臂抓取的物品。": "Disables Together's CpuAdv culling in singleplayer tutorial/sandbox/debug worlds and blocks deactivating held, worn, bagged, or claw-grabbed items.",
+  "单人教程/沙盒/调试模式跳过 Together 的 CpuAdv 物体裁剪，并保护手持/穿戴/容器内/机械臂抓取物品不被隐藏。": "Skips Together's CpuAdv culling in singleplayer tutorial/sandbox/debug worlds and protects held, worn, bagged, or claw-grabbed items from being deactivated.",
+  "Together 5.5.8 的 CpuAdv 在单人沙盒里仍持续裁剪物体，且单人模式不执行重新唤醒，导致生成、传送或拾取的物品被错误隐藏卸载。": "Together 5.5.8's CpuAdv still culls objects in singleplayer sandbox while singleplayer never unparks them, causing spawned, teleported, or picked-up items to vanish.",
+  "单人沙盒/教程/调试图绕过 CullWorld 并立即恢复已隐藏物体；同时在 Flip 阶段阻止隐藏挂在角色/容器下或机械臂抓取中的物体。不影响联机和普通洞层优化。": "Bypasses CullWorld in singleplayer sandbox/tutorial/debug maps and immediately restores hidden objects, while blocking Flip from hiding items parented to characters/containers or held by the claw arm. Multiplayer and normal caves stay unaffected.",
   "仅对已核对的Together构建生效；单项操作及原扫描仍可能超过预算，多人实测待验收": "Verified Together builds only; a single operation and the original sweep can exceed the budget. Multiplayer validation is pending."
 }

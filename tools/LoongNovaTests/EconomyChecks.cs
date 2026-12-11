@@ -51,15 +51,23 @@ internal static class EconomyChecks
         foreach(int source in new[]{2,8,16,32,64,112,128,256})
         {
             bool regen=source==2||LootRules.IsTrader(source);
-            check(LootRules.Select(source,"medical",0.012)==(regen?MedicalCatalog.RegenerationId:null),"Regeneration ampoules must appear only in medical crates or merchant stock");
-            check(LootRules.Select(source,"medical",0.018)==MedicalCatalog.MedicalId,"Ordinary medical ampoules must remain available in medical slots of matching containers");
-            check(LootRules.Select(source,"medical",0)==MedicalCatalog.InjectorId,"Matching medical slots must still supply full medical injectors");
+            var medicalEntries=ArsenalLootPool.Entries(source,"medical").ToDictionary(e=>e.Id,e=>e.Chance);
+            check((medicalEntries.GetValueOrDefault(MedicalCatalog.RegenerationId)==0.002)==regen
+                &&(medicalEntries.GetValueOrDefault(MedicalCatalog.ResilienceId)==0.002)==regen,
+                "Regeneration and resilience ampoules must appear only in medical crates or merchant stock at 0.2 percent");
+            check(medicalEntries.GetValueOrDefault(MedicalCatalog.MedicalId)==0.004
+                &&medicalEntries.GetValueOrDefault(MedicalCatalog.CirculationId)==0.004
+                &&medicalEntries.GetValueOrDefault(MedicalCatalog.AwakeningId)==0.004,
+                "Ordinary medical, circulation and awakening ampoules must each have 0.4 percent rate in matching medical slots");
+            check(medicalEntries.GetValueOrDefault(MedicalCatalog.InjectorId)==0.007,"Matching medical slots must supply injectors at 0.7 percent");
         }
-        foreach(var pair in new[]{(CannonAmmoState.DrillId,3),(CannonAmmoState.DrainId,4),(CannonAmmoState.BreachId,5)})
+        foreach(var id in new[]{CannonAmmoState.DrillId,CannonAmmoState.DrainId,CannonAmmoState.BreachId})
         foreach(int source in new[]{8,16,32,64,112,128,256})
         {
-            int count=0;for(int i=0;i<10000;i++)if(LootRules.Select(source,"ammo",(i+0.5)/10000)==pair.Item1)count++;
-            check(count==60,"Each functional ammunition type must share the ordinary0.4% matching-slot rate in containers and merchant stock");
+            var ammoEntries=ArsenalLootPool.Entries(source,"ammo").ToDictionary(e=>e.Id,e=>e.Chance);
+            var utilityEntries=ArsenalLootPool.Entries(source,"utility").ToDictionary(e=>e.Id,e=>e.Chance);
+            check(ammoEntries.GetValueOrDefault(id)==0.005&&utilityEntries.GetValueOrDefault(id)==0.005,
+                "Each functional ammunition type must share the ordinary 0.5 percent matching-slot rate in containers and merchant stock");
         }
         for(int i=0;i<LootRules.RoundCount;i++)check(CannonSpawnWeights.Pick((i+0.5)/7)==LootRules.BonusRound(i),"Provisional weights must retain all seven spawn-bonus round types");
         var weights=new double[]{7,6,5,4,3,2,1};var counts=new int[7];

@@ -1,11 +1,13 @@
 ﻿# DS Tool Extension 维护说明
 
-本目录是独立外部模组，继承仓库操作与授权边界；DDEN 内部模块的 Shared 日志、接口和 UI 要求不适用于这里。保持程序集/插件名 `DS Tool Extension`、GUID `com.dstool.extension`、版本 **1.2.13**。不得为接管配置而强制引入 DDEN 公共层。
+本目录是独立外部模组，继承仓库操作与授权边界；DDEN 内部模块的 Shared 日志、接口和 UI 要求不适用于这里。保持程序集/插件名 `DS Tool Extension`、GUID `com.dstool.extension`、版本 **1.9.4**。不得为接管配置而强制引入 DDEN 公共层。
 
 ## 文件入口
 
 - `Plugin.cs`：生命周期、CCL 物品注册、配置与 public static `DdenBridge`（`DdenConfig/DdenTitle/DdenSummary/DdenSetLanguage/DdenLocalize/DdenDocs`）。
 - `DrillLoopSound.cs`：重型钻机同款循环音效（`drillLoop`），手持且攻击时播放。
+- `NetState.cs`：联机状态判定（Together 客机检测）的唯一实现，其它文件不要再写第二份。
+- `AmmoBeltPatches.cs`：子弹带白名单规则（`AmmoBeltRules.Fits`）与 `CanHoldItem`/`LoadItem` 补丁、容器→Item 缓存。
 - `zh-CN.json` / `EN.json`：CCL 本地化覆盖（`item` 分节，`<id>` 与 `<id>dsc`）。
 - `figure/Experimental Ti-alloy drill.png`：物品图标（30×30）。
 - [README.md](README.md)：玩家说明；[CHANGE.md](CHANGE.md)：变更记录。
@@ -36,6 +38,11 @@ dotnet build "DS Tool Extension.csproj" -c Release -m:1 -nodeReuse:false -p:Depl
 真实游戏验收需覆盖：物品出现、攻击数值/耗电、循环音效、中英切换、多人主机/客机。
 
 本文件保留独立模组的技术约束。协作方式见 [根目录 agent.md](../../../agent.md)，个人工作约定按协作者身份选择 `agent/` 中的对应文件。
+
+
+
+
+
 
 
 

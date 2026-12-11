@@ -35,7 +35,7 @@ docs/history/                     明确过时的历史记录
 - 游戏：`L:\SteamLibrary\steamapps\common\Casualties Unknown`；路径可通过 `Directory.Build.props`或 `-p:GameDir=...`覆盖。
 - Unity 2022.3.62f3／Mono是引擎与运行时信息，不是游戏产品版本号。目标netstandard2.1，BepInEx 5、游戏自带HarmonyX和Newtonsoft.Json。
 - .NET SDK 10使用 `DDExcNet.slnf`（`CUmod.slnx` 的筛选器）构建发布组件；`CUmod.slnx` 是包含外部模组的整仓开发入口，项目清单只在该处维护。Shared以外的插件不得硬引用Together或QoL；ET-Fix、JDI-DDEN还不得硬引用DDEN公共层；外部模组的具体依赖由各自项目说明维护，本次不作校对。
-- 当前联机核对目标为Together 5.5.5、CUCoreLib 1.1。只有对本机安装文件及明确测试过的接口作结论，更新后重新检查。
+- 当前联机核对目标为Together 5.5.8、CUCoreLib 1.2（1.1 兼容）。只有对本机安装文件及明确测试过的接口作结论，更新后重新检查。
 
 ## 只构建
 
@@ -103,4 +103,4 @@ dotnet run --no-build --project tools/DamageRepairTests/DamageRepairTests.csproj
 
 离线通过后仍须真实双端验证：主机开无芯片／客机仍有芯片的复现与同步；x3及低倍率、不同种族／力量的三条近战分支；名称游戏字库。离场物品剔除广播已放弃，不作为待验收功能；外部ET笼子由独立模组维护者单独验收。记录主客机版本、开关、复现步骤与日志；不以菜单无异常代替多人验收。
 
-减速器线程／产物边界检查：`dotnet run --project tools/ReducerTests -c Release`；ModLoader 控制桥检查继续使用 `tools/BootstrapClientTests`。5.5.6 核对记录见 [兼容说明](together-5.5.6-compatibility.md)。
+减速器线程／产物边界检查：`dotnet run --project tools/ReducerTests -c Release`；ModLoader 控制桥检查继续使用 `tools/BootstrapClientTests`。最新核对目标为 **Together 5.5.8**（保留 5.5.5／5.5.6 兼容）。

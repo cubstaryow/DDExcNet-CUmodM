@@ -81,29 +81,44 @@ namespace DDEN.LoongNova
             gun.Item.condition = Mathf.Max(0, gun.Item.condition - 0.002f);
             var profile = CannonAmmoState.Profile(id);
             float damageMultiplier = profile.DamageMultiplier(fraction * ChargeCycle.Maximum);
-            var segments = new JArray();
-            for (int pellet = 0; pellet < profile.Pellets; pellet++)
+            JArray segments;
+            JArray bursts = null;
+            if (id == CannonAmmoState.DemolitionId)
             {
-                float angle = profile.Spread > 0 ? UnityEngine.Random.Range(-profile.Spread, profile.Spread) : 0;
-                Vector2 pelletAim = Quaternion.Euler(0, 0, angle) * aim;
-                var fire = new FireInfo { pos = origin, dir = pelletAim, structureDamage = profile.Structure * damageMultiplier,
-                    animalDamage = profile.Creature * damageMultiplier, doTinnitus = false, ignoreBody = !Mp.IsRunning };
-                Vector2 end;
-                if (profile.Effect == CannonEffect.Revive) end = CannonRevival.Fire(body, origin, pelletAim, profile);
-                else if (profile.Effect != CannonEffect.None) end = CannonUtility.Fire(body, origin, pelletAim, profile);
-                else if (profile.BlastRadius > 0) end = CannonBlast.Fire(body, origin, pelletAim, profile);
-                else
+                CannonDemolition.Fire(gun, body, origin, aim, profile, damageMultiplier, out segments, out bursts);
+            }
+            else
+            {
+                segments = new JArray();
+                for (int pellet = 0; pellet < profile.Pellets; pellet++)
                 {
-                    PulseVisual.Begin(fire);
-                    try { if (Mp.IsRunning) MultiplayerCombat.Fire(gun, body, fire); else TurretScript.Shoot(fire); }
-                    finally { end = PulseVisual.End(); }
+                    float angle = profile.Spread > 0 ? UnityEngine.Random.Range(-profile.Spread, profile.Spread) : 0;
+                    Vector2 pelletAim = Quaternion.Euler(0, 0, angle) * aim;
+                    var fire = new FireInfo { pos = origin, dir = pelletAim, structureDamage = profile.Structure * damageMultiplier,
+                        animalDamage = profile.Creature * damageMultiplier, doTinnitus = false, ignoreBody = !Mp.IsRunning };
+                    Vector2 end;
+                    if (profile.Effect == CannonEffect.Revive) end = CannonRevival.Fire(body, origin, pelletAim, profile);
+                    else if (profile.Effect != CannonEffect.None) end = CannonUtility.Fire(body, origin, pelletAim, profile);
+                    else if (profile.BlastRadius > 0) end = CannonBlast.Fire(body, origin, pelletAim, profile);
+                    else
+                    {
+                        PulseVisual.Begin(fire);
+                        try { if (Mp.IsRunning) MultiplayerCombat.Fire(gun, body, fire); else TurretScript.Shoot(fire); }
+                        finally { end = PulseVisual.End(); }
+                    }
+                    segments.Add(new JObject { ["gun"] = NetworkAccess.Id(gun.Item), ["x"] = origin.x, ["y"] = origin.y,
+                        ["dx"] = pelletAim.x, ["dy"] = pelletAim.y, ["ex"] = end.x, ["ey"] = end.y, ["feedback"] = pellet == 0, ["cannon"] = true });
                 }
-                segments.Add(new JObject { ["gun"] = NetworkAccess.Id(gun.Item), ["x"] = origin.x, ["y"] = origin.y,
-                    ["dx"] = pelletAim.x, ["dy"] = pelletAim.y, ["ex"] = end.x, ["ey"] = end.y, ["feedback"] = pellet == 0, ["cannon"] = true });
             }
             gun.Known = true; gun.Normalize();
             var visual = new JObject { ["gun"] = NetworkAccess.Id(gun.Item), ["state"] = gun.CaptureState(), ["pellets"] = segments };
-            PulseVisual.Play(visual, profile.BlastRadius > 0 || profile.Effect != CannonEffect.None, gun.Item);
+            if (id == CannonAmmoState.DemolitionId)
+            {
+                visual["style"] = "demolition";
+                visual["charge"] = fraction;
+                if (bursts != null && bursts.Count > 0) visual["bursts"] = bursts;
+            }
+            PulseVisual.Play(visual, id == CannonAmmoState.DemolitionId || profile.BlastRadius > 0 || profile.Effect != CannonEffect.None, gun.Item);
             if (Mp.IsRunning) Mp.Broadcast(WeaponService.VisualChannel, visual);
             gun.Known = true; gun.Normalize(); return Reply(gun, true);
         }
