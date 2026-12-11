@@ -844,10 +844,10 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     FluidSyncChecks.Inspect(assembly,Check);
     var types = assembly.MainModule.Types;
     var pluginType = types.Single(type => type.Name == "LoongNovaPlugin");
-    Check(assembly.Name.Version == new Version(1, 2, 5, 0), "LoongNova assembly must be version 1.2.5.0");
-    Check(pluginType.CustomAttributes.Single(a => a.AttributeType.Name == "BepInPlugin").ConstructorArguments[2].Value as string == "1.2.5"
-        && pluginType.Methods.Single(m => m.Name == "get_Version").Body.Instructions.Any(i => i.Operand is string s && s == "1.2.5"),
-        "Plugin loader and manager must agree on LoongNova 1.2.5");
+    Check(assembly.Name.Version == new Version(1, 2, 6, 0), "LoongNova assembly must be version 1.2.6.0");
+    Check(pluginType.CustomAttributes.Single(a => a.AttributeType.Name == "BepInPlugin").ConstructorArguments[2].Value as string == "1.2.6"
+        && pluginType.Methods.Single(m => m.Name == "get_Version").Body.Instructions.Any(i => i.Operand is string s && s == "1.2.6"),
+        "Plugin loader and manager must agree on LoongNova 1.2.6");
     var controller = types.Single(type => type.Name == "DragonGun");
     foreach (string entry in new[] { "Request", "Update" })
         Check(controller.Methods.Single(m => m.Name == entry).Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "IsGun"), "Shared gun controller must actually accept the prototype at entry: " + entry);
