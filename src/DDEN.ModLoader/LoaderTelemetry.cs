@@ -23,6 +23,7 @@ namespace DDEN.ModLoader
         internal string Source;
         internal string Category;
         internal string Message;
+        internal int Count = 1;
     }
 
     internal sealed class RuntimeOverlapEntry
@@ -65,6 +66,7 @@ namespace DDEN.ModLoader
         private static long _activePluginStartTicks;
         private static int _dirty;
         private static int _workerStarted;
+        private static long _lastFlushTicks;
         private static readonly AutoResetEvent FlushSignal = new AutoResetEvent(false);
 
         internal static string ComputePipeName(string gameRoot)
@@ -161,16 +163,43 @@ namespace DDEN.ModLoader
             try
             {
                 EnsureInitialized();
+                string cleanLevel = Clean(level, 16);
+                string cleanSource = Clean(source, 96);
+                string cleanCategory = Clean(category, 32);
+                string cleanMessage = Clean(message, 480);
+                string nowUtc = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
+
                 lock (Gate)
                 {
+                    for (int i = Events.Count - 1; i >= 0; i--)
+                    {
+                        var existing = Events[i];
+                        if (string.Equals(existing.Level, cleanLevel, StringComparison.Ordinal)
+                            && string.Equals(existing.Source, cleanSource, StringComparison.Ordinal)
+                            && string.Equals(existing.Category, cleanCategory, StringComparison.Ordinal)
+                            && string.Equals(existing.Message, cleanMessage, StringComparison.Ordinal))
+                        {
+                            existing.Count++;
+                            existing.TimeUtc = nowUtc;
+                            if (i != Events.Count - 1)
+                            {
+                                Events.RemoveAt(i);
+                                Events.Add(existing);
+                            }
+                            ScheduleFlush();
+                            return;
+                        }
+                    }
+
                     if (Events.Count >= MaxRuntimeEvents) Events.RemoveAt(0);
                     Events.Add(new RuntimeEventEntry
                     {
-                        TimeUtc = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture),
-                        Level = Clean(level, 16),
-                        Source = Clean(source, 96),
-                        Category = Clean(category, 32),
-                        Message = Clean(message, 480)
+                        TimeUtc = nowUtc,
+                        Level = cleanLevel,
+                        Source = cleanSource,
+                        Category = cleanCategory,
+                        Message = cleanMessage,
+                        Count = 1
                     });
                 }
                 ScheduleFlush();
@@ -184,15 +213,40 @@ namespace DDEN.ModLoader
             try
             {
                 EnsureInitialized();
+                int limit = Math.Min(next.Count, MaxOverlaps);
                 lock (Gate)
                 {
+                    if (OverlapsEqualLocked(next, limit)) return;
                     Overlaps.Clear();
-                    int limit = Math.Min(next.Count, MaxOverlaps);
                     for (int i = 0; i < limit; i++) Overlaps.Add(next[i]);
                 }
                 ScheduleFlush();
             }
             catch { }
+        }
+
+        private static bool OverlapsEqualLocked(List<RuntimeOverlapEntry> next, int limit)
+        {
+            if (Overlaps.Count != limit) return false;
+            for (int i = 0; i < limit; i++)
+            {
+                var a = Overlaps[i];
+                var b = next[i];
+                if (!string.Equals(a.Target, b.Target, StringComparison.Ordinal)
+                    || !string.Equals(a.Risk, b.Risk, StringComparison.Ordinal)
+                    || a.Prefixes != b.Prefixes
+                    || a.Postfixes != b.Postfixes
+                    || a.Transpilers != b.Transpilers)
+                    return false;
+                var ao = a.Owners ?? Array.Empty<string>();
+                var bo = b.Owners ?? Array.Empty<string>();
+                if (ao.Length != bo.Length) return false;
+                for (int j = 0; j < ao.Length; j++)
+                {
+                    if (!string.Equals(ao[j], bo[j], StringComparison.Ordinal)) return false;
+                }
+            }
+            return true;
         }
 
         internal static void FlushNow()
@@ -234,9 +288,27 @@ namespace DDEN.ModLoader
             while (true)
             {
                 FlushSignal.WaitOne(1500);
+                if (Interlocked.CompareExchange(ref _dirty, 0, 0) == 0) continue;
+
+                int minIntervalMs;
+                lock (Gate)
+                {
+                    minIntervalMs = string.Equals(_stage, "Complete", StringComparison.Ordinal) ? 1500 : 350;
+                }
+
+                long nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+                if (_lastFlushTicks > 0)
+                {
+                    double elapsedMs = (nowTicks - _lastFlushTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                    int remainingMs = (int)Math.Ceiling(minIntervalMs - elapsedMs);
+                    if (remainingMs > 15)
+                        Thread.Sleep(remainingMs);
+                }
+
                 if (Interlocked.Exchange(ref _dirty, 0) == 0) continue;
                 try
                 {
+                    _lastFlushTicks = System.Diagnostics.Stopwatch.GetTimestamp();
                     string json = SerializeSnapshot();
                     WriteCacheFile(json);
                     TryPushPipe(json);
@@ -325,6 +397,7 @@ namespace DDEN.ModLoader
                     sb.Append(",\"source\":"); Quote(sb, ev.Source);
                     sb.Append(",\"category\":"); Quote(sb, ev.Category);
                     sb.Append(",\"message\":"); Quote(sb, ev.Message);
+                    sb.Append(",\"count\":").Append(ev.Count);
                     sb.Append('}');
                 }
 

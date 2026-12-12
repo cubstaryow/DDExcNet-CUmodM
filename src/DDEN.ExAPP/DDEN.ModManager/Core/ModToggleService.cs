@@ -19,25 +19,34 @@ public static class ModToggleService
         string kindFolder = entry.Kind == ModKind.Patcher ? "patchers" : "plugins";
         string activeRoot = Path.Combine(GameLocator.GetBepInExRoot(gameRoot), kindFolder);
         string disabledRoot = Path.Combine(GameLocator.GetDisabledRoot(gameRoot), kindFolder);
-
-        string sourceRoot = entry.IsFolderUnit
-            ? Path.GetDirectoryName(entry.UnitPath.TrimEnd('\\', '/'))!
-            : (entry.Enabled ? activeRoot : disabledRoot);
+        string legacyDisabledRoot = Path.Combine(GameLocator.GetLegacyDisabledRoot(gameRoot), kindFolder);
 
         string sourcePath = entry.IsFolderUnit ? entry.UnitPath : entry.FullPath;
-        string relative = Path.GetRelativePath(entry.Enabled ? activeRoot : disabledRoot, sourcePath);
+        string sourceDisabledRoot = ResolveDisabledRootForPath(sourcePath, disabledRoot, legacyDisabledRoot);
+        string sourceBaseRoot = entry.Enabled ? activeRoot : sourceDisabledRoot;
+
+        string relative = Path.GetRelativePath(sourceBaseRoot, sourcePath);
         string destPath = Path.Combine(enable ? activeRoot : disabledRoot, relative);
 
         if (entry.IsFolderUnit)
         {
             MoveDirectoryMerge(sourcePath, destPath);
-            CleanupEmptyParents(sourcePath, entry.Enabled ? activeRoot : disabledRoot);
+            CleanupEmptyParents(sourcePath, sourceBaseRoot);
         }
         else
         {
             MoveFileOverwrite(sourcePath, destPath);
-            CleanupEmptyParents(Path.GetDirectoryName(sourcePath)!, entry.Enabled ? activeRoot : disabledRoot);
+            CleanupEmptyParents(Path.GetDirectoryName(sourcePath)!, sourceBaseRoot);
         }
+    }
+
+    private static string ResolveDisabledRootForPath(string sourcePath, string primaryDisabled, string legacyDisabled)
+    {
+        string normSource = Path.GetFullPath(sourcePath);
+        string normLegacy = Path.GetFullPath(legacyDisabled).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
+        if (normSource.StartsWith(normLegacy, StringComparison.OrdinalIgnoreCase))
+            return legacyDisabled;
+        return primaryDisabled;
     }
 
     public static void DeleteMod(string gameRoot, ModEntry entry)
@@ -58,7 +67,6 @@ public static class ModToggleService
             if (File.Exists(pdb)) File.Delete(pdb);
         }
 
-        // Also clean matching hardlink library store if one was created for this folder/file
         string libCandidate = Path.Combine(GameLocator.GetLibraryRoot(gameRoot), SanitizeKey(entry));
         if (Directory.Exists(libCandidate))
         {
@@ -83,7 +91,17 @@ public static class ModToggleService
             File.SetAttributes(dest, FileAttributes.Normal);
             File.Delete(dest);
         }
-        File.Move(source, dest);
+
+        try
+        {
+            File.Move(source, dest);
+        }
+        catch (IOException)
+        {
+            File.Copy(source, dest, overwrite: true);
+            File.SetAttributes(source, FileAttributes.Normal);
+            File.Delete(source);
+        }
     }
 
     private static void MoveDirectoryMerge(string sourceDir, string destDir)

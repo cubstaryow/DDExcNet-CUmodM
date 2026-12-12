@@ -4,8 +4,12 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
+using System.Windows;
 using DDEN.ModLoader;
+using DDEN.ModManager;
 using DDEN.ModManager.Core;
+using DDEN.ModManager.Theme;
 using Mono.Cecil;
 
 internal static class Program
@@ -24,15 +28,25 @@ internal static class Program
         try
         {
             Directory.CreateDirectory(tempRoot);
+            ManagerPaths.OverrideDataRoot = Path.Combine(tempRoot, "DDENCUmodM");
             TestZipLayoutsAndReplacement(tempRoot);
             TestHardlinkAndToggle(tempRoot);
             TestStaticConflicts(tempRoot);
             TestZipSlipRejected(tempRoot);
             TestTelemetryAndBridgeContract(tempRoot);
-            Console.WriteLine($"PASS {_checks} mod manager & ModLoader telemetry checks (real Mono.Cecil/Zip/NTFS hardlinks, no game launched)");
+            TestExportAndPrivateSkinFiltering(tempRoot);
+            TestPackageClassificationAndFullPackImport(tempRoot);
+            TestTelemetryEventDeduplication();
+            TestPortableStorageAndSettings(tempRoot);
+            TestPresetStagingNewModsPinnedAndDeploy(tempRoot);
+            TestPresetExportProfileRoundtrip(tempRoot);
+            TestThemeScaleAndAppIcon(tempRoot);
+            TestWpfWindowInstantiationSmoke(tempRoot);
+            Console.WriteLine($"PASS {_checks} mod manager & ModLoader telemetry checks (real Mono.Cecil/Zip/NTFS hardlinks + STA WPF UI smoke, no game launched)");
         }
         finally
         {
+            ManagerPaths.OverrideDataRoot = null;
             try { if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, recursive: true); } catch { }
         }
     }
@@ -126,11 +140,11 @@ internal static class Program
         Check(!packB.IsFolderUnit && packB.Enabled, "multi-plugin folder exposes individual plugins");
         Check(!legacy.Enabled, "legacy .dll.disabled scanned as disabled");
 
-        // Disable & re-enable bundle
+        // Disable & re-enable bundle (moves to portable DDENCUmodM\disabled_mods)
         ModToggleService.SetEnabled(game, packA, false);
         Check(!Directory.Exists(Path.Combine(game, "BepInEx", "plugins", "PackA"))
-            && File.Exists(Path.Combine(game, "BepInEx", "_disabled_mods", "plugins", "PackA", "PackA.dll")),
-            "disabling bundle moves entire folder cleanly to _disabled_mods");
+            && File.Exists(Path.Combine(ManagerPaths.DisabledModsRoot, "plugins", "PackA", "PackA.dll")),
+            "disabling bundle moves entire folder cleanly to DDENCUmodM\\disabled_mods");
         ModToggleService.SetEnabled(game, ModScanner.ScanAll(game).Single(m => m.Guid == "com.test.packa"), true);
         Check(File.Exists(Path.Combine(game, "BepInEx", "plugins", "PackA", "PackA.dll")),
             "re-enabling bundle restores original plugins path");
@@ -139,8 +153,19 @@ internal static class Program
         ModToggleService.SetEnabled(game, packB, false);
         Check(!File.Exists(Path.Combine(ddenDir, "PackB.dll"))
             && File.Exists(Path.Combine(ddenDir, "PackC.dll"))
-            && File.Exists(Path.Combine(game, "BepInEx", "_disabled_mods", "plugins", "MultiSuite", "PackB.dll")),
+            && File.Exists(Path.Combine(ManagerPaths.DisabledModsRoot, "plugins", "MultiSuite", "PackB.dll")),
             "disabling one plugin inside multi-plugin folder leaves siblings active");
+
+        // Legacy BepInEx\_disabled_mods compatibility check
+        string legacyDisabledDll = CreatePluginDll(root, "LegacyMoved.dll", "com.test.legacymoved", "LegacyMoved", "1.0.0");
+        string legacyFolder = Path.Combine(game, "BepInEx", "_disabled_mods", "plugins");
+        Directory.CreateDirectory(legacyFolder);
+        File.Copy(legacyDisabledDll, Path.Combine(legacyFolder, "LegacyMoved.dll"));
+        var scannedLegacy = ModScanner.ScanAll(game).Single(m => m.Guid == "com.test.legacymoved");
+        Check(!scannedLegacy.Enabled, "legacy BepInEx/_disabled_mods entry still detected as disabled");
+        ModToggleService.SetEnabled(game, scannedLegacy, true);
+        Check(File.Exists(Path.Combine(game, "BepInEx", "plugins", "LegacyMoved.dll")),
+            "legacy BepInEx/_disabled_mods entry re-enables cleanly to active plugins");
 
         // Enable legacy .dll.disabled
         ModToggleService.SetEnabled(game, legacy, true);
@@ -226,6 +251,413 @@ internal static class Program
         var info = ModLoaderBridge.InspectModLoader(game);
         Check(deploy.Success && info.Installed && info.UpToDate,
             "embedded DDEN.ModLoader.dll deploys and verifies SHA256 match");
+    }
+
+    private static void TestExportAndPrivateSkinFiltering(string root)
+    {
+        string game = CreateMockGame(root, "game-export");
+        File.WriteAllText(Path.Combine(game, "winhttp.dll"), "doorstop");
+        File.WriteAllText(Path.Combine(game, "doorstop_config.ini"), "[General]\nenabled=true");
+        File.WriteAllText(Path.Combine(game, ".doorstop_version"), "4.0");
+        Directory.CreateDirectory(Path.Combine(game, "BepInEx", "core"));
+        File.WriteAllText(Path.Combine(game, "BepInEx", "core", "BepInEx.dll"), "core");
+        File.WriteAllText(Path.Combine(game, "BepInEx", "patchers", "DDEN.ModLoader.dll"), "patcher");
+
+        string modDll = CreatePluginDll(root, "ModA.dll", "com.test.moda", "ModA", "1.0.0");
+        string modDir = Path.Combine(game, "BepInEx", "plugins", "ModA");
+        Directory.CreateDirectory(modDir);
+        File.Copy(modDll, Path.Combine(modDir, "ModA.dll"));
+        File.WriteAllText(Path.Combine(game, "BepInEx", "plugins", "Old.dll.noload"), "disabled-legacy");
+
+        string pubSkinDir = Path.Combine(game, "BepInEx", "plugins", "CustomSprites", "PublicSkin");
+        string privSkinDir = Path.Combine(game, "BepInEx", "plugins", "CustomSprites", "PrivateSkin");
+        Directory.CreateDirectory(pubSkinDir);
+        Directory.CreateDirectory(privSkinDir);
+        File.WriteAllText(Path.Combine(pubSkinDir, "body.png"), "pub-png");
+        File.WriteAllText(Path.Combine(privSkinDir, "body.png"), "priv-png");
+
+        Directory.CreateDirectory(Path.Combine(game, "BepInEx", "config"));
+        File.WriteAllText(Path.Combine(game, "BepInEx", "config", "BepInEx.cfg"), "cfg=1");
+        Directory.CreateDirectory(Path.Combine(game, "CasualtiesUnknown_Data", "Lang"));
+        File.WriteAllText(Path.Combine(game, "CasualtiesUnknown_Data", "Lang", "zh-CN.json"), "{\"hello\":\"你好\"}");
+
+        Directory.CreateDirectory(Path.Combine(game, "BepInEx", "cache"));
+        File.WriteAllText(Path.Combine(game, "BepInEx", "cache", "skip.tmp"), "tmp");
+        File.WriteAllText(Path.Combine(game, "BepInEx", "LogOutput.log"), "log");
+
+        var tree = ModPackExporter.BuildExportTree(game, ExportPreset.FullPack);
+        Check(tree.Any(r => r.Category == "Doorstop")
+            && tree.Any(r => r.Category == "BepInExCore")
+            && tree.Any(r => r.Category == "Plugins")
+            && tree.Any(r => r.Category == "Lang"),
+            "export tree includes Doorstop, Core, Plugins, and Lang sections");
+
+        var preSelected = ModPackExporter.CollectSelectedFiles(tree);
+        Check(!preSelected.Any(f => f.RelativePath.Contains("cache/") || f.RelativePath.Contains("LogOutput.log")),
+            "export tree excludes cache and LogOutput.log automatically");
+        Check(!preSelected.Any(f => f.RelativePath.EndsWith("Old.dll.noload", StringComparison.OrdinalIgnoreCase)),
+            "export tree leaves .noload disabled files unchecked by default");
+
+        // Uncheck PrivateSkin only
+        ModPackExporter.SetCategoryOrPathChecked(tree, "BepInEx/plugins/CustomSprites/PrivateSkin", false);
+        string exportZip = Path.Combine(root, "exported-full.zip");
+        var expRes = ModPackExporter.ExportToZip(game, tree, exportZip, ExportPreset.FullPack, writeManifest: true, note: "no private skin");
+        Check(expRes.Success && File.Exists(exportZip), "ExportToZip creates full package archive");
+
+        using (var zip = ZipFile.OpenRead(exportZip))
+        {
+            var names = zip.Entries.Select(e => e.FullName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            Check(names.Contains("winhttp.dll")
+                && names.Contains("BepInEx/core/BepInEx.dll")
+                && names.Contains("BepInEx/plugins/ModA/ModA.dll")
+                && names.Contains("BepInEx/plugins/CustomSprites/PublicSkin/body.png")
+                && names.Contains("CasualtiesUnknown_Data/Lang/zh-CN.json")
+                && names.Contains(ModPackExporter.ManifestRelPath),
+                "exported zip preserves exact unzip-to-game-root layout with manifest");
+            Check(!names.Contains("BepInEx/plugins/CustomSprites/PrivateSkin/body.png")
+                && !names.Contains("BepInEx/plugins/Old.dll.noload")
+                && !names.Contains("BepInEx/LogOutput.log"),
+                "unchecked private skin, .noload, and logs are excluded from exported zip");
+        }
+    }
+
+    private static void TestPackageClassificationAndFullPackImport(string root)
+    {
+        string targetGame = CreateMockGame(root, "game-import-target");
+        string singleDll = CreatePluginDll(root, "SoloPlugin.dll", "com.test.solo", "SoloPlugin", "1.0.0");
+        string modTwoDll = CreatePluginDll(root, "SecondPlugin.dll", "com.test.second", "SecondPlugin", "1.1.0");
+
+        // 1. Single bare DLL
+        var insDll = ZipModInstaller.InspectPackage(targetGame, singleDll);
+        Check(insDll.Success && insDll.Kind == PackageKind.SingleDll, "classifies standalone .dll as SingleDll");
+
+        // 2. Single mod zip
+        string zipSingleMod = Path.Combine(root, "single-mod.zip");
+        BuildZip(zipSingleMod, z => AddFile(z, "SoloPack/SoloPlugin.dll", File.ReadAllBytes(singleDll)));
+        var insSingle = ZipModInstaller.InspectPackage(targetGame, zipSingleMod);
+        Check(insSingle.Success && insSingle.Kind == PackageKind.SingleModArchive, "classifies single-plugin zip as SingleModArchive");
+
+        // 3. Multi-mod bundle
+        string zipMulti = Path.Combine(root, "multi-mod.zip");
+        BuildZip(zipMulti, z =>
+        {
+            AddFile(z, "BepInEx/plugins/SoloPlugin.dll", File.ReadAllBytes(singleDll));
+            AddFile(z, "BepInEx/plugins/SecondPlugin.dll", File.ReadAllBytes(modTwoDll));
+        });
+        var insMulti = ZipModInstaller.InspectPackage(targetGame, zipMulti);
+        Check(insMulti.Success && insMulti.Kind == PackageKind.MultiModBundle, "classifies multi-plugin archive as MultiModBundle");
+
+        // 4. Language pack
+        string zipLang = Path.Combine(root, "lang-only.zip");
+        BuildZip(zipLang, z => AddText(z, "Lang/zh-CN.json", "{\"k\":\"v\"}"));
+        var insLang = ZipModInstaller.InspectPackage(targetGame, zipLang);
+        Check(insLang.Success && insLang.Kind == PackageKind.LanguagePack
+            && insLang.Mappings.Any(m => m.TargetRelPath == "CasualtiesUnknown_Data/Lang/zh-CN.json"),
+            "classifies Lang/ archive as LanguagePack and maps to CasualtiesUnknown_Data/Lang/");
+
+        // 5. Asset/skin pack
+        string zipSkin = Path.Combine(root, "skin-only.zip");
+        BuildZip(zipSkin, z => AddText(z, "CustomSprites/MySkin/head.png", "png"));
+        var insSkin = ZipModInstaller.InspectPackage(targetGame, zipSkin);
+        Check(insSkin.Success && insSkin.Kind == PackageKind.AssetPack
+            && insSkin.Mappings.Any(m => m.TargetRelPath == "BepInEx/plugins/CustomSprites/MySkin/head.png"),
+            "classifies CustomSprites archive as AssetPack");
+
+        // 6. Exported full pack AND wrapped third-party full pack
+        string exportedZip = Path.Combine(root, "exported-full.zip");
+        var insExported = ZipModInstaller.InspectPackage(targetGame, exportedZip);
+        Check(insExported.Success && insExported.Kind == PackageKind.FullBepInExPack && insExported.HasManifest
+            && insExported.ContainsDoorstopRoot && insExported.ContainsBepInExCore && insExported.ContainsLanguageFiles,
+            "classifies DDEN exported package as FullBepInExPack with manifest");
+
+        string thirdPartyFull = Path.Combine(root, "thirdparty-full.zip");
+        BuildZip(thirdPartyFull, z =>
+        {
+            AddText(z, "PackRoot/winhttp.dll", "doorstop");
+            AddText(z, "PackRoot/BepInEx/core/BepInEx.dll", "core");
+            AddFile(z, "PackRoot/BepInEx/plugins/SoloPlugin.dll", File.ReadAllBytes(singleDll));
+        });
+        var insThird = ZipModInstaller.InspectPackage(targetGame, thirdPartyFull);
+        Check(insThird.Success && insThird.Kind == PackageKind.FullBepInExPack && !insThird.HasManifest,
+            "classifies wrapped BepInEx core + Doorstop archive without manifest as FullBepInExPack");
+
+        // Deploy exported full pack cleanly into clean targetGame (excluding .dden-pack.json metadata)
+        var installFull = ZipModInstaller.InstallFromPath(targetGame, exportedZip, new InstallOptions());
+        Check(installFull.Success
+            && File.Exists(Path.Combine(targetGame, "winhttp.dll"))
+            && File.Exists(Path.Combine(targetGame, "BepInEx", "core", "BepInEx.dll"))
+            && File.Exists(Path.Combine(targetGame, "BepInEx", "plugins", "ModA", "ModA.dll"))
+            && File.Exists(Path.Combine(targetGame, "CasualtiesUnknown_Data", "Lang", "zh-CN.json"))
+            && !File.Exists(Path.Combine(targetGame, "BepInEx", ".dden-pack.json")),
+            "full pack imports Doorstop, Core, Plugins, and Lang while omitting .dden-pack.json metadata");
+
+        // Selective install skipping core & preserving config
+        string cfgFile = Path.Combine(targetGame, "BepInEx", "config", "BepInEx.cfg");
+        File.WriteAllText(cfgFile, "user-custom=keep");
+        File.Delete(Path.Combine(targetGame, "winhttp.dll"));
+        var selective = ZipModInstaller.InstallFromPath(targetGame, exportedZip, new InstallOptions
+        {
+            IncludeBepInExCoreAndDoorstop = false,
+            OverwriteExistingConfigs = false
+        });
+        Check(selective.Success && !File.Exists(Path.Combine(targetGame, "winhttp.dll"))
+            && File.ReadAllText(cfgFile) == "user-custom=keep",
+            "selective import skips unchecked Doorstop/Core and preserves existing config");
+    }
+
+    private static void TestTelemetryEventDeduplication()
+    {
+        for (int i = 0; i < 10; i++)
+            LoaderTelemetry.RecordEvent("Warning", "HarmonyX", "missing_member", "Duplicate warning message for ResetHealth");
+
+        string json = LoaderTelemetry.SerializeSnapshot();
+        var decoded = JsonSerializer.Deserialize<TelemetrySnapshot>(json);
+        var matches = decoded?.RuntimeEvents.Where(e => e.Message == "Duplicate warning message for ResetHealth").ToList();
+        Check(matches != null && matches.Count == 1 && matches[0].Count == 10,
+            "LoaderTelemetry collapses identical runtime events into single row with incremented count");
+    }
+
+    private static void TestPortableStorageAndSettings(string root)
+    {
+        var s = new ManagerSettings
+        {
+            GameRoot = Path.Combine(root, "fake-game"),
+            EnableRuntimeMonitoring = false,
+            EventMonitorMode = EventMonitorMode.ErrorsOnly,
+            MonitorHarmonyOverlaps = false
+        };
+        SettingsStore.Save(s);
+        Check(File.Exists(Path.Combine(ManagerPaths.DataRoot, "settings.json")),
+            "settings.json saves inside DDENCUmodM data folder");
+
+        var loaded = SettingsStore.Load();
+        Check(!loaded.EnableRuntimeMonitoring
+            && loaded.EventMonitorMode == EventMonitorMode.ErrorsOnly
+            && !loaded.MonitorHarmonyOverlaps,
+            "monitor switches roundtrip cleanly via DDENCUmodM\\settings.json");
+    }
+
+    private static void TestPresetStagingNewModsPinnedAndDeploy(string root)
+    {
+        string isolatedData = Path.Combine(root, "DDENCUmodM-preset");
+        string prev = ManagerPaths.OverrideDataRoot;
+        ManagerPaths.OverrideDataRoot = isolatedData;
+        try
+        {
+            string game = CreateMockGame(root, "game-presets");
+            string plugins = Path.Combine(game, "BepInEx", "plugins");
+            File.Copy(CreatePluginDll(root, "ModAlpha.dll", "com.preset.alpha", "ModAlpha", "1.0.0"), Path.Combine(plugins, "ModAlpha.dll"));
+            File.Copy(CreatePluginDll(root, "ModBeta.dll", "com.preset.beta", "ModBeta", "1.0.0"), Path.Combine(plugins, "ModBeta.dll"));
+
+            var initialMods = ModScanner.ScanAll(game);
+            ModToggleService.SetEnabled(game, initialMods.Single(m => m.Guid == "com.preset.beta"), false);
+            var baselineMods = ModScanner.ScanAll(game);
+            var presetA = PresetStore.CreateFromCurrent("联机预设", "仅启用 Alpha", baselineMods);
+
+            var store = new PresetStoreData();
+            store.Presets.Add(presetA);
+            PresetStore.Save(store);
+            Check(File.Exists(Path.Combine(isolatedData, "presets.json")), "presets.json persists inside DDENCUmodM");
+
+            // Install brand-new ModGamma after presetA was saved
+            File.Copy(CreatePluginDll(root, "ModGamma.dll", "com.preset.gamma", "ModGamma", "1.0.0"), Path.Combine(plugins, "ModGamma.dll"));
+            var scannedAfterNew = ModScanner.ScanAll(game);
+
+            // Stage presetA -> must NOT touch disk yet, must detect ModGamma as newly installed & default OFF
+            var plan = PresetStore.ComputePresetStage(presetA, scannedAfterNew);
+            string gammaKey = scannedAfterNew.Single(m => m.Guid == "com.preset.gamma").Key;
+            Check(plan.NewlyInstalledKeys.Contains(gammaKey)
+                && plan.StagedStates[gammaKey] == false
+                && File.Exists(Path.Combine(plugins, "ModGamma.dll")),
+                "preset switch stages newly installed mod as disabled by default without mutating disk before deploy");
+            Check(plan.ToDisableCount == 1 && plan.ToEnableCount == 0,
+                "preset diff accurately counts pending disable of newly installed mod");
+
+            // Deploy staged plan -> moves ModGamma to DDENCUmodM\disabled_mods and updates KnownModKeys
+            var deploy = PresetStore.DeployStagedPlan(game, scannedAfterNew, plan.StagedStates, presetA);
+            Check(deploy.Success && deploy.DisabledCount == 1
+                && !File.Exists(Path.Combine(plugins, "ModGamma.dll"))
+                && File.Exists(Path.Combine(ManagerPaths.DisabledModsRoot, "plugins", "ModGamma.dll")),
+                "deploying staged preset moves newly installed mod into DDENCUmodM\\disabled_mods");
+
+            var afterDeployPlan = PresetStore.ComputePresetStage(presetA, ModScanner.ScanAll(game));
+            Check(afterDeployPlan.NewlyInstalledKeys.Count == 0 && afterDeployPlan.ToEnableCount == 0 && afterDeployPlan.ToDisableCount == 0,
+                "deployed preset records baseline KnownModKeys so deployed mods are no longer flagged as new");
+        }
+        finally
+        {
+            ManagerPaths.OverrideDataRoot = prev;
+        }
+    }
+
+    private static void TestPresetExportProfileRoundtrip(string root)
+    {
+        string game = CreateMockGame(root, "game-export-profile");
+        File.Copy(CreatePluginDll(root, "CoreMod.dll", "com.exp.core", "CoreMod", "1.0.0"),
+            Path.Combine(game, "BepInEx", "plugins", "CoreMod.dll"));
+        string privSkinDir = Path.Combine(game, "BepInEx", "plugins", "CustomSprites", "MyPrivateSkin");
+        string pubSkinDir = Path.Combine(game, "BepInEx", "plugins", "CustomSprites", "SharedSkin");
+        Directory.CreateDirectory(privSkinDir);
+        Directory.CreateDirectory(pubSkinDir);
+        File.WriteAllText(Path.Combine(privSkinDir, "body.png"), "priv");
+        File.WriteAllText(Path.Combine(pubSkinDir, "body.png"), "pub");
+        Directory.CreateDirectory(Path.Combine(game, "CasualtiesUnknown_Data", "Lang"));
+        File.WriteAllText(Path.Combine(game, "CasualtiesUnknown_Data", "Lang", "zh-CN.json"), "{}");
+
+        // Build export tree, uncheck only MyPrivateSkin, and capture profile
+        var tree1 = ModPackExporter.BuildExportTree(game, ExportPreset.FullPack);
+        ModPackExporter.SetCategoryOrPathChecked(tree1, "BepInEx/plugins/CustomSprites/MyPrivateSkin", false);
+        var profile = ModPackExporter.CaptureExportProfile(tree1, ExportPreset.FullPack, writeManifest: true, note: "shared");
+
+        var store = new PresetStoreData();
+        store.Presets.Add(new ModPreset { Id = "p1", Name = "ExportPreset", ExportProfile = profile });
+        PresetStore.Save(store);
+
+        // Add a brand-new plugin later, reload preset, rebuild tree, apply saved profile
+        File.Copy(CreatePluginDll(root, "AddedLater.dll", "com.exp.added", "AddedLater", "1.0.0"),
+            Path.Combine(game, "BepInEx", "plugins", "AddedLater.dll"));
+
+        var reloadedProfile = PresetStore.Load().Presets.Single(p => p.Id == "p1").ExportProfile!;
+        var tree2 = ModPackExporter.BuildExportTree(game, reloadedProfile.PresetType);
+        ModPackExporter.ApplyExportProfile(tree2, reloadedProfile);
+
+        var selected = ModPackExporter.CollectSelectedFiles(tree2).Select(f => f.RelativePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Check(!selected.Contains("BepInEx/plugins/CustomSprites/MyPrivateSkin/body.png")
+            && selected.Contains("BepInEx/plugins/CustomSprites/SharedSkin/body.png")
+            && selected.Contains("BepInEx/plugins/AddedLater.dll")
+            && selected.Contains("CasualtiesUnknown_Data/Lang/zh-CN.json"),
+            "saved export profile remembers excluded private skin across reloads while automatically including new plugins");
+    }
+
+    private static void TestThemeScaleAndAppIcon(string root)
+    {
+        var prev = ManagerPaths.OverrideDataRoot;
+        ManagerPaths.OverrideDataRoot = Path.Combine(root, "DDENCUmodM-theme");
+        try
+        {
+            var s = new ManagerSettings { Theme = AppTheme.DeepCaveAmber, UiScalePercent = 125 };
+            SettingsStore.Save(s);
+            var loaded = SettingsStore.Load();
+            Check(loaded.Theme == AppTheme.DeepCaveAmber && loaded.UiScalePercent == 125,
+                "AppTheme and UiScalePercent roundtrip cleanly via settings.json");
+
+            var accents = Enum.GetValues<AppTheme>()
+                .Select(t => ThemeManager.GetPalette(t).AccentCyan)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Count();
+            Check(accents == 4, "all 4 AppTheme palettes expose distinct accent colors");
+            Check(ThemeManager.ClampScalePercent(50) == 75
+                && ThemeManager.ClampScalePercent(250) == 175
+                && ThemeManager.ClampScalePercent(125) == 125,
+                "ClampScalePercent clamps bounds cleanly");
+
+            string icoPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+                "src", "DDEN.ExAPP", "DDEN.ModManager", "Assets", "app.ico"));
+            if (!File.Exists(icoPath))
+                icoPath = @"L:\github\game\CUmod\src\DDEN.ExAPP\DDEN.ModManager\Assets\app.ico";
+            Check(File.Exists(icoPath), "vector-rendered app.ico exists");
+
+            byte[] bytes = File.ReadAllBytes(icoPath);
+            Check(bytes.Length > 4096 && bytes[0] == 0 && bytes[1] == 0 && bytes[2] == 1 && bytes[3] == 0,
+                "app.ico contains valid ICO header");
+            int count = bytes[4] | (bytes[5] << 8);
+            bool has256 = false;
+            for (int i = 0; i < count; i++)
+            {
+                int entryOff = 6 + i * 16;
+                if (bytes[entryOff] == 0 && bytes[entryOff + 1] == 0) has256 = true;
+            }
+            Check(count >= 5 && has256, "app.ico packs >= 5 resolutions including 256x256 PNG frame");
+        }
+        finally
+        {
+            ManagerPaths.OverrideDataRoot = prev;
+        }
+    }
+
+    private static void TestWpfWindowInstantiationSmoke(string root)
+    {
+        string prev = ManagerPaths.OverrideDataRoot;
+        string wpfData = Path.Combine(root, "DDENCUmodM-wpf");
+        ManagerPaths.OverrideDataRoot = wpfData;
+        string mockGame = CreateMockGame(root, "game-wpf-smoke");
+        // Seed duplicate GUIDs (active + disabled + second active copy) to verify MainWindow never throws ArgumentException
+        string core1 = CreatePluginDll(root, "CUCoreLib.dll", "net.cucorelib", "CUCoreLib", "1.2.0");
+        File.Copy(core1, Path.Combine(mockGame, "BepInEx", "plugins", "CUCoreLib.dll"));
+        File.Copy(core1, Path.Combine(mockGame, "BepInEx", "plugins", "CUCoreLib_copy.dll"));
+        string legacyDis = Path.Combine(mockGame, "BepInEx", "_disabled_mods", "plugins");
+        Directory.CreateDirectory(legacyDis);
+        File.Copy(core1, Path.Combine(legacyDis, "CUCoreLib.dll"));
+        SettingsStore.Save(new ManagerSettings
+        {
+            GameRoot = mockGame,
+            Theme = AppTheme.TacticalCyan,
+            UiScalePercent = 125,
+            EnableRuntimeMonitoring = true,
+            MonitorHarmonyOverlaps = true
+        });
+
+        Exception caught = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var app = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                var dict = new ResourceDictionary
+                {
+                    Source = new Uri("pack://application:,,,/DDEN.ModManager;component/Theme/SciFiTheme.xaml", UriKind.Absolute)
+                };
+                app.Resources.MergedDictionaries.Add(dict);
+
+                foreach (var theme in Enum.GetValues<AppTheme>())
+                    ThemeManager.ApplyTheme(theme, app.Resources);
+                ThemeManager.ApplyTheme(AppTheme.ArcticLight, app.Resources);
+                ThemeManager.ApplyScale(125, app.Resources);
+
+                var main = new MainWindow();
+                main.Close();
+
+                var exportDlg = new ExportDialog(mockGame);
+                exportDlg.Close();
+
+                var importDlg = new ImportPreviewDialog(new[]
+                {
+                    new PackageInspectionResult
+                    {
+                        Success = true,
+                        PackageName = "SmokePack.zip",
+                        Kind = PackageKind.FullBepInExPack,
+                        LayoutDescription = "标准 BepInEx",
+                        TotalFileCount = 1,
+                        TotalBytes = 512,
+                        Mappings = new List<PlannedFileMapping>
+                        {
+                            new() { TargetRelPath = "BepInEx/plugins/Smoke.dll", Category = "Plugins", SizeBytes = 512 }
+                        }
+                    }
+                }, DeployMode.StandardReplace);
+                importDlg.Close();
+
+                var presetDlg = new PresetManagerDialog(
+                    new PresetStoreData(),
+                    new List<ModEntry>(),
+                    new Dictionary<string, bool>(),
+                    "");
+                presetDlg.Close();
+
+                app.Shutdown();
+            }
+            catch (Exception ex)
+            {
+                caught = ex;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        ManagerPaths.OverrideDataRoot = prev;
+        Check(caught == null, "STA WPF instantiation smoke test succeeded cleanly: " + caught);
     }
 
     private static string CreateMockGame(string root, string name)

@@ -3,10 +3,11 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="DDEN // CU MOD MANAGER"
-        Width="1180" Height="740"
-        MinWidth="960" MinHeight="620"
-        Background="{StaticResource BgDeepBrush}"
-        Foreground="{StaticResource TextPrimaryBrush}"
+        Icon="pack://application:,,,/DDEN.ModManager;component/Assets/app.ico"
+        Width="1200" Height="760"
+        MinWidth="840" MinHeight="560"
+        Background="{DynamicResource BgDeepBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
         WindowStyle="None"
         AllowsTransparency="False"
         ResizeMode="CanResize"
@@ -22,22 +23,51 @@
 
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
+
+        <Style x:Key="KpiViewTabStyle" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd"
+                                Background="{DynamicResource BgPanelBrush}"
+                                BorderBrush="{DynamicResource BorderHairlineBrush}"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="14,10">
+                            <Grid>
+                                <ContentPresenter />
+                                <Border x:Name="ActiveBar" Height="2" VerticalAlignment="Bottom" Margin="0,0,0,-10" Background="{DynamicResource AccentCyanBrush}" Visibility="Collapsed" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BorderHoverBrush}" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgCardHoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgSelectedBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentCyanBrush}" />
+                                <Setter TargetName="ActiveBar" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <Grid>
-        <!-- Subtle Sci-Fi Corner & Grid Backdrop -->
+        <Grid.LayoutTransform>
+            <ScaleTransform x:Name="RootScaleTransform" ScaleX="{DynamicResource UiScale}" ScaleY="{DynamicResource UiScale}" />
+        </Grid.LayoutTransform>
+
+        <!-- Subtle Sci-Fi Corner & Top Accent Line -->
         <Grid IsHitTestVisible="False">
-            <Border BorderBrush="#15263C" BorderThickness="1" />
-            <Rectangle Height="1.5" VerticalAlignment="Top">
-                <Rectangle.Fill>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                        <GradientStop Color="#0000E5FF" Offset="0" />
-                        <GradientStop Color="#CC00E5FF" Offset="0.22" />
-                        <GradientStop Color="#4422E5A8" Offset="0.65" />
-                        <GradientStop Color="#0000E5FF" Offset="1" />
-                    </LinearGradientBrush>
-                </Rectangle.Fill>
-            </Rectangle>
+            <Border BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="1" />
+            <Rectangle Height="1.5" VerticalAlignment="Top" Fill="{DynamicResource AccentCyanBrush}" Opacity="0.6" />
         </Grid>
 
         <Grid Margin="1">
@@ -49,7 +79,7 @@
             </Grid.RowDefinitions>
 
             <!-- 0: Custom Title Header -->
-            <Border Grid.Row="0" Background="#080D15" BorderBrush="{StaticResource BorderHairlineBrush}" BorderThickness="0,0,0,1">
+            <Border Grid.Row="0" Background="{DynamicResource BgHeaderBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="0,0,0,1">
                 <Grid Margin="16,0,8,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -57,32 +87,40 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <!-- Brand Mark -->
+                    <!-- Vector Emblem + Brand Mark -->
                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Grid Width="18" Height="18" Margin="0,0,10,0">
-                            <Polygon Points="9,1 17,5 17,13 9,17 1,13 1,5" Stroke="#00E5FF" StrokeThickness="1.3" Fill="#1400E5FF" />
-                            <Ellipse Width="4" Height="4" Fill="#00E5FF" />
-                        </Grid>
-                        <TextBlock Text="DDEN" FontFamily="{StaticResource MonoFont}" FontSize="13.5" FontWeight="Bold" Foreground="#00E5FF" VerticalAlignment="Center" />
-                        <TextBlock Text=" // CU MOD MANAGER" FontFamily="{StaticResource MonoFont}" FontSize="12.5" Foreground="#C8DCFA" VerticalAlignment="Center" />
-                        <Border Background="#0F1C2E" BorderBrush="#1E3554" BorderThickness="1" CornerRadius="2" Padding="6,1" Margin="10,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="SINGLE-FILE" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#6BCBFF" />
+                        <Viewbox Width="22" Height="22" Margin="0,0,10,0" VerticalAlignment="Center">
+                            <Canvas Width="256" Height="256">
+                                <Polygon Points="128,14 226,71 226,185 128,242 30,185 30,71"
+                                         Fill="{DynamicResource BgDeepBrush}" Stroke="{DynamicResource AccentCyanBrush}" StrokeThickness="10" StrokeLineJoin="Round" />
+                                <Polygon Points="122,58 72,87 72,135 90,124 90,98 122,79" Fill="{DynamicResource AccentCyanBrush}" />
+                                <Polygon Points="134,58 184,87 184,135 166,124 166,98 134,79" Fill="{DynamicResource BorderHoverBrush}" />
+                                <Polygon Points="75,152 128,183 181,152 181,173 128,204 75,173" Fill="{DynamicResource AccentMintBrush}" />
+                                <Polygon Points="128,96 158,126 128,156 98,126"
+                                         Fill="{DynamicResource BgCardBrush}" Stroke="{DynamicResource AccentMintBrush}" StrokeThickness="8" StrokeLineJoin="Round" />
+                                <Polygon Points="128,111 143,126 128,141 113,126" Fill="{DynamicResource TextPrimaryBrush}" />
+                            </Canvas>
+                        </Viewbox>
+                        <TextBlock Text="DDEN" FontFamily="{StaticResource MonoFont}" FontSize="13.5" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" VerticalAlignment="Center" />
+                        <TextBlock Text=" // CU MOD MANAGER" FontFamily="{StaticResource MonoFont}" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                        <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="2" Padding="6,1" Margin="10,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="PORTABLE" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="{DynamicResource AccentCyanBrush}" />
                         </Border>
                     </StackPanel>
 
                     <!-- Telemetry & Game Status Pill -->
                     <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,0" shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                        <Border x:Name="GamePathChip" Background="#0B1320" BorderBrush="#1A2E47" BorderThickness="1" CornerRadius="3" Padding="10,4" Margin="0,0,8,0" Cursor="Hand" MouseLeftButtonDown="OnBrowseGameRootClick" ToolTip="点击更改游戏目录">
+                        <Border x:Name="GamePathChip" Background="{DynamicResource BgPanelBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="3" Padding="10,4" Margin="0,0,8,0" Cursor="Hand" MouseLeftButtonDown="OnBrowseGameRootClick" ToolTip="点击更改游戏目录">
                             <StackPanel Orientation="Horizontal">
-                                <Ellipse x:Name="GameStateDot" Width="7" Height="7" Fill="#22E5A8" Margin="0,0,7,0" VerticalAlignment="Center" />
-                                <TextBlock x:Name="GamePathText" Text="未定位游戏目录" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="#9FB7D8" MaxWidth="340" TextTrimming="CharacterEllipsis" />
+                                <Ellipse x:Name="GameStateDot" Width="7" Height="7" Fill="{DynamicResource AccentMintBrush}" Margin="0,0,7,0" VerticalAlignment="Center" />
+                                <TextBlock x:Name="GamePathText" Text="未定位游戏目录" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" MaxWidth="340" TextTrimming="CharacterEllipsis" />
                             </StackPanel>
                         </Border>
 
-                        <Border x:Name="LoaderPill" Background="#0B1320" BorderBrush="#1A2E47" BorderThickness="1" CornerRadius="3" Padding="10,4" Cursor="Hand" MouseLeftButtonDown="OnLoaderPillClick" ToolTip="ModLoader 联动状态（点击查看/同步）">
+                        <Border x:Name="LoaderPill" Background="{DynamicResource BgPanelBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="3" Padding="10,4" Cursor="Hand" MouseLeftButtonDown="OnLoaderPillClick" ToolTip="ModLoader 联动状态（点击查看/同步）">
                             <StackPanel Orientation="Horizontal">
-                                <Ellipse x:Name="LoaderDot" Width="7" Height="7" Fill="#F59E0B" Margin="0,0,7,0" VerticalAlignment="Center" />
-                                <TextBlock x:Name="LoaderStatusText" Text="MODLOADER: 检测中" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="#B4C9E4" />
+                                <Ellipse x:Name="LoaderDot" Width="7" Height="7" Fill="{DynamicResource AccentAmberBrush}" Margin="0,0,7,0" VerticalAlignment="Center" />
+                                <TextBlock x:Name="LoaderStatusText" Text="MODLOADER: 检测中" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -97,17 +135,17 @@
             </Border>
 
             <!-- 1: Navigation Rail + Deploy Mode Indicator -->
-            <Border Grid.Row="1" Background="#090F18" BorderBrush="{StaticResource BorderHairlineBrush}" BorderThickness="0,0,0,1">
+            <Border Grid.Row="1" Background="{DynamicResource BgNavBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="0,0,0,1">
                 <Grid Margin="16,0">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <RadioButton x:Name="NavMods" Style="{StaticResource NavTabStyle}" IsChecked="True" Checked="OnNavChanged">
-                            <TextBlock Text="01 // 模组矩阵" />
+                            <TextBlock Text="01 // 模组矩阵与预设" />
                         </RadioButton>
                         <RadioButton x:Name="NavDiagnostics" Style="{StaticResource NavTabStyle}" Margin="6,0,0,0" Checked="OnNavChanged">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="02 // 冲突与运行监控" />
-                                <Border x:Name="ConflictBadge" Background="#2E111B" BorderBrush="#FF4D6D" BorderThickness="1" CornerRadius="8" Padding="5,0" Margin="6,0,0,0" Visibility="Collapsed">
-                                    <TextBlock x:Name="ConflictBadgeText" Text="0" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#FF8FA3" />
+                                <Border x:Name="ConflictBadge" Background="{DynamicResource BgConflictErrBrush}" BorderBrush="{DynamicResource AccentCrimsonBrush}" BorderThickness="1" CornerRadius="8" Padding="5,0" Margin="6,0,0,0" Visibility="Collapsed">
+                                    <TextBlock x:Name="ConflictBadgeText" Text="0" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="{DynamicResource AccentCrimsonBrush}" />
                                 </Border>
                             </StackPanel>
                         </RadioButton>
@@ -117,28 +155,74 @@
                     </StackPanel>
 
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                        <TextBlock Text="部署模式：" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                        <Button x:Name="DeployModeQuickBtn" Style="{StaticResource SciFiButtonStyle}" Padding="10,4" FontSize="11.5" Click="OnToggleDeployModeClick" ToolTip="切换常规目录替换 / NTFS 硬链接库部署">
-                            <TextBlock x:Name="DeployModeQuickText" Text="目录替换" FontFamily="{StaticResource MonoFont}" Foreground="#6BEFFF" />
+                        <TextBlock Text="部署模式：" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <Button x:Name="DeployModeQuickBtn" Style="{StaticResource SciFiButtonStyle}" Padding="10,4" FontSize="11.5" Click="OnToggleDeployModeClick" ToolTip="切换常规目录替换 / DDENCUmodM 硬链接库部署">
+                            <TextBlock x:Name="DeployModeQuickText" Text="目录替换" FontFamily="{StaticResource MonoFont}" Foreground="{DynamicResource AccentCyanBrush}" />
                         </Button>
                     </StackPanel>
                 </Grid>
             </Border>
 
             <!-- 2: Main Content Pages -->
-            <Grid Grid.Row="2" Margin="16,12,16,10">
+            <Grid Grid.Row="2" Margin="16,10,16,10">
 
-                <!-- PAGE 1: MOD MATRIX -->
+                <!-- PAGE 1: MOD MATRIX & PRESETS -->
                 <Grid x:Name="ModMatrixPanel" Visibility="Visible">
                     <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <!-- Action Bar -->
-                    <Grid Grid.Row="0" Margin="0,0,0,12">
+                    <!-- Row 0: Preset Bar -->
+                    <Border Grid.Row="0" Background="{DynamicResource BgPanelBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="3" Padding="10,7" Margin="0,0,0,8">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="260" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Grid.Column="0" Text="PRESET // 当前预设" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{DynamicResource AccentCyanBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <ComboBox x:Name="PresetComboBox" Grid.Column="1" DisplayMemberPath="Name" Height="30" SelectionChanged="OnPresetSelectionChanged" ToolTip="切换预设将先进入预览对比，点击右侧「部署到游戏目录」才真正写入文件" />
+
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center">
+                                <Button Style="{StaticResource SciFiButtonStyle}" Content="保存到预设" Padding="10,5" FontSize="11.5" Click="OnSavePresetClick" Margin="0,0,6,0" ToolTip="将当前模组开关与新装基线保存回所选预设" />
+                                <Button Style="{StaticResource SciFiButtonStyle}" Content="管理预设..." Padding="10,5" FontSize="11.5" Click="OnManagePresetsClick" Margin="0,0,6,0" ToolTip="新建、克隆、重命名、删除预设或清除导出记忆" />
+                                <Button Style="{StaticResource SciFiButtonStyle}" Content="全停草稿" Padding="10,5" FontSize="11.5" Click="OnStageDisableAllClick" ToolTip="生成全停用草稿（不立即改目录，可再按需部署）" />
+                            </StackPanel>
+
+                            <TextBlock x:Name="PresetMetaText" Grid.Column="4" Text="预设保存于 DDENCUmodM\presets.json" FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Row 1: Staged Pending Deploy Banner -->
+                    <Border x:Name="PendingDeployBar" Grid.Row="1" Background="{DynamicResource BgSelectedBrush}" BorderBrush="{DynamicResource AccentCyanBrush}" BorderThickness="1" CornerRadius="3" Padding="12,8" Margin="0,0,0,8" Visibility="Collapsed">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource AccentCyanBrush}" BorderThickness="1" CornerRadius="2" Padding="6,2" Margin="0,0,10,0">
+                                    <TextBlock Text="待部署草稿" FontFamily="{StaticResource MonoFont}" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" />
+                                </Border>
+                                <TextBlock x:Name="PendingDeploySummaryText" Text="" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                <Button Style="{StaticResource SciFiButtonStyle}" Content="放弃切换" Padding="10,5" FontSize="11.5" Margin="0,0,8,0" Click="OnDiscardDraftClick" />
+                                <Button x:Name="DeployPresetButton" Style="{StaticResource SciFiPrimaryButtonStyle}" Content="▶ 部署到游戏目录" Padding="13,6" FontSize="12" Click="OnDeployPresetClick" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- Row 2: Action Bar -->
+                    <Grid Grid.Row="2" Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="260" />
+                            <ColumnDefinition Width="220" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
@@ -146,10 +230,10 @@
 
                         <Grid Grid.Column="0">
                             <TextBox x:Name="SearchBox" Style="{StaticResource SciFiTextBoxStyle}" TextChanged="OnSearchChanged" />
-                            <TextBlock x:Name="SearchPlaceholder" Text="搜索模组名 / GUID / 路径..." FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False" />
+                            <TextBlock x:Name="SearchPlaceholder" Text="搜索模组名 / GUID / 路径..." FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False" />
                         </Grid>
 
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center">
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center">
                             <RadioButton x:Name="FilterAll" Style="{StaticResource FilterChipStyle}" Content="全部" IsChecked="True" Checked="OnFilterChanged" />
                             <RadioButton x:Name="FilterEnabled" Style="{StaticResource FilterChipStyle}" Content="已启用" Margin="5,0,0,0" Checked="OnFilterChanged" />
                             <RadioButton x:Name="FilterDisabled" Style="{StaticResource FilterChipStyle}" Content="已停用" Margin="5,0,0,0" Checked="OnFilterChanged" />
@@ -157,15 +241,16 @@
                         </StackPanel>
 
                         <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button Style="{StaticResource SciFiButtonStyle}" Content="+ 导入 ZIP / DLL" Click="OnImportPackageClick" Margin="0,0,8,0" />
-                            <Button Style="{StaticResource SciFiButtonStyle}" Content="刷新" Click="OnRefreshClick" Margin="0,0,10,0" />
-                            <Button Style="{StaticResource SciFiButtonStyle}" Content="纯单人启动" Click="OnLaunchSoloClick" Margin="0,0,8,0" ToolTip="附带 --mp-disable 启动原版单人模式" />
-                            <Button Style="{StaticResource SciFiPrimaryButtonStyle}" Content="▶ 启动游戏" Click="OnLaunchNormalClick" />
+                            <Button Style="{StaticResource SciFiButtonStyle}" Content="+ 导入包体" Padding="11,7" Click="OnImportPackageClick" Margin="0,0,6,0" ToolTip="支持导入单 DLL、单 Mod 包、完整整合包或语言/皮肤包" />
+                            <Button Style="{StaticResource SciFiButtonStyle}" Content="导出整合包" Padding="11,7" Click="OnExportPackClick" Margin="0,0,6,0" ToolTip="导出含 Plugins、语言文件与完整 BepInEx 的整合包（自动记忆上次排除列表）" />
+                            <Button Style="{StaticResource SciFiButtonStyle}" Content="刷新" Padding="11,7" Click="OnRefreshClick" Margin="0,0,8,0" />
+                            <Button Style="{StaticResource SciFiButtonStyle}" Content="纯单人" Padding="11,7" Click="OnLaunchSoloClick" Margin="0,0,6,0" ToolTip="附带 --mp-disable 启动原版单人模式" />
+                            <Button Style="{StaticResource SciFiPrimaryButtonStyle}" Content="▶ 启动游戏" Padding="12,7" Click="OnLaunchNormalClick" />
                         </StackPanel>
                     </Grid>
 
-                    <!-- Mod List -->
-                    <Border Grid.Row="1" Background="{StaticResource BgPanelBrush}" BorderBrush="{StaticResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="4" Padding="6">
+                    <!-- Row 3: Mod List -->
+                    <Border Grid.Row="3" Background="{DynamicResource BgPanelBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="4" Padding="6">
                         <Grid>
                             <ListBox x:Name="ModListBox"
                                      Background="Transparent"
@@ -190,7 +275,7 @@
                                 </ListBox.ItemContainerStyle>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Background="{StaticResource BgCardBrush}" BorderBrush="{Binding CardBorderBrush}" BorderThickness="1" CornerRadius="3" Padding="12,9">
+                                        <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{Binding CardBorderBrush}" BorderThickness="1" CornerRadius="3" Padding="12,9">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="Auto" />
@@ -202,7 +287,7 @@
                                                 <!-- Toggle -->
                                                 <CheckBox Grid.Column="0"
                                                           Style="{StaticResource SciFiToggleSwitchStyle}"
-                                                          IsChecked="{Binding Enabled, Mode=OneWay}"
+                                                          IsChecked="{Binding StagedEnabled, Mode=OneWay}"
                                                           Click="OnModToggleClick"
                                                           Tag="{Binding}"
                                                           VerticalAlignment="Center"
@@ -214,21 +299,27 @@
                                                 <!-- Identity & Metadata -->
                                                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
                                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Border Background="{DynamicResource BgConflictWarnBrush}" BorderBrush="{DynamicResource AccentAmberBrush}" BorderThickness="1" CornerRadius="2" Padding="5,1" Margin="0,0,8,0" Visibility="{Binding IsNewlyInstalled, Converter={StaticResource BoolToVis}}" VerticalAlignment="Center">
+                                                            <TextBlock Text="NEW // 新装" FontFamily="{StaticResource MonoFont}" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource AccentAmberBrush}" />
+                                                        </Border>
                                                         <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold" Foreground="{Binding TitleBrush}" />
-                                                        <TextBlock Text="{Binding VersionBadge}" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="#60B6D9" Margin="8,1,0,0" VerticalAlignment="Center" />
-                                                        <Border Background="#0B1829" BorderBrush="#1F3654" BorderThickness="1" CornerRadius="2" Padding="5,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding KindBadge}" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#89A8CE" />
+                                                        <TextBlock Text="{Binding VersionBadge}" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{DynamicResource AccentCyanBrush}" Margin="8,1,0,0" VerticalAlignment="Center" />
+                                                        <Border Background="{DynamicResource BgInputBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="2" Padding="5,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding KindBadge}" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="{DynamicResource TextSecondaryBrush}" />
                                                         </Border>
-                                                        <Border Background="#0A2923" BorderBrush="#1D6E5C" BorderThickness="1" CornerRadius="2" Padding="5,1" Margin="6,0,0,0" Visibility="{Binding IsHardlinked, Converter={StaticResource BoolToVis}}" VerticalAlignment="Center">
-                                                            <TextBlock Text="HARDLINK" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#22E5A8" />
+                                                        <Border Background="{Binding PendingBgBrush}" BorderBrush="{Binding PendingBorderBrush}" BorderThickness="1" CornerRadius="2" Padding="5,1" Margin="6,0,0,0" Visibility="{Binding HasPendingChange, Converter={StaticResource BoolToVis}}" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding PendingLabel}" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="{Binding PendingFgBrush}" />
                                                         </Border>
-                                                        <Border Background="#0D2234" BorderBrush="#195273" BorderThickness="1" CornerRadius="2" Padding="5,1" Margin="6,0,0,0" Visibility="{Binding HasLiveTiming, Converter={StaticResource BoolToVis}}" VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding LiveTimingText}" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#5CEBFF" />
+                                                        <Border Background="{DynamicResource BgMintSoftBrush}" BorderBrush="{DynamicResource AccentMintBrush}" BorderThickness="1" CornerRadius="2" Padding="5,1" Margin="6,0,0,0" Visibility="{Binding IsHardlinked, Converter={StaticResource BoolToVis}}" VerticalAlignment="Center">
+                                                            <TextBlock Text="HARDLINK" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="{DynamicResource AccentMintBrush}" />
+                                                        </Border>
+                                                        <Border Background="{DynamicResource BgSelectedBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="2" Padding="5,1" Margin="6,0,0,0" Visibility="{Binding HasLiveTiming, Converter={StaticResource BoolToVis}}" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding LiveTimingText}" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="{DynamicResource AccentCyanBrush}" />
                                                         </Border>
                                                     </StackPanel>
 
                                                     <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                                        <TextBlock Text="{Binding SublineText}" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding SublineText}" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
                                                         <Border Background="{Binding ConflictBgBrush}" BorderBrush="{Binding ConflictBorderBrush}" BorderThickness="1" CornerRadius="2" Padding="6,0" Margin="10,0,0,0" Visibility="{Binding HasConflict, Converter={StaticResource BoolToVis}}">
                                                             <TextBlock Text="{Binding ConflictSummary}" FontSize="10.5" Foreground="{Binding ConflictFgBrush}" />
                                                         </Border>
@@ -238,7 +329,7 @@
                                                 <!-- Quick Buttons -->
                                                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
                                                     <Button Style="{StaticResource SciFiButtonStyle}" Content="目录" Padding="9,4" FontSize="11.5" Tag="{Binding}" Click="OnOpenModFolderClick" Margin="0,0,6,0" />
-                                                    <Button Style="{StaticResource SciFiButtonStyle}" Content="移除" Padding="9,4" FontSize="11.5" Tag="{Binding}" Click="OnDeleteModClick" Foreground="#FF8FA3" />
+                                                    <Button Style="{StaticResource SciFiButtonStyle}" Content="移除" Padding="9,4" FontSize="11.5" Tag="{Binding}" Click="OnDeleteModClick" Foreground="{DynamicResource AccentCrimsonBrush}" />
                                                 </StackPanel>
                                             </Grid>
                                         </Border>
@@ -246,12 +337,12 @@
                                 </ListBox.ItemTemplate>
                             </ListBox>
 
-                            <TextBlock x:Name="EmptyModsHint" Text="将模组 .zip / .dll / 文件夹直接拖入窗口，或点击上方「导入 ZIP / DLL」" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource TextMutedBrush}" FontSize="13" Visibility="Collapsed" />
+                            <TextBlock x:Name="EmptyModsHint" Text="将模组 .zip / .dll / 文件夹直接拖入窗口，或点击上方「+ 导入包体」" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" FontSize="13" Visibility="Collapsed" />
                         </Grid>
                     </Border>
                 </Grid>
 
-                <!-- PAGE 2: CONFLICTS & MODLOADER RUNTIME DIAGNOSTICS -->
+                <!-- PAGE 2: FULL-WIDTH CONFLICTS & RUNTIME MONITOR WITH ON-DEMAND SWITCHES -->
                 <Grid x:Name="DiagnosticsPanel" Visibility="Collapsed">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -259,184 +350,408 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <!-- 4 KPI Cards -->
-                    <UniformGrid Grid.Row="0" Columns="4" Margin="0,0,0,10">
-                        <Border Background="{StaticResource BgPanelBrush}" BorderBrush="#3B1B29" BorderThickness="1" CornerRadius="4" Padding="14,10" Margin="0,0,8,0">
-                            <StackPanel>
-                                <TextBlock Text="CRITICAL // 阻塞冲突" FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="#8FA7C7" />
-                                <TextBlock x:Name="KpiErrorCount" Text="0" FontFamily="{StaticResource MonoFont}" FontSize="24" FontWeight="Bold" Foreground="#FF4D6D" Margin="0,3,0,0" />
-                            </StackPanel>
-                        </Border>
-                        <Border Background="{StaticResource BgPanelBrush}" BorderBrush="#3B2D18" BorderThickness="1" CornerRadius="4" Padding="14,10" Margin="0,0,8,0">
-                            <StackPanel>
-                                <TextBlock Text="WARN // 潜在兼容警告" FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="#8FA7C7" />
-                                <TextBlock x:Name="KpiWarnCount" Text="0" FontFamily="{StaticResource MonoFont}" FontSize="24" FontWeight="Bold" Foreground="#F59E0B" Margin="0,3,0,0" />
-                            </StackPanel>
-                        </Border>
-                        <Border Background="{StaticResource BgPanelBrush}" BorderBrush="#17344A" BorderThickness="1" CornerRadius="4" Padding="14,10" Margin="0,0,8,0">
-                            <StackPanel>
-                                <TextBlock Text="RUNTIME // 运行期补丁重叠" FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="#8FA7C7" />
-                                <TextBlock x:Name="KpiRuntimeOverlapCount" Text="0" FontFamily="{StaticResource MonoFont}" FontSize="24" FontWeight="Bold" Foreground="#00E5FF" Margin="0,3,0,0" />
-                            </StackPanel>
-                        </Border>
-                        <Border Background="{StaticResource BgPanelBrush}" BorderBrush="#193836" BorderThickness="1" CornerRadius="4" Padding="14,10">
-                            <StackPanel>
-                                <TextBlock Text="EVENTS // 运行期异常信号" FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="#8FA7C7" />
-                                <TextBlock x:Name="KpiRuntimeEventCount" Text="0" FontFamily="{StaticResource MonoFont}" FontSize="24" FontWeight="Bold" Foreground="#22E5A8" Margin="0,3,0,0" />
-                            </StackPanel>
-                        </Border>
-                    </UniformGrid>
-
-                    <!-- Live ModLoader Progress Strip -->
-                    <Border Grid.Row="1" Background="{StaticResource BgPanelBrush}" BorderBrush="{StaticResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="4" Padding="14,10" Margin="0,0,0,10">
+                    <!-- Row 0: Telemetry Progress + Monitor Control Strip -->
+                    <Border Grid.Row="0" Background="{DynamicResource BgPanelBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="4" Padding="14,10" Margin="0,0,0,10">
                         <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="MODLOADER LIVE TELEMETRY" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="#00E5FF" FontWeight="Bold" />
-                                    <TextBlock x:Name="TelemetryStageText" Text="等待游戏启动或读取上次缓存..." FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="#C8DCFA" Margin="14,0,0,0" />
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <Grid Grid.Row="0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="MODLOADER TELEMETRY" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{DynamicResource AccentCyanBrush}" FontWeight="Bold" />
+                                        <TextBlock x:Name="TelemetryStageText" Text="等待游戏启动或读取缓存..." FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="{DynamicResource TextPrimaryBrush}" Margin="14,0,0,0" />
+                                    </StackPanel>
+                                    <ProgressBar x:Name="TelemetryProgressBar" Height="4" Minimum="0" Maximum="100" Value="0" Margin="0,7,0,0" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource AccentCyanBrush}" BorderThickness="0" />
                                 </StackPanel>
-                                <ProgressBar x:Name="TelemetryProgressBar" Height="4" Minimum="0" Maximum="100" Value="0" Margin="0,8,0,0" Background="#0F1B2B" Foreground="#00E5FF" BorderThickness="0" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
-                                <Button Style="{StaticResource SciFiButtonStyle}" Content="同步刷新遥测" Click="OnRefreshTelemetryClick" Margin="0,0,8,0" />
-                                <Button Style="{StaticResource SciFiButtonStyle}" Content="复制诊断摘要" Click="OnCopyDiagnosticsClick" />
-                            </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                                    <Button Style="{StaticResource SciFiButtonStyle}" Content="同步刷新遥测" Padding="10,5" FontSize="11.5" Click="OnRefreshTelemetryClick" Margin="0,0,8,0" />
+                                    <Button Style="{StaticResource SciFiButtonStyle}" Content="复制完整诊断" Padding="10,5" FontSize="11.5" Click="OnCopyDiagnosticsClick" />
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Monitor Switches Bar -->
+                            <Border Grid.Row="1" Background="{DynamicResource BgInputBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="3" Padding="10,6" Margin="0,9,0,0">
+                                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <CheckBox x:Name="MonitorMasterCheck" Content="运行期遥测监控" IsChecked="True" Margin="0,0,18,0" Checked="OnMonitorSwitchChanged" Unchecked="OnMonitorSwitchChanged" ToolTip="关闭后管理器停止后台管道监听与文件轮询，彻底零后台占用" />
+
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,18,0">
+                                        <TextBlock Text="异常信号捕获：" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <RadioButton x:Name="RadioEventOff" GroupName="EventModeGroup" Style="{StaticResource FilterChipStyle}" Content="关闭" Checked="OnEventModeChanged" ToolTip="界面停用且启动游戏时不注入 BepInEx 日志监听（最低开销）" />
+                                        <RadioButton x:Name="RadioEventErr" GroupName="EventModeGroup" Style="{StaticResource FilterChipStyle}" Content="仅 Error/Fatal" Margin="4,0,0,0" Checked="OnEventModeChanged" ToolTip="仅捕获致命与报错日志，过滤 HarmonyX Warning 刷屏（启动游戏时同步生效）" />
+                                        <RadioButton x:Name="RadioEventAll" GroupName="EventModeGroup" Style="{StaticResource FilterChipStyle}" Content="全部（含警告）" Margin="4,0,0,0" Checked="OnEventModeChanged" ToolTip="捕获全部错误与潜在冲突警告（启动游戏时同步生效）" />
+                                    </StackPanel>
+
+                                    <CheckBox x:Name="MonitorOverlapsCheck" Content="Harmony 补丁栈扫描" IsChecked="True" Checked="OnMonitorSwitchChanged" Unchecked="OnMonitorSwitchChanged" ToolTip="控制 ModLoader 启动游戏后是否扫描方法补丁重叠；取消勾选后仅保留进度条" />
+                                </WrapPanel>
+                            </Border>
                         </Grid>
                     </Border>
 
-                    <!-- Split Diagnostics Columns -->
-                    <Grid Grid.Row="2">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="1.05*" />
-                            <ColumnDefinition Width="10" />
-                            <ColumnDefinition Width="1*" />
-                        </Grid.ColumnDefinitions>
-
-                        <!-- Left: Static Pre-Launch Checks -->
-                        <Border Grid.Column="0" Background="{StaticResource BgPanelBrush}" BorderBrush="{StaticResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="4" Padding="12">
+                    <!-- Row 1: 3 Interactive KPI View Switcher Cards -->
+                    <UniformGrid Grid.Row="1" Columns="3" Margin="0,0,0,10">
+                        <RadioButton x:Name="DiagTabStatic" GroupName="DiagSubView" Style="{StaticResource KpiViewTabStyle}" IsChecked="True" Checked="OnDiagTabChanged" Margin="0,0,8,0">
                             <Grid>
+                                <StackPanel>
+                                    <TextBlock Text="VIEW 01 // 静态模组检查（启动前）" FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                        <TextBlock x:Name="KpiErrorCount" Text="0" FontFamily="{StaticResource MonoFont}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AccentCrimsonBrush}" />
+                                        <TextBlock Text=" 阻塞  ·  " FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Bottom" Margin="2,0,2,3" />
+                                        <TextBlock x:Name="KpiWarnCount" Text="0" FontFamily="{StaticResource MonoFont}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AccentAmberBrush}" />
+                                        <TextBlock Text=" 警告/提示" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Bottom" Margin="2,0,0,3" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+                        </RadioButton>
+
+                        <RadioButton x:Name="DiagTabOverlaps" GroupName="DiagSubView" Style="{StaticResource KpiViewTabStyle}" Checked="OnDiagTabChanged" Margin="0,0,8,0">
+                            <Grid>
+                                <StackPanel>
+                                    <TextBlock Text="VIEW 02 // 运行期 Harmony 补丁栈" FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                        <TextBlock x:Name="KpiRuntimeOverlapCount" Text="0" FontFamily="{StaticResource MonoFont}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" />
+                                        <TextBlock Text=" 重叠方法  ·  " FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Bottom" Margin="2,0,2,3" />
+                                        <TextBlock x:Name="KpiHighOverlapCount" Text="0" FontFamily="{StaticResource MonoFont}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AccentCrimsonBrush}" />
+                                        <TextBlock Text=" HIGH" FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="{DynamicResource AccentCrimsonBrush}" VerticalAlignment="Bottom" Margin="4,0,0,4" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+                        </RadioButton>
+
+                        <RadioButton x:Name="DiagTabEvents" GroupName="DiagSubView" Style="{StaticResource KpiViewTabStyle}" Checked="OnDiagTabChanged">
+                            <Grid>
+                                <StackPanel>
+                                    <DockPanel>
+                                        <TextBlock Text="VIEW 03 // 运行期异常信号" FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        <TextBlock x:Name="EventModeBadgeText" Text="仅错误" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="{DynamicResource AccentMintBrush}" HorizontalAlignment="Right" />
+                                    </DockPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                        <TextBlock x:Name="KpiRuntimeEventCount" Text="0" FontFamily="{StaticResource MonoFont}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AccentMintBrush}" />
+                                        <TextBlock Text=" 累计命中" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Bottom" Margin="4,0,0,3" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+                        </RadioButton>
+                    </UniformGrid>
+
+                    <!-- Row 2: Full-Width Active Sub-View -->
+                    <Border Grid.Row="2" Background="{DynamicResource BgPanelBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="4" Padding="12">
+                        <Grid>
+                            <!-- SUBVIEW 1: STATIC CHECKS -->
+                            <Grid x:Name="DiagStaticView" Visibility="Visible">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
-                                <TextBlock Grid.Row="0" Text="静态模组检查（前置依赖 / 已知冲突 / 静态补丁重叠）" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,8" />
-                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                                    <ItemsControl x:Name="StaticIssuesList">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border Background="{StaticResource BgCardBrush}" BorderBrush="{Binding BorderBrush}" BorderThickness="1" CornerRadius="3" Padding="10,8" Margin="0,0,0,6">
-                                                    <StackPanel>
-                                                        <StackPanel Orientation="Horizontal">
-                                                            <Border Background="{Binding PillBg}" CornerRadius="2" Padding="5,1" Margin="0,0,8,0">
-                                                                <TextBlock Text="{Binding Code}" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="{Binding AccentBrush}" />
-                                                            </Border>
-                                                            <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" Foreground="{Binding AccentBrush}" TextWrapping="Wrap" />
-                                                        </StackPanel>
-                                                        <TextBlock Text="{Binding Detail}" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,5,0,0" />
-                                                        <TextBlock Text="{Binding SuggestionText}" FontSize="11.5" Foreground="#22E5A8" TextWrapping="Wrap" Margin="0,4,0,0" />
+
+                                <Grid Grid.Row="0" Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="280" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid>
+                                        <TextBox x:Name="StaticSearchBox" Style="{StaticResource SciFiTextBoxStyle}" TextChanged="OnDiagFilterChanged" />
+                                        <TextBlock x:Name="StaticSearchPlaceholder" Text="搜索冲突模组名 / 方法目标 / 错误码..." FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="10,0" VerticalAlignment="Center" IsHitTestVisible="False" />
+                                    </Grid>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <RadioButton x:Name="StaticFilterAll" GroupName="StaticFilter" Style="{StaticResource FilterChipStyle}" Content="全部" IsChecked="True" Checked="OnDiagFilterChanged" />
+                                        <RadioButton x:Name="StaticFilterSevere" GroupName="StaticFilter" Style="{StaticResource FilterChipStyle}" Content="仅阻塞与依赖问题" Margin="5,0,0,0" Checked="OnDiagFilterChanged" />
+                                        <RadioButton x:Name="StaticFilterOverlap" GroupName="StaticFilter" Style="{StaticResource FilterChipStyle}" Content="仅静态补丁重叠" Margin="5,0,0,0" Checked="OnDiagFilterChanged" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <ListBox x:Name="StaticIssuesList"
+                                         Grid.Row="1"
+                                         Background="Transparent"
+                                         BorderThickness="0"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         ScrollViewer.CanContentScroll="True"
+                                         VirtualizingPanel.IsVirtualizing="True"
+                                         VirtualizingPanel.VirtualizationMode="Recycling"
+                                         VirtualizingPanel.ScrollUnit="Pixel">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                            <Setter Property="Padding" Value="0" />
+                                            <Setter Property="Margin" Value="0,0,0,6" />
+                                            <Setter Property="Background" Value="Transparent" />
+                                            <Setter Property="Focusable" Value="False" />
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="ListBoxItem">
+                                                        <ContentPresenter />
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{Binding BorderBrush}" BorderThickness="1" CornerRadius="3" Padding="12,8">
+                                                <StackPanel>
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Border Background="{Binding PillBg}" CornerRadius="2" Padding="5,1" Margin="0,0,8,0">
+                                                            <TextBlock Text="{Binding Code}" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="{Binding AccentBrush}" />
+                                                        </Border>
+                                                        <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" Foreground="{Binding AccentBrush}" TextWrapping="Wrap" />
                                                     </StackPanel>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </ScrollViewer>
-                                <TextBlock x:Name="NoStaticIssuesText" Grid.Row="1" Text="未检出静态依赖缺失或已知模组冲突" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                                                    <TextBlock Text="{Binding Detail}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                                    <TextBlock Text="{Binding SuggestionText}" FontSize="11.5" Foreground="{DynamicResource AccentMintBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <TextBlock x:Name="NoStaticIssuesText" Grid.Row="1" Text="当前筛选条件下无静态冲突问题" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
                             </Grid>
-                        </Border>
 
-                        <!-- Right: ModLoader Runtime Conflict Tracking -->
-                        <Grid Grid.Column="2">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="1.1*" />
-                                <RowDefinition Height="8" />
-                                <RowDefinition Height="0.9*" />
-                            </Grid.RowDefinitions>
+                            <!-- SUBVIEW 2: RUNTIME OVERLAPS (COMPACT MASTER-DETAIL) -->
+                            <Grid x:Name="DiagOverlapsView" Visibility="Collapsed">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
 
-                            <!-- Runtime Harmony Overlaps -->
-                            <Border Grid.Row="0" Background="{StaticResource BgPanelBrush}" BorderBrush="{StaticResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="4" Padding="12">
-                                <Grid>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="*" />
-                                    </Grid.RowDefinitions>
-                                    <TextBlock Grid.Row="0" Text="运行期 Harmony 补丁栈跟踪（ModLoader 实时扫描）" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,8" />
-                                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                                        <ItemsControl x:Name="RuntimeOverlapsList">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Border Background="{StaticResource BgCardBrush}" BorderBrush="{Binding RiskBorderBrush}" BorderThickness="1" CornerRadius="3" Padding="10,7" Margin="0,0,0,6">
-                                                        <StackPanel>
-                                                            <Grid>
-                                                                <Grid.ColumnDefinitions>
-                                                                    <ColumnDefinition Width="*" />
-                                                                    <ColumnDefinition Width="Auto" />
-                                                                </Grid.ColumnDefinitions>
-                                                                <TextBlock Text="{Binding Target}" FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="#E6F1FF" TextTrimming="CharacterEllipsis" />
-                                                                <Border Grid.Column="1" Background="{Binding RiskBgBrush}" CornerRadius="2" Padding="5,1" Margin="8,0,0,0">
-                                                                    <TextBlock Text="{Binding RiskText}" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="{Binding RiskFgBrush}" />
-                                                                </Border>
-                                                            </Grid>
-                                                            <TextBlock Text="{Binding OwnersText}" FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="#89A8CE" TextWrapping="Wrap" Margin="0,3,0,0" />
-                                                            <TextBlock Text="{Binding CountsText}" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,0" />
-                                                        </StackPanel>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </ScrollViewer>
-                                    <TextBlock x:Name="NoRuntimeOverlapsText" Grid.Row="1" Text="暂无运行期补丁重叠数据（需安装并启用 DDEN.ModLoader 后启动游戏）" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Visibility="Collapsed" />
+                                <Grid Grid.Row="0" Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="300" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid>
+                                        <TextBox x:Name="OverlapSearchBox" Style="{StaticResource SciFiTextBoxStyle}" TextChanged="OnDiagFilterChanged" />
+                                        <TextBlock x:Name="OverlapSearchPlaceholder" Text="搜索方法名或模组 GUID（如 Body.CombineItems）..." FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="10,0" VerticalAlignment="Center" IsHitTestVisible="False" />
+                                    </Grid>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <RadioButton x:Name="OverlapFilterAll" GroupName="OverlapFilter" Style="{StaticResource FilterChipStyle}" Content="全部" IsChecked="True" Checked="OnDiagFilterChanged" />
+                                        <RadioButton x:Name="OverlapFilterHighMed" GroupName="OverlapFilter" Style="{StaticResource FilterChipStyle}" Content="HIGH + MEDIUM" Margin="5,0,0,0" Checked="OnDiagFilterChanged" />
+                                        <RadioButton x:Name="OverlapFilterHigh" GroupName="OverlapFilter" Style="{StaticResource FilterChipStyle}" Content="仅 HIGH" Margin="5,0,0,0" Checked="OnDiagFilterChanged" />
+                                    </StackPanel>
                                 </Grid>
-                            </Border>
 
-                            <!-- Runtime Error/Warning Events -->
-                            <Border Grid.Row="2" Background="{StaticResource BgPanelBrush}" BorderBrush="{StaticResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="4" Padding="12">
-                                <Grid>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="*" />
-                                    </Grid.RowDefinitions>
-                                    <TextBlock Grid.Row="0" Text="运行期错误 / 补丁异常捕获" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,8" />
-                                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                                        <ItemsControl x:Name="RuntimeEventsList">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Border Background="#0C131F" BorderBrush="#1B2B40" BorderThickness="1" CornerRadius="2" Padding="8,5" Margin="0,0,0,4">
-                                                        <StackPanel>
-                                                            <StackPanel Orientation="Horizontal">
-                                                                <TextBlock Text="{Binding Header}" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="{Binding LevelBrush}" />
-                                                            </StackPanel>
-                                                            <TextBlock Text="{Binding Message}" FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="#C8DCFA" TextWrapping="Wrap" Margin="0,2,0,0" />
-                                                        </StackPanel>
+                                <Grid Grid.Row="1">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="1.45*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="0.9*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <ListBox x:Name="RuntimeOverlapsList"
+                                             Grid.Column="0"
+                                             Background="{DynamicResource BgInputBrush}"
+                                             BorderBrush="{DynamicResource BorderHairlineBrush}"
+                                             BorderThickness="1"
+                                             Padding="4"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                             ScrollViewer.CanContentScroll="True"
+                                             VirtualizingPanel.IsVirtualizing="True"
+                                             VirtualizingPanel.VirtualizationMode="Recycling"
+                                             VirtualizingPanel.ScrollUnit="Pixel"
+                                             SelectionChanged="OnOverlapSelectedChanged">
+                                        <ListBox.ItemContainerStyle>
+                                            <Style TargetType="ListBoxItem">
+                                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                                <Setter Property="Padding" Value="0" />
+                                                <Setter Property="Margin" Value="0,0,0,3" />
+                                                <Setter Property="Background" Value="Transparent" />
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="ListBoxItem">
+                                                            <Border x:Name="RowBd" Background="{DynamicResource BgCardBrush}" BorderBrush="{Binding RiskBorderBrush}" BorderThickness="1" CornerRadius="2" Padding="9,6" Cursor="Hand">
+                                                                <ContentPresenter />
+                                                            </Border>
+                                                            <ControlTemplate.Triggers>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter TargetName="RowBd" Property="Background" Value="{DynamicResource BgCardHoverBrush}" />
+                                                                </Trigger>
+                                                                <Trigger Property="IsSelected" Value="True">
+                                                                    <Setter TargetName="RowBd" Property="Background" Value="{DynamicResource BgSelectedBrush}" />
+                                                                    <Setter TargetName="RowBd" Property="BorderBrush" Value="{DynamicResource AccentCyanBrush}" />
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+                                        </ListBox.ItemContainerStyle>
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="58" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border Background="{Binding RiskBgBrush}" CornerRadius="2" Padding="5,1" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding RiskText}" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="{Binding RiskFgBrush}" />
                                                     </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </ScrollViewer>
-                                    <TextBlock x:Name="NoRuntimeEventsText" Grid.Row="1" Text="未捕获运行期补丁异常或冲突日志" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Target}" FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="6,0,8,0" ToolTip="{Binding Target}" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding CompactStats}" FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+
+                                    <TextBlock x:Name="NoRuntimeOverlapsText" Grid.Column="0" Text="暂无运行期补丁重叠数据（或当前已被关闭扫描）" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Visibility="Collapsed" />
+
+                                    <!-- Overlap Detail Inspector -->
+                                    <Border Grid.Column="2" Background="{DynamicResource BgInputBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="3" Padding="12">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Top" Text="补丁栈详情检查器" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentCyanBrush}" Margin="0,0,0,8" />
+                                            <TextBox x:Name="OverlapDetailBox"
+                                                     Background="{DynamicResource BgCardBrush}"
+                                                     Foreground="{DynamicResource TextPrimaryBrush}"
+                                                     BorderBrush="{DynamicResource BorderHairlineBrush}"
+                                                     BorderThickness="1"
+                                                     FontFamily="{StaticResource MonoFont}"
+                                                     FontSize="11.5"
+                                                     IsReadOnly="True"
+                                                     TextWrapping="Wrap"
+                                                     VerticalScrollBarVisibility="Auto"
+                                                     Padding="8"
+                                                     Text="点击左侧任意重叠方法以查看全部涉及 Mod GUID 与 Prefix/Postfix/Transpiler 栈数量。" />
+                                        </DockPanel>
+                                    </Border>
                                 </Grid>
-                            </Border>
+                            </Grid>
+
+                            <!-- SUBVIEW 3: RUNTIME EVENTS (FULL-WIDTH LOG CONSOLE + DETAIL) -->
+                            <Grid x:Name="DiagEventsView" Visibility="Collapsed">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="130" />
+                                </Grid.RowDefinitions>
+
+                                <Grid Grid.Row="0" Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="240" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid>
+                                        <TextBox x:Name="EventSearchBox" Style="{StaticResource SciFiTextBoxStyle}" TextChanged="OnDiagFilterChanged" />
+                                        <TextBlock x:Name="EventSearchPlaceholder" Text="搜索异常源 / 报错内容..." FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="10,0" VerticalAlignment="Center" IsHitTestVisible="False" />
+                                    </Grid>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center">
+                                        <RadioButton x:Name="EventFilterAll" GroupName="EventFilter" Style="{StaticResource FilterChipStyle}" Content="全部" IsChecked="True" Checked="OnDiagFilterChanged" />
+                                        <RadioButton x:Name="EventFilterErr" GroupName="EventFilter" Style="{StaticResource FilterChipStyle}" Content="Fatal / Error" Margin="5,0,0,0" Checked="OnDiagFilterChanged" />
+                                        <RadioButton x:Name="EventFilterWarn" GroupName="EventFilter" Style="{StaticResource FilterChipStyle}" Content="Warning" Margin="5,0,0,0" Checked="OnDiagFilterChanged" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Style="{StaticResource SciFiButtonStyle}" Content="清空显示" Padding="9,5" FontSize="11.5" Click="OnClearEventsClick" Margin="0,0,6,0" ToolTip="仅清空当前控制台已显示的旧异常（新产生的异常仍可捕获）" />
+                                        <Button Style="{StaticResource SciFiButtonStyle}" Content="静音选中项" Padding="9,5" FontSize="11.5" Click="OnMuteSelectedEventClick" Margin="0,0,6,0" ToolTip="屏蔽此条重复警告不再在列表中刷屏显示" />
+                                        <Button Style="{StaticResource SciFiButtonStyle}" Content="重置过滤/清空" Padding="9,5" FontSize="11.5" Click="OnResetMutedEventsClick" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <ListBox x:Name="RuntimeEventsList"
+                                         Grid.Row="1"
+                                         Background="{DynamicResource BgInputBrush}"
+                                         BorderBrush="{DynamicResource BorderHairlineBrush}"
+                                         BorderThickness="1"
+                                         Padding="4"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         ScrollViewer.CanContentScroll="True"
+                                         VirtualizingPanel.IsVirtualizing="True"
+                                         VirtualizingPanel.VirtualizationMode="Recycling"
+                                         VirtualizingPanel.ScrollUnit="Pixel"
+                                         SelectionChanged="OnEventSelectedChanged">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                            <Setter Property="Padding" Value="0" />
+                                            <Setter Property="Margin" Value="0,0,0,3" />
+                                            <Setter Property="Background" Value="Transparent" />
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="ListBoxItem">
+                                                        <Border x:Name="RowBd" Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="2" Padding="8,5" Cursor="Hand">
+                                                            <ContentPresenter />
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="RowBd" Property="Background" Value="{DynamicResource BgCardHoverBrush}" />
+                                                            </Trigger>
+                                                            <Trigger Property="IsSelected" Value="True">
+                                                                <Setter TargetName="RowBd" Property="Background" Value="{DynamicResource BgSelectedBrush}" />
+                                                                <Setter TargetName="RowBd" Property="BorderBrush" Value="{DynamicResource AccentCyanBrush}" />
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="{Binding CompactPrefix}" FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="{Binding LevelBrush}" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Message}" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Message}" />
+                                                <Border Grid.Column="2" Background="{DynamicResource BgSelectedBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="2" Padding="5,0" Margin="8,0,0,0" Visibility="{Binding HasCount, Converter={StaticResource BoolToVis}}" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding CountText}" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="{DynamicResource AccentCyanBrush}" />
+                                                </Border>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+
+                                <TextBlock x:Name="NoRuntimeEventsText" Grid.Row="1" Text="未捕获运行期异常信号" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+
+                                <Border Grid.Row="2" Margin="0,8,0,0" Background="{DynamicResource BgInputBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="3" Padding="8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="EventDetailBox"
+                                                 Background="{DynamicResource BgCardBrush}"
+                                                 Foreground="{DynamicResource TextPrimaryBrush}"
+                                                 BorderBrush="{DynamicResource BorderHairlineBrush}"
+                                                 BorderThickness="1"
+                                                 FontFamily="{StaticResource MonoFont}"
+                                                 FontSize="11.5"
+                                                 IsReadOnly="True"
+                                                 TextWrapping="Wrap"
+                                                 VerticalScrollBarVisibility="Auto"
+                                                 Padding="8"
+                                                 Text="点击上方任意运行期日志查看完整异常文本、来源与时间戳。" />
+                                        <Button Grid.Column="1" Style="{StaticResource SciFiButtonStyle}" Content="复制该条" VerticalAlignment="Top" Margin="8,0,0,0" Click="OnCopySingleEventClick" />
+                                    </Grid>
+                                </Border>
+                            </Grid>
                         </Grid>
-                    </Grid>
+                    </Border>
                 </Grid>
 
-                <!-- PAGE 3: SYSTEM & MODLOADER LINK -->
+                <!-- PAGE 3: SYSTEM & MODLOADER LINK & APPEARANCE -->
                 <Grid x:Name="SystemPanel" Visibility="Collapsed">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel>
-                            <!-- Game Directory Card -->
-                            <Border Background="{StaticResource BgPanelBrush}" BorderBrush="{StaticResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="4" Padding="16" Margin="0,0,0,12">
+                            <!-- 01: Game Directory Card -->
+                            <Border Background="{DynamicResource BgPanelBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="4" Padding="16" Margin="0,0,0,12">
                                 <Grid>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
-                                    <TextBlock Text="01 // 游戏根目录（单文件可直接置于游戏目录内，亦可放在任意位置）" FontSize="13.5" FontWeight="SemiBold" />
-                                    <Grid Grid.Row="1" Margin="0,10,0,10">
+                                    <TextBlock Text="01 // 游戏根目录与便携数据目录（所有配置、预设与停用模组库均存放于 EXE 同级 DDENCUmodM\ 下）" FontSize="13.5" FontWeight="SemiBold" />
+                                    <Grid Grid.Row="1" Margin="0,10,0,8">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
@@ -446,16 +761,19 @@
                                         <Button Grid.Column="1" Style="{StaticResource SciFiButtonStyle}" Content="自动探测" Margin="8,0,0,0" Click="OnAutoDetectGameRootClick" />
                                         <Button Grid.Column="2" Style="{StaticResource SciFiPrimaryButtonStyle}" Content="浏览目录..." Margin="8,0,0,0" Click="OnBrowseGameRootClick" />
                                     </Grid>
-                                    <StackPanel Grid.Row="2" Orientation="Horizontal">
+                                    <TextBlock x:Name="PortableDataPathText" Grid.Row="2" Text="管理器数据目录：-" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{DynamicResource AccentCyanBrush}" Margin="0,0,0,10" TextTrimming="CharacterEllipsis" />
+                                    <StackPanel Grid.Row="3" Orientation="Horizontal">
                                         <Button Style="{StaticResource SciFiButtonStyle}" Content="打开 plugins/" Click="OnOpenPluginsDirClick" Margin="0,0,8,0" />
                                         <Button Style="{StaticResource SciFiButtonStyle}" Content="打开 patchers/" Click="OnOpenPatchersDirClick" Margin="0,0,8,0" />
+                                        <Button Style="{StaticResource SciFiButtonStyle}" Content="打开 Lang/" Click="OnOpenLangDirClick" Margin="0,0,8,0" />
+                                        <Button Style="{StaticResource SciFiButtonStyle}" Content="打开 DDENCUmodM/" Click="OnOpenDataRootClick" Margin="0,0,8,0" />
                                         <Button Style="{StaticResource SciFiButtonStyle}" Content="打开 LogOutput.log" Click="OnOpenLogFileClick" />
                                     </StackPanel>
                                 </Grid>
                             </Border>
 
-                            <!-- ModLoader Link Card -->
-                            <Border Background="{StaticResource BgPanelBrush}" BorderBrush="{StaticResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="4" Padding="16" Margin="0,0,0,12">
+                            <!-- 02: ModLoader Link Card -->
+                            <Border Background="{DynamicResource BgPanelBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="4" Padding="16" Margin="0,0,0,12">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -463,20 +781,49 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel>
                                         <TextBlock Text="02 // DDEN.ModLoader 预加载器联动" FontSize="13.5" FontWeight="SemiBold" />
-                                        <TextBlock x:Name="SystemLoaderDetailText" Text="状态检查中..." FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,6,0,0" TextWrapping="Wrap" />
-                                        <TextBlock x:Name="SystemPipeDetailText" Text="PIPE: -" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,4,0,0" />
-                                        <CheckBox x:Name="SuppressSplashCheckBox" Content="由本管理器启动游戏时自动隐藏 ModLoader 独立小窗（在管理器内看进度）" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,10,0,0" Checked="OnSuppressSplashChanged" Unchecked="OnSuppressSplashChanged" />
+                                        <TextBlock x:Name="SystemLoaderDetailText" Text="状态检查中..." FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,0" TextWrapping="Wrap" />
+                                        <TextBlock x:Name="SystemPipeDetailText" Text="PIPE: -" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,0" />
+                                        <CheckBox x:Name="SuppressSplashCheckBox" Content="由本管理器启动游戏时自动隐藏 ModLoader 独立小窗（在管理器内看进度）" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,10,0,0" Checked="OnSuppressSplashChanged" Unchecked="OnSuppressSplashChanged" />
                                     </StackPanel>
                                     <Button x:Name="SyncLoaderButton" Grid.Column="1" Style="{StaticResource SciFiPrimaryButtonStyle}" Content="安装 / 同步 DDEN.ModLoader.dll" VerticalAlignment="Center" Click="OnSyncModLoaderClick" />
                                 </Grid>
                             </Border>
 
-                            <!-- Deploy Mode Card -->
-                            <Border Background="{StaticResource BgPanelBrush}" BorderBrush="{StaticResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="4" Padding="16">
+                            <!-- 03: Deploy Mode Card -->
+                            <Border Background="{DynamicResource BgPanelBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="4" Padding="16" Margin="0,0,0,12">
                                 <StackPanel>
                                     <TextBlock Text="03 // 模组导入与文件部署策略" FontSize="13.5" FontWeight="SemiBold" />
-                                    <RadioButton x:Name="RadioDeployReplace" GroupName="DeployModeGroup" Content="常规文件夹内模组替换（推荐，直接解压识别布局并原地更新同名模组，不覆盖现有 .cfg）" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12.5" Margin="0,10,0,6" Checked="OnDeployRadioChanged" />
-                                    <RadioButton x:Name="RadioDeployHardlink" GroupName="DeployModeGroup" Content="硬链接库部署（将文件归档到 BepInEx/_mod_library/，并在目标目录创建 NTFS 硬链接；跨盘自动回退复制）" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12.5" Checked="OnDeployRadioChanged" />
+                                    <RadioButton x:Name="RadioDeployReplace" GroupName="DeployModeGroup" Content="常规文件夹内模组替换（推荐，直接解压识别布局并原地更新同名模组，不覆盖现有 .cfg）" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" Margin="0,10,0,6" Checked="OnDeployRadioChanged" />
+                                    <RadioButton x:Name="RadioDeployHardlink" GroupName="DeployModeGroup" Content="硬链接库部署（将文件归档到 DDENCUmodM\library\，并在目标目录创建 NTFS 硬链接；跨盘自动回退复制）" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" Checked="OnDeployRadioChanged" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 04: Appearance Theme & UI Scaling -->
+                            <Border Background="{DynamicResource BgPanelBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="4" Padding="16">
+                                <StackPanel>
+                                    <TextBlock Text="04 // 外观主题与界面缩放等级（即时生效，自动保存于 DDENCUmodM\settings.json）" FontSize="13.5" FontWeight="SemiBold" />
+
+                                    <TextBlock Text="配色主题" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,12,0,6" />
+                                    <WrapPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="ThemeRadioCyan" GroupName="AppThemeGroup" Style="{StaticResource FilterChipStyle}" Tag="TacticalCyan" Content="战术深蓝（默认）" Margin="0,0,8,6" Checked="OnThemeRadioChanged" />
+                                        <RadioButton x:Name="ThemeRadioAmber" GroupName="AppThemeGroup" Style="{StaticResource FilterChipStyle}" Tag="DeepCaveAmber" Content="洞潜琥珀（护眼暖黑）" Margin="0,0,8,6" Checked="OnThemeRadioChanged" />
+                                        <RadioButton x:Name="ThemeRadioCrimson" GroupName="AppThemeGroup" Style="{StaticResource FilterChipStyle}" Tag="CrimsonProtocol" Content="绯红协议（高警戒）" Margin="0,0,8,6" Checked="OnThemeRadioChanged" />
+                                        <RadioButton x:Name="ThemeRadioLight" GroupName="AppThemeGroup" Style="{StaticResource FilterChipStyle}" Tag="ArcticLight" Content="极地白昼（亮色）" Margin="0,0,0,6" Checked="OnThemeRadioChanged" />
+                                    </WrapPanel>
+
+                                    <DockPanel Margin="0,10,0,6">
+                                        <TextBlock Text="界面缩放等级（适配 1080p / 2K / 4K 高分屏或便携小屏）" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="CurrentScaleText" Text="当前缩放：100%" FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="{DynamicResource AccentCyanBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <WrapPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="Scale85" GroupName="UiScaleGroup" Style="{StaticResource FilterChipStyle}" Tag="85" Content="85%" Margin="0,0,6,4" Checked="OnScaleRadioChanged" />
+                                        <RadioButton x:Name="Scale90" GroupName="UiScaleGroup" Style="{StaticResource FilterChipStyle}" Tag="90" Content="90%" Margin="0,0,6,4" Checked="OnScaleRadioChanged" />
+                                        <RadioButton x:Name="Scale100" GroupName="UiScaleGroup" Style="{StaticResource FilterChipStyle}" Tag="100" Content="100% 标准" Margin="0,0,6,4" Checked="OnScaleRadioChanged" />
+                                        <RadioButton x:Name="Scale110" GroupName="UiScaleGroup" Style="{StaticResource FilterChipStyle}" Tag="110" Content="110%" Margin="0,0,6,4" Checked="OnScaleRadioChanged" />
+                                        <RadioButton x:Name="Scale125" GroupName="UiScaleGroup" Style="{StaticResource FilterChipStyle}" Tag="125" Content="125%" Margin="0,0,6,4" Checked="OnScaleRadioChanged" />
+                                        <RadioButton x:Name="Scale140" GroupName="UiScaleGroup" Style="{StaticResource FilterChipStyle}" Tag="140" Content="140%" Margin="0,0,6,4" Checked="OnScaleRadioChanged" />
+                                        <RadioButton x:Name="Scale150" GroupName="UiScaleGroup" Style="{StaticResource FilterChipStyle}" Tag="150" Content="150%" Margin="0,0,0,4" Checked="OnScaleRadioChanged" />
+                                    </WrapPanel>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -485,19 +832,19 @@
             </Grid>
 
             <!-- 3: Status Footer -->
-            <Border Grid.Row="3" Background="#070B12" BorderBrush="{StaticResource BorderHairlineBrush}" BorderThickness="0,1,0,0">
+            <Border Grid.Row="3" Background="{DynamicResource BgHeaderBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="0,1,0,0">
                 <Grid Margin="16,0">
-                    <TextBlock x:Name="FooterStatusText" Text="READY" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
-                    <TextBlock x:Name="FooterCountText" Text="MODS: 0" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    <TextBlock x:Name="FooterStatusText" Text="READY" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="FooterCountText" Text="MODS: 0" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                 </Grid>
             </Border>
         </Grid>
 
         <!-- Drag & Drop Overlay -->
-        <Border x:Name="DropOverlay" Background="#CC050B14" BorderBrush="#00E5FF" BorderThickness="2" Margin="14" CornerRadius="6" Visibility="Collapsed" IsHitTestVisible="False">
+        <Border x:Name="DropOverlay" Background="#CC050B14" BorderBrush="{DynamicResource AccentCyanBrush}" BorderThickness="2" Margin="14" CornerRadius="6" Visibility="Collapsed" IsHitTestVisible="False">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                <TextBlock Text="IMPORT PACKAGE // DROP HERE" FontFamily="{StaticResource MonoFont}" FontSize="18" FontWeight="Bold" Foreground="#00E5FF" HorizontalAlignment="Center" />
-                <TextBlock Text="松开鼠标自动识别并安装 .zip / .dll / 模组文件夹" FontSize="13" Foreground="#C8DCFA" Margin="0,8,0,0" HorizontalAlignment="Center" />
+                <TextBlock Text="IMPORT PACKAGE // DROP HERE" FontFamily="{StaticResource MonoFont}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" HorizontalAlignment="Center" />
+                <TextBlock Text="松开鼠标自动识别单 DLL / Mod 压缩包 / 完整整合包 / 语言包 / 皮肤包" FontSize="13" Foreground="#E6F1FF" Margin="0,8,0,0" HorizontalAlignment="Center" />
             </StackPanel>
         </Border>
     </Grid>

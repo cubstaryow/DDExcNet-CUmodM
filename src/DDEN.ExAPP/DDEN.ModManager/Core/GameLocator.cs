@@ -11,6 +11,13 @@ public static class GameLocator
     public const string ExeName = "CasualtiesUnknown.exe";
     private const string GameFolderName = "Casualties Unknown";
 
+    public static readonly string[] DoorstopRootFiles =
+    {
+        "winhttp.dll",
+        "doorstop_config.ini",
+        ".doorstop_version"
+    };
+
     public static bool IsValidGameRoot(string? path)
     {
         if (string.IsNullOrWhiteSpace(path)) return false;
@@ -94,8 +101,10 @@ public static class GameLocator
     public static string GetBepInExRoot(string gameRoot) => Path.Combine(gameRoot, "BepInEx");
     public static string GetPluginsDir(string gameRoot) => Path.Combine(gameRoot, "BepInEx", "plugins");
     public static string GetPatchersDir(string gameRoot) => Path.Combine(gameRoot, "BepInEx", "patchers");
-    public static string GetDisabledRoot(string gameRoot) => Path.Combine(gameRoot, "BepInEx", "_disabled_mods");
-    public static string GetLibraryRoot(string gameRoot) => Path.Combine(gameRoot, "BepInEx", "_mod_library");
+    public static string GetDisabledRoot(string gameRoot) => ManagerPaths.DisabledModsRoot;
+    public static string GetLegacyDisabledRoot(string gameRoot) => Path.Combine(gameRoot, "BepInEx", "_disabled_mods");
+    public static string GetLibraryRoot(string gameRoot) => ManagerPaths.LibraryRoot;
     public static string GetCacheDir(string gameRoot) => Path.Combine(gameRoot, "BepInEx", "cache");
     public static string GetConfigDir(string gameRoot) => Path.Combine(gameRoot, "BepInEx", "config");
+    public static string GetLangDir(string gameRoot) => Path.Combine(gameRoot, "CasualtiesUnknown_Data", "Lang");
 }

@@ -14,16 +14,54 @@ namespace DDEN.ModLoader
         static RuntimeConflictMonitor() { }
 
         private static int _installed;
+        private static int _scanCount;
         private static Timer _timer;
         private static ConflictLogListener _listener;
 
         internal static void Install()
         {
             if (Interlocked.CompareExchange(ref _installed, 1, 0) != 0) return;
-            _listener = new ConflictLogListener();
-            try { Logger.Listeners.Add(_listener); } catch { }
+
+            string eventMode = ReadEnvTrimmed("DDEN_MONITOR_EVENTS");
+            bool enableEvents = !string.Equals(eventMode, "off", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(eventMode, "0", StringComparison.Ordinal);
+            bool captureWarnings = !string.Equals(eventMode, "error", StringComparison.OrdinalIgnoreCase);
+
+            if (enableEvents)
+            {
+                _listener = new ConflictLogListener(captureWarnings);
+                try { Logger.Listeners.Add(_listener); } catch { }
+            }
+
             try { AppDomain.CurrentDomain.ProcessExit += (_, __) => LoaderTelemetry.FlushNow(); } catch { }
-            _timer = new Timer(_ => ScanHarmonyOverlaps(), null, 6000, 8000);
+
+            string overlapMode = ReadEnvTrimmed("DDEN_MONITOR_OVERLAPS");
+            bool enableOverlaps = !string.Equals(overlapMode, "off", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(overlapMode, "0", StringComparison.Ordinal)
+                && !string.Equals(overlapMode, "false", StringComparison.OrdinalIgnoreCase);
+
+            if (enableOverlaps)
+                _timer = new Timer(_ => OnTimerTick(), null, 6000, Timeout.Infinite);
+        }
+
+        private static string ReadEnvTrimmed(string name)
+        {
+            try { return (Environment.GetEnvironmentVariable(name) ?? "").Trim(); }
+            catch { return ""; }
+        }
+
+        private static void OnTimerTick()
+        {
+            try
+            {
+                ScanHarmonyOverlaps();
+            }
+            finally
+            {
+                int count = Interlocked.Increment(ref _scanCount);
+                int nextDue = count <= 1 ? 14000 : 30000;
+                try { _timer?.Change(nextDue, Timeout.Infinite); } catch { }
+            }
         }
 
         internal static void ScanHarmonyOverlaps()
@@ -102,7 +140,13 @@ namespace DDEN.ModLoader
 
         private sealed class ConflictLogListener : ILogListener
         {
+            private readonly bool _captureWarnings;
             private volatile bool _disposed;
+
+            internal ConflictLogListener(bool captureWarnings)
+            {
+                _captureWarnings = captureWarnings;
+            }
 
             public void LogEvent(object sender, LogEventArgs eventArgs)
             {
@@ -111,7 +155,7 @@ namespace DDEN.ModLoader
                 {
                     LogLevel level = eventArgs.Level;
                     bool isError = (level & (LogLevel.Error | LogLevel.Fatal)) != 0;
-                    bool isWarn = (level & LogLevel.Warning) != 0;
+                    bool isWarn = _captureWarnings && (level & LogLevel.Warning) != 0;
                     if (!isError && !isWarn) return;
 
                     string text = ExtractSafeMessage(eventArgs.Data);

@@ -16,11 +16,29 @@ public sealed class ModLoaderBridge : IDisposable
 {
     private const string EmbeddedLoaderName = "DDEN.ModLoader.dll";
 
+    private static readonly Lazy<string> CachedEmbeddedSha256 = new(() =>
+    {
+        using Stream? stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(EmbeddedLoaderName);
+        if (stream == null) return "";
+        return Convert.ToHexString(SHA256.HashData(stream));
+    });
+
+    private static readonly object InspectCacheGate = new();
+    private static string _cachedInspectPath = "";
+    private static DateTime _cachedInspectWriteUtc;
+    private static long _cachedInspectLength = -1;
+    private static string _cachedEmbeddedShaSnapshot = "";
+    private static (bool Installed, bool UpToDate, string InstalledPath, string InstalledVersion) _cachedInspectResult;
+
     private readonly object _gate = new();
     private CancellationTokenSource? _cts;
     private string _activeGameRoot = "";
     private string _pipeName = "";
     private TelemetrySnapshot? _latest;
+    private string _lastRawJson = "";
+    private DateTime _lastPipeUtc = DateTime.MinValue;
+    private DateTime _lastFileWriteUtc = DateTime.MinValue;
+    private long _lastFileLength = -1;
 
     public event Action<TelemetrySnapshot>? TelemetryUpdated;
 
@@ -39,26 +57,42 @@ public sealed class ModLoaderBridge : IDisposable
     public static bool HasEmbeddedModLoader()
         => Assembly.GetExecutingAssembly().GetManifestResourceInfo(EmbeddedLoaderName) != null;
 
-    public static string GetEmbeddedModLoaderSha256()
-    {
-        using Stream? stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(EmbeddedLoaderName);
-        if (stream == null) return "";
-        return Convert.ToHexString(SHA256.HashData(stream));
-    }
+    public static string GetEmbeddedModLoaderSha256() => CachedEmbeddedSha256.Value;
 
     public static (bool Installed, bool UpToDate, string InstalledPath, string InstalledVersion) InspectModLoader(string gameRoot)
     {
         if (string.IsNullOrWhiteSpace(gameRoot)) return (false, false, "", "");
         string patcherPath = Path.Combine(GameLocator.GetPatchersDir(gameRoot), "DDEN.ModLoader.dll");
-        if (!File.Exists(patcherPath)) return (false, false, patcherPath, "");
+        var fi = new FileInfo(patcherPath);
+        if (!fi.Exists) return (false, false, patcherPath, "");
+
+        string embeddedSha = GetEmbeddedModLoaderSha256();
+        lock (InspectCacheGate)
+        {
+            if (string.Equals(_cachedInspectPath, patcherPath, StringComparison.OrdinalIgnoreCase)
+                && _cachedInspectWriteUtc == fi.LastWriteTimeUtc
+                && _cachedInspectLength == fi.Length
+                && string.Equals(_cachedEmbeddedShaSnapshot, embeddedSha, StringComparison.Ordinal))
+            {
+                return _cachedInspectResult;
+            }
+        }
 
         var meta = ModScanner.InspectAssembly(patcherPath);
-        string embeddedSha = GetEmbeddedModLoaderSha256();
         string installedSha = ModScanner.ComputeSha256(patcherPath);
         bool upToDate = !string.IsNullOrEmpty(embeddedSha)
             && string.Equals(embeddedSha, installedSha, StringComparison.OrdinalIgnoreCase);
 
-        return (true, upToDate, patcherPath, meta.Version);
+        var result = (true, upToDate, patcherPath, meta.Version);
+        lock (InspectCacheGate)
+        {
+            _cachedInspectPath = patcherPath;
+            _cachedInspectWriteUtc = fi.LastWriteTimeUtc;
+            _cachedInspectLength = fi.Length;
+            _cachedEmbeddedShaSnapshot = embeddedSha;
+            _cachedInspectResult = result;
+        }
+        return result;
     }
 
     public static (bool Success, string Message) InstallOrUpdateEmbeddedModLoader(string gameRoot, bool preferHardlink = false)
@@ -71,7 +105,7 @@ public sealed class ModLoaderBridge : IDisposable
         Directory.CreateDirectory(patchersDir);
         string targetPath = Path.Combine(patchersDir, "DDEN.ModLoader.dll");
 
-        string? disabledCopy = Path.Combine(GameLocator.GetDisabledRoot(gameRoot), "patchers", "DDEN.ModLoader.dll");
+        string disabledCopy = Path.Combine(GameLocator.GetDisabledRoot(gameRoot), "patchers", "DDEN.ModLoader.dll");
         if (File.Exists(disabledCopy))
         {
             try { File.Delete(disabledCopy); } catch { }
@@ -90,16 +124,32 @@ public sealed class ModLoaderBridge : IDisposable
             stream.CopyTo(fs);
         }
 
+        lock (InspectCacheGate) { _cachedInspectPath = ""; }
         return (true, "已将内置 DDEN.ModLoader.dll 部署到 BepInEx/patchers/。");
     }
 
     public static bool IsGameRunning()
     {
-        try { return Process.GetProcessesByName("CasualtiesUnknown").Length > 0; }
+        try
+        {
+            var procs = Process.GetProcessesByName("CasualtiesUnknown");
+            bool running = procs.Length > 0;
+            foreach (var p in procs) p.Dispose();
+            return running;
+        }
         catch { return false; }
     }
 
     public static (bool Success, string Message) LaunchGame(string gameRoot, bool disableMultiplayer, bool suppressNativeSplash, out string pipeName)
+        => LaunchGame(gameRoot, disableMultiplayer, suppressNativeSplash, EventMonitorMode.All, true, out pipeName);
+
+    public static (bool Success, string Message) LaunchGame(
+        string gameRoot,
+        bool disableMultiplayer,
+        bool suppressNativeSplash,
+        EventMonitorMode eventMonitorMode,
+        bool monitorOverlaps,
+        out string pipeName)
     {
         pipeName = "";
         if (string.IsNullOrWhiteSpace(gameRoot)) return (false, "未配置游戏目录。");
@@ -116,9 +166,21 @@ public sealed class ModLoaderBridge : IDisposable
         };
         psi.Environment["DDEN_MODMANAGER_PIPE"] = pipeName;
         if (suppressNativeSplash) psi.Environment["DDEN_MANAGER_SUPPRESS_SPLASH"] = "1";
+        psi.Environment["DDEN_MONITOR_EVENTS"] = eventMonitorMode switch
+        {
+            EventMonitorMode.Off => "off",
+            EventMonitorMode.ErrorsOnly => "error",
+            _ => "all"
+        };
+        psi.Environment["DDEN_MONITOR_OVERLAPS"] = monitorOverlaps ? "1" : "0";
 
         Process.Start(psi);
         return (true, disableMultiplayer ? "已启动纯单人模式（--mp-disable）并连接 ModLoader 遥测。" : "已启动游戏并连接 ModLoader 遥测。");
+    }
+
+    public void StopWatching()
+    {
+        lock (_gate) StopWatchingLocked();
     }
 
     public void StartWatching(string gameRoot)
@@ -132,6 +194,10 @@ public sealed class ModLoaderBridge : IDisposable
 
             _activeGameRoot = gameRoot;
             _pipeName = ComputePipeName(gameRoot);
+            _lastRawJson = "";
+            _lastFileWriteUtc = DateTime.MinValue;
+            _lastFileLength = -1;
+            _lastPipeUtc = DateTime.MinValue;
             _cts = new CancellationTokenSource();
             var ct = _cts.Token;
             _ = Task.Run(() => PipeListenLoopAsync(_pipeName, ct), ct);
@@ -150,7 +216,11 @@ public sealed class ModLoaderBridge : IDisposable
             var parsed = JsonSerializer.Deserialize<TelemetrySnapshot>(json);
             if (parsed != null)
             {
-                _latest = parsed;
+                lock (_gate)
+                {
+                    _latest = parsed;
+                    _lastRawJson = json;
+                }
                 return parsed;
             }
         }
@@ -171,13 +241,14 @@ public sealed class ModLoaderBridge : IDisposable
                 {
                     string? line = await reader.ReadLineAsync(ct).ConfigureAwait(false);
                     if (line == null) break;
+                    lock (_gate) { _lastPipeUtc = DateTime.UtcNow; }
                     TryPublishJson(line);
                 }
             }
             catch (OperationCanceledException) { break; }
             catch
             {
-                try { await Task.Delay(300, ct).ConfigureAwait(false); } catch { break; }
+                try { await Task.Delay(350, ct).ConfigureAwait(false); } catch { break; }
             }
         }
     }
@@ -188,17 +259,29 @@ public sealed class ModLoaderBridge : IDisposable
         {
             try
             {
-                string path = Path.Combine(GameLocator.GetCacheDir(gameRoot), "dden-loader-telemetry.json");
-                if (File.Exists(path))
+                bool skipDueToPipe;
+                lock (_gate)
                 {
-                    string json = await File.ReadAllTextAsync(path, Encoding.UTF8, ct).ConfigureAwait(false);
-                    TryPublishJson(json);
+                    skipDueToPipe = (DateTime.UtcNow - _lastPipeUtc).TotalSeconds < 4.0;
+                }
+
+                if (!skipDueToPipe)
+                {
+                    string path = Path.Combine(GameLocator.GetCacheDir(gameRoot), "dden-loader-telemetry.json");
+                    var fi = new FileInfo(path);
+                    if (fi.Exists && (fi.LastWriteTimeUtc != _lastFileWriteUtc || fi.Length != _lastFileLength))
+                    {
+                        string json = await File.ReadAllTextAsync(path, Encoding.UTF8, ct).ConfigureAwait(false);
+                        _lastFileWriteUtc = fi.LastWriteTimeUtc;
+                        _lastFileLength = fi.Length;
+                        TryPublishJson(json);
+                    }
                 }
             }
             catch (OperationCanceledException) { break; }
             catch { }
 
-            try { await Task.Delay(1200, ct).ConfigureAwait(false); }
+            try { await Task.Delay(1500, ct).ConfigureAwait(false); }
             catch (OperationCanceledException) { break; }
         }
     }
@@ -206,11 +289,19 @@ public sealed class ModLoaderBridge : IDisposable
     private void TryPublishJson(string json)
     {
         if (string.IsNullOrWhiteSpace(json)) return;
+        lock (_gate)
+        {
+            if (string.Equals(json, _lastRawJson, StringComparison.Ordinal)) return;
+        }
         try
         {
             var snap = JsonSerializer.Deserialize<TelemetrySnapshot>(json);
             if (snap == null) return;
-            _latest = snap;
+            lock (_gate)
+            {
+                _lastRawJson = json;
+                _latest = snap;
+            }
             TelemetryUpdated?.Invoke(snap);
         }
         catch { }

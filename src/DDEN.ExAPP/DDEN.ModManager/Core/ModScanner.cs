@@ -25,17 +25,57 @@ public static class ModScanner
         var results = new List<ModEntry>();
         if (string.IsNullOrWhiteSpace(gameRoot) || !Directory.Exists(gameRoot)) return results;
 
-        ScanKindRoot(results, GameLocator.GetPluginsDir(gameRoot), ModKind.Plugin, enabled: true);
-        ScanKindRoot(results, Path.Combine(GameLocator.GetDisabledRoot(gameRoot), "plugins"), ModKind.Plugin, enabled: false);
+        var visitedRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void ScanOnce(string dir, ModKind kind, bool enabled)
+        {
+            string norm = Path.GetFullPath(dir);
+            if (visitedRoots.Add(norm)) ScanKindRoot(results, norm, kind, enabled);
+        }
 
-        ScanKindRoot(results, GameLocator.GetPatchersDir(gameRoot), ModKind.Patcher, enabled: true);
-        ScanKindRoot(results, Path.Combine(GameLocator.GetDisabledRoot(gameRoot), "patchers"), ModKind.Patcher, enabled: false);
+        ScanOnce(GameLocator.GetPluginsDir(gameRoot), ModKind.Plugin, enabled: true);
+        ScanOnce(Path.Combine(GameLocator.GetDisabledRoot(gameRoot), "plugins"), ModKind.Plugin, enabled: false);
+        ScanOnce(Path.Combine(GameLocator.GetLegacyDisabledRoot(gameRoot), "plugins"), ModKind.Plugin, enabled: false);
 
-        return results
+        ScanOnce(GameLocator.GetPatchersDir(gameRoot), ModKind.Patcher, enabled: true);
+        ScanOnce(Path.Combine(GameLocator.GetDisabledRoot(gameRoot), "patchers"), ModKind.Patcher, enabled: false);
+        ScanOnce(Path.Combine(GameLocator.GetLegacyDisabledRoot(gameRoot), "patchers"), ModKind.Patcher, enabled: false);
+
+        var ordered = results
             .OrderByDescending(m => m.Enabled)
             .ThenBy(m => m.Kind)
             .ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
+
+        var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in ordered)
+        {
+            if (seenKeys.Add(entry.Key)) continue;
+
+            string baseKey = entry.Key;
+            string suffix = entry.RelativePath.Replace('\\', '/').ToLowerInvariant();
+            string candidate = $"{baseKey}#{suffix}";
+            if (!entry.Enabled)
+            {
+                string disabledCandidate = $"{candidate}#disabled";
+                if (seenKeys.Add(disabledCandidate))
+                {
+                    entry.Key = disabledCandidate;
+                    continue;
+                }
+            }
+
+            if (seenKeys.Add(candidate))
+            {
+                entry.Key = candidate;
+                continue;
+            }
+
+            int idx = 2;
+            while (!seenKeys.Add($"{candidate}#{idx}")) idx++;
+            entry.Key = $"{candidate}#{idx}";
+        }
+
+        return ordered;
     }
 
     private static void ScanKindRoot(List<ModEntry> output, string rootDir, ModKind kind, bool enabled)

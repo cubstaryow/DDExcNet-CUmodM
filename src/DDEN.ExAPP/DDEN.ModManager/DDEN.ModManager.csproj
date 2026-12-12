@@ -13,6 +13,7 @@
     <SelfContained>false</SelfContained>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
@@ -24,6 +25,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Resource Include="Assets\app.ico" />
     <ProjectReference Include="..\..\DDEN.ModLoader\DDEN.ModLoader.csproj" ReferenceOutputAssembly="false" Private="false" />
     <EmbeddedResource Include="..\..\DDEN.ModLoader\bin\Release\DDEN.ModLoader.dll"
                       LogicalName="DDEN.ModLoader.dll"

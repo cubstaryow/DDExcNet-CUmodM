@@ -6,7 +6,7 @@ namespace DDEN.ModManager.Core;
 
 public static class SettingsStore
 {
-    private static string SettingsFilePath => Path.Combine(
+    private static string LegacyLocalAppDataPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "DDEN", "ModManager", "settings.json");
 
@@ -14,11 +14,23 @@ public static class SettingsStore
     {
         try
         {
-            if (File.Exists(SettingsFilePath))
+            string target = ManagerPaths.SettingsFilePath;
+            if (File.Exists(target))
             {
-                string json = File.ReadAllText(SettingsFilePath);
+                string json = File.ReadAllText(target);
                 var loaded = JsonSerializer.Deserialize<ManagerSettings>(json);
                 if (loaded != null) return loaded;
+            }
+
+            if (string.IsNullOrWhiteSpace(ManagerPaths.OverrideDataRoot) && File.Exists(LegacyLocalAppDataPath))
+            {
+                string legacyJson = File.ReadAllText(LegacyLocalAppDataPath);
+                var legacy = JsonSerializer.Deserialize<ManagerSettings>(legacyJson);
+                if (legacy != null)
+                {
+                    Save(legacy);
+                    return legacy;
+                }
             }
         }
         catch { }
@@ -29,10 +41,9 @@ public static class SettingsStore
     {
         try
         {
-            string? dir = Path.GetDirectoryName(SettingsFilePath);
-            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            ManagerPaths.EnsureDataRoot();
             string json = JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(SettingsFilePath, json);
+            File.WriteAllText(ManagerPaths.SettingsFilePath, json);
         }
         catch { }
     }
