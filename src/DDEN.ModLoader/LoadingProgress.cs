@@ -133,7 +133,9 @@ namespace DDEN.ModLoader
             try
             {
                 State.Start();
-                if (!openWindow || !AllowsWindow(Environment.GetCommandLineArgs()) || !RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
+                LoaderTelemetry.NoteSnapshot(State.Capture());
+                bool suppressSplash = string.Equals(Environment.GetEnvironmentVariable("DDEN_MANAGER_SUPPRESS_SPLASH"), "1", StringComparison.Ordinal);
+                if (!openWindow || suppressSplash || !AllowsWindow(Environment.GetCommandLineArgs()) || !RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
                     || Interlocked.CompareExchange(ref _windowStarted, 1, 0) != 0) return;
                 var worker = new Thread(() => { try { NativeLoadingWindow.Run(Capture); } catch { } })
                     { IsBackground = true, Name = "MPreducer startup progress" };
@@ -141,12 +143,60 @@ namespace DDEN.ModLoader
             }
             catch { } // Optional progress must never turn a loader error into another startup failure.
         }
-        internal static void EngineReady() { try { State.EngineReady(); } catch { } }
-        internal static void BeginPlugins(int total = 0) { try { State.BeginPlugins(total); } catch { } }
-        internal static void BeginPlugin(string name) { try { State.BeginPlugin(name); } catch { } }
-        internal static void CompletePlugin(string name) { try { State.CompletePlugin(name); } catch { } }
-        internal static void Complete() { try { State.Complete(); } catch { } }
-        internal static void Fail(string detail) { try { State.Fail(detail); } catch { } }
+        internal static void EngineReady()
+        {
+            try
+            {
+                State.EngineReady();
+                LoaderTelemetry.NoteSnapshot(State.Capture());
+            }
+            catch { }
+        }
+        internal static void BeginPlugins(int total = 0)
+        {
+            try
+            {
+                State.BeginPlugins(total);
+                LoaderTelemetry.NoteSnapshot(State.Capture());
+            }
+            catch { }
+        }
+        internal static void BeginPlugin(string name)
+        {
+            try
+            {
+                State.BeginPlugin(name);
+                LoaderTelemetry.NoteSnapshot(State.Capture(), beginPlugin: name);
+            }
+            catch { }
+        }
+        internal static void CompletePlugin(string name)
+        {
+            try
+            {
+                State.CompletePlugin(name);
+                LoaderTelemetry.NoteSnapshot(State.Capture(), completedPlugin: name);
+            }
+            catch { }
+        }
+        internal static void Complete()
+        {
+            try
+            {
+                State.Complete();
+                LoaderTelemetry.NoteSnapshot(State.Capture());
+            }
+            catch { }
+        }
+        internal static void Fail(string detail)
+        {
+            try
+            {
+                State.Fail(detail);
+                LoaderTelemetry.NoteSnapshot(State.Capture());
+            }
+            catch { }
+        }
         internal static LoadingProgressSnapshot Capture() => State.Capture();
         internal static bool AllowsWindow(string[] arguments)
         {

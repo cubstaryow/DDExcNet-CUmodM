@@ -10,5 +10,6 @@
     <Compile Include="../../src/DDEN.ModLoader/EntryPointInjector.cs" Link="EntryPointInjector.cs" />
     <Compile Include="../../src/DDEN.ModLoader/LoadingProgress.cs" Link="LoadingProgress.cs" />
     <Compile Include="../../src/DDEN.ModLoader/LoadingLogListener.cs" Link="LoadingLogListener.cs" />
+    <Compile Include="../../src/DDEN.ModLoader/LoaderTelemetry.cs" Link="LoaderTelemetry.cs" />
   </ItemGroup>
 </Project>

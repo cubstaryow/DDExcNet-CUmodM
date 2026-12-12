@@ -46,6 +46,7 @@ namespace DDEN.ModLoader
             if (!_initialized || !_injected || _engineReadyAttempted) return;
             _engineReadyAttempted = true;
             try { LoadingProgress.EngineReady(); } catch { }
+            try { RuntimeConflictMonitor.Install(); } catch { }
             try { RuntimeHooks.InstallBootstrap(); }
             catch (Exception error)
             {

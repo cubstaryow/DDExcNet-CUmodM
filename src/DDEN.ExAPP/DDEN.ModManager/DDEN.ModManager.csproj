@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>DDEN.ModManager</AssemblyName>
+    <RootNamespace>DDEN.ModManager</RootNamespace>
+    <Version>1.0.0</Version>
+    <LangVersion>12</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>false</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Remove="@(Reference)" />
+    <Reference Include="Mono.Cecil">
+      <HintPath>$(BepInExCoreDir)\Mono.Cecil.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\DDEN.ModLoader\DDEN.ModLoader.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <EmbeddedResource Include="..\..\DDEN.ModLoader\bin\Release\DDEN.ModLoader.dll"
+                      LogicalName="DDEN.ModLoader.dll"
+                      Condition="Exists('..\..\DDEN.ModLoader\bin\Release\DDEN.ModLoader.dll')" />
+  </ItemGroup>
+</Project>
