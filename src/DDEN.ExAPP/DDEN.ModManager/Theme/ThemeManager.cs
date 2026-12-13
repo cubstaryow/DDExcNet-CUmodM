@@ -24,6 +24,7 @@ public sealed record ThemePalette(
     string BgPrimaryBtnFg,
     string BgTooltip,
     string BorderTooltip,
+    string FgTooltip,
     string BorderHairline,
     string BorderHover,
     string BorderCardWarn,
@@ -66,6 +67,7 @@ public static class ThemeManager
         BgPrimaryBtnFg: "#D6FAFF",
         BgTooltip: "#0D1726",
         BorderTooltip: "#22577A",
+        FgTooltip: "#E6F1FF",
         BorderHairline: "#1B2D45",
         BorderHover: "#38BDF8",
         BorderCardWarn: "#664615",
@@ -103,6 +105,7 @@ public static class ThemeManager
         BgPrimaryBtnFg: "#FFF2DC",
         BgTooltip: "#1C150F",
         BorderTooltip: "#7A5422",
+        FgTooltip: "#F7EFE5",
         BorderHairline: "#3B2D1E",
         BorderHover: "#FFB347",
         BorderCardWarn: "#7D5817",
@@ -140,6 +143,7 @@ public static class ThemeManager
         BgPrimaryBtnFg: "#FFE6EE",
         BgTooltip: "#1C0F16",
         BorderTooltip: "#8A2B4B",
+        FgTooltip: "#FCEEF2",
         BorderHairline: "#3D202F",
         BorderHover: "#FF6B93",
         BorderCardWarn: "#754F18",
@@ -175,8 +179,9 @@ public static class ThemeManager
         BgPrimaryBtnHover: "#038EC7",
         BgPrimaryBtnPressed: "#02628A",
         BgPrimaryBtnFg: "#FFFFFF",
-        BgTooltip: "#132236",
-        BorderTooltip: "#0096C7",
+        BgTooltip: "#FFFFFF",
+        BorderTooltip: "#93B7D4",
+        FgTooltip: "#0F172A",
         BorderHairline: "#C2D3E4",
         BorderHover: "#0284C7",
         BorderCardWarn: "#D97706",
@@ -267,6 +272,7 @@ public static class ThemeManager
         res["BgPrimaryBtnFgBrush"] = Freeze(p.BgPrimaryBtnFg);
         res["BgTooltipBrush"] = Freeze(p.BgTooltip);
         res["BorderTooltipBrush"] = Freeze(p.BorderTooltip);
+        res["FgTooltipBrush"] = Freeze(p.FgTooltip);
         res["BorderHairlineBrush"] = Freeze(p.BorderHairline);
         res["BorderHoverBrush"] = Freeze(p.BorderHover);
         res["BorderGlowBrush"] = AccentPrimary;

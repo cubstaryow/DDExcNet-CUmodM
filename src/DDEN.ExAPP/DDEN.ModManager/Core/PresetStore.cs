@@ -112,7 +112,8 @@ public static class PresetStore
         string gameRoot,
         IReadOnlyList<ModEntry> scannedMods,
         IReadOnlyDictionary<string, bool> stagedStates,
-        ModPreset? presetToUpdate)
+        ModPreset? presetToUpdate,
+        DeployMode deployMode = DeployMode.StandardReplace)
     {
         if (string.IsNullOrWhiteSpace(gameRoot) || !Directory.Exists(gameRoot))
             return new PresetDeployResult { Success = false, Message = "游戏目录无效，无法部署预设。" };
@@ -125,7 +126,7 @@ public static class PresetStore
             if (!stagedStates.TryGetValue(mod.Key, out bool target)) continue;
             if (target == mod.Enabled) continue;
 
-            ModToggleService.SetEnabled(gameRoot, mod, target);
+            ModToggleService.SetEnabled(gameRoot, mod, target, deployMode);
             if (target) enabledCount++;
             else disabledCount++;
         }

@@ -32,6 +32,7 @@ public partial class MainWindow : Window
     private bool _isInitialized;
     private bool _suppressPresetCombo;
     private bool _suppressMonitorEvents;
+    private bool _switchingDeployMode;
 
     // Preset staging state (changes are staged until user clicks "部署到游戏目录")
     private Dictionary<string, bool> _stagedStates = new(StringComparer.OrdinalIgnoreCase);
@@ -802,7 +803,7 @@ public partial class MainWindow : Window
 
         try
         {
-            var res = PresetStore.DeployStagedPlan(_settings.GameRoot, _allMods, _stagedStates, _activePreset);
+            var res = PresetStore.DeployStagedPlan(_settings.GameRoot, _allMods, _stagedStates, _activePreset, _settings.DeployMode);
             if (!res.Success)
             {
                 MessageBox.Show(res.Message, "部署失败", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -1006,21 +1007,111 @@ public partial class MainWindow : Window
 
     private void OnToggleDeployModeClick(object sender, RoutedEventArgs e)
     {
-        _settings.DeployMode = _settings.DeployMode == DeployMode.StandardReplace ? DeployMode.HardlinkLibrary : DeployMode.StandardReplace;
-        SettingsStore.Save(_settings);
-        SyncSettingsControls();
-        FooterStatusText.Text = _settings.DeployMode == DeployMode.HardlinkLibrary
-            ? "已切换部署模式：DDENCUmodM 硬链接库部署（跨盘自动复制）"
-            : "已切换部署模式：文件夹内常规模组替换";
+        DeployMode next = _settings.DeployMode == DeployMode.StandardReplace
+            ? DeployMode.HardlinkLibrary
+            : DeployMode.StandardReplace;
+        _ = SwitchDeployModeAsync(next);
     }
 
     private void OnDeployRadioChanged(object sender, RoutedEventArgs e)
     {
         if (!_isInitialized || _suppressMonitorEvents || RadioDeployHardlink == null || RadioDeployReplace == null) return;
-        _settings.DeployMode = RadioDeployHardlink.IsChecked == true ? DeployMode.HardlinkLibrary : DeployMode.StandardReplace;
-        SettingsStore.Save(_settings);
-        DeployModeQuickText.Text = _settings.DeployMode == DeployMode.HardlinkLibrary ? "硬链接库" : "目录替换";
+        DeployMode next = RadioDeployHardlink.IsChecked == true ? DeployMode.HardlinkLibrary : DeployMode.StandardReplace;
+        _ = SwitchDeployModeAsync(next);
     }
+
+    private async Task SwitchDeployModeAsync(DeployMode targetMode)
+    {
+        if (_switchingDeployMode || _settings.DeployMode == targetMode)
+        {
+            SyncSettingsControls();
+            return;
+        }
+
+        if (GameLocator.IsValidGameRoot(_settings.GameRoot) && ModLoaderBridge.IsGameRunning())
+        {
+            MessageBox.Show("检测到游戏正在运行，请先关闭游戏后再切换部署模式，以免文件被占用导致切换中断。", "请先关闭游戏", MessageBoxButton.OK, MessageBoxImage.Warning);
+            SyncSettingsControls();
+            return;
+        }
+
+        if (targetMode == DeployMode.HardlinkLibrary
+            && GameLocator.IsValidGameRoot(_settings.GameRoot)
+            && !HardlinkUtil.IsSameVolume(_settings.GameRoot, ManagerPaths.LibraryRoot))
+        {
+            var crossConfirm = MessageBox.Show(
+                $"游戏目录（{Path.GetPathRoot(_settings.GameRoot)}）与管理器数据目录（{Path.GetPathRoot(ManagerPaths.LibraryRoot)}）不在同一磁盘分区，Windows 无法跨分区创建零占用 NTFS 硬链接。\n\n是否仍切换为镜像库模式（将自动使用文件复制维护镜像，占用额外空间）？",
+                "跨分区提示",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Information);
+            if (crossConfirm != MessageBoxResult.Yes)
+            {
+                SyncSettingsControls();
+                return;
+            }
+        }
+
+        _switchingDeployMode = true;
+        try
+        {
+            string note;
+            if (GameLocator.IsValidGameRoot(_settings.GameRoot))
+            {
+                FooterStatusText.Text = targetMode == DeployMode.HardlinkLibrary
+                    ? "正在建立 DDENCUmodM\\library\\ 1:1 镜像与 NTFS 硬链接..."
+                    : "正在解绑镜像硬链接并迁回标准目录模式...";
+                string root = _settings.GameRoot;
+                var res = await Task.Run(() => HardlinkLibraryService.SwitchMode(root, targetMode));
+                if (!res.Success)
+                {
+                    MessageBox.Show(res.Message, "切换部署模式失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    SyncSettingsControls();
+                    return;
+                }
+                note = res.Message;
+            }
+            else
+            {
+                note = targetMode == DeployMode.HardlinkLibrary
+                    ? "已切换部署模式：硬链接镜像库（选择游戏目录后生效）"
+                    : "已切换部署模式：常规目录替换";
+            }
+
+            _settings.DeployMode = targetMode;
+            SettingsStore.Save(_settings);
+            SyncSettingsControls();
+            ReloadAll(note);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"切换部署模式异常：{ex.Message}", "DDEN Mod Manager", MessageBoxButton.OK, MessageBoxImage.Error);
+            SyncSettingsControls();
+        }
+        finally
+        {
+            _switchingDeployMode = false;
+        }
+    }
+
+    private async void OnSyncLibraryClick(object sender, RoutedEventArgs e)
+    {
+        if (!GameLocator.IsValidGameRoot(_settings.GameRoot))
+        {
+            MessageBox.Show("请先选择有效的游戏目录。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (ModLoaderBridge.IsGameRunning())
+        {
+            MessageBox.Show("请先关闭游戏后再同步镜像库。", "请先关闭游戏", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        string root = _settings.GameRoot;
+        var res = await Task.Run(() => HardlinkLibraryService.SyncMirror(root));
+        ReloadAll(res.Message);
+    }
+
+    private void OnOpenLibraryDirClick(object sender, RoutedEventArgs e) => OpenExistingFolder(ManagerPaths.LibraryRoot);
 
     private void OnSuppressSplashChanged(object sender, RoutedEventArgs e)
     {
@@ -1047,7 +1138,7 @@ public partial class MainWindow : Window
         try
         {
             bool target = !vm.Entry.Enabled;
-            ModToggleService.SetEnabled(_settings.GameRoot, vm.Entry, target);
+            ModToggleService.SetEnabled(_settings.GameRoot, vm.Entry, target, _settings.DeployMode);
             ReloadAll($"{(target ? "已启用" : "已停用")}：{vm.Name}");
         }
         catch (Exception ex)
@@ -1222,7 +1313,7 @@ public partial class MainWindow : Window
                 if (choice == MessageBoxResult.Cancel) return;
                 if (choice == MessageBoxResult.Yes)
                 {
-                    PresetStore.DeployStagedPlan(_settings.GameRoot, _allMods, _stagedStates, _activePreset);
+                    PresetStore.DeployStagedPlan(_settings.GameRoot, _allMods, _stagedStates, _activePreset, _settings.DeployMode);
                     PresetStore.Save(_presetStore);
                     _isDraftMode = false;
                     ReloadAll();

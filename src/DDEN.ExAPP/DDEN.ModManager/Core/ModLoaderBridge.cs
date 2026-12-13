@@ -113,7 +113,7 @@ public sealed class ModLoaderBridge : IDisposable
 
         if (preferHardlink)
         {
-            string libPath = Path.Combine(GameLocator.GetLibraryRoot(gameRoot), "DDEN.ModLoader", "BepInEx", "patchers", "DDEN.ModLoader.dll");
+            string libPath = Path.Combine(GameLocator.GetLibraryRoot(gameRoot), "BepInEx", "patchers", "DDEN.ModLoader.dll");
             Directory.CreateDirectory(Path.GetDirectoryName(libPath)!);
             using (var fs = File.Create(libPath)) stream.CopyTo(fs);
             HardlinkUtil.DeployFile(libPath, targetPath, preferHardlink: true, out _);

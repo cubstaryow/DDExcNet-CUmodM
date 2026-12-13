@@ -140,7 +140,7 @@ public static class ZipModInstaller
         int written = 0, configsPreserved = 0;
         bool anyHardlink = false;
         var targets = new List<string>();
-        string libRoot = Path.Combine(GameLocator.GetLibraryRoot(gameRoot), SanitizeFolderName(fallbackName));
+        string libRoot = GameLocator.GetLibraryRoot(gameRoot);
 
         foreach (var map in filtered)
         {
@@ -153,18 +153,32 @@ public static class ZipModInstaller
 
             bool canHardlink = preferHardlink
                 && !map.IsConfig
-                && (map.Category == "Plugins" || map.Category == "Patchers");
+                && (map.Category == "Plugins" || map.Category == "Patchers" || map.Category == "CustomSprites");
 
             if (canHardlink)
             {
                 const string disabledPrefix = "DDENCUmodM/disabled_mods/";
-                string libRel = map.TargetRelPath.StartsWith(disabledPrefix, StringComparison.OrdinalIgnoreCase)
+                bool isDisabledTarget = map.TargetRelPath.StartsWith(disabledPrefix, StringComparison.OrdinalIgnoreCase);
+                string libRel = isDisabledTarget
                     ? "BepInEx/" + map.TargetRelPath[disabledPrefix.Length..]
                     : map.TargetRelPath;
                 string libFile = Path.Combine(libRoot, libRel.Replace('/', Path.DirectorySeparatorChar));
                 string? libDir = Path.GetDirectoryName(libFile);
                 if (!string.IsNullOrEmpty(libDir)) Directory.CreateDirectory(libDir);
                 File.Copy(map.SourceFullPath, libFile, overwrite: true);
+
+                if (isDisabledTarget)
+                {
+                    // In HardlinkLibrary mode, disabled mods stay archived in mirror library (unlinked from game folder)
+                    if (File.Exists(dest))
+                    {
+                        try { File.Delete(dest); } catch { }
+                    }
+                    written++;
+                    targets.Add(libFile);
+                    continue;
+                }
+
                 HardlinkUtil.DeployFile(libFile, dest, preferHardlink: true, out bool usedLink);
                 if (usedLink) anyHardlink = true;
             }

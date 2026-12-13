@@ -26,19 +26,47 @@ public static class ModScanner
         if (string.IsNullOrWhiteSpace(gameRoot) || !Directory.Exists(gameRoot)) return results;
 
         var visitedRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        void ScanOnce(string dir, ModKind kind, bool enabled)
+        var seenPluginsRel = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenPatchersRel = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        void ScanOnce(string dir, ModKind kind, bool enabled, HashSet<string>? skipRelSet = null, HashSet<string>? collectRelSet = null)
         {
             string norm = Path.GetFullPath(dir);
-            if (visitedRoots.Add(norm)) ScanKindRoot(results, norm, kind, enabled);
+            if (visitedRoots.Add(norm)) ScanKindRoot(results, norm, kind, enabled, skipRelSet, collectRelSet);
         }
 
-        ScanOnce(GameLocator.GetPluginsDir(gameRoot), ModKind.Plugin, enabled: true);
-        ScanOnce(Path.Combine(GameLocator.GetDisabledRoot(gameRoot), "plugins"), ModKind.Plugin, enabled: false);
-        ScanOnce(Path.Combine(GameLocator.GetLegacyDisabledRoot(gameRoot), "plugins"), ModKind.Plugin, enabled: false);
+        ScanOnce(GameLocator.GetPluginsDir(gameRoot), ModKind.Plugin, enabled: true, collectRelSet: seenPluginsRel);
+        ScanOnce(Path.Combine(GameLocator.GetDisabledRoot(gameRoot), "plugins"), ModKind.Plugin, enabled: false, collectRelSet: seenPluginsRel);
+        ScanOnce(Path.Combine(GameLocator.GetLegacyDisabledRoot(gameRoot), "plugins"), ModKind.Plugin, enabled: false, collectRelSet: seenPluginsRel);
+        ScanOnce(HardlinkLibraryService.GetMirrorKindRoot(gameRoot, ModKind.Plugin), ModKind.Plugin, enabled: false, skipRelSet: seenPluginsRel);
 
-        ScanOnce(GameLocator.GetPatchersDir(gameRoot), ModKind.Patcher, enabled: true);
-        ScanOnce(Path.Combine(GameLocator.GetDisabledRoot(gameRoot), "patchers"), ModKind.Patcher, enabled: false);
-        ScanOnce(Path.Combine(GameLocator.GetLegacyDisabledRoot(gameRoot), "patchers"), ModKind.Patcher, enabled: false);
+        ScanOnce(GameLocator.GetPatchersDir(gameRoot), ModKind.Patcher, enabled: true, collectRelSet: seenPatchersRel);
+        ScanOnce(Path.Combine(GameLocator.GetDisabledRoot(gameRoot), "patchers"), ModKind.Patcher, enabled: false, collectRelSet: seenPatchersRel);
+        ScanOnce(Path.Combine(GameLocator.GetLegacyDisabledRoot(gameRoot), "patchers"), ModKind.Patcher, enabled: false, collectRelSet: seenPatchersRel);
+        ScanOnce(HardlinkLibraryService.GetMirrorKindRoot(gameRoot, ModKind.Patcher), ModKind.Patcher, enabled: false, skipRelSet: seenPatchersRel);
+
+        // If a top-level folder (e.g. MultiSuite/) has entries in BOTH active and disabled/library states,
+        // keep all its entries granular (IsFolderUnit = false) so toggling one doesn't swallow siblings.
+        var splitTopFolders = results
+            .Select(m => (Kind: m.Kind, Top: GetTopFolderSegment(m.RelativePath), Enabled: m.Enabled))
+            .Where(x => !string.IsNullOrEmpty(x.Top))
+            .GroupBy(x => (x.Kind, Top: x.Top!.ToLowerInvariant()))
+            .Where(g => g.Any(x => x.Enabled) && g.Any(x => !x.Enabled))
+            .Select(g => g.Key)
+            .ToHashSet();
+
+        foreach (var entry in results)
+        {
+            if (entry.IsFolderUnit)
+            {
+                string? top = GetTopFolderSegment(entry.RelativePath);
+                if (!string.IsNullOrEmpty(top) && splitTopFolders.Contains((entry.Kind, top.ToLowerInvariant())))
+                {
+                    entry.IsFolderUnit = false;
+                    entry.UnitPath = entry.FullPath;
+                }
+            }
+        }
 
         var ordered = results
             .OrderByDescending(m => m.Enabled)
@@ -78,7 +106,21 @@ public static class ModScanner
         return ordered;
     }
 
-    private static void ScanKindRoot(List<ModEntry> output, string rootDir, ModKind kind, bool enabled)
+    private static string? GetTopFolderSegment(string relPath)
+    {
+        if (string.IsNullOrWhiteSpace(relPath)) return null;
+        string norm = relPath.Replace('\\', '/');
+        int idx = norm.IndexOf('/');
+        return idx > 0 ? norm[..idx] : null;
+    }
+
+    private static void ScanKindRoot(
+        List<ModEntry> output,
+        string rootDir,
+        ModKind kind,
+        bool enabled,
+        HashSet<string>? skipRelSet = null,
+        HashSet<string>? collectRelSet = null)
     {
         if (!Directory.Exists(rootDir)) return;
 
@@ -87,6 +129,8 @@ public static class ModScanner
             if (!IsModBinaryFile(file, out bool legacyDisabled)) continue;
             bool effectiveEnabled = enabled && !legacyDisabled;
             string rel = Path.GetFileName(file);
+            collectRelSet?.Add(rel.Replace('\\', '/'));
+            if (skipRelSet != null && skipRelSet.Contains(rel.Replace('\\', '/'))) continue;
             var meta = InspectAssembly(file);
             if (kind == ModKind.Plugin && !meta.IsPlugin && !legacyDisabled && IsLikelyLibraryFile(file))
                 continue;
@@ -101,6 +145,18 @@ public static class ModScanner
                 .Where(f => IsModBinaryFile(f, out _))
                 .ToList();
             if (dlls.Count == 0) continue;
+
+            if (collectRelSet != null)
+            {
+                foreach (string d in dlls)
+                    collectRelSet.Add(Path.GetRelativePath(rootDir, d).Replace('\\', '/'));
+            }
+
+            if (skipRelSet != null)
+            {
+                dlls = dlls.Where(d => !skipRelSet.Contains(Path.GetRelativePath(rootDir, d).Replace('\\', '/'))).ToList();
+                if (dlls.Count == 0) continue;
+            }
 
             var inspected = dlls.Select(path => (Path: path, Meta: InspectAssembly(path))).ToList();
             var pluginEntries = kind == ModKind.Plugin

@@ -21,6 +21,7 @@
     <SolidColorBrush x:Key="BgPrimaryBtnFgBrush" Color="#D6FAFF" />
     <SolidColorBrush x:Key="BgTooltipBrush" Color="#0D1726" />
     <SolidColorBrush x:Key="BorderTooltipBrush" Color="#22577A" />
+    <SolidColorBrush x:Key="FgTooltipBrush" Color="#E6F1FF" />
     <SolidColorBrush x:Key="BorderHairlineBrush" Color="#1B2D45" />
     <SolidColorBrush x:Key="BorderHoverBrush" Color="#38BDF8" />
     <SolidColorBrush x:Key="BorderGlowBrush" Color="#00E5FF" />
@@ -55,7 +56,7 @@
         <Setter Property="Background" Value="{DynamicResource BgTooltipBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource BorderTooltipBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Foreground" Value="#E6F1FF" />
+        <Setter Property="Foreground" Value="{DynamicResource FgTooltipBrush}" />
         <Setter Property="Padding" Value="10,6" />
         <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
         <Setter Property="FontSize" Value="12" />

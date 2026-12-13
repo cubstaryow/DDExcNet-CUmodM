@@ -5,7 +5,11 @@ namespace DDEN.ModManager.Core;
 
 public static class ModToggleService
 {
-    public static void SetEnabled(string gameRoot, ModEntry entry, bool enable)
+    public static void SetEnabled(
+        string gameRoot,
+        ModEntry entry,
+        bool enable,
+        DeployMode deployMode = DeployMode.StandardReplace)
     {
         if (entry.Enabled == enable) return;
 
@@ -13,6 +17,14 @@ public static class ModToggleService
         {
             string targetFile = entry.FullPath[..^".disabled".Length];
             MoveFileOverwrite(entry.FullPath, targetFile);
+            if (deployMode == DeployMode.HardlinkLibrary)
+            {
+                string kindName = entry.Kind == ModKind.Patcher ? "patchers" : "plugins";
+                string activeBase = Path.Combine(GameLocator.GetBepInExRoot(gameRoot), kindName);
+                string rel = Path.GetRelativePath(activeBase, targetFile);
+                string mirrorFile = HardlinkLibraryService.GetMirrorFilePath(gameRoot, entry.Kind, rel);
+                HardlinkUtil.EnsureMirroredHardlink(targetFile, mirrorFile, out _);
+            }
             return;
         }
 
@@ -20,14 +32,75 @@ public static class ModToggleService
         string activeRoot = Path.Combine(GameLocator.GetBepInExRoot(gameRoot), kindFolder);
         string disabledRoot = Path.Combine(GameLocator.GetDisabledRoot(gameRoot), kindFolder);
         string legacyDisabledRoot = Path.Combine(GameLocator.GetLegacyDisabledRoot(gameRoot), kindFolder);
+        string mirrorRoot = HardlinkLibraryService.GetMirrorKindRoot(gameRoot, entry.Kind);
 
         string sourcePath = entry.IsFolderUnit ? entry.UnitPath : entry.FullPath;
-        string sourceDisabledRoot = ResolveDisabledRootForPath(sourcePath, disabledRoot, legacyDisabledRoot);
-        string sourceBaseRoot = entry.Enabled ? activeRoot : sourceDisabledRoot;
-
+        string sourceBaseRoot = entry.Enabled
+            ? activeRoot
+            : ResolveDisabledRootForPath(sourcePath, mirrorRoot, disabledRoot, legacyDisabledRoot);
         string relative = Path.GetRelativePath(sourceBaseRoot, sourcePath);
-        string destPath = Path.Combine(enable ? activeRoot : disabledRoot, relative);
 
+        if (deployMode == DeployMode.HardlinkLibrary)
+        {
+            string activeTarget = Path.Combine(activeRoot, relative);
+            string mirrorTarget = Path.Combine(mirrorRoot, relative);
+
+            if (!enable)
+            {
+                if (entry.IsFolderUnit && Directory.Exists(sourcePath))
+                {
+                    foreach (string gameFile in Directory.GetFiles(sourcePath, "*", SearchOption.AllDirectories))
+                    {
+                        string subRel = Path.GetRelativePath(sourcePath, gameFile);
+                        string libFile = Path.Combine(mirrorTarget, subRel);
+                        HardlinkUtil.EnsureMirroredHardlink(gameFile, libFile, out _);
+                        File.SetAttributes(gameFile, FileAttributes.Normal);
+                        File.Delete(gameFile);
+                    }
+                    HardlinkLibraryService.CleanupEmptyDirs(sourcePath);
+                    if (Directory.Exists(sourcePath) && Directory.GetFileSystemEntries(sourcePath).Length == 0)
+                        Directory.Delete(sourcePath);
+                    CleanupEmptyParents(Path.GetDirectoryName(sourcePath)!, activeRoot);
+                }
+                else if (File.Exists(sourcePath))
+                {
+                    HardlinkUtil.EnsureMirroredHardlink(sourcePath, mirrorTarget, out _);
+                    File.SetAttributes(sourcePath, FileAttributes.Normal);
+                    File.Delete(sourcePath);
+                    CleanupEmptyParents(Path.GetDirectoryName(sourcePath)!, activeRoot);
+                }
+            }
+            else
+            {
+                // Move disabled source into mirrorRoot first if it came from disabled_mods or legacy _disabled_mods
+                if (!PathsEqual(sourceBaseRoot, mirrorRoot))
+                {
+                    if (entry.IsFolderUnit)
+                        MoveDirectoryMerge(sourcePath, mirrorTarget);
+                    else
+                        MoveFileOverwrite(sourcePath, mirrorTarget);
+                    CleanupEmptyParents(entry.IsFolderUnit ? sourcePath : Path.GetDirectoryName(sourcePath)!, sourceBaseRoot);
+                }
+
+                if (entry.IsFolderUnit && Directory.Exists(mirrorTarget))
+                {
+                    foreach (string libFile in Directory.GetFiles(mirrorTarget, "*", SearchOption.AllDirectories))
+                    {
+                        string subRel = Path.GetRelativePath(mirrorTarget, libFile);
+                        string gameDest = Path.Combine(activeTarget, subRel);
+                        HardlinkUtil.DeployFile(libFile, gameDest, preferHardlink: true, out _);
+                    }
+                }
+                else if (File.Exists(mirrorTarget))
+                {
+                    HardlinkUtil.DeployFile(mirrorTarget, activeTarget, preferHardlink: true, out _);
+                }
+            }
+            return;
+        }
+
+        // StandardReplace mode
+        string destPath = Path.Combine(enable ? activeRoot : disabledRoot, relative);
         if (entry.IsFolderUnit)
         {
             MoveDirectoryMerge(sourcePath, destPath);
@@ -40,14 +113,22 @@ public static class ModToggleService
         }
     }
 
-    private static string ResolveDisabledRootForPath(string sourcePath, string primaryDisabled, string legacyDisabled)
+    private static string ResolveDisabledRootForPath(string sourcePath, string mirrorRoot, string primaryDisabled, string legacyDisabled)
     {
         string normSource = Path.GetFullPath(sourcePath);
-        string normLegacy = Path.GetFullPath(legacyDisabled).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
-        if (normSource.StartsWith(normLegacy, StringComparison.OrdinalIgnoreCase))
-            return legacyDisabled;
+        if (IsUnderRoot(normSource, mirrorRoot)) return mirrorRoot;
+        if (IsUnderRoot(normSource, legacyDisabled)) return legacyDisabled;
         return primaryDisabled;
     }
+
+    private static bool IsUnderRoot(string fullPath, string rootDir)
+    {
+        string normRoot = Path.GetFullPath(rootDir).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
+        return fullPath.StartsWith(normRoot, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool PathsEqual(string a, string b)
+        => string.Equals(Path.GetFullPath(a).TrimEnd('\\', '/'), Path.GetFullPath(b).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
 
     public static void DeleteMod(string gameRoot, ModEntry entry)
     {
@@ -55,6 +136,16 @@ public static class ModToggleService
         {
             if (Directory.Exists(entry.UnitPath))
                 Directory.Delete(entry.UnitPath, recursive: true);
+
+            string? topSeg = entry.RelativePath.Replace('\\', '/').Split('/')[0];
+            if (!string.IsNullOrEmpty(topSeg))
+            {
+                string mirrorDir = HardlinkLibraryService.GetMirrorFilePath(gameRoot, entry.Kind, topSeg);
+                if (Directory.Exists(mirrorDir))
+                {
+                    try { Directory.Delete(mirrorDir, recursive: true); } catch { }
+                }
+            }
         }
         else
         {
@@ -65,44 +156,23 @@ public static class ModToggleService
             }
             string pdb = Path.ChangeExtension(entry.FullPath, ".pdb");
             if (File.Exists(pdb)) File.Delete(pdb);
-        }
 
-        string libCandidate = Path.Combine(GameLocator.GetLibraryRoot(gameRoot), SanitizeKey(entry));
-        if (Directory.Exists(libCandidate))
-        {
-            try { Directory.Delete(libCandidate, recursive: true); } catch { }
+            string mirrorFile = HardlinkLibraryService.GetMirrorFilePath(gameRoot, entry.Kind, entry.RelativePath);
+            if (File.Exists(mirrorFile))
+            {
+                try
+                {
+                    File.SetAttributes(mirrorFile, FileAttributes.Normal);
+                    File.Delete(mirrorFile);
+                    CleanupEmptyParents(Path.GetDirectoryName(mirrorFile)!, HardlinkLibraryService.GetMirrorKindRoot(gameRoot, entry.Kind));
+                }
+                catch { }
+            }
         }
-    }
-
-    private static string SanitizeKey(ModEntry entry)
-    {
-        string raw = !string.IsNullOrWhiteSpace(entry.Guid) ? entry.Guid : Path.GetFileNameWithoutExtension(entry.FileName);
-        foreach (char c in Path.GetInvalidFileNameChars()) raw = raw.Replace(c, '_');
-        return raw;
     }
 
     private static void MoveFileOverwrite(string source, string dest)
-    {
-        if (!File.Exists(source)) return;
-        string? dir = Path.GetDirectoryName(dest);
-        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-        if (File.Exists(dest))
-        {
-            File.SetAttributes(dest, FileAttributes.Normal);
-            File.Delete(dest);
-        }
-
-        try
-        {
-            File.Move(source, dest);
-        }
-        catch (IOException)
-        {
-            File.Copy(source, dest, overwrite: true);
-            File.SetAttributes(source, FileAttributes.Normal);
-            File.Delete(source);
-        }
-    }
+        => HardlinkLibraryService.MoveFileOverwrite(source, dest);
 
     private static void MoveDirectoryMerge(string sourceDir, string destDir)
     {

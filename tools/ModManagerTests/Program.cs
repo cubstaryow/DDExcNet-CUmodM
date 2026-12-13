@@ -41,6 +41,8 @@ internal static class Program
             TestPresetStagingNewModsPinnedAndDeploy(tempRoot);
             TestPresetExportProfileRoundtrip(tempRoot);
             TestThemeScaleAndAppIcon(tempRoot);
+            TestArcticLightTooltipPalette();
+            TestHardlinkModeSwitchAndMirrorLibrary(tempRoot);
             TestWpfWindowInstantiationSmoke(tempRoot);
             Console.WriteLine($"PASS {_checks} mod manager & ModLoader telemetry checks (real Mono.Cecil/Zip/NTFS hardlinks + STA WPF UI smoke, no game launched)");
         }
@@ -118,8 +120,12 @@ internal static class Program
         });
         var resA = ZipModInstaller.InstallFromPath(game, zipA, DeployMode.HardlinkLibrary);
         string activeDllA = Path.Combine(game, "BepInEx", "plugins", "PackA", "PackA.dll");
-        Check(resA.Success && resA.UsedHardlinks && HardlinkUtil.GetLinkCount(activeDllA) >= 2,
-            "hardlink mode creates real NTFS hardlink (nNumberOfLinks >= 2)");
+        string mirrorDllA = Path.Combine(ManagerPaths.LibraryRoot, "BepInEx", "plugins", "PackA", "PackA.dll");
+        Check(resA.Success && resA.UsedHardlinks
+            && File.Exists(mirrorDllA)
+            && HardlinkUtil.AreSameFile(activeDllA, mirrorDllA)
+            && HardlinkUtil.GetLinkCount(activeDllA) >= 2,
+            "hardlink mode mirrors 1:1 into DDENCUmodM\\library\\BepInEx\\ and creates real NTFS hardlink");
 
         // Multi-plugin directory (like DDEN/) exposes granular plugins
         string ddenDir = Path.Combine(game, "BepInEx", "plugins", "MultiSuite");
@@ -658,6 +664,101 @@ internal static class Program
 
         ManagerPaths.OverrideDataRoot = prev;
         Check(caught == null, "STA WPF instantiation smoke test succeeded cleanly: " + caught);
+    }
+
+    private static void TestArcticLightTooltipPalette()
+    {
+        var light = ThemeManager.GetPalette(AppTheme.ArcticLight);
+        var dark = ThemeManager.GetPalette(AppTheme.TacticalCyan);
+        Check(light.BgTooltip.Equals("#FFFFFF", StringComparison.OrdinalIgnoreCase)
+            && light.FgTooltip.Equals("#0F172A", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(light.BgTooltip, dark.BgTooltip, StringComparison.OrdinalIgnoreCase),
+            "ArcticLight uses crisp white tooltip surface with dark high-contrast text");
+    }
+
+    private static void TestHardlinkModeSwitchAndMirrorLibrary(string root)
+    {
+        string prev = ManagerPaths.OverrideDataRoot;
+        string dataRoot = Path.Combine(root, "DDENCUmodM-mirror");
+        ManagerPaths.OverrideDataRoot = dataRoot;
+        try
+        {
+            string game = CreateMockGame(root, "game-mirror");
+            string subModDir = Path.Combine(game, "BepInEx", "plugins", "SkinPack", "Nested");
+            Directory.CreateDirectory(subModDir);
+            string mod1Dll = Path.Combine(game, "BepInEx", "plugins", "SkinPack", "SkinMod.dll");
+            File.Copy(CreatePluginDll(root, "SkinMod.dll", "com.mirror.skin", "SkinMod", "1.0.0"), mod1Dll);
+            File.WriteAllText(Path.Combine(subModDir, "body.png"), "png-bytes");
+
+            string soloDll = Path.Combine(game, "BepInEx", "plugins", "SoloMod.dll");
+            File.Copy(CreatePluginDll(root, "SoloMod.dll", "com.mirror.solo", "SoloMod", "1.0.0"), soloDll);
+
+            string patcherDll = Path.Combine(game, "BepInEx", "patchers", "PrePatcher.dll");
+            File.WriteAllText(patcherDll, "patcher-bin");
+
+            // Disabled mod already stored in DDENCUmodM\disabled_mods before switching
+            string disabledSub = Path.Combine(ManagerPaths.DisabledModsRoot, "plugins");
+            Directory.CreateDirectory(disabledSub);
+            File.Copy(CreatePluginDll(root, "OffMod.dll", "com.mirror.off", "OffMod", "1.0.0"), Path.Combine(disabledSub, "OffMod.dll"));
+
+            // Switch Standard -> HardlinkLibrary
+            var toHardlink = HardlinkLibraryService.SwitchMode(game, DeployMode.HardlinkLibrary);
+            string libSkinDll = Path.Combine(ManagerPaths.LibraryRoot, "BepInEx", "plugins", "SkinPack", "SkinMod.dll");
+            string libSkinPng = Path.Combine(ManagerPaths.LibraryRoot, "BepInEx", "plugins", "SkinPack", "Nested", "body.png");
+            string libPatcher = Path.Combine(ManagerPaths.LibraryRoot, "BepInEx", "patchers", "PrePatcher.dll");
+            string libOff = Path.Combine(ManagerPaths.LibraryRoot, "BepInEx", "plugins", "OffMod.dll");
+
+            Check(toHardlink.Success && toHardlink.MirroredFiles == 4 && toHardlink.HardlinkedFiles == 4
+                && File.Exists(libSkinDll) && File.Exists(libSkinPng) && File.Exists(libPatcher) && File.Exists(libOff),
+                "SwitchMode(HardlinkLibrary) creates full 1:1 BepInEx directory mirror and archives disabled mods");
+            Check(HardlinkUtil.AreSameFile(mod1Dll, libSkinDll)
+                && HardlinkUtil.AreSameFile(Path.Combine(subModDir, "body.png"), libSkinPng)
+                && HardlinkUtil.GetLinkCount(mod1Dll) >= 2,
+                "active game files and DDENCUmodM\\library\\BepInEx files share real NTFS hardlink identity");
+            Check(!File.Exists(Path.Combine(game, "BepInEx", "plugins", "OffMod.dll")),
+                "disabled mod stays unlinked from game folder in mirror library");
+
+            // Toggle SkinPack OFF -> ON in HardlinkLibrary mode
+            var list1 = ModScanner.ScanAll(game);
+            var skinEntry = list1.Single(m => m.Guid == "com.mirror.skin");
+            var offEntry = list1.Single(m => m.Guid == "com.mirror.off");
+            Check(skinEntry.Enabled && skinEntry.IsHardlinked && !offEntry.Enabled,
+                "ModScanner reports hardlink active mod and unlinked disabled mirror mod accurately");
+
+            ModToggleService.SetEnabled(game, skinEntry, false, DeployMode.HardlinkLibrary);
+            Check(!File.Exists(mod1Dll) && !File.Exists(Path.Combine(subModDir, "body.png"))
+                && File.Exists(libSkinDll) && File.Exists(libSkinPng),
+                "disabling folder mod in HardlinkLibrary unlinks game copy while keeping mirror intact");
+
+            var list2 = ModScanner.ScanAll(game);
+            var skinDisabled = list2.Single(m => m.Guid == "com.mirror.skin");
+            Check(!skinDisabled.Enabled && skinDisabled.IsFolderUnit,
+                "unlinked mirror folder mod remains visible as disabled bundle in ModScanner");
+
+            ModToggleService.SetEnabled(game, skinDisabled, true, DeployMode.HardlinkLibrary);
+            Check(File.Exists(mod1Dll) && File.Exists(Path.Combine(subModDir, "body.png"))
+                && HardlinkUtil.AreSameFile(mod1Dll, libSkinDll),
+                "re-enabling folder mod in HardlinkLibrary restores all asset/plugin hardlinks");
+
+            // Delete SoloMod -> removes both game link and library mirror
+            var soloEntry = ModScanner.ScanAll(game).Single(m => m.Guid == "com.mirror.solo");
+            ModToggleService.DeleteMod(game, soloEntry);
+            Check(!File.Exists(soloDll) && !File.Exists(Path.Combine(ManagerPaths.LibraryRoot, "BepInEx", "plugins", "SoloMod.dll")),
+                "DeleteMod cleans both game link and library mirror copy");
+
+            // Switch HardlinkLibrary -> StandardReplace
+            var toStd = HardlinkLibraryService.SwitchMode(game, DeployMode.StandardReplace);
+            Check(toStd.Success && toStd.DecoupledFiles >= 2 && toStd.MovedDisabledFiles == 1,
+                "SwitchMode(StandardReplace) decouples active hardlinks and moves disabled mods to disabled_mods");
+            Check(File.Exists(mod1Dll) && HardlinkUtil.GetLinkCount(mod1Dll) == 1
+                && !File.Exists(libSkinDll)
+                && File.Exists(Path.Combine(ManagerPaths.DisabledModsRoot, "plugins", "OffMod.dll")),
+                "after switching back to StandardReplace, active link count drops to 1 and disabled mod returns to disabled_mods");
+        }
+        finally
+        {
+            ManagerPaths.OverrideDataRoot = prev;
+        }
     }
 
     private static string CreateMockGame(string root, string name)

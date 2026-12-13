@@ -76,11 +76,11 @@ public sealed class ModEntry
     public ModKind Kind { get; init; }
     public bool Enabled { get; set; }
     public bool IsLegacyDisabledSuffix { get; init; }
-    public bool IsFolderUnit { get; init; }
+    public bool IsFolderUnit { get; set; }
     public bool IsHardlinked { get; set; }
     public string RelativePath { get; init; } = "";
     public string FullPath { get; init; } = "";
-    public string UnitPath { get; init; } = "";
+    public string UnitPath { get; set; } = "";
     public string FileName { get; init; } = "";
     public string Sha256 { get; init; } = "";
     public long SizeBytes { get; init; }
