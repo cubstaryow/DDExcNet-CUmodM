@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace DDEN.ServerManager.Support
 {
-    [BepInPlugin(Guid, "DDEN ServerManager Support", "0.1.7")]
+    [BepInPlugin(Guid, "DDEN ServerManager Support", "0.1.8")]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("org.bepinex.plugins.qol_unknown", BepInDependency.DependencyFlags.SoftDependency)]
     public sealed partial class SupportPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion
@@ -30,8 +30,8 @@ namespace DDEN.ServerManager.Support
         private LogChannel _log;
         private string _status = "等待初始化";
         public string Id => "serversupport";
-        public string DisplayName => T("专服存档适配");
-        public string Version => "0.1.7-alpha";
+        public string DisplayName => T("专用服务器补丁");
+        public string Version => "0.1.8-alpha";
         public string Summary => T(_status);
         public bool Ready { get; private set; }
         public string MinimumManagerVersion => "2.0.0";
@@ -53,6 +53,13 @@ namespace DDEN.ServerManager.Support
             if (Reflect.Type("DDEN.DualProcess.Isolation.Patcher")?.GetProperty("DedicatedConsoleSuppressed", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) is true)
                 _log.Info("Together dedicated console suppressed by isolation preloader.");
             DdenHub.Register(this);
+            try
+            {
+                // 专服窗口的「下一步 / 继续探险 / MP Gamemodes」按钮可能被隐藏或摆出屏幕；与 QoL 是否安装无关，先挂上。
+                DedicatedUiFix.ReportSink = message => _log.Info(message);
+                gameObject.AddComponent<DedicatedUiFix>();
+            }
+            catch (Exception error) { _log.Exception(error, "Dedicated UI fix unavailable"); }
             _lesOrder = Config.Bind("LES", "DedicatedInitializationOrder", true, "专服修复物品资源名先于实体创建发送；关闭恢复原逻辑。 / Dedicated server: order item initialization after entity creation. Disable to restore original behavior.");
             try
             {
