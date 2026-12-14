@@ -11,8 +11,10 @@ namespace DDEN.DualProcess.Isolation
     // Opt-in clone-only preloader; no Unity runtime or Harmony references.
     public static class Patcher
     {
-        private static bool _active, _patched;
+        private static bool _active, _patched, _consoleHookRegistered;
         private static FileStream _lease;
+        public static bool DedicatedConsoleSuppressed { get; private set; }
+        public static string LastSuppressionError { get; private set; }
         public static IEnumerable<string> TargetDLLs => _active ? new[] { "UnityEngine.CoreModule.dll" } : Array.Empty<string>();
         public static void Initialize()
         {
@@ -29,9 +31,103 @@ namespace DDEN.DualProcess.Isolation
                 _lease = new FileStream(Path.Combine(profile, "instance.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
                 ProfileRuntime.Initialize(profile);
                 _active = true;
+                if (role == "server" && ShouldSuppressDedicatedConsole(root)) RegisterDedicatedConsoleSuppression();
             }
             catch (Exception error) { Abort(error); }
         }
+        public static bool ShouldSuppressDedicatedConsole(string root)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(root)) return true;
+                string cfg = Path.Combine(root, "BepInEx", "config", "com.dden.servermanager.support.cfg");
+                if (!File.Exists(cfg)) return true;
+                bool inConsole = false;
+                foreach (string raw in File.ReadLines(cfg))
+                {
+                    string line = raw.Trim();
+                    if (line.Length == 0 || line[0] == '#' || line[0] == ';') continue;
+                    if (line[0] == '[' && line[line.Length - 1] == ']')
+                    {
+                        inConsole = string.Equals(line, "[Console]", StringComparison.OrdinalIgnoreCase);
+                        continue;
+                    }
+                    if (!inConsole) continue;
+                    int eq = line.IndexOf('=');
+                    if (eq <= 0) continue;
+                    string key = line.Substring(0, eq).Trim();
+                    if (!string.Equals(key, "SuppressDedicatedConsole", StringComparison.OrdinalIgnoreCase)) continue;
+                    string value = line.Substring(eq + 1).Trim();
+                    if (string.Equals(value, "false", StringComparison.OrdinalIgnoreCase) || value == "0") return false;
+                    return true;
+                }
+            }
+            catch { }
+            return true;
+        }
+        private static void RegisterDedicatedConsoleSuppression()
+        {
+            if (_consoleHookRegistered) return;
+            _consoleHookRegistered = true;
+            try
+            {
+                foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+                    if (string.Equals(assembly.GetName().Name, "CasualtiesMP", StringComparison.OrdinalIgnoreCase))
+                        TrySuppressDedicatedConsole(assembly);
+                AppDomain.CurrentDomain.AssemblyLoad += OnAssemblyLoad;
+            }
+            catch { }
+        }
+        private static void OnAssemblyLoad(object sender, AssemblyLoadEventArgs args)
+        {
+            try
+            {
+                var assembly = args?.LoadedAssembly;
+                if (assembly != null && string.Equals(assembly.GetName().Name, "CasualtiesMP", StringComparison.OrdinalIgnoreCase))
+                    TrySuppressDedicatedConsole(assembly);
+            }
+            catch { }
+        }
+        public static bool TrySuppressDedicatedConsole(Assembly mpAssembly, Assembly harmonyAssembly = null)
+        {
+            try
+            {
+                Type dc = mpAssembly?.GetType("Together.DedicatedConsole", throwOnError: false);
+                MethodInfo open = dc?.GetMethod("Open", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static, null, Type.EmptyTypes, null);
+                if (open == null) { LastSuppressionError = "DedicatedConsole.Open not found"; return false; }
+                Assembly harmonyAsm = harmonyAssembly ?? AppDomain.CurrentDomain.GetAssemblies()
+                    .FirstOrDefault(a => string.Equals(a.GetName().Name, "0Harmony", StringComparison.OrdinalIgnoreCase));
+                Type harmonyType = harmonyAsm?.GetType("HarmonyLib.Harmony", throwOnError: false)
+                    ?? Type.GetType("HarmonyLib.Harmony, 0Harmony", throwOnError: false);
+                Type harmonyMethodType = harmonyAsm?.GetType("HarmonyLib.HarmonyMethod", throwOnError: false)
+                    ?? Type.GetType("HarmonyLib.HarmonyMethod, 0Harmony", throwOnError: false);
+                if (harmonyType == null || harmonyMethodType == null) { LastSuppressionError = "0Harmony types not found"; return false; }
+                object harmony = Activator.CreateInstance(harmonyType, new object[] { "com.dden.dualprocess.isolation.noconsole" });
+                MethodInfo skip = typeof(Patcher).GetMethod(nameof(SkipDedicatedConsoleOpen), BindingFlags.NonPublic | BindingFlags.Static);
+                object prefix = Activator.CreateInstance(harmonyMethodType, new object[] { skip });
+                MethodInfo patchMethod = harmonyType.GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                    .Where(m => m.Name == "Patch")
+                    .Select(m => (Method: m, Params: m.GetParameters()))
+                    .Where(x => x.Params.Length >= 2
+                        && x.Params[0].ParameterType == typeof(MethodBase)
+                        && x.Params[1].ParameterType == harmonyMethodType
+                        && x.Params.Skip(2).All(p => p.ParameterType == harmonyMethodType))
+                    .OrderBy(x => x.Params.Length)
+                    .Select(x => x.Method)
+                    .FirstOrDefault();
+                if (patchMethod == null) { LastSuppressionError = "Harmony.Patch overload not found"; return false; }
+                var ps = patchMethod.GetParameters();
+                object[] callArgs = new object[ps.Length];
+                callArgs[0] = open;
+                callArgs[1] = prefix;
+                patchMethod.Invoke(harmony, callArgs);
+                DedicatedConsoleSuppressed = true;
+                LastSuppressionError = null;
+                return true;
+            }
+            catch (Exception error) { LastSuppressionError = error.ToString(); return false; }
+        }
+        private static bool SkipDedicatedConsoleOpen() => false;
         public static void Patch(AssemblyDefinition assembly)
         {
             if (!_active) return;

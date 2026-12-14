@@ -89,6 +89,7 @@ internal sealed class Launcher : Form
                 if (Session.Alive(_serverSession?.Server)) throw new IOException(DDEN.ExAPP.ExText.Get("服务器进程已启动，请等待加载；退出请使用专服窗口。"));
                 if (string.IsNullOrWhiteSpace(_game.Text) || string.IsNullOrWhiteSpace(_root.Text)) throw new IOException(DDEN.ExAPP.ExText.Get("请先选择客户端与专服工作目录。"));
                 _serverSession = new Session(_game.Text,_root.Text,7790,Path.Combine(AppContext.BaseDirectory,"DDEN.DualProcess.Isolation.dll"));
+                BridgeSetup.RefreshSupport(_serverSession.Folder("server"), AppContext.BaseDirectory);
                 _serverSession.StartServer();
                 _status.Text=DDEN.ExAPP.ExText.Get("服务器进程已启动 · 正在加载");
                 Log(DDEN.ExAPP.ExText.Get("专服进程已启动，等待加载完成后，在游戏内连接本机专服并开启 Steam 转发。"));

@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace DDEN.ServerManager.Support
 {
-    [BepInPlugin(Guid, "DDEN ServerManager Support", "0.1.5")]
+    [BepInPlugin(Guid, "DDEN ServerManager Support", "0.1.7")]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("org.bepinex.plugins.qol_unknown", BepInDependency.DependencyFlags.SoftDependency)]
     public sealed partial class SupportPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion
@@ -22,6 +22,7 @@ namespace DDEN.ServerManager.Support
         private static string T(string text) => Texts.Text(text);
         private ConfigEntry<bool> _enabled;
         private ConfigEntry<bool> _lesOrder;
+        private ConfigEntry<bool> _suppressDedicatedConsole;
         private Harmony _lesHarmony;
         private ConfigEntry<ulong> _ownerId;
         private Harmony _harmony;
@@ -30,7 +31,7 @@ namespace DDEN.ServerManager.Support
         private string _status = "等待初始化";
         public string Id => "serversupport";
         public string DisplayName => T("专服存档适配");
-        public string Version => "0.1.6-alpha";
+        public string Version => "0.1.7-alpha";
         public string Summary => T(_status);
         public bool Ready { get; private set; }
         public string MinimumManagerVersion => "2.0.0";
@@ -48,6 +49,9 @@ namespace DDEN.ServerManager.Support
             _log = Log.For(Logger, "ServerSupport");
             _enabled = Config.Bind("QoL", "Enabled", true, "专服多存档适配；使用原 QoL 槽位界面和多人存档格式。");
             _ownerId = Config.Bind("QoL", "OwnerSteamId", 0UL, "0 从 Steam 转接自动取得游玩账号；仅用于单机档导入归属。专服保存不要求该账号在线、存活或站立。");
+            _suppressDedicatedConsole = Config.Bind("Console", "SuppressDedicatedConsole", true, "专服启动时隐藏 Together 无头模式控制台窗口（避免弹出黑框和 settings.json，修改后重启专服生效）。 / Suppress Together's headless dedicated console window on startup (prevents console & settings.json popup; restart server to apply).");
+            if (Reflect.Type("DDEN.DualProcess.Isolation.Patcher")?.GetProperty("DedicatedConsoleSuppressed", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) is true)
+                _log.Info("Together dedicated console suppressed by isolation preloader.");
             DdenHub.Register(this);
             _lesOrder = Config.Bind("LES", "DedicatedInitializationOrder", true, "专服修复物品资源名先于实体创建发送；关闭恢复原逻辑。 / Dedicated server: order item initialization after entity creation. Disable to restore original behavior.");
             try
@@ -73,9 +77,13 @@ namespace DDEN.ServerManager.Support
                 _net = Reflect.Type("Together.Net"); _player = Reflect.Type("Together.ScavPlayer");
                 if (menu == null) { _status = "未安装 QoL，多存档适配未启用"; return; }
                 string qolMvid = menu.Assembly.ManifestModule.ModuleVersionId.ToString("D");
-                if (!ReviewedQolBuild(qolMvid)
-                    || !ReviewedMpBuild(_net?.Assembly.ManifestModule.ModuleVersionId.ToString("D")))
-                    throw new NotSupportedException("QoL／MP 构建未核对，保留原存档逻辑。");
+                string mpMvid = _net?.Assembly.ManifestModule.ModuleVersionId.ToString("D");
+                if (!ReviewedMpBuild(mpMvid))
+                    throw new NotSupportedException($"MP 构建未核对（{_net?.Assembly.GetName().Version} · {mpMvid}），保留原存档逻辑。");
+                if (!QolBuildValidator.TryAccept(menu.Assembly, out string qolLabel, out bool contractFallback, out string qolReason))
+                    throw new NotSupportedException(qolReason);
+                if (contractFallback)
+                    _log.Warn("QoL MVID 未在白名单，已通过 15/15 反射契约校验并按 1.1.x 兼容模式启用：" + qolLabel + " · " + qolMvid);
                 QolDedicatedHooks.Active = () => _enabled.Value && (bool)_net.GetProperty("IsDedicatedServer").GetValue(null);
                 QolDedicatedHooks.OwnerId = OwnerSteamId;
                 QolDedicatedHooks.SaveRoot = () => Application.persistentDataPath;
@@ -85,16 +93,15 @@ namespace DDEN.ServerManager.Support
                 QolDedicatedHooks.Install(_harmony, menu, Reflect.Type("QoL_Unknown.MultiplayerSaveBundle"), Reflect.Type("QoL_Unknown.MultiplayerCompat"));
                 InstallRoleGuard();
                 Ready = true; _status = "QoL 专服槽位适配就绪；保存／加载使用 QoL 原界面";
-                _log.Info(T(_status) + " [" + ReviewedQolName(qolMvid) + " · "
+                _log.Info(T(_status) + " [" + (qolLabel ?? "QoL") + " · "
                     + menu.Assembly.GetName().Version + " · " + qolMvid + "]");
             }
             catch (Exception error) { _harmony?.UnpatchSelf(); _status = error.Message; _log.Exception(error, "QoL dedicated adapter unavailable"); }
         }
-        // 已核对的 QoL 构建身份：1.1.5 与 1.1.6 的反射契约（槽位菜单、多人包、主机世界状态、要塞/种子/计时/模组快照）
-        // 逐项核对过，见 tools/QolContractCheck（15/15 齐全）；换新版本时先跑这个检查再补 MVID。
-        internal static bool ReviewedQolBuild(string mvid) => mvid == "00541570-251e-48b6-bb5f-335d505c5a9a"
-            || mvid == "5ea3cb5d-6f49-4b39-b234-4693418f5c9d";
-        internal static string ReviewedQolName(string mvid) => mvid == "5ea3cb5d-6f49-4b39-b234-4693418f5c9d" ? "QoL 1.1.6" : "QoL 1.1.5";
+        // 已核对的 QoL 构建身份：1.1.5 / 1.1.6 / 1.1.7 的反射契约（槽位菜单、多人包、主机世界状态、要塞/种子/计时/模组快照）
+        // 逐项核对过，见 tools/QolContractCheck（15/15 齐全）；1.1.x 新构建若 15/15 契约齐全也会自动兼容启用。
+        internal static bool ReviewedQolBuild(string mvid) => QolBuildValidator.ReviewedQolBuild(mvid);
+        internal static string ReviewedQolName(string mvid) => QolBuildValidator.ReviewedQolName(mvid);
         internal static string ReviewedLesOrderLabel(string mpMvid, string lesMvid) =>
             mpMvid == "bc7fb9ce-a635-410e-87b8-006459d9580a" && lesMvid == "fe6734cb-c5e6-48d3-aca3-4fc9130a5a27" ? "Together 5.5.6"
             : mpMvid == "a7ff0e26-0642-4ca2-92d6-660abe5130ce" && lesMvid == "c220114e-f2e2-485b-b00b-aec422ac9195" ? "Together 5.5.8"
@@ -113,7 +120,7 @@ namespace DDEN.ServerManager.Support
             GUI.Label(area, Summary + "\n\n" + T("在专服 QoL 界面保存和加载槽位。单机档归属游玩账号的 SteamID。")
                 + "\n" + T("专服模式跳过本地角色／存活／站立检测，保存实际玩家检查点。")
                 + "\n" + T("保存前的旧槽位保留在 DDEN-Profile/dden-slot-history。")
-                + "\n" + T("只支持已核对的 QoL 1.1.5／1.1.6 与 MP 5.5.5／5.5.6／5.5.8；不新增自动存档。"), DdenUI.Wrap);
+                + "\n" + T("只支持已核对的 QoL 1.1.5／1.1.6／1.1.7（及 1.1.x 契约兼容）与 MP 5.5.5／5.5.6／5.5.8；不新增自动存档。"), DdenUI.Wrap);
         }
         public bool DrawSettings(Rect area) => false;
         private void OnDestroy() { _lesHarmony?.UnpatchSelf(); _harmony?.UnpatchSelf(); DdenLocalization.Unregister(Config); }

@@ -85,7 +85,9 @@
     "dden.loongnova.awakening-ampoule": "龙域武库-神经唤醒弹",
     "dden.loongnova.awakening-ampouledsc": "可以提高生物电强度，并屏蔽部分痛觉反馈，强行保持清醒。但效果后会陷入睡眠。",
     "dden.loongnova.neural-resilience-ampoule": "龙域武库-神经韧性弹",
-    "dden.loongnova.neural-resilience-ampouledsc": "强化你的神经韧性，使其可以承受住一次神经性药物冲击。"
+    "dden.loongnova.neural-resilience-ampouledsc": "强化你的神经韧性，使其可以承受住一次神经性药物冲击。",
+    "dden.loongnova.material-storage-crate": "龙域武库-材料收纳箱",
+    "dden.loongnova.material-storage-cratedsc": "将一次性补给箱的结构转化修复后成为一种专门存放材料的箱子，星龙转化过程消耗了其内容物，但换来了更高的性能。"
   },
   "other": {
     "dden.loongnova.fluidSlots": "槽位 {0}/{1}（上限{2}）· {3} {4}mL ／ 总 {5}mL / {6}mL",
@@ -305,6 +307,8 @@
     "dden.loongnova.circulationRecoveryName": "安瓿-器官乏力",
     "dden.loongnova.circulationRecoveryDescription": "循环支持结束，器官临时乏力导致昏迷。剩余{0:0}秒。",
     "dden.loongnova.awakeningSleepName": "安瓿-唤醒后睡眠",
-    "dden.loongnova.awakeningSleepDescription": "神经唤醒结束后的睡眠。剩余{0:0}秒。"
+    "dden.loongnova.awakeningSleepDescription": "神经唤醒结束后的睡眠。剩余{0:0}秒。",
+    "dden.loongnova.materialCrateCard": "容量20u · 免电池防腐坏\n重量2u · 减重80% · 盛物12小时腐坏",
+    "dden.loongnova.materialCrateRecipe": "INT 18\n材料袋 ×2、LN-重型工程组件 ×1、废料板 ×2、LN-空间膜片 ×2、龙域武库-一次性补给箱 ×1。需要可龙化100单位，产出1件；仅可存放材料袋允许的材料类型。"
   }
 }

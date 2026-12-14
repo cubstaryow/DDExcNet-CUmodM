@@ -9,6 +9,12 @@ namespace DDEN.LoongNova
         internal const string ComponentId = "dden.loongnova.dual-space-component";
         internal const string CrateId = "dden.loongnova.micro-space-supply-crate";
         internal const string ChargerId = "dden.loongnova.spatial-recharger";
+        internal const string MaterialCrateId = "dden.loongnova.material-storage-crate";
+        internal const float MaterialCrateWeight = 2f;
+        internal const float MaterialCrateCapacity = 20f;
+        internal const float MaterialCrateEncumbranceMult = 0.2f;
+        internal const float MaterialCrateDecayMinutes = 720f;
+        internal const int MaterialCrateDecayInfo = 1;
         internal static bool IsDevice(string id) => id == CrateId || id == ChargerId || id == "dden.loongnova.tactical-goggles" || id == "dden.loongnova.blast-shield";
         internal const double DrainPerSecond = 0.1;
         internal static float WeightMultiplier(bool loaded, double energy) => loaded && energy > 0 ? 0 : 0.9f;

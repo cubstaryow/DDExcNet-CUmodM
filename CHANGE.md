@@ -1,3 +1,8 @@
+## 2026-12-14 · 材料收纳箱改为可穿戴（对齐材料袋栏位）
+
+- `dden.loongnova.material-storage-crate`（龙域武库-材料收纳箱）由 `wearable = false` 改为可穿戴：`desiredWearLimb = "ThighB"`、`wearSlotId = "thighback"`、`wearableVisualOffset = -5`，与原版材料袋 `materialpouch` 的穿戴栏位与视觉偏移一致；CCL 会按 `wearable=true` 自动挂 `Wearable` 组件，未设 `WornSprite` 时穿戴上使用物品图标。
+- 验证：Release 构建 0 警告 0 错误；`LoongNovaTests` 全量 **PASS 346206**。已部署（SHA256 前缀 `32A284AE`），dist 同步产出 `dist/LoongNova-v1.2.5-20261214/` 与 `dist/DDEN-LoongNova-v1.2.5-20261214.zip`。游戏内穿戴表现待实机确认。
+
 ## 2026-12-10 · 狙击炮三种矢量 HUD 与管理器下拉选单
 
 - **`DDEN.Shared` / `DDExcNet.CUmodM` 真实枚举下拉选单**：新增 [DdenDropdown.cs](src/DDEN.Shared/DdenDropdown.cs) 并接入 `DdenUI.ConfigRow` / `DrawTooltip`，为所有 Enum 与 `AcceptableValueList` 配置项提供不裁剪浮动下拉菜单（支持键盘 `Esc` 先关下拉再关面板、中英双语描述分离）。
