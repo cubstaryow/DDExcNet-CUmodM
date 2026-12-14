@@ -70,8 +70,8 @@ internal static class SpatialChecks
         check(!RecipeUnlockRules.Allows(1, SpatialCatalog.ComponentId) && RecipeUnlockRules.Allows(2, SpatialCatalog.CrateId, true)
             && RecipeUnlockRules.Allows(2, SpatialCatalog.ChargerId), "Spatial recipes retain the per-player wrench unlock requirement");
         check(SpatialCatalog.MaterialCrateId == "dden.loongnova.material-storage-crate"
-            && SpatialCatalog.MaterialCrateWeight == 2f && SpatialCatalog.MaterialCrateCapacity == 20f
-            && SpatialCatalog.MaterialCrateEncumbranceMult == 0.2f && SpatialCatalog.MaterialCrateDecayMinutes == 720f
+            && SpatialCatalog.MaterialCrateWeight == 2f && SpatialCatalog.MaterialCrateCapacity == 24f
+            && SpatialCatalog.MaterialCrateEncumbranceMult == 0.5f && SpatialCatalog.MaterialCrateDecayMinutes == 720f
             && SpatialCatalog.MaterialCrateDecayInfo == 1 && !SpatialCatalog.IsDevice(SpatialCatalog.MaterialCrateId),
             "Material storage crate constants and battery-free status match specification");
     }

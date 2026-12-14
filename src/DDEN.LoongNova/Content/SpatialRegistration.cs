@@ -66,7 +66,7 @@ namespace DDEN.LoongNova
                 category = "container", tags = "container", weight = SpatialCatalog.MaterialCrateWeight,
                 // 穿戴栏位对齐原版材料袋（materialpouch）：ThighB / thighback，视觉偏移 -5。
                 usable = false, wearable = true, desiredWearLimb = "ThighB", wearSlotId = "thighback",
-                wearableVisualOffset = -5, value = 0, untradeable = true,
+                wearableVisualOffset = -5, wearableArmor = SpatialCatalog.MaterialCrateArmor, value = 0, untradeable = true,
                 decayMinutes = SpatialCatalog.MaterialCrateDecayMinutes,
                 decayInfo = SpatialCatalog.MaterialCrateDecayInfo,
                 rotSpeed = 1.666f / SpatialCatalog.MaterialCrateDecayMinutes,
@@ -75,7 +75,7 @@ namespace DDEN.LoongNova
                 Container = new ContainerProperties
                 {
                     Capacity = SpatialCatalog.MaterialCrateCapacity,
-                    MaxWeightPerItem = SupplyCrateRules.MaxItemWeight,
+                    MaxWeightPerItem = SpatialCatalog.MaterialCrateMaxItemWeight,
                     EncumbranceReduction = SpatialCatalog.MaterialCrateEncumbranceMult,
                     ItemsVisible = false,
                     TagRestriction = MaterialPouchTagRestrictions()
@@ -112,7 +112,7 @@ namespace DDEN.LoongNova
                 Material("scrappanel"), Material("scrappanel"),
                 Material(SpatialCatalog.MembraneId), Material(SpatialCatalog.MembraneId),
                 Material(DisposableSupplyRules.Id), Tool(DragonQuality)
-            });
+            }, 14);
         }
     }
 }

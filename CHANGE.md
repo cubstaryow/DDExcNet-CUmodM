@@ -1,3 +1,11 @@
+## 2026-12-14 · 材料收纳箱 v1 数值调整与改名
+
+- `dden.loongnova.material-storage-crate` 改名「龙域武库-材料收纳箱v1」（EN `DDArsenal-Material Storage Crate v1`），贴图沿用工作区新增的 `material-storage-crate.png`（22×18，与旧图同尺寸，加载参数不变）。
+- 数值：配方智力需求 INT 18 → **14**；容量 20u → **24u**（`MaterialCrateCapacity`）；减重率 20% → **50%**（`EncumbranceReduction = 0.5`，原 0.2）；单件上限改为 **2u**（`MaterialCrateMaxItemWeight`）；新增穿戴防护 **10%**（`wearableArmor = 0.1`，参考 ETR `militarymaterialpouch` 的 `wearableArmor` 字段）。重量 2u、12 小时腐坏、穿戴栏位 `thighback`/`ThighB` 不变。
+- 刷新：保持 `DropPool.None`、`WorldSpawnPerChunk = 0`、`untradeable = true`，且未加入任何补给箱/掉落池，仅可合成获取。
+- 文案：`materialCrateCard` 与 `materialCrateRecipe`（中英）同步为新数值与 INT 14。
+- 验证：Release 构建 0 警告 0 错误；`LoongNovaTests` **PASS 346206**。已部署（SHA256 前缀 `7099DC0E`），dist 同步更新 `dist/LoongNova-v1.2.5-20261214/` 与 `dist/DDEN-LoongNova-v1.2.5-20261214.zip`。游戏内数值/防护/贴图表现待实机确认。
+
 ## 2026-12-14 · 材料收纳箱改为可穿戴（对齐材料袋栏位）
 
 - `dden.loongnova.material-storage-crate`（龙域武库-材料收纳箱）由 `wearable = false` 改为可穿戴：`desiredWearLimb = "ThighB"`、`wearSlotId = "thighback"`、`wearableVisualOffset = -5`，与原版材料袋 `materialpouch` 的穿戴栏位与视觉偏移一致；CCL 会按 `wearable=true` 自动挂 `Wearable` 组件，未设 `WornSprite` 时穿戴上使用物品图标。
