@@ -1,5 +1,75 @@
 # DS Tool Extension 变更记录
 
+## v1.9.5 · 2026-12-15
+
+**修复：改装防爆头盔插电池后不耗电**
+
+原版 `LightItem` 只负责开关，不做电量结算：
+
+```csharp
+private void Update() => light.enabled = shouldEnable && !inContainer;
+```
+
+而原版全部灯类物品（`headlamp` 60 分钟、`flashlight` 66 分钟、`emergencylight` 10 分钟）都靠 `decayMinutes` 时间衰减，**游戏里没有「电池供电的灯」可参考**。头盔加了电池组件却从未扣电，所以插上电池后电量不降。
+
+现在在 `BlastHelmetLight.Update()` 里按点亮状态扣电：
+
+```csharp
+if (_lit && _item.battery != null && _item.battery.hasCharge)
+    _item.battery.DrainCharge(Time.deltaTime / DrainSeconds);   // DrainSeconds = 3600f
+```
+
+仅「戴着且在头上」时扣电；放背包或未戴不耗电。`DrainCharge` 内部用当前电池的 `maxCharge` 换算，因此三种电池续航天然不同：
+
+| 电池 | 容量 | 续航 |
+| --- | --- | --- |
+| 小型 | 50 | 30 分钟 |
+| 中型 | 100 | 60 分钟 |
+| 大型 | 300 | 180 分钟 |
+
+头盔 `Preset = Large` 使 `maxAllowedCharge = 300`，三种电池均可装入。中型 60 分钟与原版头灯一致。
+
+**更换图标**
+
+`figure/Modified blast helmet.png` 替换为新版贴图（18×14）。
+
+**核查记录：闭合石果 → 石果的配方为原版自带**
+
+尝试新增「闭合石果 + 可捶打 → 石果」配方（INT 7 / Food），实测游戏内显示为 **INT 1 / Materials**，与本模组设定不符。查明原因：
+
+原版 `Recipes` 已有等价配方（`INT = 1`、`Recipes.RecipeCategory.Materials`、材料 `stonefruitclosed` + `new CraftingQuality("hammering")`、`destroyItem = false`）。
+
+CUCoreLib 的 `RecipeRegistry.InjectSingleRecipe` 会按 `BuildRecipeKey` 去重：
+
+```csharp
+$"{result.id}|{result.amount}|{result.resultCondition}|{result.isLiquid}|{材料key}"
+```
+
+该 key **不含 INT 与 category**，且 `BuildIngredientKey` 会展开 `quality.amount`；由于 `CraftingQuality(string)` 的默认 `amount` 就是 `1f`，本模组的 `new CraftingQuality("hammering", 1f)` 与原版完全等价，key 一致，于是被静默跳过（`return false`，不写日志）。
+
+结论：该配方**不重复实现**，直接使用原版。
+
+补充核查：原版配方**会消耗耐久**。`RecipeItem.UseItem` 里：
+
+```csharp
+if (specific) item.condition -= minimumCondition;
+else item.condition -= quality.amount / 工具品质等级;
+if (destroyItem) Destroy(item.gameObject);
+```
+
+`destroyItem = false` 只表示「不销毁物品对象」，与耐久扣除无关；`minimumCondition = 0f` 是最低耐久门槛（任何磨损的工具都能用），也不是零消耗。原版实际扣除 `1 / 工具可捶打等级`：
+
+| 工具等级 | 单次扣除 |
+| --- | --- |
+| 1 | 1.0（工具报废） |
+| 2 | 0.5 |
+| 3 | 0.333 |
+| 5 | 0.2 |
+
+若要实现真正零消耗，可把需求写成 `new CraftingQuality("hammering", 0f)`：`GetQualityThatMeetsCriteria` 用 `q.amount >= target.amount` 判断，`0` 会匹配任意可捶打工具，且 `quality.amount / q.amount = 0` 不扣耐久；同时该 key 与原版（amount = 1）不同，不会被 CCL 去重。代价是配方需求可能显示为「可捶打 0」。当前未采用，保留原版行为。
+
+验证边界：Release 编译 0 警告 0 错误；游戏内实测三种电池续航与贴图正常（用户确认）。未验证：联机多端表现、取下电池后耐久归零的边界。
+
 ## v1.9.4 · 2026-12-09
 
 只做资源优化，代码逻辑未变。
