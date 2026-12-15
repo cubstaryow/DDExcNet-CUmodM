@@ -2,8 +2,8 @@
   <PropertyGroup>
     <AssemblyName>DDEN.reducer</AssemblyName>
     <RootNamespace>DDEN.reducer</RootNamespace>
-    <Version>0.4.0-alpha</Version>
-    <AssemblyVersion>0.4.0.0</AssemblyVersion>
+<Version>0.4.1-alpha</Version>
+<AssemblyVersion>0.4.1.0</AssemblyVersion>
     <Description>让超速的接口减速</Description>
   </PropertyGroup>
   <ItemGroup>

@@ -15,10 +15,10 @@ namespace DDEN.LoongNova
             var parent = item != null ? item.transform.parent : null;
             while (parent != null)
             {
-                var device = parent.GetComponentInParent<MicroSpaceCrate>(true);
-                if (device == null) return false;
-                if (device.Item != null && device.Item.id == SpatialCatalog.CrateId && device.State.Powered) return true;
-                parent = device.transform.parent;
+                if (parent.TryGetComponent<Item>(out var container) && container.id == SpatialCatalog.MaterialCrateId) return true;
+                var device = parent.GetComponent<MicroSpaceCrate>();
+                if (device != null && device.Item != null && device.Item.id == SpatialCatalog.CrateId && device.State.Powered) return true;
+                parent = parent.parent;
             }
             return false;
         }

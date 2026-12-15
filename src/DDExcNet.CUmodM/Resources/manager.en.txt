@@ -139,4 +139,4 @@ about.perf=Frame rate, timings and multiplayer feedback
 about.perfdeep=Detailed timing analysis (optional)
 about.saveeditor=View and edit saves
 about.unitlistmgr=Browse, customize and spawn items
-about.loongnova=Equipment, energy and crafting
+about.loongnova=Otherworld fragments from spatial turbulence

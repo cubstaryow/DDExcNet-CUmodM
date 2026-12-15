@@ -1,0 +1,158 @@
+<Window x:Class="DDEN.ModManager.ExportDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        xmlns:core="clr-namespace:DDEN.ModManager.Core"
+        Title="DDEN // 导出整合包"
+        Icon="pack://application:,,,/DDEN.ModManager;component/Assets/app.ico"
+        Width="860" Height="660"
+        MinWidth="740" MinHeight="520"
+        Background="{DynamicResource BgDeepBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
+        WindowStyle="None"
+        AllowsTransparency="False"
+        ResizeMode="CanResize"
+        WindowStartupLocation="CenterOwner">
+
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="40" ResizeBorderThickness="5" GlassFrameThickness="0" CornerRadius="0" />
+    </shell:WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        <Style x:Key="ExportTreeItemContainerStyle" TargetType="TreeViewItem" BasedOn="{StaticResource SciFiTreeViewItemStyle}">
+            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+            <Setter Property="Visibility" Value="{Binding IsVisible, Converter={StaticResource BoolToVis}}" />
+        </Style>
+    </Window.Resources>
+
+    <Border BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="1">
+        <Grid>
+            <Grid.LayoutTransform>
+                <ScaleTransform ScaleX="{DynamicResource UiScale}" ScaleY="{DynamicResource UiScale}" />
+            </Grid.LayoutTransform>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="40" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- 0: Title Bar -->
+            <Border Grid.Row="0" Background="{DynamicResource BgHeaderBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="0,0,0,1">
+                <Grid Margin="14,0,6,0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="EXPORT // " FontFamily="{StaticResource MonoFont}" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" />
+                        <TextBlock Text="导出整合包与文件列表编辑" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                    </StackPanel>
+                    <Button Style="{StaticResource ChromeButtonStyle}" Content="✕" HorizontalAlignment="Right" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True" Click="OnCancelClick" />
+                </Grid>
+            </Border>
+
+            <!-- 1: Presets & Saved Export Profile Banner -->
+            <Border Grid.Row="1" Background="{DynamicResource BgPanelBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="0,0,0,1" Padding="14,10">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,8">
+                        <TextBlock Text="导出包体预设（导出后的压缩包既可直接解压到游戏目录覆盖，也可通过管理器一键导入）" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                        <Border x:Name="SavedProfileBanner" Background="{DynamicResource BgSelectedBrush}" BorderBrush="{DynamicResource AccentCyanBrush}" BorderThickness="1" CornerRadius="2" Padding="8,2" HorizontalAlignment="Right" Visibility="Collapsed">
+                            <TextBlock x:Name="SavedProfileBannerText" Text="已加载记忆导出列表" FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="{DynamicResource AccentCyanBrush}" />
+                        </Border>
+                    </DockPanel>
+                    <WrapPanel Orientation="Horizontal">
+                        <RadioButton x:Name="RadioFullPack" GroupName="ExportPreset" IsChecked="True" Margin="0,0,18,4" Checked="OnPresetChanged" Content="完整整合包（Doorstop + BepInEx Core + Patchers + Plugins + Config + 语言）" />
+                        <RadioButton x:Name="RadioModsAndLang" GroupName="ExportPreset" Margin="0,0,18,4" Checked="OnPresetChanged" Content="模组 + 语言包（Patchers + Plugins + Lang）" />
+                        <RadioButton x:Name="RadioPluginsOnly" GroupName="ExportPreset" Margin="0,0,0,4" Checked="OnPresetChanged" Content="仅 Plugins 目录" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- 2: File List Filter & Quick Exclude Toolbar -->
+            <Border Grid.Row="2" Background="{DynamicResource BgNavBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="0,0,0,1" Padding="14,8">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <Grid Grid.Column="0" Margin="0,0,10,0">
+                        <TextBox x:Name="FilterBox" Style="{StaticResource SciFiTextBoxStyle}" TextChanged="OnFilterTextChanged" />
+                        <TextBlock x:Name="FilterPlaceholder" Text="过滤路径 / 文件名 / 私有皮肤文件夹（如 CustomSprites）..." FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="10,0" VerticalAlignment="Center" IsHitTestVisible="False" />
+                    </Grid>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="ToggleSkinsBtn" Style="{StaticResource SciFiButtonStyle}" Content="排除 CustomSprites 皮肤" Padding="9,5" FontSize="11.5" Click="OnToggleSkinsClick" Margin="0,0,6,0" ToolTip="快速取消或恢复勾选 BepInEx/plugins/CustomSprites 下的私有皮肤文件" />
+                        <Button x:Name="ToggleCfgBtn" Style="{StaticResource SciFiButtonStyle}" Content="排除 .cfg 配置" Padding="9,5" FontSize="11.5" Click="OnToggleCfgClick" Margin="0,0,6,0" ToolTip="快速取消或恢复勾选 BepInEx/config 与各类 .cfg 配置文件" />
+                        <Button Style="{StaticResource SciFiButtonStyle}" Content="全选" Padding="9,5" FontSize="11.5" Click="OnSelectAllClick" Margin="0,0,6,0" />
+                        <Button Style="{StaticResource SciFiButtonStyle}" Content="全不选" Padding="9,5" FontSize="11.5" Click="OnSelectNoneClick" Margin="0,0,6,0" />
+                        <Button Style="{StaticResource SciFiButtonStyle}" Content="恢复默认" Padding="9,5" FontSize="11.5" Click="OnResetDefaultClick" Margin="0,0,10,0" ToolTip="按当前预设重新勾选默认文件，清除历史手动排除项" />
+                        <CheckBox x:Name="OnlyCheckedBox" Content="仅看已勾选" FontSize="11.5" Checked="OnFilterCheckChanged" Unchecked="OnFilterCheckChanged" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- 3: File Tree Editor -->
+            <Grid Grid.Row="3" Margin="14,10">
+                <TreeView x:Name="ExportTree"
+                          Style="{StaticResource SciFiTreeViewStyle}"
+                          ItemContainerStyle="{StaticResource ExportTreeItemContainerStyle}"
+                          Padding="6">
+                    <TreeView.ItemTemplate>
+                        <HierarchicalDataTemplate DataType="{x:Type core:ExportTreeNode}" ItemsSource="{Binding Children}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" ToolTip="{Binding RelativePath}">
+                                <CheckBox IsThreeState="True"
+                                          IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,7,0" />
+                                <TextBlock Text="{Binding Name}" FontSize="12.5" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding SizeText}" FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" Margin="10,1,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </HierarchicalDataTemplate>
+                    </TreeView.ItemTemplate>
+                </TreeView>
+
+                <TextBlock x:Name="LoadingTreeText" Text="正在扫描游戏目录文件列表..." HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+            </Grid>
+
+            <!-- 4: Manifest, Progress & Actions -->
+            <Border Grid.Row="4" Background="{DynamicResource BgHeaderBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="0,1,0,0" Padding="14,10">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0" Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <CheckBox x:Name="WriteManifestCheck" IsChecked="True" Content="写入 DDEN 清单 (.dden-pack.json)" Margin="0,0,14,0" ToolTip="在压缩包 BepInEx/ 下写入清单元数据，供管理器识别完整包体来源与备注" />
+                        <Grid Grid.Column="1">
+                            <TextBox x:Name="NoteBox" Style="{StaticResource SciFiTextBoxStyle}" />
+                            <TextBlock x:Name="NotePlaceholder" Text="可选导出备注（例如：团队联机整合包 v1.0，已剔除私人皮肤）" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="10,0" VerticalAlignment="Center" IsHitTestVisible="False" />
+                        </Grid>
+                    </Grid>
+
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,14,0">
+                            <TextBlock x:Name="StatsText" Text="已选 0 / 0 个文件 · 约 0 B" FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="{DynamicResource AccentCyanBrush}" />
+                            <ProgressBar x:Name="ExportProgressBar" Height="4" Minimum="0" Maximum="100" Value="0" Margin="0,6,0,0" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource AccentCyanBrush}" BorderThickness="0" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="SaveProfileOnlyBtn" Style="{StaticResource SciFiButtonStyle}" Content="仅保存列表配置" Padding="11,7" Margin="0,0,8,0" Click="OnSaveProfileOnlyClick" ToolTip="将当前勾选的导出文件列表记入当前预设，方便下次直接导出" />
+                            <Button x:Name="CancelBtn" Style="{StaticResource SciFiButtonStyle}" Content="关闭" Width="88" Margin="0,0,8,0" Click="OnCancelClick" />
+                            <Button x:Name="ExportBtn" Style="{StaticResource SciFiPrimaryButtonStyle}" Content="导出 .zip..." Width="125" Click="OnExportClick" />
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

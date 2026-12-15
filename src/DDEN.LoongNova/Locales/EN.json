@@ -85,7 +85,9 @@
     "dden.loongnova.awakening-ampoule": "DDArsenal-Neural Awakening Round",
     "dden.loongnova.awakening-ampouledsc": "Boosts bioelectric activity and blocks some pain feedback to force wakefulness. Sleep follows when it wears off.",
     "dden.loongnova.neural-resilience-ampoule": "DDArsenal-Neural Resilience Round",
-    "dden.loongnova.neural-resilience-ampouledsc": "Strengthens neural resilience, allowing you to withstand one neurological drug shock."
+    "dden.loongnova.neural-resilience-ampouledsc": "Strengthens neural resilience, allowing you to withstand one neurological drug shock.",
+    "dden.loongnova.material-storage-crate": "DDArsenal-Material Storage Crate v1",
+    "dden.loongnova.material-storage-cratedsc": "A dedicated material container converted and restored from a disposable supply crate. The Astral Dragon transformation consumed its contents in exchange for far superior performance."
   },
   "other": {
     "dden.loongnova.fluidSlots": "Slot {0}/{1} (max {2}) · {3} {4}mL / total {5}mL of {6}mL",
@@ -305,6 +307,8 @@
     "dden.loongnova.circulationRecoveryName": "Ampoule-Organ Exhaustion",
     "dden.loongnova.circulationRecoveryDescription": "Temporary organ exhaustion after circulation support causes unconsciousness. {0:0}s remaining.",
     "dden.loongnova.awakeningSleepName": "Ampoule-Post-Awakening Sleep",
-    "dden.loongnova.awakeningSleepDescription": "Sleep following neural awakening. {0:0}s remaining."
+    "dden.loongnova.awakeningSleepDescription": "Sleep following neural awakening. {0:0}s remaining.",
+    "dden.loongnova.materialCrateCard": "24u capacity · 2u per item · Battery-free stasis\n2u weight · 50% lighter · 10% protection · 12h decay while filled",
+    "dden.loongnova.materialCrateRecipe": "INT 14\nMaterial Pouch ×2, LN-Heavy Engineering Component ×1, Scrap Sheet ×2, LN-Spatial Membrane ×2, DDArsenal-Disposable Supply Crate ×1. Requires 100 Dragonization units. Produces 1; accepts only material pouch tags."
   }
 }

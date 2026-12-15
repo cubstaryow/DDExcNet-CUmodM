@@ -11,11 +11,12 @@ namespace DDEN.SteamBridge
         internal MpAdapter()
         {
             Assembly = AppDomain.CurrentDomain.GetAssemblies().Single(a => a.GetName().Name == "CasualtiesMP");
-            if (!ReviewedBuild(Assembly.ManifestModule.ModuleVersionId.ToString("D"))) throw new NotSupportedException("Only verified Together 5.5.5 / 5.5.6 / 5.5.8 builds are supported.");
+            if (!ReviewedBuild(Assembly.ManifestModule.ModuleVersionId.ToString("D"))) throw new NotSupportedException("Only verified Together 5.5.5 / 5.5.6 / 5.5.8 / 5.5.9 builds are supported.");
         }
         internal static bool ReviewedBuild(string mvid) => mvid == "b3b58466-cc0d-42b6-910c-d744dd135db2"
             || mvid == "bc7fb9ce-a635-410e-87b8-006459d9580a"
-            || mvid == "a7ff0e26-0642-4ca2-92d6-660abe5130ce";
+            || mvid == "a7ff0e26-0642-4ca2-92d6-660abe5130ce"
+            || mvid == "d98d46bf-d556-4f1d-8163-0a97ad081a09";
         internal Type Type(string name) => Assembly.GetType("Together." + name, true);
         internal MethodInfo Method(string type, string name) => Type(type).GetMethods(All).Single(m => m.Name == name);
         internal object Call(string type, string name, params object[] args) => Method(type, name).Invoke(null, args);

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using BepInEx;
 using BepInEx.Logging;
@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace EnhancedTools;
 
-[BepInPlugin("com.a4kk.enhancedtools", "EnhancedTools.Rewrite", "1.0.1")]
+[BepInPlugin("com.a4kk.enhancedtools", "EnhancedTools.Rewrite", "1.0.2")]
 [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
 [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.HardDependency)]
 public class Plugin : BaseUnityPlugin
@@ -17,7 +17,7 @@ public class Plugin : BaseUnityPlugin
 
 	public const string ModName = "EnhancedTools.Rewrite";
 
-	public const string ModVersion = "1.0.1";
+    public const string ModVersion = "1.0.2";
 
 	internal new static ManualLogSource Logger;
 
@@ -125,6 +125,5 @@ public class Plugin : BaseUnityPlugin
 		FixSettings.Changed -= OnFixSettingsChanged;
 	}
 }
-
 
 

@@ -844,10 +844,10 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     FluidSyncChecks.Inspect(assembly,Check);
     var types = assembly.MainModule.Types;
     var pluginType = types.Single(type => type.Name == "LoongNovaPlugin");
-    Check(assembly.Name.Version == new Version(1, 2, 5, 0), "LoongNova assembly must be version 1.2.5.0");
-    Check(pluginType.CustomAttributes.Single(a => a.AttributeType.Name == "BepInPlugin").ConstructorArguments[2].Value as string == "1.2.5"
-        && pluginType.Methods.Single(m => m.Name == "get_Version").Body.Instructions.Any(i => i.Operand is string s && s == "1.2.5"),
-        "Plugin loader and manager must agree on LoongNova 1.2.5");
+    Check(assembly.Name.Version == new Version(1, 2, 7, 0), "LoongNova assembly must be version 1.2.7.0");
+    Check(pluginType.CustomAttributes.Single(a => a.AttributeType.Name == "BepInPlugin").ConstructorArguments[2].Value as string == "1.2.7"
+        && pluginType.Methods.Single(m => m.Name == "get_Version").Body.Instructions.Any(i => i.Operand is string s && s == "1.2.7"),
+        "Plugin loader and manager must agree on LoongNova 1.2.7");
     var controller = types.Single(type => type.Name == "DragonGun");
     foreach (string entry in new[] { "Request", "Update" })
         Check(controller.Methods.Single(m => m.Name == entry).Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "IsGun"), "Shared gun controller must actually accept the prototype at entry: " + entry);
@@ -1040,12 +1040,13 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     var page = types.Single(t => t.Name == "ModuleItemPage");
     var cards = page.Methods.Single(m => m.Name == ".cctor");
     var catalogIds = cards.Body.Instructions.Where(i => i.Operand is string s && s.StartsWith("dden.loongnova.")).Select(i => (string)i.Operand).ToList();
-    Check(catalogIds.Count == 40 && !catalogIds.Contains("dden.loongnova.powered-exoskeleton")
+    Check(catalogIds.Count == 41 && !catalogIds.Contains("dden.loongnova.powered-exoskeleton")
         && catalogIds.Contains(Registration.SupplyAccessCardId) && catalogIds.Contains(DisposableSupplyRules.Id) && catalogIds.Contains(SupplyCrateRules.SealedId) && catalogIds.Contains(SupplyCrateRules.OpenId)
         && catalogIds.Contains(Registration.ComputeChipId) && catalogIds.Contains(Registration.EnergyComponentId)
         && catalogIds.Contains(Registration.QuantumRegisterId) && catalogIds.Contains(Registration.ElectromagneticDriveId)
+        && catalogIds.Contains(SpatialCatalog.MaterialCrateId)
         && catalogIds.Contains(CannonAmmoState.RevivalId) && catalogIds.Contains(MedicalCatalog.EmptyId) && catalogIds.Contains(FluidCatalog.Id) && !catalogIds.Contains("dden.loongnova.dragon-claw-refitted-wrench"),
-        "Catalog must keep the access card, disposable crate and fluid carrier among 40 active items, exclude the built-in test exoskeleton and the deferred wrench");
+        "Catalog must keep the access card, disposable crate, material storage crate and fluid carrier among 41 active items, exclude the built-in test exoskeleton and the deferred wrench");
     var drawing = page.Methods.Single(m => m.Name == "Draw");
     Check(drawing.Body.ExceptionHandlers.Any(h => h.HandlerType == Mono.Cecil.Cil.ExceptionHandlerType.Finally),
         "Module page must always close its scroll view even if drawing fails");

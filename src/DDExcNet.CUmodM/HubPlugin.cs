@@ -16,7 +16,7 @@ namespace DDExcNet.CUmodM
     /// ① 一个窗口管全部功能界面与配置界面；② 兼容性总控（互斥检测、快捷键抢键、补丁栈、旧文件残留）；
     /// ③ 各模块功能页统一由管理器打开。
     /// </summary>
-    [BepInPlugin(Guid, "DDExcNet CUmod Manager", "2.1.2")]
+    [BepInPlugin(Guid, "DDExcNet CUmod Manager", "2.1.4")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("org.bepinex.plugins.qol_unknown", BepInDependency.DependencyFlags.SoftDependency)]
@@ -93,7 +93,7 @@ namespace DDExcNet.CUmodM
                 new ConfigDescription("挡点击时那层暗色的深浅（0 = 完全透明，只是挡住点击）。",
                     new AcceptableValueRange<float>(0f, 0.8f)));
             CfgIgnoreEnv = Config.Bind("兼容性", "忽略核对环境版本（IgnoreEnvVersion）", false,
-                "默认关闭。本次核对联机组件 5.5.8，保留 5.5.5／5.5.6 兼容；未知版本下相关模块会停手。各实验功能仍独立检查兼容性。");
+                "默认关闭。本次核对联机组件 5.5.9，保留 5.5.5／5.5.6／5.5.8 兼容；未知版本下相关模块会停手。各实验功能仍独立检查兼容性。");
             CfgVerbose = Config.Bind("调试", "详细日志（Verbose）", false, "输出更详细的日志。");
             CfgLanguage = Config.Bind("UI", "Language", ManagerLanguage.Chinese,
                 "界面语言 / UI language: Chinese, English. 管理器、MPfix、性能跟踪器共用；不改游戏语言、配置键或联机设置。");
@@ -1073,7 +1073,7 @@ namespace DDExcNet.CUmodM
         private Vector2 _aboutScroll;
         private void DrawAbout(Rect area)
         {
-            float contentHeight = 280 + (ModuleVersionCatalog.KnownIds.Count + DdenHub.Modules.Count(m => ModuleVersionCatalog.Latest(m.Id) == null) + 2) * 22;
+        float contentHeight = 280 + (ModuleVersionCatalog.KnownIds.Count(id => id != "morethreadonmp") + DdenHub.Modules.Count(m => m.Id != "morethreadonmp" && ModuleVersionCatalog.Latest(m.Id) == null) + 2) * 22;
             _aboutScroll = DdenUI.BeginScrollView(area, _aboutScroll, new Rect(0, 0, Mathf.Max(1, area.width - 20), Mathf.Max(area.height, contentHeight)));
             try { DrawAboutContent(new Rect(0, 0, Mathf.Max(1, area.width - 20), contentHeight)); }
             finally { DdenUI.EndScrollView(); }
@@ -1113,13 +1113,14 @@ namespace DDExcNet.CUmodM
                 (T("module.manager"), ModuleVersionCatalog.ManagerRelease, T("about.manager")),
                 (T("module.shared"), DdenApi.SharedVersion, T("about.shared"))
             };
-            foreach (string id in ModuleVersionCatalog.KnownIds)
-            {
-                var module = DdenHub.Find(id);
-                rows.Add((ManagerText.ModuleName(id, id), SafeModuleVersion(module), AboutModuleNote(id)));
-            }
-            foreach (var module in DdenHub.Modules)
-                if (ModuleVersionCatalog.Latest(module.Id) == null) rows.Add((VersionModuleName(module), SafeModuleVersion(module), ""));
+        foreach (string id in ModuleVersionCatalog.KnownIds)
+        {
+            if (id == "morethreadonmp") continue; // 关于页不展示旧名 morethreadonmp 的减速器条目
+            var module = DdenHub.Find(id);
+            rows.Add((ManagerText.ModuleName(id, id), SafeModuleVersion(module), AboutModuleNote(id)));
+        }
+        foreach (var module in DdenHub.Modules)
+            if (module.Id != "morethreadonmp" && ModuleVersionCatalog.Latest(module.Id) == null) rows.Add((VersionModuleName(module), SafeModuleVersion(module), ""));
 
             foreach ((string name, string ver, string note) in rows)
             {

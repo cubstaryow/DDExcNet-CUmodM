@@ -23,8 +23,10 @@
     <BepInExPluginsDir>$(GameDir)\BepInEx\plugins</BepInExPluginsDir>
     <!-- DDEN 系列统一放在 plugins\DDEN\ 子目录（BepInEx 会递归扫描） -->
     <DdenPluginsDir>$(BepInExPluginsDir)\DDEN</DdenPluginsDir>
-    <!-- 社区前置：CUCoreLib -->
-    <CoreLibDll>$(BepInExPluginsDir)\CUCoreLib.dll</CoreLibDll>
+    <!-- 社区前置：CUCoreLib（Together 5.5.9 起安装在 plugins\Together\ 下，兼容旧的 plugins\ 根目录） -->
+    <CoreLibDll Condition="'$(CoreLibDll)' == '' and Exists('$(BepInExPluginsDir)\CUCoreLib.dll')">$(BepInExPluginsDir)\CUCoreLib.dll</CoreLibDll>
+    <CoreLibDll Condition="'$(CoreLibDll)' == '' and Exists('$(BepInExPluginsDir)\Together\CUCoreLib.dll')">$(BepInExPluginsDir)\Together\CUCoreLib.dll</CoreLibDll>
+    <CoreLibDll Condition="'$(CoreLibDll)' == ''">$(BepInExPluginsDir)\CUCoreLib.dll</CoreLibDll>
     <!-- 部署开关：dotnet build -p:DeployOnBuild=true 直接把 dll 丢进 plugins -->
     <DeployOnBuild Condition="'$(DeployOnBuild)' == ''">false</DeployOnBuild>
   </PropertyGroup>

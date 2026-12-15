@@ -9,7 +9,7 @@ using static DDEN.NetPerfTracker.Enhanced.ModuleText;
 
 namespace DDEN.NetPerfTracker.Enhanced
 {
-    [BepInPlugin(Guid, "DDEN NetPerfTracker Enhanced", "0.2.2")]
+    [BepInPlugin(Guid, "DDEN NetPerfTracker Enhanced", "0.2.3")]
     [BepInDependency("com.dden.perf", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class EnhancedPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion, IDdenModuleGate, IDdenModuleActivity, IDdenModuleHealth
@@ -29,9 +29,9 @@ namespace DDEN.NetPerfTracker.Enhanced
         private string _frameStatus = "disabled";
         public string Id => "perfdeep";
         public string DisplayName => L("性能跟踪器增强");
-        public string Version => "0.2.2-alpha";
+        public string Version => "0.2.3-alpha";
         public string MinimumManagerVersion => "2.0.0";
-        public string TestedManagerVersion => "2.1.2";
+        public string TestedManagerVersion => "2.1.4";
         public string MinimumSharedVersion => "2.0.1";
         public string TestedSharedVersion => "2.0.1";
         public int RequiredSharedApiVersion => DdenApi.Version;

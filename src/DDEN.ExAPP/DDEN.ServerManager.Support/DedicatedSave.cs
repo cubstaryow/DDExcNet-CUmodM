@@ -31,6 +31,30 @@ namespace DDEN.ServerManager.Support
             DedicatedRoleGuard.Report = message => _log.Info(message);
             DedicatedRoleGuard.Install(_harmony, loadPatch.GetMethod("Prefix", All), typeof(SaveSystem).GetMethod("TryLoadGame"),
                 Reflect.Type("Together.ServerMain").GetMethod("FixedUpdate", All));
+            var dedicatedSettings = Reflect.Type("Together.DedicatedSettings");
+            var charSelect = Reflect.Type("Together.CharacterSelectWait");
+            var hostTransfer = Reflect.Type("Together.LobbyHostTransfer");
+            if (dedicatedSettings?.GetMethod("ForceFreshRun", All) != null && charSelect != null && hostTransfer != null)
+            {
+                var onStartOrLoad = charSelect.GetMethod("OnStartOrLoadClicked", All, null, new[] { typeof(bool) }, null);
+                var hostBeginLoad = charSelect.GetMethod("HostBeginLoadRun", All, null, Type.EmptyTypes, null);
+                var hostContinue = charSelect.GetMethod("HostContinueDirectly", All, null, Type.EmptyTypes, null);
+                var allowRun = hostTransfer.GetMethod("AllowRun", All, null, new[] { typeof(bool) }, null);
+                var netRunning = _net.GetProperty("IsRunning", All);
+                var netServer = _net.GetProperty("IsServer", All);
+                if (onStartOrLoad != null && hostContinue != null && allowRun != null && netRunning != null && netServer != null)
+                {
+                    DedicatedRoleGuard.InstallDedicatedLoadGuard(
+                        _harmony,
+                        onStartOrLoad,
+                        hostBeginLoad,
+                        () => (bool)allowRun.Invoke(null, new object[] { true })
+                            && (bool)netRunning.GetValue(null)
+                            && (bool)netServer.GetValue(null),
+                        () => hostContinue.Invoke(null, null));
+                    _log.Info("Dedicated CharacterSelectWait load guard installed (preserves QoL host bundle load).");
+                }
+            }
         }
         private void WriteDedicatedSlot(string stage, string fileName)
         {

@@ -16,7 +16,7 @@ $common = @('/nologo', '/noconfig', '/langversion:10', '/optimize+', '/debug:por
     "/reference:$facades/netstandard.dll", "/reference:$facades/System.Runtime.dll", "/reference:$facades/Newtonsoft.Json.dll",
     "/reference:$core/0Harmony.dll", "/reference:$core/Mono.Cecil.dll", "/reference:$core/MonoMod.Utils.dll")
 $sources = @('Program.cs', 'BudgetTests.cs', 'ScannerTests.cs', 'CatalogFixture.cs', 'CatalogRuntimeTests.cs', 'MetadataTests.cs', 'UnityFixture.cs', 'RuntimeTests.cs', 'RuntimeStub.cs', 'EntryPointTests.cs', 'LoadingProgressTests.cs', 'LoadingUiStub.cs') | ForEach-Object { Join-Path $PSScriptRoot $_ }
-$production = @('Bootstrap.cs', 'EntryPointInjector.cs', 'LoadingProgress.cs', 'LoadingLogListener.cs', 'RuntimeBridge.cs', 'RuntimeHooks.cs', 'CapabilityScanner.cs', 'InterceptBudget.cs') | ForEach-Object { Join-Path $repoRoot ('src/DDEN.ModLoader/' + $_) }
+$production = @('Bootstrap.cs', 'EntryPointInjector.cs', 'LoadingProgress.cs', 'LoadingLogListener.cs', 'LoaderTelemetry.cs', 'RuntimeConflictMonitor.cs', 'RuntimeBridge.cs', 'RuntimeHooks.cs', 'CapabilityScanner.cs', 'InterceptBudget.cs') | ForEach-Object { Join-Path $repoRoot ('src/DDEN.ModLoader/' + $_) }
 $executable = Join-Path $outputPath 'ModInterceptionTests.exe'
 & $dotnetPath $compiler @common '/target:exe' "/out:$executable" @sources @production
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

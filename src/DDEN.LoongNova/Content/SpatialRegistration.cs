@@ -56,6 +56,46 @@ namespace DDEN.LoongNova
             RechargerInactiveSprite = LoadSprite("spatial-recharger-inactive.png", "handcrank", reference, pixelWidth: 16, preserveFrame: true);
             recharger.AddSpawnComponent<MicroSpaceCrate>();
             ItemRegistry.Register(SpatialCatalog.ChargerId, (ItemInfo)recharger, RechargerInactiveSprite, 0);
+            RegisterMaterialStorageCrate();
+        }
+        private static void RegisterMaterialStorageCrate()
+        {
+            var crate = new CustomItemInfo
+            {
+                fullName = Text("materialCrateName"), description = Text("materialCrateDescription"),
+                category = "container", tags = "container", weight = SpatialCatalog.MaterialCrateWeight,
+                // 穿戴栏位对齐原版材料袋（materialpouch）：ThighB / thighback，视觉偏移 -5。
+                usable = false, wearable = true, desiredWearLimb = "ThighB", wearSlotId = "thighback",
+                wearableVisualOffset = -5, wearableArmor = SpatialCatalog.MaterialCrateArmor, value = 0, untradeable = true,
+                decayMinutes = SpatialCatalog.MaterialCrateDecayMinutes,
+                decayInfo = SpatialCatalog.MaterialCrateDecayInfo,
+                rotSpeed = 1.666f / SpatialCatalog.MaterialCrateDecayMinutes,
+                destroyAtZeroCondition = true,
+                DropPool = DropPool.None, WorldSpawnPerChunk = 0,
+                Container = new ContainerProperties
+                {
+                    Capacity = SpatialCatalog.MaterialCrateCapacity,
+                    MaxWeightPerItem = SpatialCatalog.MaterialCrateMaxItemWeight,
+                    EncumbranceReduction = SpatialCatalog.MaterialCrateEncumbranceMult,
+                    ItemsVisible = false,
+                    TagRestriction = MaterialPouchTagRestrictions()
+                }
+            };
+            ItemRegistry.Register(SpatialCatalog.MaterialCrateId, (ItemInfo)crate,
+                LoadSprite("material-storage-crate.png", "materialpouch", pixelWidth: 12, preserveFrame: true), 0);
+        }
+        private static string[] MaterialPouchTagRestrictions()
+        {
+            var prefab = Resources.Load<GameObject>("materialpouch");
+            var container = prefab != null ? prefab.GetComponent<Container>() : null;
+            var tags = container != null && container.tagRestriction != null && container.tagRestriction.Length > 0
+                ? (string[])container.tagRestriction.Clone()
+                : new[] { "material" };
+            var list = new List<string>(tags);
+            // 游戏 1.1.0：材料袋只收材料，子弹不再存入（对应原版 materialpouch 新语义）。
+            list.RemoveAll(t => string.Equals(t, "bullet", StringComparison.OrdinalIgnoreCase));
+            if (!list.Contains("material")) list.Add("material");
+            return list.ToArray();
         }
         private static Sprite RechargerPlaceholder()
         {
@@ -67,6 +107,17 @@ namespace DDEN.LoongNova
         {
             AddRecipe(SpatialCatalog.ComponentId, new List<RecipeItem>
             { Material(SpatialCatalog.MembraneId), Material(SpatialCatalog.MembraneId), Tool(DragonQuality), Material(MatterId) });
+        }
+        private static void RegisterMaterialStorageRecipes()
+        {
+            AddRecipe(SpatialCatalog.MaterialCrateId, new List<RecipeItem>
+            {
+                Material("materialpouch"), Material("materialpouch"),
+                Material("dden.loongnova.heavy-engineering-component"),
+                Material("scrappanel"), Material("scrappanel"),
+                Material(SpatialCatalog.MembraneId), Material(SpatialCatalog.MembraneId),
+                Material(DisposableSupplyRules.Id), Tool(DragonQuality)
+            }, 14);
         }
     }
 }

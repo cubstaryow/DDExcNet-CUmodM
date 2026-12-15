@@ -139,4 +139,4 @@ about.perf=帧率、耗时与联机反馈
 about.perfdeep=更细致的耗时分析（可选）
 about.saveeditor=查看与编辑存档
 about.unitlistmgr=查看物品、调整属性与生成
-about.loongnova=龙化装备包：龙化装备、能源与制造配方
+about.loongnova=自空间乱流中的异世界碎片内容

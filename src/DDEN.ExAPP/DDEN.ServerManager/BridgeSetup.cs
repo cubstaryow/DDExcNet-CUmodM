@@ -29,6 +29,29 @@ internal static class BridgeSetup
         string script = Path.Combine(root, "StartDedicatedServer.cmd"); ServerFiles.CheckAncestors(script);
         File.WriteAllText(script, "@echo off\r\npushd \"%~dp0server\"\r\nset DDEN_DUAL_PROCESS=1\r\nstart \"\" \"CasualtiesUnknown.exe\" --mp-nosteam --mp-startserver --mp-ip-port 127.0.0.1:7790 --mp-setrule AutoMinPlrsToStart 1 --mp-setrule AllowJoinWhileInGame 1 -screen-fullscreen 0 -screen-width 640 -screen-height 360 -logFile \"Player.log\"\r\npopd\r\n", Encoding.ASCII);
     }
+    internal static void RefreshSupport(string server, string binaries)
+    {
+        server = Path.GetFullPath(server);
+        binaries = Path.GetFullPath(binaries);
+        string source = Path.Combine(binaries, "DDEN.ServerManager.Support.dll");
+        string dest = Path.Combine(server, "BepInEx", "plugins", "DDENServerManager", "DDEN.ServerManager.Support.dll");
+        if (!File.Exists(source) || !File.Exists(dest)) return;
+        ServerFiles.CheckAncestors(source);
+        ServerFiles.CheckAncestors(dest);
+        byte[] expected = File.ReadAllBytes(source);
+        if (File.ReadAllBytes(dest).SequenceEqual(expected)) return;
+        EnsureStopped(server);
+        string temporary = dest + "." + System.Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllBytes(temporary, expected);
+            File.Replace(temporary, dest, null);
+        }
+        finally
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+        }
+    }
     private static void Setup(string game, string role, string shared, string binaries)
     {
         string plugins = Path.Combine(game, "BepInEx/plugins/DDEN"); ServerFiles.CheckAncestors(plugins); Directory.CreateDirectory(plugins);

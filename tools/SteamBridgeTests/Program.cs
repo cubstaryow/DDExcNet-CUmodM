@@ -26,7 +26,7 @@ failedName = "normal"; LocalJoinName.BeforeIntroduction();
 Check(failedName == "normal", "ordinary introduction has no pending override");
 DDEN.ExAPP.ExText.English=()=>true;
 Check(DDEN.ExAPP.ExText.Get("启动服务器")=="Start server","English server UI");
-Check(DDEN.ExAPP.ExText.Get("SERVER FILES    ·    1.0.2-beta    ·    本机独立专服").EndsWith("Local dedicated server"),"updated tool version retains English title");
+Check(DDEN.ExAPP.ExText.Get("SERVER FILES    ·    1.0.3-beta    ·    本机独立专服").EndsWith("Local dedicated server"),"updated tool version retains English title");
 Check(DDEN.ExAPP.ExText.Format("复制 {0}：{1}/{2}","中文目录",3,10)=="Copying 中文目录: 3/10","English progress preserves user data");
 Check(DDEN.ExAPP.ExText.Get("专服 QoL 槽位保存完成，旧槽位已保留在 dden-slot-history。").StartsWith("Dedicated QoL slot saved"),"English support log");
 Check(DDEN.ExAPP.ExText.Get("同步完成。被替换或移出的文件保留在 sync-history，服务器配置与存档未覆盖。").StartsWith("Sync complete"),"English sync completion log");
@@ -201,6 +201,7 @@ Check(MpAdapter.ReviewedBuild(mp.MainModule.Mvid.ToString("D")), "audited build"
 Check(MpAdapter.ReviewedBuild("b3b58466-cc0d-42b6-910c-d744dd135db2")
     && MpAdapter.ReviewedBuild("bc7fb9ce-a635-410e-87b8-006459d9580a")
     && MpAdapter.ReviewedBuild("a7ff0e26-0642-4ca2-92d6-660abe5130ce")
+    && MpAdapter.ReviewedBuild("d98d46bf-d556-4f1d-8163-0a97ad081a09")
     && !MpAdapter.ReviewedBuild(System.Guid.NewGuid().ToString()), "only audited MP binaries accepted");
 TypeDefinition T(string name) => mp.MainModule.Types.Single(t => t.FullName == "Together." + name);
 foreach (var pair in new[] { ("BasePlayer","ServerCreatePlayer"), ("Net","ValidateNewClientHandshake"), ("Multiplayer","GetClientConnectIntroductionPacket"), ("Multiplayer","GetModGUIDs"), ("KSteam","CheckSteam"), ("KSteam","Server_UpdateLobbyData"), ("TransportLiteNetLib","OnWantToConnect"), ("TransportSteamworks","OnWantToHostLobby"), ("TransportSteamworks","OnWantToJoinLobby") })
@@ -217,12 +218,13 @@ Check(T("UIMainMenu").Fields.Single(f => f.Name == "_USE_STEAM_MENU").FieldType.
 Check(T("UIMainMenu").Methods.Single(m => m.Name == "_GUI__DirectConnect").Parameters.Single().ParameterType.FullName == "UnityEngine.Rect", "local menu drawing contract");
 using var plugin = AssemblyDefinition.ReadAssembly(Path.GetFullPath("src/DDEN.ExAPP/DDEN.SteamBridge/bin/Release/DDEN.SteamBridge.dll"));
 Check(!plugin.MainModule.AssemblyReferences.Any(a => a.Name == "CasualtiesMP"), "no MP hard reference");
-string qolPath = Path.Combine(game, "BepInEx/plugins/QoL Unknown.dll");
+string qolPath = Path.Combine(game, "BepInEx/plugins/QoL.Unknown.dll");
+if (!File.Exists(qolPath)) qolPath = Path.Combine(game, "BepInEx/plugins/QoL Unknown.dll");
 if (!File.Exists(qolPath)) qolPath = Path.Combine(game, "BepInEx/plugins/QoL Unknown 1.1.5 - 实验剪切版.dll");
 using (var qol = AssemblyDefinition.ReadAssembly(qolPath))
 {
     string qolMvid = qol.MainModule.Mvid.ToString("D");
-    Check(qolMvid == "5ea3cb5d-6f49-4b39-b234-4693418f5c9d" || qolMvid == "00541570-251e-48b6-bb5f-335d505c5a9a", "audited dedicated QoL build");
+    Check(qolMvid == "5ea3cb5d-6f49-4b39-b234-4693418f5c9d" || qolMvid == "00541570-251e-48b6-bb5f-335d505c5a9a" || qolMvid == "2c1a215f-b7a0-42d0-b040-f77ebc2d5009" || qolMvid == "cdd4d449-8def-4098-974a-35953750d71e", "audited dedicated QoL build");
     var compat = qol.MainModule.Types.Single(t => t.FullName == "QoL_Unknown.MultiplayerCompat");
     Check(compat.Methods.Single(m => m.Name == "TeleportClientsToHostAfterDelay").Parameters.Single().ParameterType.FullName == "System.Single", "QoL delayed regroup scheduling signature");
     var regroup = compat.Methods.Single(m => m.Name == "TryTeleportClientsToHost");

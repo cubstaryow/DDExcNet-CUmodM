@@ -383,7 +383,7 @@ public static class CustomItems
 			{
 				Capacity = 6.5f,
 				MaxWeightPerItem = 2f,
-				TagRestriction = new string[] { "material", "bullet" },
+				TagRestriction = new string[] { "material" },
 				EncumbranceReduction = 0.175f
 			},
 			wearable = true,
@@ -414,7 +414,7 @@ public static class CustomItems
 			{
 				Capacity = 8f,
 				MaxWeightPerItem = 2f,
-				TagRestriction = new string[] { "material", "bullet" },
+				TagRestriction = new string[] { "material" },
 				EncumbranceReduction = 0.15f
 			},
 			wearable = true,
@@ -446,7 +446,7 @@ public static class CustomItems
 			{
 				Capacity = 10f,
 				MaxWeightPerItem = 2f,
-				TagRestriction = new string[] { "material", "bullet" },
+				TagRestriction = new string[] { "material" },
 				EncumbranceReduction = 0.1f
 			},
 			wearable = true,
