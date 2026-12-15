@@ -1,5 +1,48 @@
 # DS Tool Extension 变更记录
 
+## v1.9.6 · 2026-12-15
+
+**新增物品：促销牛奶盒 / Promo Milk（`promomilk`）**
+
+1500 ml 牛奶容器，容量与性价比高于原版牛奶盒。
+
+| 字段 | 值 |
+| --- | --- |
+| category | `water` |
+| slotRotation | -45 |
+| usable / usableOnLimb | true / false |
+| capacity | **1500 ml** |
+| defaultContents | `milk` × 1500 |
+| autoFill | true |
+| combineable | true |
+| destroyAtZeroCondition | false |
+| weight | 1.6（`scaleWeightWithCondition = true`，喝空降到 0.1） |
+| value | 4 |
+| rec | 5 |
+| 贴图 | `figure/Promo Milk.png`（8×15，PPU 8） |
+| 配方 | 无 |
+
+与原版牛奶盒对比：
+
+| 项 | 原版 `milk` | `promomilk` |
+| --- | --- | --- |
+| 容量 | 1000 ml | 1500 ml |
+| 重量 | 1.5 | 1.6 |
+| 价值 | 3 | 4 |
+| 每 ml 价值 | 0.0030 | 0.0027（更实惠） |
+
+满装 1500 ml 的饮用效果（按 `LiquidType.onDrink`）：补水 135、卡路里 45、蛋白质 6、体温 -3.75、快乐 +7.5。
+
+**掉落**
+
+与 `milk` 完全一致：不设 `DropPool` 与 `WorldSpawnPerChunk`，`UsesVanillaCategoryFallback` 返回 true，由 `ItemLootPoolPatch` 以 `SpawnFrequency = 1` 向 `water` 类别池追加 1 条（13 → 14 条），单件抽中率与出现频率等同原版。DS 自身的稀释机制只覆盖 `tool` / `container` / `utility` / `custom`，不介入 `water`。
+
+**实现要点**
+
+`CustomItemInfo` 继承自 `LiquidItemInfo`，因此直接支持 `capacity` / `autoFill` / `defaultContents`；CCL 会为液体容器自动补挂 `WaterContainerItem`，无需手动添加。
+
+验证边界：Release 编译 0 警告 0 错误；游戏内生成、饮用、喝空、合并与中英文显示均已确认。未验证：联机多端液体同步、与其他液体容器的合并边界。
+
 ## v1.9.5 · 2026-12-15
 
 **修复：改装防爆头盔插电池后不耗电**

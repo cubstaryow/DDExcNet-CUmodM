@@ -19,7 +19,7 @@ namespace DsToolExtension
     /// 第二件：实验性等离子束发射器（Experimentalplasmaemitter）——等离子切割器升级版。
     /// CCL 前置、多人兼容、DDEN L1 软接入（实验性 + 中英双语）。
     /// </summary>
-    [BepInPlugin(Guid, "DS Tool Extension", "1.9.5")]
+    [BepInPlugin(Guid, "DS Tool Extension", "1.9.6")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("com.a4kk.enhancedtools", BepInDependency.DependencyFlags.SoftDependency)]
@@ -38,6 +38,7 @@ namespace DsToolExtension
         public const string GravityBoxItemId = "Collapsiblegravitybox";
         public const string DawnDrillItemId = "DawnReconstructionDrillRig";
         public const string DawnMicrochipItemId = "dawn.dawnmicrochip";
+        public const string PromoMilkItemId = "promomilk";
         public const string DawnQualityId = "dawnification";
         public const string LoongNovaGuid = "com.dden.loongnova";
 
@@ -63,6 +64,8 @@ namespace DsToolExtension
         internal const string FoldableBoxFallbackDescription = "将工具箱拆分成三段，并使用铰链连接在一起";
         internal const string PortableBoxFallbackDescription = "重新拼接扩容了空间，容量更大的同时更好携带";
         internal const string GravityBoxFallbackDescription = "与重力袋融合制作，使其也可以通过安装电池以减轻里面物品的重量";
+        internal const string PromoMilkFallbackName = "促销牛奶盒";
+        internal const string PromoMilkFallbackDescription = "促销款的牛奶，更实惠的同时容量更大";
 
         internal static Plugin Instance;
         internal static ManualLogSource Log;
@@ -189,6 +192,7 @@ namespace DsToolExtension
                     TryRegisterItem(LegPackItemId, RegisterLegPack);
                     TryRegisterItem(AutoBeltItemId, RegisterAutoBelt);
                     TryRegisterItem(BlastHelmetItemId, RegisterBlastHelmet);
+                    TryRegisterItem(PromoMilkItemId, RegisterPromoMilk);
                     TryRegisterItem(IceItemId, RegisterIce);
                     TryRegisterItem(FoldableBoxItemId, RegisterFoldableToolbox);
                     TryRegisterItem(PortableBoxItemId, RegisterPortableBox);
@@ -617,6 +621,47 @@ namespace DsToolExtension
                 },
                 items = items
             });
+        }
+
+        /// <summary>
+        /// 促销牛奶盒：1500 ml 牛奶容器。容量与价值高于原版牛奶盒（1000 ml / value 3）。
+        /// 不设 DropPool / WorldSpawnPerChunk，随 water 类别池自然掉落，与原版一致。
+        /// </summary>
+        private void RegisterPromoMilk()
+        {
+            Sprite sprite = AssetLoader.LoadSpriteFromPluginFolder(this, "figure/Promo Milk.png", 8f);
+            if (sprite == null)
+                Logger.LogWarning("[DS Tool Extension] 未找到图标 'figure/Promo Milk.png'（应与 DLL 同目录）。");
+
+            var info = new CustomItemInfo
+            {
+                fullName = PromoMilkFallbackName,
+                description = PromoMilkFallbackDescription,
+                category = "water",
+                slotRotation = -45f,
+                usable = true,
+                usableOnLimb = false,
+                destroyAtZeroCondition = false,
+                combineable = true,
+                weight = 1.6f,
+                scaleWeightWithCondition = true,
+                value = 4,
+                rec = new Recognition(5),
+                capacity = 1500f,
+                autoFill = true,
+                defaultContents = new List<LiquidStack>
+                {
+                    new LiquidStack("milk", 1500f)
+                },
+                SpriteScale = 1f,
+                useAction = delegate (Body body, Item item)
+                {
+                    WaterContainerItem water = item.GetComponent<WaterContainerItem>();
+                    if (water != null) water.Drink(body);
+                }
+            };
+
+            ItemRegistry.Register(PromoMilkItemId, info, sprite);
         }
 
         /// <summary>冰玩偶：数值同原版毛绒玩偶，value 1，32×32 贴图，99%/1% 双音效。</summary>
