@@ -221,7 +221,7 @@ internal static class Program
 
         string root = Path.GetFullPath(".");
         using var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll"));
-        Check(assembly.Name.Version == new Version(2, 3, 2, 0), "tracker has an independent 2.3.2 component version");
+        Check(assembly.Name.Version == new Version(2, 3, 3, 0), "tracker has an independent 2.3.3 component version");
         Check(!assembly.MainModule.AssemblyReferences.Any(reference => reference.Name == "CasualtiesMP" || reference.Name == "LiteEntitySystem" || reference.Name == "LiteNetLib"), "optional probe never hard-references Together or its network libraries");
         foreach (var type in AllTypes(assembly.MainModule.Types))
         foreach (var method in type.Methods)
@@ -246,7 +246,7 @@ internal static class Program
         Check(sparse.Fields.Any(field => field.Name == "_dense" && field.FieldType.IsArray)
             && sparse.NestedTypes.Single(type => type.Name == "SparseEntry").Fields.Any(field => field.Name == "Value"), "read-only peer storage bindings match installed SparseMap metadata");
         var player = les.MainModule.Types.Single(type => type.FullName == "LiteEntitySystem.NetPlayer");
-        Check(player.Fields.Any(field => field.Name == "State") && player.Fields.Any(field => field.Name == "ServerTickChangedTime" && field.FieldType.FullName == "System.DateTime"), "installed peer state and acknowledgement timestamp bindings exist");
+        Check((player.Fields.Any(field => field.Name == "State") || player.Properties.Any(property => property.Name == "State")) && player.Fields.Any(field => field.Name == "ServerTickChangedTime" && field.FieldType.FullName == "System.DateTime"), "installed peer state and acknowledgement timestamp bindings exist");
     }
     private static System.Collections.Generic.IEnumerable<Mono.Cecil.TypeDefinition> AllTypes(System.Collections.Generic.IEnumerable<Mono.Cecil.TypeDefinition> types)
     {

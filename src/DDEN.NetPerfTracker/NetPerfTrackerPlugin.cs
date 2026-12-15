@@ -16,7 +16,7 @@ using UnityEngine;
 namespace DDEN.NetPerfTracker
 {
     /// <summary>Read-only, zero patches. Wall-frame timing, optional exact 2D marker and budgeted object censuses.</summary>
-    [BepInPlugin(Guid, "DDEN NetPerfTracker", "2.3.2")]
+    [BepInPlugin(Guid, "DDEN NetPerfTracker", "2.3.3")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.SoftDependency)]
     public class NetPerfTrackerPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion, IDdenModuleActivity, IDdenModuleGate
     {
@@ -83,7 +83,7 @@ namespace DDEN.NetPerfTracker
         public string Id => "perf";
         public string DisplayName => L(Title);
         public string MinimumManagerVersion => "2.0.0";
-        public string TestedManagerVersion => "2.1.2";
+        public string TestedManagerVersion => "2.1.4";
         public string MinimumSharedVersion => "2.0.1";
         public string TestedSharedVersion => "2.0.1";
         public int RequiredSharedApiVersion => DdenApi.Version;

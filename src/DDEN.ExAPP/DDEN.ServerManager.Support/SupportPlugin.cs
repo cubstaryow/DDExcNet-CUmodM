@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace DDEN.ServerManager.Support
 {
-    [BepInPlugin(Guid, "DDEN ServerManager Support", "0.1.8")]
+    [BepInPlugin(Guid, "DDEN ServerManager Support", "0.1.9")]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("org.bepinex.plugins.qol_unknown", BepInDependency.DependencyFlags.SoftDependency)]
     public sealed partial class SupportPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion
@@ -35,7 +35,7 @@ namespace DDEN.ServerManager.Support
         public string Summary => T(_status);
         public bool Ready { get; private set; }
         public string MinimumManagerVersion => "2.0.0";
-        public string TestedManagerVersion => "2.1.2";
+        public string TestedManagerVersion => "2.1.4";
         public string MinimumSharedVersion => "2.0.1";
         public string TestedSharedVersion => "2.0.1";
         public int RequiredSharedApiVersion => DdenApi.Version;

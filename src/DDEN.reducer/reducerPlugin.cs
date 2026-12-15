@@ -7,7 +7,7 @@ using DDEN.Shared;
 using UnityEngine;
 namespace DDEN.reducer
 {
-    [BepInPlugin(Guid, "DDEN reducer", "0.4.0")]
+    [BepInPlugin(Guid, "DDEN reducer", "0.4.1")]
     public sealed partial class ReducerPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion, IDdenModuleGate, IDdenModuleActivity, IDdenModuleHealth
     {
         // Keep the persisted identity during the assembly/directory rename.
@@ -28,7 +28,7 @@ namespace DDEN.reducer
         public string DisplayName => L("减速器");
         public string Version => "0.4.0-alpha";
         public string MinimumManagerVersion => "2.0.0";
-        public string TestedManagerVersion => "2.1.2";
+        public string TestedManagerVersion => "2.1.4";
         public string MinimumSharedVersion => "2.0.1";
         public string TestedSharedVersion => "2.0.2";
         public int RequiredSharedApiVersion => DdenApi.Version;

@@ -71,8 +71,8 @@ internal static class Program
         using var enhanced = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.NetPerfTracker.Enhanced/bin/Release/DDEN.NetPerfTracker.Enhanced.dll"));
         var hooks = enhanced.MainModule.Types.Single(type => type.Name == "DeepHooks");
         var plugin = enhanced.MainModule.Types.Single(type => type.Name == "EnhancedPlugin");
-        Check((string)plugin.CustomAttributes.Single(attribute => attribute.AttributeType.Name == "BepInPlugin").ConstructorArguments[2].Value == "0.2.2"
-            && plugin.Methods.Single(method => method.Name == "get_Version").Body.Instructions.Any(instruction => instruction.Operand is string value && value == "0.2.2-alpha"), "enhancement keeps a numeric loader version and explicit alpha release metadata");
+        Check((string)plugin.CustomAttributes.Single(attribute => attribute.AttributeType.Name == "BepInPlugin").ConstructorArguments[2].Value == "0.2.3"
+            && plugin.Methods.Single(method => method.Name == "get_Version").Body.Instructions.Any(instruction => instruction.Operand is string value && value == "0.2.3-alpha"), "enhancement keeps a numeric loader version and explicit alpha release metadata");
         var awake = plugin.Methods.Single(method => method.Name == "Awake");
         Check(awake.Body.Instructions.Any(instruction => instruction.Operand is string text && text == "启用客机负担计时"
             && instruction.Next.OpCode == Mono.Cecil.Cil.OpCodes.Ldc_I4_0), "additional peer timing defaults off independently");

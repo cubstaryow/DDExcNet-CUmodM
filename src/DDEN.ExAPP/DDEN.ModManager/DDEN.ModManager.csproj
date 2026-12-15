@@ -5,7 +5,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>DDEN.ModManager</AssemblyName>
     <RootNamespace>DDEN.ModManager</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <LangVersion>12</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>

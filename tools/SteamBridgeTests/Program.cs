@@ -26,7 +26,7 @@ failedName = "normal"; LocalJoinName.BeforeIntroduction();
 Check(failedName == "normal", "ordinary introduction has no pending override");
 DDEN.ExAPP.ExText.English=()=>true;
 Check(DDEN.ExAPP.ExText.Get("启动服务器")=="Start server","English server UI");
-Check(DDEN.ExAPP.ExText.Get("SERVER FILES    ·    1.0.2-beta    ·    本机独立专服").EndsWith("Local dedicated server"),"updated tool version retains English title");
+Check(DDEN.ExAPP.ExText.Get("SERVER FILES    ·    1.0.3-beta    ·    本机独立专服").EndsWith("Local dedicated server"),"updated tool version retains English title");
 Check(DDEN.ExAPP.ExText.Format("复制 {0}：{1}/{2}","中文目录",3,10)=="Copying 中文目录: 3/10","English progress preserves user data");
 Check(DDEN.ExAPP.ExText.Get("专服 QoL 槽位保存完成，旧槽位已保留在 dden-slot-history。").StartsWith("Dedicated QoL slot saved"),"English support log");
 Check(DDEN.ExAPP.ExText.Get("同步完成。被替换或移出的文件保留在 sync-history，服务器配置与存档未覆盖。").StartsWith("Sync complete"),"English sync completion log");

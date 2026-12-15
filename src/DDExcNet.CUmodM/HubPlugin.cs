@@ -16,7 +16,7 @@ namespace DDExcNet.CUmodM
     /// ① 一个窗口管全部功能界面与配置界面；② 兼容性总控（互斥检测、快捷键抢键、补丁栈、旧文件残留）；
     /// ③ 各模块功能页统一由管理器打开。
     /// </summary>
-    [BepInPlugin(Guid, "DDExcNet CUmod Manager", "2.1.3")]
+    [BepInPlugin(Guid, "DDExcNet CUmod Manager", "2.1.4")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("org.bepinex.plugins.qol_unknown", BepInDependency.DependencyFlags.SoftDependency)]
@@ -1073,7 +1073,7 @@ namespace DDExcNet.CUmodM
         private Vector2 _aboutScroll;
         private void DrawAbout(Rect area)
         {
-            float contentHeight = 280 + (ModuleVersionCatalog.KnownIds.Count + DdenHub.Modules.Count(m => ModuleVersionCatalog.Latest(m.Id) == null) + 2) * 22;
+        float contentHeight = 280 + (ModuleVersionCatalog.KnownIds.Count(id => id != "morethreadonmp") + DdenHub.Modules.Count(m => m.Id != "morethreadonmp" && ModuleVersionCatalog.Latest(m.Id) == null) + 2) * 22;
             _aboutScroll = DdenUI.BeginScrollView(area, _aboutScroll, new Rect(0, 0, Mathf.Max(1, area.width - 20), Mathf.Max(area.height, contentHeight)));
             try { DrawAboutContent(new Rect(0, 0, Mathf.Max(1, area.width - 20), contentHeight)); }
             finally { DdenUI.EndScrollView(); }
@@ -1113,13 +1113,14 @@ namespace DDExcNet.CUmodM
                 (T("module.manager"), ModuleVersionCatalog.ManagerRelease, T("about.manager")),
                 (T("module.shared"), DdenApi.SharedVersion, T("about.shared"))
             };
-            foreach (string id in ModuleVersionCatalog.KnownIds)
-            {
-                var module = DdenHub.Find(id);
-                rows.Add((ManagerText.ModuleName(id, id), SafeModuleVersion(module), AboutModuleNote(id)));
-            }
-            foreach (var module in DdenHub.Modules)
-                if (ModuleVersionCatalog.Latest(module.Id) == null) rows.Add((VersionModuleName(module), SafeModuleVersion(module), ""));
+        foreach (string id in ModuleVersionCatalog.KnownIds)
+        {
+            if (id == "morethreadonmp") continue; // 关于页不展示旧名 morethreadonmp 的减速器条目
+            var module = DdenHub.Find(id);
+            rows.Add((ManagerText.ModuleName(id, id), SafeModuleVersion(module), AboutModuleNote(id)));
+        }
+        foreach (var module in DdenHub.Modules)
+            if (module.Id != "morethreadonmp" && ModuleVersionCatalog.Latest(module.Id) == null) rows.Add((VersionModuleName(module), SafeModuleVersion(module), ""));
 
             foreach ((string name, string ver, string note) in rows)
             {
