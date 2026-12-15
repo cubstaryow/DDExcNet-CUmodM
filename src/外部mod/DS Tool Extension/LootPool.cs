@@ -35,16 +35,16 @@ namespace DsToolExtension
                 && (category == "tool" || category == "container" || category == "utility");
         }
 
-        /// <summary>原版 1.0.2 各类别池的条目数；实际池更大时按比例稀释。</summary>
+        /// <summary>原版 1.1.0 各类别池的条目数；实际池更大时按比例稀释。</summary>
         internal static int BaselineEntries(string category)
         {
             switch (category)
             {
                 case "tool": return 22;
-                case "utility": return 57;
+                case "utility": return 58;
                 case "medical": return 28;
                 case "container": return 17;
-                case "custom": return 104;
+                case "custom": return 105;
                 default: return 1;
             }
         }
