@@ -182,11 +182,11 @@ internal static class Program
             var shared = load.LoadFromAssemblyPath(Path.GetFullPath(Path.Combine(root, "src/DDEN.Shared/bin/Release/DDEN.Shared.dll")));
             var gate = shared.GetType("DDEN.Shared.DdenGate", true);
             var accepts = gate.GetMethod("AcceptsMpVersion");
-            foreach (string version in new[] { "5.5.5", "5.5.6", "5.5.8" })
+            foreach (string version in new[] { "5.5.5", "5.5.6", "5.5.8", "5.5.9" })
                 Check((bool)accepts.Invoke(null, new object[] { version }), "reviewed MP accepted: " + version);
-            foreach (string version in new[] { null, "", "5.5.4", "5.5.7", "5.5.9", "5.5.8-custom" })
+            foreach (string version in new[] { null, "", "5.5.4", "5.5.7", "5.5.10", "5.5.8-custom" })
                 Check(!(bool)accepts.Invoke(null, new object[] { version }), "unknown MP version remains guarded: " + version);
-            Check((string)gate.GetField("ExpectedMp").GetRawConstantValue() == "5.5.8", "compatibility label names the current audit");
+            Check((string)gate.GetField("ExpectedMp").GetRawConstantValue() == "5.5.9", "compatibility label names the current audit");
             var mp = load.LoadFromAssemblyPath(Path.Combine(game, "BepInEx/plugins/Together/CasualtiesMP.dll"));
             var harmony = load.LoadFromAssemblyPath(Path.Combine(game, "BepInEx/core/0Harmony.dll"));
             var type = fix.GetType("DDEN.MPfix.PlayerNameRepair", true);
@@ -223,7 +223,9 @@ internal static class Program
         string game = @"L:\SteamLibrary\steamapps\common\Casualties Unknown";
         using var mpfix = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.MPfix/bin/Release/DDEN.MPfix.dll"));
         using var shared = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.Shared/bin/Release/DDEN.Shared.dll"));
-        using var ccl = AssemblyDefinition.ReadAssembly(Path.Combine(game, "BepInEx/plugins/CUCoreLib.dll"));
+        string cclPath = Path.Combine(game, "BepInEx/plugins/CUCoreLib.dll");
+        if (!File.Exists(cclPath)) cclPath = Path.Combine(game, "BepInEx/plugins/Together/CUCoreLib.dll");
+        using var ccl = AssemblyDefinition.ReadAssembly(cclPath);
         using var mp = AssemblyDefinition.ReadAssembly(Path.Combine(game, "BepInEx/plugins/Together/CasualtiesMP.dll"));
         var all = Types(mpfix.MainModule.Types).ToArray();
         var spawn = all.Single(t => t.FullName == "DDEN.MPfix.Utils_Create_ModItemPatch");

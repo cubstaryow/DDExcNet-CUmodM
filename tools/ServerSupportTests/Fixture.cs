@@ -93,6 +93,7 @@ public static class Program
         Check(QolBuildValidator.ReviewedQolBuild("00541570-251e-48b6-bb5f-335d505c5a9a") && QolBuildValidator.ReviewedQolName("00541570-251e-48b6-bb5f-335d505c5a9a") == "QoL 1.1.5", "QoL 1.1.5 MVID recognized");
         Check(QolBuildValidator.ReviewedQolBuild("5ea3cb5d-6f49-4b39-b234-4693418f5c9d") && QolBuildValidator.ReviewedQolName("5ea3cb5d-6f49-4b39-b234-4693418f5c9d") == "QoL 1.1.6", "QoL 1.1.6 MVID recognized");
         Check(QolBuildValidator.ReviewedQolBuild("2c1a215f-b7a0-42d0-b040-f77ebc2d5009") && QolBuildValidator.ReviewedQolName("2c1a215f-b7a0-42d0-b040-f77ebc2d5009") == "QoL 1.1.7", "QoL 1.1.7 MVID recognized");
+        Check(QolBuildValidator.ReviewedQolBuild("cdd4d449-8def-4098-974a-35953750d71e") && QolBuildValidator.ReviewedQolName("cdd4d449-8def-4098-974a-35953750d71e") == "QoL 1.1.8", "QoL 1.1.8 MVID recognized");
         Check(!QolBuildValidator.ReviewedQolBuild(Guid.NewGuid().ToString("D")) && QolBuildValidator.ReviewedQolName("unknown") == null, "unknown QoL MVID rejected by allowlist");
         Check(!QolBuildValidator.TryAccept(typeof(QolMenu).Assembly, out _, out _, out string missingReason) && missingReason.Contains("SaveSaveMenuPatcher"), "missing QoL contracts rejected with diagnostic");
         Check(DDEN.DualProcess.Isolation.Patcher.TrySuppressDedicatedConsole(typeof(Together.DedicatedConsole).Assembly, typeof(Harmony).Assembly),

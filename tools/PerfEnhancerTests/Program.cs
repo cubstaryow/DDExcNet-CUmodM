@@ -116,14 +116,14 @@ internal static class Program
             if (!File.Exists(file) && spec.Assembly == "CpuOptimizationAdv") { Console.WriteLine("Optional CPU optimizer absent; its timing target remains unavailable."); continue; }
             using var targetAssembly = AssemblyDefinition.ReadAssembly(file);
             string targetMvid = targetAssembly.MainModule.Mvid.ToString();
-            if ((targetMvid == "bc7fb9ce-a635-410e-87b8-006459d9580a" || targetMvid == "a7ff0e26-0642-4ca2-92d6-660abe5130ce")
+            if ((targetMvid == "bc7fb9ce-a635-410e-87b8-006459d9580a" || targetMvid == "a7ff0e26-0642-4ca2-92d6-660abe5130ce" || targetMvid == "d98d46bf-d556-4f1d-8163-0a97ad081a09")
                 && spec.Type == "Together.HeaterMultiplayerRewrite" && spec.Method == "Tick")
             {
                 Check(!targetAssembly.MainModule.Types.Single(type => type.FullName == spec.Type).Methods.Any(method => Matches(method, spec)),
                     "5.5.6+ removed heater Tick: existing timing slot remains unavailable, never retarget an unrelated method");
                 continue;
             }
-            if (targetMvid == "a7ff0e26-0642-4ca2-92d6-660abe5130ce"
+            if ((targetMvid == "a7ff0e26-0642-4ca2-92d6-660abe5130ce" || targetMvid == "d98d46bf-d556-4f1d-8163-0a97ad081a09")
                 && spec.Type == "Together.ChunkSleep"
                 && (spec.Method == "Tick" || spec.Method == "EnsureRenderers" || spec.Method == "WakeFreshChunks"))
             {
@@ -151,17 +151,21 @@ internal static class Program
     {
         using var current = ModuleDefinition.ReadModule(Path.Combine(game, "BepInEx/plugins/Together/CasualtiesMP.dll"));
         string mpMvid = current.Mvid.ToString();
+        bool v559 = mpMvid == "d98d46bf-d556-4f1d-8163-0a97ad081a09";
         bool v558 = mpMvid == "a7ff0e26-0642-4ca2-92d6-660abe5130ce";
         bool next = mpMvid == "bc7fb9ce-a635-410e-87b8-006459d9580a";
         var identities = new Dictionary<string, string>
         {
-            ["CasualtiesMP"] = v558 ? "a7ff0e26-0642-4ca2-92d6-660abe5130ce"
+            ["CasualtiesMP"] = v559 ? "d98d46bf-d556-4f1d-8163-0a97ad081a09"
+                : v558 ? "a7ff0e26-0642-4ca2-92d6-660abe5130ce"
                 : next ? "bc7fb9ce-a635-410e-87b8-006459d9580a" : "b3b58466-cc0d-42b6-910c-d744dd135db2",
-            ["LiteEntitySystem"] = v558 ? "c220114e-f2e2-485b-b00b-aec422ac9195"
+            ["LiteEntitySystem"] = (v559 || v558) ? "c220114e-f2e2-485b-b00b-aec422ac9195"
                 : next ? "fe6734cb-c5e6-48d3-aca3-4fc9130a5a27" : "d5de1b72-d541-47cc-a4b5-f80346b7413a",
             ["K4os.Compression.LZ4"] = "1fa51266-35e0-4e92-91ae-ac398f1686fa"
         };
-        int[] sizes = v558
+        int[] sizes = v559
+            ? new[] { 164, 327, 153, 314, 451, 599, 802, 43, 18, 18 }
+            : v558
             ? new[] { 164, 327, 153, 314, 451, 294, 802, 43, 18, 18 }
             : new[] { 159, next ? 273 : 258, 153, 314, 451, 294, 591, 43, 18, 18 };
         foreach (var pair in TimingTargets.All.Skip(53).Select((spec, index) => (spec, index)))

@@ -105,17 +105,19 @@ namespace DDEN.ServerManager.Support
             }
             catch (Exception error) { _harmony?.UnpatchSelf(); _status = error.Message; _log.Exception(error, "QoL dedicated adapter unavailable"); }
         }
-        // 已核对的 QoL 构建身份：1.1.5 / 1.1.6 / 1.1.7 的反射契约（槽位菜单、多人包、主机世界状态、要塞/种子/计时/模组快照）
+        // 已核对的 QoL 构建身份：1.1.5 / 1.1.6 / 1.1.7 / 1.1.8 的反射契约（槽位菜单、多人包、主机世界状态、要塞/种子/计时/模组快照）
         // 逐项核对过，见 tools/QolContractCheck（15/15 齐全）；1.1.x 新构建若 15/15 契约齐全也会自动兼容启用。
         internal static bool ReviewedQolBuild(string mvid) => QolBuildValidator.ReviewedQolBuild(mvid);
         internal static string ReviewedQolName(string mvid) => QolBuildValidator.ReviewedQolName(mvid);
         internal static string ReviewedLesOrderLabel(string mpMvid, string lesMvid) =>
             mpMvid == "bc7fb9ce-a635-410e-87b8-006459d9580a" && lesMvid == "fe6734cb-c5e6-48d3-aca3-4fc9130a5a27" ? "Together 5.5.6"
             : mpMvid == "a7ff0e26-0642-4ca2-92d6-660abe5130ce" && lesMvid == "c220114e-f2e2-485b-b00b-aec422ac9195" ? "Together 5.5.8"
+            : mpMvid == "d98d46bf-d556-4f1d-8163-0a97ad081a09" && lesMvid == "c220114e-f2e2-485b-b00b-aec422ac9195" ? "Together 5.5.9"
             : null;
         internal static bool ReviewedMpBuild(string mvid) => mvid == "b3b58466-cc0d-42b6-910c-d744dd135db2"
             || mvid == "bc7fb9ce-a635-410e-87b8-006459d9580a"
-            || mvid == "a7ff0e26-0642-4ca2-92d6-660abe5130ce";
+            || mvid == "a7ff0e26-0642-4ca2-92d6-660abe5130ce"
+            || mvid == "d98d46bf-d556-4f1d-8163-0a97ad081a09";
         private ulong OwnerSteamId()
         {
             if (_ownerId.Value != 0) return _ownerId.Value;
@@ -127,7 +129,7 @@ namespace DDEN.ServerManager.Support
             GUI.Label(area, Summary + "\n\n" + T("在专服 QoL 界面保存和加载槽位。单机档归属游玩账号的 SteamID。")
                 + "\n" + T("专服模式跳过本地角色／存活／站立检测，保存实际玩家检查点。")
                 + "\n" + T("保存前的旧槽位保留在 DDEN-Profile/dden-slot-history。")
-                + "\n" + T("只支持已核对的 QoL 1.1.5／1.1.6／1.1.7（及 1.1.x 契约兼容）与 MP 5.5.5／5.5.6／5.5.8；不新增自动存档。"), DdenUI.Wrap);
+                + "\n" + T("只支持已核对的 QoL 1.1.5／1.1.6／1.1.7／1.1.8（及 1.1.x 契约兼容）与 MP 5.5.5／5.5.6／5.5.8／5.5.9；不新增自动存档。"), DdenUI.Wrap);
         }
         public bool DrawSettings(Rect area) => false;
         private void OnDestroy() { _lesHarmony?.UnpatchSelf(); _harmony?.UnpatchSelf(); DdenLocalization.Unregister(Config); }

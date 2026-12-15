@@ -176,6 +176,20 @@ namespace DDEN.Shared
         {
             get
             {
+                try
+                {
+                    // 游戏 1.1.0 起存档位是 persistentDataPath 下的 <Guid>.sv，当前载入的槽位只记在
+                    // SaveSystem.runToLoad（QoL 的 QoL 槽位加载时会先复制成 *.qol-load 再设给它）。
+                    string run = SaveSystem.runToLoad;
+                    if (!string.IsNullOrEmpty(run))
+                    {
+                        string name = System.IO.Path.GetFileName(run);
+                        const string staged = ".qol-load";
+                        if (name.EndsWith(staged, StringComparison.OrdinalIgnoreCase)) name = name.Substring(0, name.Length - staged.Length);
+                        if (!string.IsNullOrEmpty(name)) return name;
+                    }
+                }
+                catch { }
                 object v = Reflect.GetStatic(Reflect.Type("QoL_Unknown.SaveManager"), "CurrentSaveFile");
                 return v as string ?? "save.sv";
             }

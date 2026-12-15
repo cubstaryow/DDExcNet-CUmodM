@@ -88,9 +88,14 @@ namespace DDEN.LoongNova
         {
             var prefab = Resources.Load<GameObject>("materialpouch");
             var container = prefab != null ? prefab.GetComponent<Container>() : null;
-            return container != null && container.tagRestriction != null && container.tagRestriction.Length > 0
+            var tags = container != null && container.tagRestriction != null && container.tagRestriction.Length > 0
                 ? (string[])container.tagRestriction.Clone()
                 : new[] { "material" };
+            var list = new List<string>(tags);
+            // 游戏 1.1.0：材料袋只收材料，子弹不再存入（对应原版 materialpouch 新语义）。
+            list.RemoveAll(t => string.Equals(t, "bullet", StringComparison.OrdinalIgnoreCase));
+            if (!list.Contains("material")) list.Add("material");
+            return list.ToArray();
         }
         private static Sprite RechargerPlaceholder()
         {

@@ -21,9 +21,11 @@ namespace DDEN.ServerManager.Support
         private const float Interval = 0.5f;
         internal static Action<string> ReportSink;
 
-        private Type _netType, _menuType, _preRunType;
+        private Type _netType, _menuType, _preRunType, _serverMainType;
         private MethodInfo _findNext;
         private float _nextCheck;
+        private string _lastFocusState;
+        private float _nextFocusLog;
         private readonly HashSet<string> _reported = new HashSet<string>();
 
         private void Update()
@@ -33,8 +35,30 @@ namespace DDEN.ServerManager.Support
                 if (Time.unscaledTime < _nextCheck) return;
                 _nextCheck = Time.unscaledTime + Interval;
                 Tick();
+                CheckFocus();
             }
             catch (Exception ex) { Report("专服界面修复异常：" + ex.Message); }
+        }
+
+        /// <summary>
+        /// 专服前后台节流诊断：焦点 / runInBackground / 帧率设置 / timeScale / Together 自报 TPS。
+        /// 焦点或设置变化时立即记一条；失焦期间每 5 秒记一条用来对照 TPS。
+        /// </summary>
+        private void CheckFocus()
+        {
+            _netType ??= Reflect.Type("Together.Net");
+            if (_netType?.GetProperty("IsDedicatedServer", All)?.GetValue(null) is not true) return;
+            _serverMainType ??= Reflect.Type("Together.ServerMain");
+            int tps = _serverMainType?.GetField("CURRENT_TPS", All)?.GetValue(null) is int t ? t : -1;
+            int fps = _serverMainType?.GetField("CURRENT_FPS", All)?.GetValue(null) is int f ? f : -1;
+            string state = "focus=" + Application.isFocused + " bg=" + Application.runInBackground
+                + " target=" + Application.targetFrameRate + " vsync=" + QualitySettings.vSyncCount
+                + " ts=" + Time.timeScale.ToString("0.##") + " fixedDt=" + Time.fixedDeltaTime.ToString("0.####");
+            bool changed = state != _lastFocusState;
+            if (!changed && (Application.isFocused || Time.unscaledTime < _nextFocusLog)) return;
+            _lastFocusState = state;
+            _nextFocusLog = Time.unscaledTime + 5f;
+            Report("专服节流诊断：" + state + " tps=" + tps + " fps=" + fps);
         }
 
         private void Tick()
@@ -104,7 +128,7 @@ namespace DDEN.ServerManager.Support
 
         private Button FindNext(object menu, Button load)
         {
-            if (menu == null || load == null) return null;
+            if (menu == null) return null;
             if (_findNext == null)
             {
                 _menuType ??= Reflect.Type("Together.MpGamemodesMenu");
@@ -115,6 +139,7 @@ namespace DDEN.ServerManager.Support
                 if (_findNext != null && _findNext.Invoke(null, new object[] { menu, load }) is Button found && found != null) return found;
             }
             catch { /* fall through to name scan */ }
+            if (load == null) return null;
             // 兜底：按对象名找「Start」（原版「下一步」按钮的对象名就是 Start）。
             foreach (Button b in load.GetComponentsInParent<Button>(true)) { if (b != null && b != load && b.name == "Start") return b; }
             foreach (Button b in load.transform.parent != null ? load.transform.parent.GetComponentsInChildren<Button>(true) : Array.Empty<Button>())
