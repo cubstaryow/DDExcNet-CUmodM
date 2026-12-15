@@ -35,7 +35,12 @@ N 网提供两个包：
 - 主包 `DDEN-Suite-v1.10.0-Nexus.zip`：DDEN 公共层、管理器、多人修复、性能跟踪器、性能增强、存档编辑器、物品工具（路径为 `BepInEx/plugins/DDEN/`）。
 - 龙域武库单独包 `DDEN-LoongNova-v1.10.0-Nexus.zip`：只含 `DDEN.LoongNova.dll`，需要时另装，避免重复安装。
 
-GitHub 发布包另含套件整包与性能包，以及专用服务器工具包；详见对应附件与打包清单。
+GitHub 附件包括：
+
+- `DDEN-Suite-v1.10.0.zip`：DDEN 公共层、管理器、多人修复、性能跟踪器、性能跟踪器增强、存档编辑器、物品工具、龙域武库。
+- `DDEN-Perf-v1.10.0.zip`：性能跟踪器与性能跟踪器增强。
+- `DDEN-ServerManager-v1.10.0.zip`：专用服务器管理器及其配套组件，附安装说明。
+- `DDEN.ModManager-v1.0.1.exe`：模组管理器单文件程序（内置 DDEN.ModLoader 0.1.3）。
 
 ## 组件与主要功能
 
