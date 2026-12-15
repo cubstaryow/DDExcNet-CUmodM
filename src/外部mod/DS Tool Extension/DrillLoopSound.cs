@@ -133,9 +133,14 @@ namespace DsToolExtension
         }
 
         /// <summary>静态缓存：所有钻机共享同一个 drillLoop clip；资源被卸载后重新加载。</summary>
+        private static float _nextDrillClipRetry;
+        private static bool _drillClipMissing;
+
         private static AudioClip LoadDrillClip()
         {
             if (_cachedClip != null) return _cachedClip;
+            // 失败后节流，避免每次 Update 都重新走 Resources.Load。
+            if (_drillClipMissing && Time.unscaledTime < _nextDrillClipRetry) return null;
             try
             {
                 GameObject prefab = Resources.Load<GameObject>("heavydrill");
@@ -148,6 +153,11 @@ namespace DsToolExtension
             }
             catch { }
             _cachedClip = Resources.Load<AudioClip>("drillLoop");
+            if (_cachedClip == null)
+            {
+                _drillClipMissing = true;
+                _nextDrillClipRetry = Time.unscaledTime + ClipRetryInterval;
+            }
             return _cachedClip;
         }
         private void Update()

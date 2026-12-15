@@ -19,7 +19,7 @@ namespace DsToolExtension
     /// 第二件：实验性等离子束发射器（Experimentalplasmaemitter）——等离子切割器升级版。
     /// CCL 前置、多人兼容、DDEN L1 软接入（实验性 + 中英双语）。
     /// </summary>
-    [BepInPlugin(Guid, "DS Tool Extension", "1.9.6")]
+    [BepInPlugin(Guid, "DS Tool Extension", "1.9.7")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("com.a4kk.enhancedtools", BepInDependency.DependencyFlags.SoftDependency)]
@@ -1144,7 +1144,8 @@ namespace DsToolExtension
         /// </summary>
         private static void RegisterDawnDrillRecipe(bool hasET)
         {
-            bool hasLN = Chainloader.PluginInfos.ContainsKey(LoongNovaGuid);
+            bool hasLN = Chainloader.PluginInfos != null &&
+                Chainloader.PluginInfos.ContainsKey(LoongNovaGuid);
 
             List<RecipeItem> items;
             if (hasLN)
@@ -1335,6 +1336,7 @@ namespace DsToolExtension
                 UpdateItemText(FoldableBoxItemId, FoldableBoxFallbackName, FoldableBoxFallbackDescription);
                 UpdateItemText(PortableBoxItemId, PortableBoxFallbackName, PortableBoxFallbackDescription);
                 UpdateItemText(GravityBoxItemId, GravityBoxFallbackName, GravityBoxFallbackDescription);
+                UpdateItemText(PromoMilkItemId, PromoMilkFallbackName, PromoMilkFallbackDescription);
             }
             catch (Exception ex)
             {

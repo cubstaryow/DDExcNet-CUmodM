@@ -137,7 +137,12 @@ namespace DsToolExtension
             // 灯亮着就耗电。原版 LightItem 只管开关，不做电量结算，
             // 原版灯类物品也是靠 decayMinutes 衰减而非电池，所以这里自己扣。
             if (_lit && _item != null && _item.battery != null && _item.battery.hasCharge)
-                _item.battery.DrainCharge(Time.deltaTime / DrainSeconds);
+            {
+                float drain = Time.deltaTime / DrainSeconds;
+                // 电池数值异常时跳过扣电，避免把 condition 推成 NaN。
+                if (!float.IsNaN(drain) && !float.IsInfinity(drain) && drain > 0f)
+                    _item.battery.DrainCharge(drain);
+            }
 
             if (Time.unscaledTime < _nextStateRefresh) return;
             _nextStateRefresh = Time.unscaledTime + StateRefreshInterval;

@@ -1,5 +1,31 @@
 # DS Tool Extension 变更记录
 
+## v1.9.7 · 2026-12-15
+
+代码审计与修复（不改变玩法数值）。
+
+**修复的缺陷**
+
+1. **促销牛奶盒语言切换不生效**：`Locale_LoadLanguage_Postfix` 只更新了 11 个物品的文本，漏掉 `PromoMilkItemId`。补上后中英文切换对促销牛奶盒生效。
+2. **`Chainloader.PluginInfos` 未判 null**：`RegisterDawnDrillRecipe` 里直接 `Chainloader.PluginInfos.ContainsKey(...)`，与 `Awake` 里的写法不一致。补上 null 检查，避免 BepInEx 未就绪时抛异常。
+3. **`BlastHelmetLight` 耗电缺 NaN 守卫**：`Time.deltaTime / DrainSeconds` 若出现异常值会把 `condition` 推成 NaN。加 `IsNaN/IsInfinity` 与 `> 0` 判断。
+4. **`DrillLoopSound.LoadDrillClip` 失败无节流**：音效缺失时每次 `Update` 都重新 `Resources.Load`。新增 `_drillClipMissing` + `ClipRetryInterval` 节流。
+5. **`AmmoBeltAutoReload.ComputeWorn` 重复查找 Body**：每次 `IsWorn()` 都走 `GetComponentInParent<Body>()`。缓存 `_ownerCache`，并在 `Awake`/`OnDestroy`/`OnTransformParentChanged` 清空。
+6. **`UnloadRoundInto` 未校验 `box.rounds` NaN**：补 `float.IsNaN` 判断。
+7. **`BeltShotgunRules.LoadFromBelt` 重复处理**：`LoadMag` 在枪满/弹药不匹配时可能不消耗子弹，导致同一发在下一轮被重复处理。加 `IsChildOf` 检查。
+8. **`LootPoolPatches.TargetMethod` 重复反射**：每次被 Harmony 调用都重新解析 `ExplicitPools`。加 `_sourcePoolsResolved` 缓存；解析失败时输出一次警告（此前静默降级）。
+9. **`DawnDrillBatteryCompat.SpawnCustomItem` 未校验 condition**：`NaN`/`Infinity` 会让生成的电池耐久异常。加 `Clamp01` 与有限性检查。
+
+**核查确认（未改动）**
+
+- `DsLootRules` 的 `EntryChance`（÷0.4）与 `TryPick`（×0.4）在数学上互相抵消，实际概率 = 权重和 × 稀释率，无双重惩罚。
+- 四处 `DrainCharge` 调用都在 `HasBatteryCharge(item)` 之后，`item.battery` 已保证非空。
+- `DrillLoopSound.Evaluate` 的 `local == null` 已在入口判断。
+- `NetState` 反射解析失败会按 5 秒间隔重试，不会永久锁死。
+- `AmmoBelt` 的 `Containers`/`Items`/`Seen` 每次使用前都已 `Clear`。
+
+验证边界：Release 编译 0 警告 0 错误。未做游戏内回归测试。
+
 ## v1.9.6 · 2026-12-15
 
 **新增物品：促销牛奶盒 / Promo Milk（`promomilk`）**
