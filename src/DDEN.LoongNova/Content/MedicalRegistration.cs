@@ -36,12 +36,24 @@ namespace DDEN.LoongNova
             {IconSprite=awakening,Intensity=status.Sleep>0?1:0,Name=Text(status.Sleep>0?"awakeningSleepName":"awakeningBuffName"),Description=string.Format(Text(status.Sleep>0?"awakeningSleepDescription":"awakeningBuffDescription"),status.Sleep>0?status.Sleep:status.Remaining)});
             MoodleRegistry.RegisterBody<NeuralResilience>((body,status)=>status.Charges<=0?null:new StatusMoodleDefinition
             {IconSprite=resilience,Intensity=0,Name=Text("resilienceBuffName"),Description=Text("resilienceBuffDescription")});
+            var emptyAmpoule = LoadSprite("ampoule.png", "syringe", pixelWidth: 10, worldPixelsPerUnit: 30, preserveFrame: true);
             ItemRegistry.Register(MedicalCatalog.EmptyId, (ItemInfo)new CustomItemInfo
             {
                 fullName = Text("emptyAmpouleName"), description = Text("emptyAmpouleDescription"), category = "custom", tags = "material",
                 weight = 0.1f, value = 0, untradeable = true, usable = false, destroyAtZeroCondition = false,
                 DropPool = DropPool.None, WorldSpawnPerChunk = 0
-            }, LoadSprite("ampoule.png", "syringe", pixelWidth: 10, worldPixelsPerUnit: 30, preserveFrame: true), 0);
+            }, emptyAmpoule, 0);
+            MoodleRegistry.RegisterBody<RawDragonPlasmaAftereffect>((body, status) =>
+            {
+                if (status.Remaining <= 0f) return null;
+                int intensity = RawDragonPlasmaRules.Severity(status.Remaining, status.ActiveElapsed);
+                return new StatusMoodleDefinition
+                {
+                    IconSprite = emptyAmpoule, Intensity = intensity, Critical = RawDragonPlasmaRules.IsCritical(status.Remaining, status.ActiveElapsed), Important = true,
+                    Name = Text("rawPlasmaBuffName"),
+                    Description = Text("rawPlasmaBuffDescription")
+                };
+            });
             MoodleRegistry.RegisterLimb<LimbGrowth>((limb, status) => status.Remaining <= 0 ? null : new StatusMoodleDefinition
             {
                 IconSprite = regeneration, Intensity = 0, Name = Text(status.FaceTargets!=0?"faceGrowthBuffName":"growthBuffName"),
@@ -79,6 +91,43 @@ namespace DDEN.LoongNova
                 CustomData = new Dictionary<string, object> { [MedicalCatalog.DataKey] = id == MedicalCatalog.RegenerationId ? "regeneration" : id == MedicalCatalog.MedicalId ? "medical" : id }
             }, sprite, 0);
             return sprite;
+        }
+        private static void RegisterMedicalLiquids()
+        {
+            foreach (var spec in AmpouleFluidCatalog.All)
+            {
+                LiquidRegistry.Register(spec.FluidId, new CustomLiquidInfo
+                {
+                    name = Text(spec.LocaleKey),
+                    description = Text(spec.LocaleKey + "dsc"),
+                    color = new Color32(spec.R, spec.G, spec.B, 255),
+                    valuePerLiter = spec.ValuePerLiter,
+                    healthUsable = false,
+                    injectable = true,
+                    injectionSickness = 0f,
+                    unobtainable = false,
+                    nondescriptDangerous = true,
+                    onDrink = RawDragonPlasmaEffects.ApplyDrink,
+                    onInject = RawDragonPlasmaEffects.ApplyInject
+                });
+            }
+        }
+        private static void RegisterAmpouleFluidRecipes()
+        {
+            foreach (var spec in AmpouleFluidCatalog.All)
+            {
+                if (spec.AmpouleId == MedicalCatalog.MedicalId) continue;
+                AddRecipe(spec.AmpouleId, new List<RecipeItem>
+                {
+                    Material(MedicalCatalog.EmptyId),
+                    new RecipeItem(spec.VolumeMl) { specific = true, specificId = spec.FluidId, isLiquid = true },
+                    new RecipeItem(DragonizationRules.Cost(AmpouleFluidCatalog.CraftDragonization))
+                    {
+                        quality = new CraftingQuality(DragonQuality, AmpouleFluidCatalog.CraftDragonization),
+                        destroyItem = false
+                    }
+                }, AmpouleFluidCatalog.CraftIntelligence);
+            }
         }
     }
 }

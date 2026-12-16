@@ -91,12 +91,17 @@ namespace DDEN.LoongNova
                 RegisterFluid();
                 RegisterJiahao();
             }
+            using (LiquidRegistry.BeginOwnerRegistration(LoongNovaPlugin.Guid))
+            {
+                RegisterMedicalLiquids();
+            }
             using (RecipeRegistry.BeginOwnerRegistration(LoongNovaPlugin.Guid))
             {
                 RegisterRecipes();
                 // 追加配方必须排在既有配方之后：配方索引是存档与学习记录的稳定身份。
                 RegisterFluidRecipes();
                 RegisterMaterialStorageRecipes();
+                RegisterAmpouleFluidRecipes();
             }
         }
 

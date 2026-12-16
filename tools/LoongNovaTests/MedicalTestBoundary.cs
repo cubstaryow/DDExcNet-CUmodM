@@ -27,17 +27,19 @@ namespace CUCoreLib.Helpers
         }
     }
 }
+public sealed class Vomiter { public int Vomits; public void Vomit() { Vomits++; } }
 public sealed partial class Body
 {
     public bool alive {get=>brainHealth>0;set=>brainHealth=value?100:0;}
     public float brainHealth=100,bloodOxygen,bloodPressure,heartRate,respiratoryRate,bloodVesselSize,bloodViscosity,heartRatePressureOffset;
     public float fibrillationProgress,strokeAmount,internalBleeding,hemothorax,shock,painShock,traumaAmount,averagePain,totalBleedSpeed;
     public float temperature,septicShock,venomCurrent,venomTotal,radiationSickness,sicknessAmount,hunger,thirst,energy,stamina;
-    public bool eyeGone,bothEyesGone,disfigured,usedNeuralBooster;
+    public bool eyeGone,bothEyesGone,disfigured,usedNeuralBooster,triedRollingLastStand,succesfullyRolledLastStand;
     public float brainGrowSickness,maxSpeed=1,moveForce=1,jumpSpeed=1,happiness;
     public bool breathing,fibrillationForced,hasPulmonaryEmbolism,sleeping;
     public Painkillers Opioids;
     public SleepingPills Sedatives;
+    public Vomiter vomiter = new Vomiter();
     public bool TryGetComponent<T>(out T value) where T:class {value=Opioids as T ?? Sedatives as T;return value!=null;}
     public float bloodVolume=100,consciousness=100;
     public Limb[] limbs=System.Array.Empty<Limb>();
@@ -46,6 +48,7 @@ public sealed partial class Body
     public int Ragdolls;
     public void Ragdoll(){Ragdolls++;}
     public void WakeUp(){sleeping=false;}
+    public void TryLastStand(){}
     public OfflineNetBody NetworkBody;
 }
 public sealed class Limb
@@ -61,14 +64,14 @@ public sealed class Limb
     public readonly UnityEngine.Collider2D Collider=new UnityEngine.Collider2D();
     public T GetComponent<T>() where T:class=>Collider as T;
     public void Heal(){muscleHealth=skinHealth=100;bleedAmount=infectionAmount=pain=0;infected=false;}
-    public float muscleHealth=100,skinHealth=100,infectionAmount,bleedAmount,pain,disinfectionTime;
+    public float muscleHealth=100,skinHealth=100,infectionAmount,bleedAmount,pain,disinfectionTime,boneHealTimer;
     public System.Action OnReattach;
     public readonly System.Collections.Generic.Dictionary<System.Type,object> Statuses=new();
     public void Reattach(){Reattachments++;OnReattach?.Invoke();}
     public void SetDisinfect(float time){disinfectionTime=System.Math.Max(disinfectionTime,time);}
     public bool broken,dislocated;
     public int BoneRepairs,Relocations;
-    public void MendBone(){broken=false;BoneRepairs++;}
+    public void MendBone(){broken=false;boneHealTimer=0;BoneRepairs++;}
     public void UnDislocate(){dislocated=false;Relocations++;}
 }
 public sealed class WoundView
@@ -108,7 +111,7 @@ public static class OfflineMedicalSync
 }
 namespace UnityEngine
 {
-    public static class Random { public static int NextInt=2; public static int Range(int min,int max)=>System.Math.Clamp(NextInt,min,max-1); }
+    public static class Random { public static int NextInt=2; public static float NextFloat=15f; public static int Range(int min,int max)=>System.Math.Clamp(NextInt,min,max-1); public static float Range(float min,float max)=>System.Math.Clamp(NextFloat,min,max); }
     public struct Vector3 {public static Vector3 zero=>default;}
     public static class Mathf
     {

@@ -24,6 +24,7 @@ namespace DDEN.LoongNova
             if (Mp.IsRunning && (!Mp.IsServer || !Mp.CoreReady)) throw new InvalidOperationException("Revival requires authority");
             if (body == null || body.alive) return false;
             if (!IsPlayer(body)) return false;
+            RawDragonPlasmaEffects.Clear(body);
             object netBody = Mp.IsRunning ? NetworkAccess.NetBody(body) : null;
 
             // Use native reattachment so the existing MP patch also restores collisions and hinges.

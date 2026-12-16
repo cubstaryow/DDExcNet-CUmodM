@@ -69,6 +69,8 @@
     <Compile Include="../../src/DDEN.LoongNova/UI/GunVisualState.cs" Link="GunVisualState.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Weapons/WorkReportBudget.cs" Link="WorkReportBudget.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Medical/AmpouleState.cs" Link="AmpouleState.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Medical/AmpouleFluidRules.cs" Link="AmpouleFluidRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Medical/RawDragonPlasmaEffects.cs" Link="RawDragonPlasmaEffects.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Medical/MedicalRules.cs" Link="MedicalRules.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Medical/SupportMedicalRules.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Medical/SupportMedicalEffects.cs" />

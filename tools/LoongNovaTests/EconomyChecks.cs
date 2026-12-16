@@ -26,22 +26,22 @@ internal static class EconomyChecks
             check((charge>=battery.minimumCondition)==(charge>0.9f),"Energy component requires more than 90% charge");
         check(recipes[CannonAmmoState.DrillId].result.amount==4 && recipes[CannonAmmoState.DrainId].result.amount==2
             && recipes[CannonAmmoState.BreachId].result.amount==2,"Batch yields must match the approved sheet");
+        var medicalPhysical=recipes[MedicalCatalog.MedicalId].items.Where(i=>i.specific&&!i.isLiquid).GroupBy(i=>i.specificId).ToDictionary(g=>g.Key,g=>g.Count());
+        check(medicalPhysical.Count==1&&medicalPhysical.GetValueOrDefault(MedicalCatalog.EmptyId)==1,"Medical ampoule filling consumes one empty ampoule");
         var liquids=recipes[MedicalCatalog.MedicalId].items.Where(i=>i.isLiquid&&i.specific).ToDictionary(i=>i.specificId,i=>i.minimumCondition);
-        check(liquids.Count==5&&liquids["lrdserum"]==20&&liquids["antivenom"]==10&&liquids["painkillers"]==10
-            &&liquids["biochem"]==10&&liquids["antirad"]==10,"Medical ampoules must consume the requested five exact native liquid amounts");
-        var qualities=recipes[MedicalCatalog.MedicalId].items.Where(i=>i.isLiquid&&!i.specific).ToDictionary(i=>i.quality.id,i=>i.quality.amount);
-        check(qualities.Count==3&&qualities["disinfectant"]==10&&qualities["opiate"]==10&&qualities["water"]==20,
-            "Disinfection, opiate and fluid requirements must use native liquid qualities rather than physical material IDs");
+        check(liquids.Count==1&&liquids[AmpouleFluidCatalog.MedicalFluidId]==200,"Medical ampoules must consume 200ml of rapid healing plasma");
+        check(!recipes[MedicalCatalog.MedicalId].items.Any(i=>i.isLiquid&&!i.specific)&&recipes[MedicalCatalog.MedicalId].INT==AmpouleFluidCatalog.CraftIntelligence,
+            "Medical ampoules no longer use old native liquid qualities and require INT 14");
         var emptyFluid=recipes[MedicalCatalog.EmptyId].items.Single(i=>i.isLiquid);
         check(emptyFluid.specific&&emptyFluid.specificId=="biochem"&&emptyFluid.minimumCondition==10,"Empty ampoule manufacture must consume10ml biochemical fluid");
         foreach(string id in new[]{CannonAmmoState.DrillId,CannonAmmoState.DrainId,CannonAmmoState.BreachId,MedicalCatalog.EmptyId,MedicalCatalog.MedicalId,MedicalCatalog.InjectorId})
         {
             var quality=recipes[id].items.Single(i=>!i.isLiquid&&!i.specific);
-            float units=id==CannonAmmoState.DrillId?400:100;
+            float units=id==CannonAmmoState.DrillId?400:id==MedicalCatalog.MedicalId?AmpouleFluidCatalog.CraftDragonization:100;
             check(!quality.destroyItem&&quality.quality.id==Registration.DragonQuality&&quality.quality.amount==units
                 &&Math.Abs(quality.minimumCondition-DragonizationRules.Cost(units))<0.000001,"Each new recipe must debit its exact dragonization requirement");
         }
-        check(!recipes.ContainsKey(MedicalCatalog.RegenerationId),"Emergency regeneration ampoules remain loot-only");
+        check(!recipes.ContainsKey(MedicalCatalog.RegenerationId),"Other ampoule filling recipes append after material storage recipes rather than inside ArsenalRecipes");
         var slot=new AmpouleState();check(MedicalMarket.InjectorValue(slot)==0,"An injector without an ampoule must be unsellable through zero native value");
         slot.Load(MedicalCatalog.MedicalId,1,false);check(MedicalMarket.InjectorValue(slot)==40,"A medically loaded injector must be worth40");
         slot.Consume(out _);check(MedicalMarket.InjectorValue(slot)==20,"An injector containing an empty ampoule must be worth20");

@@ -90,6 +90,8 @@ namespace DDEN.LoongNova
                 _harmony.PatchAll(typeof(PermissionCardTrade));
                 _harmony.PatchAll(typeof(RegenerationComaPatch));
                 _harmony.PatchAll(typeof(SupportMedicalPatch));
+                _harmony.PatchAll(typeof(RawDragonPlasmaPatch));
+                _harmony.PatchAll(typeof(RawDragonPlasmaLastStandPatch));
                 _harmony.PatchAll(typeof(NeuralBoosterTolerance));
                 _harmony.PatchAll(typeof(LimbGrowthPatch));
                 _harmony.PatchAll(typeof(MedicalTreatmentPatch));

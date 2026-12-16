@@ -14,11 +14,20 @@ internal static class Program
         Check(Math.Abs(NutritionQualityRules.Recover(50,30)-53)<0.00001f,"Thirty seconds heals three health/mood points");
         Check(NutritionQualityRules.Recover(99.99f,1)==100 && NutritionQualityRules.Recover(110,1)==110,
             "Recovery caps at normal without reducing an existing bonus");
-        Check(Math.Abs(NutritionQualityRules.Weight(-10,30)+9.4f)<0.00001f,"Underweight slowly gains 0.6 over thirty seconds");
-        Check(NutritionQualityRules.Weight(-0.01f,1)==0 && NutritionQualityRules.Weight(2,30)==2,
-            "Weight gain never overshoots or fattens a normal/heavy player");
-        Check(NutritionQualityRules.Recover(50,0)==50 && NutritionQualityRules.Weight(-5,-1)==-5,
-            "Paused or invalid negative steps cannot create recovery");
+        Check(Math.Abs(NutritionQualityRules.Weight(-10,30)+8.2f)<0.00001f,"Underweight compensates moderately (+1.8 over thirty seconds)");
+        Check(NutritionQualityRules.Weight(-0.05f,1)==0 && NutritionQualityRules.Weight(0.01f,1)==0 && NutritionQualityRules.Weight(0,30)==0,
+            "Weight alignment clamps at zero from either side without overshooting");
+        Check(Math.Abs(NutritionQualityRules.Weight(10,30)-9.55f)<0.00001f
+            && NutritionQualityRules.UnderweightRatePerSecond > NutritionQualityRules.OverweightRatePerSecond,
+            "Overweight aligns gently toward zero at a lower rate than underweight");
+        Check(Math.Abs(NutritionQualityRules.HealBone(100,30)-94f)<0.00001f
+            && NutritionQualityRules.HealBone(3,30)==0 && NutritionQualityRules.HealBone(0,30)==0
+            && NutritionQualityRules.HealBone(50,-1)==50 && NutritionQualityRules.HealBone(50,float.NaN)==50
+            && double.IsNaN(NutritionQualityRules.HealBone(float.NaN,1)),
+            "Satisfied moodle provides mild fracture healing without negative/NaN corruption");
+        Check(NutritionQualityRules.Recover(50,0)==50 && NutritionQualityRules.Weight(-5,-1)==-5 && NutritionQualityRules.Weight(5,-1)==5
+            && NutritionQualityRules.Weight(-5,float.NaN)==-5 && NutritionQualityRules.Weight(5,float.PositiveInfinity)==5,
+            "Paused or invalid steps cannot mutate health, mood or weight");
         var state=new NutritionState();Check(state.Amount==0,"New device is empty");
         Check(!state.Add(float.NaN)&&!state.Add(float.PositiveInfinity)&&!state.Add(-1),"Invalid food values rejected");
         Check(state.Add(1000)&&!state.Add(1)&&state.Amount==1000,"Full capacity is atomic and rejects overflow");

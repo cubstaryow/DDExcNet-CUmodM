@@ -21,16 +21,25 @@ namespace DDEN.LoongNova
         internal const float BurstInfectionPerSecond = 40;
         internal const float BurstBleedPerSecond = 30;
         internal const float BurstPainPerSecond = 50;
+        internal const float BurstBoneHealPerSecond = 2f;
         internal const float BlessingSeconds = 120;
         internal const float BlessingHealthPerSecond = 0.5f;
         internal const float BlessingInfectionPerSecond = 0.5f;
         internal const float BlessingPainPerSecond = 5;
+        internal const float BlessingBoneHealPerSecond = 0.25f;
         internal const float DisinfectSeconds = 600;
 
         // Vanilla bloodVolumePercentage = 0.5 + bloodVolume / 200; normal volume is field value 100.
         internal static float RegenerationBlood(float field) => Math.Max(-100, (field + 100) * (1 - BloodCostFraction) - 100);
         internal static float QuarterHealth(float value) => Math.Max(0, Math.Min(100, value)) * InjectionRetained;
         internal static float HealHealth(float value, float amount) => Math.Max(0, Math.Min(100, value + amount));
+        internal static float HealBone(float timer, float amount)
+        {
+            if (float.IsNaN(timer) || float.IsInfinity(timer)) return timer;
+            if (timer <= 0) return 0;
+            if (float.IsNaN(amount) || float.IsInfinity(amount) || amount <= 0) return timer;
+            return Math.Max(0, timer - amount);
+        }
         internal static float TreatmentStep(float remaining, float delta) => float.IsNaN(remaining) || float.IsInfinity(remaining)
             || float.IsNaN(delta) || float.IsInfinity(delta) || delta <= 0 ? 0 : Math.Max(0, Math.Min(remaining, delta));
         internal static float AdvanceComa(float remaining, float delta)
