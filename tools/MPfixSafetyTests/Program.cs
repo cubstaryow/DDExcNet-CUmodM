@@ -404,7 +404,20 @@ internal static class Program
                 "CustomBatteryCodec resolves hash collisions via linear probing");
         }
 
-        var installRuntimeInstrs = mpfix.MainModule.Types.Single(t => t.FullName == "DDEN.MPfix.MPfixPlugin")
+        // Peer-compatibility policy tests
+        Check(DDEN.MPfix.CustomBatteryCodec.EvaluatePeerMode(true, false, false) == DDEN.MPfix.CustomBatteryCompatMode.Standalone,
+            "EvaluatePeerMode returns Standalone when no peer battery patches exist");
+        Check(DDEN.MPfix.CustomBatteryCodec.EvaluatePeerMode(true, false, true) == DDEN.MPfix.CustomBatteryCompatMode.CooperatingDoBattery,
+            "EvaluatePeerMode returns CooperatingDoBattery when peer only patches DoBattery");
+        Check(DDEN.MPfix.CustomBatteryCodec.EvaluatePeerMode(false, false, false) == DDEN.MPfix.CustomBatteryCompatMode.YieldToPeer,
+            "EvaluatePeerMode returns YieldToPeer when Enum.TryParse<CurrentBattery> is already replaced or native");
+        Check(DDEN.MPfix.CustomBatteryCodec.EvaluatePeerMode(true, true, true) == DDEN.MPfix.CustomBatteryCompatMode.YieldToPeer,
+            "EvaluatePeerMode returns YieldToPeer when peer patches both sender sync and DoBattery");
+
+        var mpfixPluginType = mpfix.MainModule.Types.Single(t => t.FullName == "DDEN.MPfix.MPfixPlugin");
+        Check(mpfixPluginType.Fields.Any(f => f.Name == "CfgCustomBatteryCompat"),
+            "MPfixPlugin defines CfgCustomBatteryCompat read-only switch");
+        var installRuntimeInstrs = mpfixPluginType
             .Methods.Single(m => m.Name == "InstallRuntimeSupport").Body.Instructions;
         Check(installRuntimeInstrs.Any(i => i.Operand is MethodReference m && m.DeclaringType.Name == "CustomBatterySyncFix" && m.Name == "Install"),
             "MPfix runtime installation wires CustomBatterySyncFix");
@@ -412,8 +425,11 @@ internal static class Program
             "MPfix runtime installation does not touch TogetherMultiSlotSaveFix or SaveCoordinator");
 
         // Mono.Cecil contract checks against installed Together 5.5.9
-        Check(nativeTypes["Together.SyncInfo"].Methods.Any(m => m.Name == "DoBattery"),
-            "installed Together SyncInfo exposes DoBattery");
+        var syncInfoType = nativeTypes["Together.SyncInfo"];
+        Check(syncInfoType.Methods.Any(m => m.Name == "InactiveChanged")
+            && syncInfoType.Methods.Any(m => m.Name == "WriteObjectIntoPacket")
+            && syncInfoType.Methods.Any(m => m.Name == "DoBattery"),
+            "installed Together SyncInfo exposes InactiveChanged, WriteObjectIntoPacket, and DoBattery");
         Check(nativeTypes["Together.Con"].Methods.Any(m => m.Name == "UpdatePlayerListAutocomplete")
             && nativeTypes["Together.Con"].Methods.Any(m => m.Name == "TryGetPlayerFromPartialName"),
             "installed Together.Con exposes UpdatePlayerListAutocomplete and TryGetPlayerFromPartialName");

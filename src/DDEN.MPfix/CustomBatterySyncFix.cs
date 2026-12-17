@@ -4,23 +4,34 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
+using UnityEngine;
 
 namespace DDEN.MPfix
 {
     /// <summary>
     /// Universal custom battery compatibility for Together 5.5.x SyncInfo.
-    /// Encodes any mod's custom batteryType into 64..255 without touching vanilla 0..3 batteries.
+    /// Encodes any mod's custom batteryType into 64..255 without touching vanilla 0..3 batteries,
+    /// and automatically cooperates or yields when another mod provides custom battery sync.
     /// </summary>
     internal static class CustomBatterySyncFix
     {
-        internal const string PatchLabel = "自定义电池兼容";
+        internal const string PatchLabel = "MP自定义电池兼容";
 
         private static readonly object InstallLock = new object();
         private static readonly CustomBatteryCodec Codec = new CustomBatteryCodec();
+        private static readonly List<MethodInfo> SyncTargets = new List<MethodInfo>();
 
         private static bool _installed;
         private static bool _failed;
         private static bool _catalogPreloaded;
+        private static bool _transpilerFoundBatteryTryParse;
+
+        private static string _ownerId;
+        private static MethodInfo _doBatteryMethod;
+        private static Type _currentBatteryEnumType;
+        private static CustomBatteryCompatMode _compatMode = CustomBatteryCompatMode.Standalone;
+        private static string _peerOwner;
+        private static float _nextPeerCheckTime = -100f;
 
         private static FieldInfo _currentBatteryField;
         private static MemberInfo _netVarValueMember;
@@ -32,6 +43,22 @@ namespace DDEN.MPfix
         private static FieldInfo _batteryItemMaxChargeField;
 
         private static bool Enabled => MPfixPlugin.Active;
+
+        internal static CustomBatteryCompatMode CompatMode => _compatMode;
+        internal static string PeerOwner => _peerOwner;
+
+        internal static string StatusNote
+        {
+            get
+            {
+                if (_compatMode == CustomBatteryCompatMode.Standalone) return null;
+                if (!string.IsNullOrEmpty(_peerOwner))
+                    return "已协同同类兼容（" + _peerOwner + "）";
+                return _compatMode == CustomBatteryCompatMode.YieldToPeer ? "已让位原生/外部电池同步" : null;
+            }
+        }
+
+        internal static string ConfigLockReason => StatusNote ?? "内置功能，不可关闭";
 
         internal static bool Install(Harmony harmony)
         {
@@ -50,6 +77,10 @@ namespace DDEN.MPfix
                         MPfixPlugin.Log?.Warn($"[{PatchLabel}] Together.SyncInfo 未找到。");
                         return false;
                     }
+
+                    _ownerId = harmony.Id;
+                    _currentBatteryEnumType = AccessTools.TypeByName("Together.SyncInfo+CurrentBattery")
+                        ?? AccessTools.TypeByName("Together.CurrentBattery");
 
                     _currentBatteryField = AccessTools.Field(syncInfoType, "current_battery");
                     if (_currentBatteryField != null)
@@ -74,31 +105,55 @@ namespace DDEN.MPfix
                         _batteryItemMaxChargeField = AccessTools.Field(batteryItemType, "maxCharge");
                     }
 
-                    var transpiler = new HarmonyMethod(typeof(CustomBatterySyncFix), nameof(TranspileEnumTryParse));
-                    int patchedCount = 0;
+                    SyncTargets.Clear();
+                    _transpilerFoundBatteryTryParse = false;
 
-                    foreach (MethodInfo method in AccessTools.GetDeclaredMethods(syncInfoType))
+                    MethodInfo inactiveChanged = AccessTools.Method(syncInfoType, "InactiveChanged");
+                    MethodInfo writePacket = AccessTools.Method(syncInfoType, "WriteObjectIntoPacket");
+                    if (inactiveChanged != null) SyncTargets.Add(inactiveChanged);
+                    if (writePacket != null) SyncTargets.Add(writePacket);
+
+                    if (SyncTargets.Count == 0)
                     {
-                        if (method == null || method.IsAbstract || method.IsGenericMethodDefinition || method.GetMethodBody() == null)
-                            continue;
-                        if (method.Name == "DoBattery") continue;
-                        harmony.Patch(method, transpiler: transpiler);
+                        foreach (MethodInfo method in AccessTools.GetDeclaredMethods(syncInfoType))
+                        {
+                            if (method == null || method.IsAbstract || method.IsGenericMethodDefinition || method.GetMethodBody() == null)
+                                continue;
+                            if (method.Name == "DoBattery") continue;
+                            SyncTargets.Add(method);
+                        }
+                    }
+
+                    var transpiler = new HarmonyMethod(typeof(CustomBatterySyncFix), nameof(TranspileEnumTryParse))
+                    {
+                        priority = Priority.Last
+                    };
+
+                    int patchedCount = 0;
+                    for (int i = 0; i < SyncTargets.Count; i++)
+                    {
+                        harmony.Patch(SyncTargets[i], transpiler: transpiler);
                         patchedCount++;
                     }
 
-                    MethodInfo doBattery = AccessTools.Method(syncInfoType, "DoBattery");
-                    if (doBattery == null)
+                    _doBatteryMethod = AccessTools.Method(syncInfoType, "DoBattery");
+                    if (_doBatteryMethod == null)
                     {
                         _failed = true;
                         MPfixPlugin.Log?.Warn($"[{PatchLabel}] Together.SyncInfo.DoBattery 未找到。");
                         return false;
                     }
 
-                    harmony.Patch(doBattery, prefix: new HarmonyMethod(typeof(CustomBatterySyncFix), nameof(DoBatteryPrefix)));
+                    var doBatteryPrefix = new HarmonyMethod(typeof(CustomBatterySyncFix), nameof(DoBatteryPrefix))
+                    {
+                        priority = Priority.Low
+                    };
+                    harmony.Patch(_doBatteryMethod, prefix: doBatteryPrefix);
                     patchedCount++;
 
                     _installed = true;
-                    MPfixPlugin.Log?.Info($"[{PatchLabel}] 已安装通用自定义电池同步修复（{patchedCount} 个入口）。");
+                    RefreshPeerMode(force: true);
+                    MPfixPlugin.Log?.Info($"[{PatchLabel}] 已安装通用自定义电池同步兼容（{patchedCount} 个入口，模式={_compatMode}）。");
                     return true;
                 }
                 catch (Exception ex)
@@ -110,19 +165,80 @@ namespace DDEN.MPfix
             }
         }
 
+        internal static void RefreshPeerMode(bool force = false)
+        {
+            if (!_installed) return;
+            float now = Time.unscaledTime;
+            if (!force && now < _nextPeerCheckTime) return;
+            _nextPeerCheckTime = now + 5f;
+
+            string foundSyncOwner = null;
+            for (int i = 0; i < SyncTargets.Count; i++)
+            {
+                string owner = FindForeignPatchOwner(SyncTargets[i]);
+                if (!string.IsNullOrEmpty(owner))
+                {
+                    foundSyncOwner = owner;
+                    break;
+                }
+            }
+
+            string foundDoBatteryOwner = FindForeignPatchOwner(_doBatteryMethod);
+            CustomBatteryCompatMode nextMode = CustomBatteryCodec.EvaluatePeerMode(
+                _transpilerFoundBatteryTryParse,
+                !string.IsNullOrEmpty(foundSyncOwner),
+                !string.IsNullOrEmpty(foundDoBatteryOwner));
+            string nextOwner = foundDoBatteryOwner ?? foundSyncOwner;
+
+            if (nextMode != _compatMode || !string.Equals(nextOwner, _peerOwner, StringComparison.Ordinal))
+            {
+                _compatMode = nextMode;
+                _peerOwner = nextOwner;
+                if (_compatMode != CustomBatteryCompatMode.Standalone)
+                {
+                    MPfixPlugin.Log?.Info($"[{PatchLabel}] {StatusNote ?? "已切换兼容模式"}（模式={_compatMode}）。");
+                }
+            }
+        }
+
+        private static string FindForeignPatchOwner(MethodBase method)
+        {
+            if (method == null) return null;
+            Patches info = Harmony.GetPatchInfo(method);
+            if (info == null) return null;
+
+            string owner = FirstForeignOwner(info.Prefixes)
+                ?? FirstForeignOwner(info.Postfixes)
+                ?? FirstForeignOwner(info.Transpilers)
+                ?? FirstForeignOwner(info.Finalizers);
+            return owner;
+        }
+
+        private static string FirstForeignOwner(IEnumerable<Patch> patches)
+        {
+            if (patches == null) return null;
+            foreach (Patch p in patches)
+            {
+                if (p != null && !string.IsNullOrEmpty(p.owner) && !string.Equals(p.owner, _ownerId, StringComparison.Ordinal))
+                    return p.owner;
+            }
+            return null;
+        }
+
         public static bool TryParseBattery<TEnum>(string batteryType, out TEnum result) where TEnum : struct
         {
             if (Enum.TryParse(batteryType, out result))
                 return true;
 
-            if (Enabled)
+            RefreshPeerMode();
+            if (!Enabled || _compatMode == CustomBatteryCompatMode.YieldToPeer)
+                return false;
+
+            EnsureCatalogLoaded();
+            if (Codec.TryEncode(batteryType, out byte code))
             {
-                EnsureCatalogLoaded();
-                if (Codec.TryEncode(batteryType, out byte code))
-                {
-                    result = (TEnum)Enum.ToObject(typeof(TEnum), code);
-                    return true;
-                }
+                result = (TEnum)Enum.ToObject(typeof(TEnum), code);
+                return true;
             }
 
             result = default;
@@ -152,8 +268,12 @@ namespace DDEN.MPfix
                     && IsEnumTryParseMethod(target))
                 {
                     Type enumType = target.GetGenericArguments()[0];
-                    ci.opcode = OpCodes.Call;
-                    ci.operand = genericHelper.MakeGenericMethod(enumType);
+                    if (_currentBatteryEnumType == null || enumType == _currentBatteryEnumType)
+                    {
+                        _transpilerFoundBatteryTryParse = true;
+                        ci.opcode = OpCodes.Call;
+                        ci.operand = genericHelper.MakeGenericMethod(enumType);
+                    }
                 }
                 yield return ci;
             }
@@ -161,7 +281,10 @@ namespace DDEN.MPfix
 
         private static bool DoBatteryPrefix(object __instance, object __0)
         {
-            if (!Enabled) return true;
+            RefreshPeerMode();
+            if (!Enabled || _compatMode == CustomBatteryCompatMode.YieldToPeer)
+                return true;
+
             try
             {
                 if (__instance == null || _currentBatteryField == null || _netVarValueMember == null)
@@ -174,6 +297,9 @@ namespace DDEN.MPfix
                     ? prop.GetValue(netVar)
                     : ((FieldInfo)_netVarValueMember).GetValue(netVar);
                 if (!TryReadCode(val, out byte code) || code < CustomBatteryCodec.FirstCustomCode)
+                    return true;
+
+                if (_currentBatteryEnumType != null && Enum.IsDefined(_currentBatteryEnumType, code))
                     return true;
 
                 if (!Codec.TryDecode(code, out string batteryType))

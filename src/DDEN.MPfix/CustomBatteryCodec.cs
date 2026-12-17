@@ -3,6 +3,13 @@ using System.Collections.Generic;
 
 namespace DDEN.MPfix
 {
+    internal enum CustomBatteryCompatMode
+    {
+        Standalone = 0,
+        CooperatingDoBattery = 1,
+        YieldToPeer = 2
+    }
+
     /// <summary>
     /// Deterministic, collision-free 1-byte encoder/decoder for custom battery IDs (slots 64..255).
     /// Vanilla Together.CurrentBattery uses 0..3 (None, smallbattery, mediumbattery, largebattery).
@@ -99,6 +106,23 @@ namespace DDEN.MPfix
 
             code = 0;
             return false;
+        }
+
+        internal static CustomBatteryCompatMode EvaluatePeerMode(
+            bool transpilerFoundBatteryTryParse,
+            bool foreignPatchOnSync,
+            bool foreignPatchOnDoBattery)
+        {
+            if (!transpilerFoundBatteryTryParse)
+                return CustomBatteryCompatMode.YieldToPeer;
+
+            if (foreignPatchOnSync && foreignPatchOnDoBattery)
+                return CustomBatteryCompatMode.YieldToPeer;
+
+            if (foreignPatchOnDoBattery)
+                return CustomBatteryCompatMode.CooperatingDoBattery;
+
+            return CustomBatteryCompatMode.Standalone;
         }
     }
 }

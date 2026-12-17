@@ -97,7 +97,7 @@ namespace DDEN.LoongNova
         internal static void ShowDroneShot(Vector2 start, Vector2 end)
         {
             SpawnBeam(start, end, 0.14f, 0.06f, new Color(0.35f, 0.92f, 1f, 0.95f), new Color(1f, 0.82f, 0.35f, 0.9f), 0.14f);
-            Sound.Play("rifleshot", start, twoDimensional: false, pitchShift: true);
+            Sound.Play("pistolshot", start, twoDimensional: false, pitchShift: true);
         }
 
         internal static void Play(JToken data, bool drawBeam = true, Item originGun = null)
