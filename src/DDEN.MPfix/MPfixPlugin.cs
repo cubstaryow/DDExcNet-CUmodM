@@ -587,6 +587,7 @@ namespace DDEN.MPfix
                 (L("联机生成（模组物品）"), StateOf(CfgFixModItemCraftSpawn.Value, true, "联机合成/物品生成兜底"), null),
                 (L("玩家名称显示"), StateOf(CfgFixPlayerNames.Value, true, "玩家名称"), null),
                 (L("物品网络登记"), StateOf(true, false), null),
+                (L("自定义电池兼容"), StateOf(true, true, CustomBatterySyncFix.PatchLabel), NoteOf(CustomBatterySyncFix.PatchLabel)),
                 (L("物品物理保险"), StateOf(CfgPhysicsGuard.Value, false, "物品掉落物理保险（丢出）"), null),
                 (L("单人沙盒防误卸载"), StateOf(CfgFixCpuAdvSandbox.Value, false, CpuAdvSandboxFix.PatchLabel), NoteOf(CpuAdvSandboxFix.PatchLabel)),
                 (L("挖方块伤害重算"), StateOf(CfgBlockBreakSync.Value), null),
@@ -973,6 +974,7 @@ namespace DDEN.MPfix
                 BlockDamageRelax.Install(harmony);
                 BuildingDamageRelax.Install(harmony);
                 UnitDamageRepair.Install(harmony);
+                if (!CustomBatterySyncFix.Install(harmony)) NotePatchError(CustomBatterySyncFix.PatchLabel, "电池同步入口不可用");
                 MigrateOldWatchdog();
                 DoublePurchase.Install(harmony);
                 _runtimeInstalled = true;

@@ -76,8 +76,8 @@ namespace DDEN.Shared
             }
         }
 
-        /// <summary>被闸门拦住：版本不一致，且用户没有打开「忽略核对环境版本」。</summary>
-        public static bool Blocked => Compat.PluginLoaded("CasualtiesMP") && !IgnoreEnv && !VersionOk;
+        /// <summary>契约优先：不再仅因版本/MVID 未核对而整体停用模块；仅当实际反射契约缺失时才降级。</summary>
+        public static bool Blocked => false;
 
         /// <summary>给玩家看的一句话说明（不含任何内部术语以外的实现细节）。</summary>
         public static string Reason =>

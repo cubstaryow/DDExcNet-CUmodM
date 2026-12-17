@@ -1,7 +1,10 @@
 using System;
+using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using CUCoreLib.Registries;
 using CUCoreLib.Saving;
 using DDEN.Shared;
 using HarmonyLib;
@@ -30,10 +33,35 @@ namespace DDEN.LoongNova
         private static PropertyInfo _mpSaveFolder;
         private static PropertyInfo _hostSaveFolder;
         private static PropertyInfo _vanillaSaveFolder;
+        private static PropertyInfo _slotFilePath;
+        private static PropertyInfo _usesSlotLayout;
         private static FieldInfo _saveDataPathReplacement;
         private static FieldInfo _inDebugMap;
+        private static FieldInfo _lastLoadedFile;
+        private static FieldInfo _loadForceField;
         private static FieldInfo _localPlayerField;
         private static MethodInfo _getPersistentIdMethod;
+
+        private static readonly Dictionary<string, IItemSaveProvider> LoongItemProviders = new Dictionary<string, IItemSaveProvider>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, IBodySaveProvider> LoongBodyProviders = new Dictionary<string, IBodySaveProvider>(StringComparer.Ordinal);
+
+        private static MethodInfo _buildItemEntriesMethod;
+        private static MemberInfo _saveItemEntryKey;
+        private static MemberInfo _saveItemEntryItem;
+
+        internal static void RegisterItemProvider(string key, IItemSaveProvider provider)
+        {
+            if (string.IsNullOrEmpty(key) || provider == null) return;
+            SaveRegistry.RegisterItemProvider(key, provider);
+            LoongItemProviders[key] = provider;
+        }
+
+        internal static void RegisterBodyProvider(string key, IBodySaveProvider provider)
+        {
+            if (string.IsNullOrEmpty(key) || provider == null) return;
+            SaveRegistry.RegisterBodyProvider(key, provider);
+            LoongBodyProviders[key] = provider;
+        }
 
         private static Type _mpSaveBundleType;
         private static Type _qolMpCompatType;
@@ -53,6 +81,7 @@ namespace DDEN.LoongNova
                 ResolveTogether();
                 PatchCUCoreLibScope(harmony);
                 PatchQoLMultiSlot(harmony);
+                PatchTogetherFlatSlot(harmony);
             }
             catch (Exception error)
             {
@@ -67,6 +96,13 @@ namespace DDEN.LoongNova
             _krokScopeType = bridgeType?.Assembly.GetType("CUCoreLib.Networking.KrokMpSaveScope", false);
             _captureItemProvidersMethod = coordinatorType?.GetMethod("CaptureItemProviders", All);
             _applyItemProvidersMethod = coordinatorType?.GetMethod("ApplyItemProviders", All);
+            _buildItemEntriesMethod = coordinatorType?.GetMethod("BuildItemEntries", All);
+            Type entryType = coordinatorType?.GetNestedType("SaveItemEntry", All);
+            if (entryType != null)
+            {
+                _saveItemEntryKey = (MemberInfo)entryType.GetField("Key", All) ?? entryType.GetProperty("Key", All);
+                _saveItemEntryItem = (MemberInfo)entryType.GetField("Item", All) ?? entryType.GetProperty("Item", All);
+            }
             _executeDeferredMethod = typeof(SaveRestoreContext).GetMethod("ExecuteDeferred", All);
             _restoreContextCtor = typeof(SaveRestoreContext).GetConstructor(All, null,
                 new[] { typeof(Body), typeof(PlayerCamera), typeof(WorldGeneration) }, null);
@@ -84,8 +120,12 @@ namespace DDEN.LoongNova
             _mpSaveFolder = _savesystemPatchType?.GetProperty("mpsavefolder", All);
             _hostSaveFolder = _savesystemPatchType?.GetProperty("HostSaveFolder", All);
             _vanillaSaveFolder = _savesystemPatchType?.GetProperty("vanillasavefolder", All);
+            _slotFilePath = _savesystemPatchType?.GetProperty("SlotFilePath", All);
+            _usesSlotLayout = _savesystemPatchType?.GetProperty("UsesSlotLayout", All);
             _saveDataPathReplacement = _savesystemPatchType?.GetField("savedatapathreplacement", All);
             _inDebugMap = _savesystemPatchType?.GetField("InDebugMap", All);
+            _lastLoadedFile = _savesystemPatchType?.GetField("LastLoadedFile", All);
+            _loadForceField = Reflect.Type("Together.SaveSystem_LoadGame_MultiplayerPatch")?.GetField("force", All);
             _localPlayerField = _scavPlayerType?.GetField("LocalPlayer", All);
             _getPersistentIdMethod = _scavPlayerType?.GetMethod("GetPersistentId", All, null, Type.EmptyTypes, null);
         }
@@ -239,6 +279,13 @@ namespace DDEN.LoongNova
                 string rawSteam = Path.Combine(bundlePath, hostId.Substring(6) + ".sv");
                 if (File.Exists(rawSteam)) return rawSteam;
             }
+
+            string slotName = Path.GetFileName(GetString(_slotFilePath));
+            if (!string.IsNullOrEmpty(slotName))
+            {
+                string slotCandidate = Path.Combine(bundlePath, slotName);
+                if (File.Exists(slotCandidate)) return slotCandidate;
+            }
             return null;
         }
 
@@ -284,6 +331,231 @@ namespace DDEN.LoongNova
             {
                 LoongNovaPlugin.Log?.Warn("AfterRestoreBodyState item providers failed: " + error.GetBaseException().Message);
             }
+        }
+
+        private static void PatchTogetherFlatSlot(Harmony harmony)
+        {
+            if (_savesystemPatchType == null) return;
+
+            MethodInfo writeBodyFile = _savesystemPatchType.GetMethod("WriteBodyFile", All);
+            if (writeBodyFile != null)
+            {
+                harmony.Patch(writeBodyFile, postfix: new HarmonyMethod(typeof(MultiSlotSaveCompat), nameof(AfterWriteBodyFile)));
+            }
+
+            MethodInfo tryLoadGame = typeof(SaveSystem).GetMethod("TryLoadGame", All);
+            if (tryLoadGame != null)
+            {
+                var postfix = new HarmonyMethod(typeof(MultiSlotSaveCompat), nameof(AfterTryLoadGameFlatSlot))
+                {
+                    priority = Priority.Low
+                };
+                harmony.Patch(tryLoadGame, postfix: postfix);
+            }
+        }
+
+        private static bool IsFlatSlotActive()
+            => GetBool(_netIsRunning) && GetBool(_usesSlotLayout);
+
+        private static void AfterWriteBodyFile(string dest, Body body)
+        {
+            if (!IsFlatSlotActive() || string.IsNullOrEmpty(dest) || !File.Exists(dest) || body == null) return;
+            if (LoongBodyProviders.Count == 0 && LoongItemProviders.Count == 0) return;
+
+            try
+            {
+                JObject bodyEntries = new JObject();
+                foreach (var kv in LoongBodyProviders)
+                {
+                    try
+                    {
+                        JToken payload = kv.Value.Capture(body);
+                        if (payload != null && payload.Type != JTokenType.Null)
+                            bodyEntries[kv.Key] = MultiSlotSaveRules.WrapCclPayload(payload, kv.Value.GetVersion());
+                    }
+                    catch (Exception ex)
+                    {
+                        LoongNovaPlugin.Log?.Warn($"LoongNova body provider '{kv.Key}' capture failed: {ex.Message}");
+                    }
+                }
+
+                JObject itemEntries = new JObject();
+                foreach (var entry in EnumerateBodyItems(body))
+                {
+                    JObject perItem = new JObject();
+                    foreach (var kv in LoongItemProviders)
+                    {
+                        try
+                        {
+                            JToken payload = kv.Value.Capture(entry.Value, entry.Key);
+                            if (payload != null && payload.Type != JTokenType.Null)
+                                perItem[kv.Key] = MultiSlotSaveRules.WrapCclPayload(payload, kv.Value.GetVersion());
+                        }
+                        catch (Exception ex)
+                        {
+                            LoongNovaPlugin.Log?.Warn($"LoongNova item provider '{kv.Key}' capture failed for '{entry.Key}': {ex.Message}");
+                        }
+                    }
+                    if (perItem.HasValues)
+                        itemEntries[entry.Key] = perItem;
+                }
+
+                JObject root = JObject.Parse(SaveSystem.Unzip(File.ReadAllBytes(dest)));
+                if (MultiSlotSaveRules.MergeLoongNovaPayload(root, bodyEntries, itemEntries, LoongNovaPlugin.Guid + "."))
+                {
+                    File.WriteAllBytes(dest, SaveSystem.Zip(JsonConvert.SerializeObject(root, Formatting.None)));
+                }
+            }
+            catch (Exception error)
+            {
+                LoongNovaPlugin.Log?.Warn("AfterWriteBodyFile LoongNova save merge failed: " + error.GetBaseException().Message);
+            }
+        }
+
+        private static void AfterTryLoadGameFlatSlot()
+        {
+            if (!IsFlatSlotActive() || !GetBool(_loadForceField) || !SaveSystem.loadedRun) return;
+            Body body = PlayerCamera.main != null ? PlayerCamera.main.body : null;
+            if (body == null || _restoreContextCtor == null) return;
+
+            try
+            {
+                string path = GetString(_lastLoadedFile);
+                if (string.IsNullOrEmpty(path)) path = SaveSystem.runToLoad;
+                if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
+
+                JObject root = JObject.Parse(SaveSystem.Unzip(File.ReadAllBytes(path)));
+                JObject cu = root["CUCoreLib"] as JObject;
+                if (cu == null) return;
+
+                object context = _restoreContextCtor.Invoke(new object[] { body, PlayerCamera.main, WorldGeneration.world });
+
+                if (cu["body"] is JObject bodyRoot)
+                {
+                    foreach (JProperty prop in bodyRoot.Properties())
+                    {
+                        if (!LoongBodyProviders.TryGetValue(prop.Name, out var provider)) continue;
+                        if (!(prop.Value is JObject wrapped)) continue;
+                        try
+                        {
+                            int version = wrapped.Value<int?>("version") ?? 0;
+                            provider.Restore(body, wrapped["payload"], version, (SaveRestoreContext)context);
+                        }
+                        catch (Exception ex)
+                        {
+                            LoongNovaPlugin.Log?.Warn($"LoongNova body provider '{prop.Name}' restore failed: {ex.Message}");
+                        }
+                    }
+                }
+
+                if (cu["items"] is JObject itemsRoot)
+                {
+                    var liveItems = new Dictionary<string, Item>(StringComparer.Ordinal);
+                    foreach (var entry in EnumerateBodyItems(body))
+                        liveItems[entry.Key] = entry.Value;
+
+                    foreach (JProperty itemProp in itemsRoot.Properties())
+                    {
+                        if (!liveItems.TryGetValue(itemProp.Name, out Item item) || item == null) continue;
+                        if (!(itemProp.Value is JObject providersObj)) continue;
+
+                        foreach (JProperty provProp in providersObj.Properties())
+                        {
+                            if (!LoongItemProviders.TryGetValue(provProp.Name, out var provider)) continue;
+                            if (!(provProp.Value is JObject wrapped)) continue;
+                            try
+                            {
+                                int version = wrapped.Value<int?>("version") ?? 0;
+                                provider.Restore(item, itemProp.Name, wrapped["payload"], version, (SaveRestoreContext)context);
+                            }
+                            catch (Exception ex)
+                            {
+                                LoongNovaPlugin.Log?.Warn($"LoongNova item provider '{provProp.Name}' restore failed for '{itemProp.Name}': {ex.Message}");
+                            }
+                        }
+                    }
+                }
+
+                _executeDeferredMethod?.Invoke(context, null);
+            }
+            catch (Exception error)
+            {
+                LoongNovaPlugin.Log?.Warn("AfterTryLoadGameFlatSlot LoongNova restore failed: " + error.GetBaseException().Message);
+            }
+        }
+
+        private static List<KeyValuePair<string, Item>> EnumerateBodyItems(Body body)
+        {
+            var result = new List<KeyValuePair<string, Item>>();
+            if (body == null) return result;
+
+            if (_buildItemEntriesMethod != null && _saveItemEntryKey != null && _saveItemEntryItem != null)
+            {
+                try
+                {
+                    if (_buildItemEntriesMethod.Invoke(null, new object[] { body }) is IEnumerable entries)
+                    {
+                        foreach (object entry in entries)
+                        {
+                            if (entry == null) continue;
+                            string key = ReadMember(entry, _saveItemEntryKey) as string;
+                            Item item = ReadMember(entry, _saveItemEntryItem) as Item;
+                            if (!string.IsNullOrEmpty(key) && item != null)
+                                result.Add(new KeyValuePair<string, Item>(key, item));
+                        }
+                        return result;
+                    }
+                }
+                catch
+                {
+                    result.Clear();
+                }
+            }
+
+            if (body.slots != null)
+            {
+                for (int i = 0; i < body.slots.Length; i++)
+                {
+                    if (!body.HoldingItem(i)) continue;
+                    Item item = body.GetItem(i);
+                    if (item == null) continue;
+                    string key = "slot:" + i;
+                    result.Add(new KeyValuePair<string, Item>(key, item));
+                    AppendContainerEntriesFallback(result, item, key);
+                }
+            }
+
+            foreach (Item wearable in body.GetAllWearables())
+            {
+                if (wearable == null || wearable.Stats == null) continue;
+                string wearSlotId = string.IsNullOrWhiteSpace(wearable.Stats.wearSlotId) ? "unknown" : wearable.Stats.wearSlotId;
+                string key = "wear:" + wearSlotId;
+                result.Add(new KeyValuePair<string, Item>(key, wearable));
+                AppendContainerEntriesFallback(result, wearable, key);
+            }
+
+            return result;
+        }
+
+        private static void AppendContainerEntriesFallback(List<KeyValuePair<string, Item>> entries, Item parentItem, string parentKey)
+        {
+            if (parentItem == null || parentItem.GetComponent<Container>() == null) return;
+            int idx = 0;
+            foreach (Transform child in parentItem.transform)
+            {
+                if (child != null && child.TryGetComponent<Item>(out Item childItem))
+                {
+                    entries.Add(new KeyValuePair<string, Item>(parentKey + "/container:" + idx, childItem));
+                    idx++;
+                }
+            }
+        }
+
+        private static object ReadMember(object target, MemberInfo member)
+        {
+            if (member is FieldInfo fi) return fi.GetValue(target);
+            if (member is PropertyInfo pi) return pi.GetValue(target, null);
+            return null;
         }
     }
 }

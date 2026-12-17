@@ -34,12 +34,13 @@ internal static class RuntimeTests
             Bootstrap.Finish();
             Check(!Bootstrap.Registered && Harmony.GetPatchInfo(typeof(BepInEx.Bootstrap.Chainloader).GetMethod("Start")) == null,
                 "Initialize/Finish never install the loader Harmony patch before engine readiness");
-            bool rejected = false;
-            try { RuntimeHooks.InstallBootstrap(); } catch (NotSupportedException) { rejected = true; }
-            Check(rejected && !Bootstrap.Registered, "production identity guard refuses an unreviewed loader fixture");
+            RuntimeHooks.InstallBootstrap();
+            Check(Harmony.GetPatchInfo(typeof(BepInEx.Bootstrap.Chainloader).GetMethod("Start")) != null,
+                "contract-first loader accepts valid Chainloader.Start contract regardless of MVID");
+            RuntimeHooks.Shutdown();
             var loader = typeof(BepInEx.Bootstrap.Chainloader).GetMethod("Start");
             foreign.Patch(loader, prefix: new HarmonyMethod(typeof(RuntimeTests).GetMethod("Foreign", BindingFlags.Static | BindingFlags.NonPublic)));
-            rejected = false;
+            bool rejected = false;
             try { RuntimeHooks.InstallBootstrap(false); } catch (NotSupportedException) { rejected = true; }
             Check(rejected && Harmony.GetPatchInfo(loader).Prefixes.Any(patch => patch.owner == "fixture.foreign-interception"),
                 "existing foreign loader modifications reject interception without removing that owner");

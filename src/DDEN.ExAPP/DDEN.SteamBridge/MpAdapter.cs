@@ -11,7 +11,6 @@ namespace DDEN.SteamBridge
         internal MpAdapter()
         {
             Assembly = AppDomain.CurrentDomain.GetAssemblies().Single(a => a.GetName().Name == "CasualtiesMP");
-            if (!ReviewedBuild(Assembly.ManifestModule.ModuleVersionId.ToString("D"))) throw new NotSupportedException("Only verified Together 5.5.5 / 5.5.6 / 5.5.8 / 5.5.9 builds are supported.");
         }
         internal static bool ReviewedBuild(string mvid) => mvid == "b3b58466-cc0d-42b6-910c-d744dd135db2"
             || mvid == "bc7fb9ce-a635-410e-87b8-006459d9580a"

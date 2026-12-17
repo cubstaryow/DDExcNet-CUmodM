@@ -1438,6 +1438,55 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
         && clientSnapshot["CUCoreLib"]!["body"]!["x"]!.Value<int>() == 1,
         "Client multi-slot snapshot round-trips installed Dragonheart Energy Card payload alongside body state");
 
+    var flatRoot = new JObject
+    {
+        ["CUCoreLib"] = new JObject
+        {
+            ["version"] = 1,
+            ["global"] = new JObject { ["other.mod.g"] = 1 },
+            ["world"] = new JObject { ["other.mod.w"] = 2 },
+            ["body"] = new JObject
+            {
+                ["other.mod.body"] = 42,
+                ["DDEN.LoongNova.recipes.v1"] = new JObject { ["version"] = 1, ["payload"] = "stale" }
+            },
+            ["items"] = new JObject
+            {
+                ["slot:0"] = new JObject
+                {
+                    ["other.mod.item"] = 99,
+                    ["DDEN.LoongNova.energy.v1"] = new JObject { ["version"] = 1, ["payload"] = new JObject { ["energy"] = 10.0 } }
+                },
+                ["slot:9"] = new JObject
+                {
+                    ["DDEN.LoongNova.fluid.v1"] = new JObject { ["version"] = 1, ["payload"] = new JObject { ["ml"] = 50 } }
+                }
+            }
+        }
+    };
+    var loongBody = new JObject
+    {
+        ["DDEN.LoongNova.recipes.v1"] = MultiSlotSaveRules.WrapCclPayload(new JArray("r1"), 1)
+    };
+    var loongItems = new JObject
+    {
+        ["wear:belt"] = new JObject
+        {
+            ["DDEN.LoongNova.energy.v1"] = MultiSlotSaveRules.WrapCclPayload(new JObject { ["energy"] = 999.0 }, 2)
+        }
+    };
+    Check(MultiSlotSaveRules.MergeLoongNovaPayload(flatRoot, loongBody, loongItems, "DDEN.LoongNova.")
+        && flatRoot["CUCoreLib"]!["global"]!["other.mod.g"]!.Value<int>() == 1
+        && flatRoot["CUCoreLib"]!["world"]!["other.mod.w"]!.Value<int>() == 2
+        && flatRoot["CUCoreLib"]!["body"]!["other.mod.body"]!.Value<int>() == 42
+        && flatRoot["CUCoreLib"]!["body"]!["DDEN.LoongNova.recipes.v1"]!["payload"]![0]!.Value<string>() == "r1"
+        && flatRoot["CUCoreLib"]!["items"]!["slot:0"]!["other.mod.item"]!.Value<int>() == 99
+        && flatRoot["CUCoreLib"]!["items"]!["slot:0"]!["DDEN.LoongNova.energy.v1"] == null
+        && flatRoot["CUCoreLib"]!["items"]!["slot:9"] == null
+        && flatRoot["CUCoreLib"]!["items"]!["wear:belt"]!["DDEN.LoongNova.energy.v1"]!["version"]!.Value<int>() == 2
+        && flatRoot["CUCoreLib"]!["items"]!["wear:belt"]!["DDEN.LoongNova.energy.v1"]!["payload"]!["energy"]!.Value<double>() == 999.0,
+        "MergeLoongNovaPayload merges LoongNova CCL providers, clears stale LoongNova keys, and preserves other mods");
+
     Check(Enum.GetValues<CannonHudStyle>().Length == 3
         && (int)CannonHudStyle.RailGauge == 0 && (int)CannonHudStyle.ReticleArc == 1 && (int)CannonHudStyle.HexCore == 2,
         "All 3 cannon vector HUD styles are defined with RailGauge (A) as default index 0");

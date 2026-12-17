@@ -68,7 +68,7 @@ namespace DDEN.ServerManager.Support
                 string lesLabel = ReviewedLesOrderLabel(
                     net?.Assembly.ManifestModule.ModuleVersionId.ToString("D"),
                     server?.Assembly.ManifestModule.ModuleVersionId.ToString("D"));
-                if (lesLabel != null)
+                if (lesLabel != null || net?.GetProperty("IsDedicatedServer") != null)
                 {
                     DedicatedLesOrder.Active = () => _lesOrder.Value && (bool)net.GetProperty("IsDedicatedServer").GetValue(null);
                     _lesHarmony = new Harmony(Guid + ".les-order");
@@ -85,8 +85,8 @@ namespace DDEN.ServerManager.Support
                 if (menu == null) { _status = "未安装 QoL，多存档适配未启用"; return; }
                 string qolMvid = menu.Assembly.ManifestModule.ModuleVersionId.ToString("D");
                 string mpMvid = _net?.Assembly.ManifestModule.ModuleVersionId.ToString("D");
-                if (!ReviewedMpBuild(mpMvid))
-                    throw new NotSupportedException($"MP 构建未核对（{_net?.Assembly.GetName().Version} · {mpMvid}），保留原存档逻辑。");
+                if (_net == null)
+                    throw new NotSupportedException($"MP 契约缺失（{mpMvid}），保留原存档逻辑。");
                 if (!QolBuildValidator.TryAccept(menu.Assembly, out string qolLabel, out bool contractFallback, out string qolReason))
                     throw new NotSupportedException(qolReason);
                 if (contractFallback)

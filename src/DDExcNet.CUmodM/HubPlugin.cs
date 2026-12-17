@@ -429,7 +429,7 @@ namespace DDExcNet.CUmodM
         }
         private void DrawEnvWarning()
         {
-            if (CfgIgnoreEnv.Value || DdenGate.VersionOk || !DdenGate.HasParticipants) return;
+            if (CfgIgnoreEnv.Value || DdenGate.VersionOk || !DdenGate.Blocked || !DdenGate.HasParticipants) return;
             Matrix4x4 old = GUI.matrix; int oldDepth = GUI.depth;
             try
             {

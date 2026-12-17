@@ -108,15 +108,9 @@ namespace DDEN.ServerManager.Support
                 return true;
             }
 
-            if (version != null && version.Major == 1 && version.Minor == 1)
-            {
-                label = $"QoL {version} (15/15 契约兼容)";
-                contractFallback = true;
-                return true;
-            }
-
-            reason = $"QoL 构建未核对（{version} · {mvid}），保留原存档逻辑。";
-            return false;
+            label = version != null ? $"QoL {version} (15/15 契约兼容)" : "QoL (15/15 契约兼容)";
+            contractFallback = true;
+            return true;
         }
     }
 }

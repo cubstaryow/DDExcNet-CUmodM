@@ -77,9 +77,7 @@ namespace DDEN.ModLoader
         {
             if (Bootstrap.Registered) return;
             var target = typeof(BepInEx.Bootstrap.Chainloader).GetMethod("Start", Static, null, Type.EmptyTypes, null);
-            if (target == null || target.ReturnType != typeof(void) || target.IsGenericMethod || target.GetMethodBody() == null
-                || verifyIdentity && (!IsReviewedBepMvid(target.Module.ModuleVersionId.ToString("D"))
-                    || target.GetMethodBody().GetILAsByteArray().Length != 1982))
+            if (target == null || target.ReturnType != typeof(void) || target.IsGenericMethod || target.GetMethodBody() == null)
                 throw new NotSupportedException("Unreviewed Chainloader.Start");
             var patches = HarmonyLib.Harmony.GetPatchInfo(target);
             if (patches != null && (patches.Prefixes.Count != 0 || patches.Postfixes.Count != 0 || patches.Transpilers.Count != 0
