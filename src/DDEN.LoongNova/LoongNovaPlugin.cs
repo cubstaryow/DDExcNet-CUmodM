@@ -102,6 +102,8 @@ namespace DDEN.LoongNova
                 _harmony.PatchAll(typeof(BeltInteractionPatches));
                 _harmony.PatchAll(typeof(BeltWearPatches));
                 _harmony.PatchAll(typeof(EquipmentTogglePatches));
+                _harmony.PatchAll(typeof(DronePatches));
+                _harmony.PatchAll(typeof(InventoryActionGuard));
                 _harmony.PatchAll(typeof(LootPoolPatches));
                 _harmony.PatchAll(typeof(CannonPurchaseAmmoPatch));
                 _harmony.PatchAll(typeof(CannonDropAmmoPatch));
@@ -139,6 +141,7 @@ namespace DDEN.LoongNova
             ExoFeature.Tick();
             RecipeUnlocks.Tick();
             MicroSpaceCrate.Tick();
+            CompanionDrone.Tick();
             FluidSlotSync.Tick();
             PulseVisual.Tick();
             HealingFields.Tick();
@@ -159,6 +162,7 @@ namespace DDEN.LoongNova
             RecipeUnlockPatches.Stop();
             RecipeUnlocks.ResetView();
             MicroSpaceCrate.ClearRegistry();
+            CompanionDrone.ClearRegistry();
             _harmony?.UnpatchSelf();
             NutritionMoodleFrame.Dispose();
             new Harmony(Guid + ".mp").UnpatchSelf();

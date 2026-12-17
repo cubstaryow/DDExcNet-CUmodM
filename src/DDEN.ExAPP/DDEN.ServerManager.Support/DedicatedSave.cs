@@ -67,20 +67,27 @@ namespace DDEN.ServerManager.Support
             string live = (string)Static(saves, "SessionSaveFolder");
             SlotTransaction.CheckPath(live); Directory.CreateDirectory(live); SlotTransaction.CheckTree(live);
             Type checkpoint = Reflect.Type("Together.PlayerCheckpoint");
+            MethodInfo playerSavePathMethod = saves.GetMethod("PlayerSavePath", All);
             string first = null;
             foreach (object player in players)
             {
                 string id = (string)_player.GetMethod("GetPersistentId").Invoke(player, null);
                 if (string.IsNullOrWhiteSpace(id) || id == "." || id == ".." || id != Path.GetFileName(id)
                     || id.IndexOfAny(new[] { '/', '\\', ':' }) >= 0) throw new IOException(DDEN.ExAPP.ExText.Get("无效角色存档身份。"));
-                string save = Path.Combine(live, id, "save.sv"); SlotTransaction.CheckPath(save);
+                string save = playerSavePathMethod != null
+                    ? playerSavePathMethod.Invoke(null, new[] { player }) as string
+                    : Path.Combine(live, id, "save.sv");
+                if (string.IsNullOrWhiteSpace(save)) throw new IOException(DDEN.ExAPP.ExText.Get("无效角色存档路径。"));
+                SlotTransaction.CheckPath(save);
                 DateTime before = File.GetLastWriteTimeUtc(save);
                 Call(checkpoint, "WriteOne", player, false);
                 if (!File.Exists(save) || File.GetLastWriteTimeUtc(save) <= before) throw new IOException(DDEN.ExAPP.ExText.Get("玩家检查点未完成，槽位保持原样：") + id);
                 JObject.Parse(SaveSystem.Unzip(File.ReadAllBytes(save)));
                 if (first == null) first = save;
             }
-            string rules = Path.Combine(live, "mp_rules.json"); DateTime rulesBefore = File.GetLastWriteTimeUtc(rules);
+            string headerName = Static(saves, "HeaderName") as string;
+            if (string.IsNullOrWhiteSpace(headerName)) headerName = "mp_rules.json";
+            string rules = Path.Combine(live, headerName); DateTime rulesBefore = File.GetLastWriteTimeUtc(rules);
             Call(checkpoint, "WriteRules", true);
             if (!File.Exists(rules) || File.GetLastWriteTimeUtc(rules) <= rulesBefore) throw new IOException(DDEN.ExAPP.ExText.Get("多人规则未完成写入，槽位保持原样。"));
             string bundleName = Path.GetFileNameWithoutExtension(fileName) + ".mp", bundle = Path.Combine(stage, bundleName);
@@ -98,7 +105,7 @@ namespace DDEN.ServerManager.Support
             var meta = new JObject
             {
                 ["SaveKind"] = "MultiplayerHostBundle", ["MultiplayerBundleName"] = bundleName,
-                ["SavedDuringMultiplayer"] = true, ["UseVanillaLayerSpawn"] = true,
+                ["SavedDuringMultiplayer"] = true, ["UseVanillaLayerSpawn"] = true, ["Unchipped"] = WorldGeneration.unchipped,
                 ["LocationName"] = world.TotalDepthString() + " Deep", ["Timestamp"] = DateTime.Now.ToString("g"),
                 ["BiomeIndex"] = world.biomeDepth, ["PlayerPosition"] = new JObject { ["x"] = 0, ["y"] = 0, ["z"] = 0 },
                 ["SeedInput"] = JToken.FromObject(Static(seed, "InputString") ?? ""),

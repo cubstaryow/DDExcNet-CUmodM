@@ -156,6 +156,14 @@ namespace DDEN.Shared
                     string candidate = Path.Combine(playerDir, "save.sv");
                     if (File.Exists(candidate)) result.Add(candidate);
                 }
+                foreach (string flatSave in Directory.GetFiles(bundle, "*.sv").OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
+                {
+                    if (!string.Equals(Path.GetFileName(flatSave), "save.sv", StringComparison.OrdinalIgnoreCase)
+                        && !result.Contains(flatSave))
+                    {
+                        result.Add(flatSave);
+                    }
+                }
                 string worldSave = Path.Combine(bundle, "save.sv");
                 if (File.Exists(worldSave)) result.Insert(0, worldSave);
             }

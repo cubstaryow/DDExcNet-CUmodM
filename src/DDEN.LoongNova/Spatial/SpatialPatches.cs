@@ -64,7 +64,7 @@ namespace DDEN.LoongNova
             var dragged = __instance.dragItem;
             if (__instance.body == null || dragged == null || hit.gameObject == null
                 || !hit.gameObject.TryGetComponent<InvButton>(out var button) || !button.Overlaps(uiCasts)) return true;
-            var item = button.GetItem(); if (item == null || !SpatialCatalog.IsDevice(item.id)) return true;
+            var item = button.GetItem(); if (item == null || item == dragged || !SpatialCatalog.IsDevice(item.id)) return true;
             var box = MicroSpaceCrate.For(item);
             if (dragged.id == Registration.CellId)
             {
@@ -74,6 +74,7 @@ namespace DDEN.LoongNova
             else if (box.State.Cell.Loaded && dragged.Stats.HasTag("tool"))
                 box.Request("eject", __instance.body);
             else return true;
+            InventoryActionGuard.MarkHandled();
             __result = true; return false; // Never also put the cell or tool into the ordinary storage contents.
         }
         [HarmonyPatch(typeof(PlayerCamera), nameof(PlayerCamera.ItemHoverDescription)), HarmonyPostfix]

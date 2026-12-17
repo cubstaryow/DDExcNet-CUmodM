@@ -38,12 +38,15 @@ namespace DDEN.ServerManager.Support
             Stage = Path.Combine(History, "new"); Directory.CreateDirectory(Stage);
             _entries = new[] { Path.GetFileNameWithoutExtension(FileName) + ".mp", FileName, FileName + ".meta" };
         }
+        internal static bool HasBundleHeader(string bundle) =>
+            File.Exists(Path.Combine(bundle, "mp_rules.json")) || File.Exists(Path.Combine(bundle, "mp.json"));
+
         internal void Commit()
         {
             foreach (string entry in _entries) CheckPath(Path.Combine(Root, entry));
             string bundle = Path.Combine(Stage, _entries[0]);
             if (!File.Exists(Path.Combine(Stage, FileName)) || !File.Exists(Path.Combine(Stage, FileName + ".meta"))
-                || !File.Exists(Path.Combine(bundle, "save.sv")) || !File.Exists(Path.Combine(bundle, "mp_rules.json")))
+                || !File.Exists(Path.Combine(bundle, "save.sv")) || !HasBundleHeader(bundle))
                 throw new IOException(DDEN.ExAPP.ExText.Get("QoL 未生成完整多人存档，本次槽位未替换。"));
             CheckTree(Stage);
             var meta = JObject.Parse(File.ReadAllText(Path.Combine(Stage, FileName + ".meta")));

@@ -96,9 +96,23 @@ namespace DDEN.LoongNova
                 return hardcodedMpSave;
             }
 
-            string normalizedHardcoded = NormalizeDir(hardcodedMpSave);
+            string normalizedCurrent = NormalizeDir(hardcodedMpSave);
+            string normalizedSession = NormalizeDir(sessionSaveFolder);
             string normalizedMp = NormalizeDir(mpSaveFolder);
-            if (normalizedMp != null && !string.Equals(normalizedMp, normalizedHardcoded, StringComparison.OrdinalIgnoreCase))
+
+            if (normalizedCurrent != null && (
+                (normalizedSession != null && string.Equals(normalizedCurrent, normalizedSession, StringComparison.OrdinalIgnoreCase))
+                || (normalizedMp != null && normalizedCurrent.StartsWith(normalizedMp + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))))
+            {
+                return hardcodedMpSave;
+            }
+
+            if (normalizedSession != null && !string.Equals(normalizedSession, normalizedCurrent, StringComparison.OrdinalIgnoreCase))
+            {
+                return sessionSaveFolder;
+            }
+
+            if (normalizedMp != null && !string.Equals(normalizedMp, normalizedCurrent, StringComparison.OrdinalIgnoreCase))
             {
                 return mpSaveFolder;
             }

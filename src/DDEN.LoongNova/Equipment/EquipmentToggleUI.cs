@@ -10,7 +10,7 @@ namespace DDEN.LoongNova
     internal static class EquipmentToggles
     {
         internal static bool SupportsToggle(Item item) =>
-            item != null && (item.id == Registration.TacticalGogglesId || item.id == Registration.BeltId);
+            item != null && (item.id == Registration.TacticalGogglesId || item.id == Registration.BeltId || item.id == DroneCatalog.Id);
 
         internal static bool TryReadMode(Item item, out bool known, out int stage, out int stageCount)
         {
@@ -34,6 +34,14 @@ namespace DDEN.LoongNova
                 stageCount = 2;
                 return true;
             }
+            if (item.id == DroneCatalog.Id)
+            {
+                var drone = CompanionDrone.For(item);
+                known = !Mp.IsRunning || Mp.IsServer || drone.Known;
+                stage = (int)drone.State.Mode;
+                stageCount = 4;
+                return true;
+            }
             return false;
         }
 
@@ -48,6 +56,11 @@ namespace DDEN.LoongNova
             if (item.id == Registration.BeltId)
             {
                 GravityBelt.For(item).Request("toggle-slowfall", body);
+                return true;
+            }
+            if (item.id == DroneCatalog.Id)
+            {
+                CompanionDrone.For(item).Request("cycle-mode", body);
                 return true;
             }
             return false;

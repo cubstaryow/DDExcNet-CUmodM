@@ -13,6 +13,7 @@ namespace DDEN.LoongNova
             if (Registration.IsGun(item.id)) return DragonGun.For(item).CaptureState();
             if (item.id == MedicalCatalog.InjectorId) return MedicalInjector.For(item).State.Capture();
             if (item.id == Registration.BeltId) return GravityBelt.For(item).State.Capture();
+            if (item.id == DroneCatalog.Id) { var drone = CompanionDrone.For(item); drone.Settle(); return drone.State.Capture(); }
             if (SpatialCatalog.IsDevice(item.id)) { var box = MicroSpaceCrate.For(item); box.Settle(); return box.State.Capture(); }
             return null;
         }
@@ -34,6 +35,13 @@ namespace DDEN.LoongNova
                 var belt = GravityBelt.For(item);
                 belt.Known = belt.State.Restore(payload);
                 belt.RefreshEncumbrance();
+                return;
+            }
+            if (item.id == DroneCatalog.Id)
+            {
+                var drone = CompanionDrone.For(item);
+                drone.Known = drone.State.Restore(payload);
+                drone.Refresh();
                 return;
             }
             if (!Registration.IsGun(item.id)) return;

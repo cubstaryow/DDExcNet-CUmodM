@@ -12,7 +12,7 @@ using UnityEngine;
 namespace DDEN.LoongNova
 {
     /// <summary>
-    /// 修复 Together 5.5.8 多槽位（mp_host_save / mp_debug_save / PinFolder）及 QoL 多存档槽位下
+    /// 修复 Together 5.5.8–5.5.9 多槽位（mp_host_save / mp_debug_save / PinFolder / UsesSlotLayout）及 QoL 1.1.9 多存档槽位下
     /// 龙源心量卡等通过 CUCoreLib <see cref="IItemSaveProvider"/> 持久化的数据丢失问题。
     /// </summary>
     internal static class MultiSlotSaveCompat
@@ -210,8 +210,8 @@ namespace DDEN.LoongNova
                 if (string.IsNullOrEmpty(hostId)) return;
 
                 string bundleRoot = Path.Combine(bundlePath, "save.sv");
-                string hostSave = Path.Combine(bundlePath, hostId, "save.sv");
-                if (!File.Exists(bundleRoot) || !File.Exists(hostSave)) return;
+                string hostSave = ResolveHostSavePath(bundlePath, hostId);
+                if (!File.Exists(bundleRoot) || string.IsNullOrEmpty(hostSave)) return;
 
                 var rootObj = JObject.Parse(SaveSystem.Unzip(File.ReadAllBytes(bundleRoot)));
                 var hostObj = JObject.Parse(SaveSystem.Unzip(File.ReadAllBytes(hostSave)));
@@ -224,6 +224,22 @@ namespace DDEN.LoongNova
             {
                 LoongNovaPlugin.Log?.Warn("AfterSaveHostBundle merge failed: " + error.GetBaseException().Message);
             }
+        }
+
+        private static string ResolveHostSavePath(string bundlePath, string hostId)
+        {
+            string legacy = Path.Combine(bundlePath, hostId, "save.sv");
+            if (File.Exists(legacy)) return legacy;
+
+            string flat = Path.Combine(bundlePath, hostId + ".sv");
+            if (File.Exists(flat)) return flat;
+
+            if (hostId.StartsWith("STEAM_", StringComparison.Ordinal))
+            {
+                string rawSteam = Path.Combine(bundlePath, hostId.Substring(6) + ".sv");
+                if (File.Exists(rawSteam)) return rawSteam;
+            }
+            return null;
         }
 
         private static string TryGetLocalHostPersistentId()

@@ -1100,13 +1100,14 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     var page = types.Single(t => t.Name == "ModuleItemPage");
     var cards = page.Methods.Single(m => m.Name == ".cctor");
     var catalogIds = cards.Body.Instructions.Where(i => i.Operand is string s && s.StartsWith("dden.loongnova.")).Select(i => (string)i.Operand).ToList();
-    Check(catalogIds.Count == 41 && !catalogIds.Contains("dden.loongnova.powered-exoskeleton")
+    Check(catalogIds.Count == 42 && !catalogIds.Contains("dden.loongnova.powered-exoskeleton")
         && catalogIds.Contains(Registration.SupplyAccessCardId) && catalogIds.Contains(DisposableSupplyRules.Id) && catalogIds.Contains(SupplyCrateRules.SealedId) && catalogIds.Contains(SupplyCrateRules.OpenId)
         && catalogIds.Contains(Registration.ComputeChipId) && catalogIds.Contains(Registration.EnergyComponentId)
         && catalogIds.Contains(Registration.QuantumRegisterId) && catalogIds.Contains(Registration.ElectromagneticDriveId)
         && catalogIds.Contains(SpatialCatalog.MaterialCrateId)
+        && catalogIds.Contains(DroneCatalog.Id)
         && catalogIds.Contains(CannonAmmoState.RevivalId) && catalogIds.Contains(MedicalCatalog.EmptyId) && catalogIds.Contains(FluidCatalog.Id) && !catalogIds.Contains("dden.loongnova.dragon-claw-refitted-wrench"),
-        "Catalog must keep the access card, disposable crate, material storage crate and fluid carrier among 41 active items, exclude the built-in test exoskeleton and the deferred wrench");
+        "Catalog must keep the access card, disposable crate, material storage crate, companion drone and fluid carrier among 42 active items, exclude the built-in test exoskeleton and the deferred wrench");
     var drawing = page.Methods.Single(m => m.Name == "Draw");
     Check(drawing.Body.ExceptionHandlers.Any(h => h.HandlerType == Mono.Cecil.Cil.ExceptionHandlerType.Finally),
         "Module page must always close its scroll view even if drawing fails");
@@ -1409,6 +1410,11 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
         && MultiSlotSaveRules.ResolveLiveMpFolder(mpDir, debugDir, mpDir, true, true) == debugDir
         && MultiSlotSaveRules.ResolveLiveMpFolder(mpDir, mpDir, mpDir, true, false) == mpDir,
         "QoL live MP folder resolver respects Together 5.5.8 mp_host_save and mp_debug_save");
+    string mpSavesDir = Path.Combine(rootDir, "mp_saves");
+    string slot1Dir = Path.Combine(mpSavesDir, "slot1");
+    Check(MultiSlotSaveRules.ResolveLiveMpFolder(slot1Dir, slot1Dir, mpSavesDir, false, false) == slot1Dir
+        && MultiSlotSaveRules.ResolveLiveMpFolder(mpDir, slot1Dir, mpSavesDir, false, false) == slot1Dir,
+        "QoL 1.1.9 slot1 path is not downgraded to parent mp_saves when not running");
     var energyPayload = JObject.Parse("{\"version\":1,\"payload\":{\"loaded\":true,\"energy\":850.5,\"favourite\":true,\"revision\":4}}");
     var hostPlayerSave = new JObject
     {
@@ -1538,6 +1544,168 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     Check(types.Single(t => t.Name == "ChargeHudPatch").Methods.Single(m => m.Name == "Postfix").Body.Instructions
         .Any(i => i.Operand is Mono.Cecil.GenericInstanceMethod m && m.Name == "AddComponent" && m.GenericArguments.Any(t => t.Name == "ArsenalEquipmentHud")),
         "ChargeHudPatch drives ArsenalEquipmentHud");
+
+    // Companion Drone Cecil & Unit checks
+    var regType = types.Single(t => t.Name == "Registration");
+    var regDrone = regType.Methods.Single(m => m.Name == "RegisterCompanionDrone");
+    Check(regDrone.Body.Instructions.Any(i => i.Operand is string s && s == "DownArmF")
+        && regDrone.Body.Instructions.Any(i => i.Operand is string s && s == "armdrone")
+        && regDrone.Body.Instructions.Any(i => i.Operand is string s && s == "utility-drone.png")
+        && regDrone.Body.Instructions.Any(i => i.Operand is string s && s == "utility-drone-worn.png")
+        && regDrone.Body.Instructions.Any(i => i.Operand is string s && s == "equipment,container")
+        && !regDrone.Body.Instructions.Any(i => i.Operand is string s && s.Contains(",tool,"))
+        && !regDrone.Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "set_useAction")
+        && regDrone.Body.Instructions.Any(i => i.Operand is Mono.Cecil.GenericInstanceMethod m && m.Name == "AddSpawnComponent" && m.GenericArguments.Any(a => a.Name == "CompanionDrone")),
+        "RegisterCompanionDrone loads utility-drone PNGs, binds DownArmF/armdrone, keeps usable=false, and attaches CompanionDrone");
+    Check(assembly.MainModule.Resources.Any(r => r.Name.EndsWith("utility-drone.png", StringComparison.OrdinalIgnoreCase))
+        && assembly.MainModule.Resources.Any(r => r.Name.EndsWith("utility-drone-worn.png", StringComparison.OrdinalIgnoreCase)),
+        "Compiled assembly embeds utility-drone.png and utility-drone-worn.png");
+    var droneType = types.Single(t => t.Name == "CompanionDrone");
+    Check(droneType.Methods.Any(m => m.Name == "EnsureMpSyncMethods")
+        && droneType.Methods.Single(m => m.Name == "EnsureMpSyncMethods").Body.Instructions.Any(i => i.Operand is string s && s == "Container_ForceLoadItem")
+        && droneType.Methods.Single(m => m.Name == "EnsureMpSyncMethods").Body.Instructions.Any(i => i.Operand is string s && s == "WriteContainerInfo"),
+        "CompanionDrone supports MP Together container sync");
+    Check(droneType.Methods.Single(m => m.Name == "FindWearer").Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "GetWearableBySlotID"),
+        "CompanionDrone.FindWearer uses GetWearableBySlotID");
+    Check(droneType.Methods.Any(m => m.Name == "SyncDockedVisual")
+        && droneType.Methods.Single(m => m.Name == "SyncDockedVisual").Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "set_sortingOrder"),
+        "CompanionDrone layers docked drone sprite over forearm sleeve");
+    var dronePatchesType = types.Single(t => t.Name == "DronePatches");
+    Check(dronePatchesType.Methods.Any(m => m.Name == "WorldHover")
+        && dronePatchesType.Methods.Any(m => m.Name == "WornSlotIcon")
+        && dronePatchesType.Methods.Any(m => m.Name == "DragIcon")
+        && dronePatchesType.Methods.Any(m => m.Name == "DropItem")
+        && dronePatchesType.Methods.Any(m => m.Name == "DropWearable")
+        && dronePatchesType.Methods.Any(m => m.Name == "PickUpItem")
+        && dronePatchesType.Methods.Single(m => m.Name == "Hint").Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "Line")
+        && !dronePatchesType.Methods.Any(m => m.Name == "ItemInfo")
+        && dronePatchesType.Methods.Single(m => m.Name == "Inventory").Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "MarkHandled"),
+        "DronePatches hooks HandleWorldHover, formats unified Hint lines, tracks player-dropped items, keeps worn/drag icons as drone, omits ItemInfo right-click unload, and marks InventoryActionGuard");
+    var sentryType = types.Single(t => t.Name == "DroneSentryModule");
+    Check(sentryType.Methods.Single(m => m.Name == "Tick").Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "Shoot")
+        && sentryType.Methods.Single(m => m.Name == "Tick").Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "ShowDroneShot")
+        && sentryType.Methods.Single(m => m.Name == "HasClearShot").Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "LinecastAll")
+        && !sentryType.Methods.Single(m => m.Name == "HasClearShot").Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "Linecast"),
+        "DroneSentryModule attacks via TurretScript.Shoot, draws ShowDroneShot beam, and checks LOS via LinecastAll");
+    var equipHudType = types.Single(t => t.Name == "ArsenalEquipmentHud");
+    Check(equipHudType.Methods.Single(m => m.Name == "Draw").Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && (m.Name == "get_ShowDroneHud" || (m.Name == "Worn" && m.DeclaringType.Name == "CompanionDrone"))),
+        "ArsenalEquipmentHud renders utility drone badge when ShowDroneHud is enabled");
+    var droneVisualType = types.Single(t => t.Name == "DroneFollowerVisual");
+    Check(droneVisualType.Methods.Any(m => m.Name == "OnUse")
+        && !droneVisualType.Methods.Any(m => m.Name == "CreateDroneSprite")
+        && droneVisualType.Methods.Single(m => m.Name == "OnUse").Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "OpenContainer"),
+        "DroneFollowerVisual uses embedded sprite and exposes UsableObject OnUse -> OpenContainer");
+    var mpCombatType = types.Single(t => t.Name == "MultiplayerCombat");
+    Check(mpCombatType.Methods.Single(m => m.Name == "InstallGuards").Body.Instructions.Any(i => i.Operand is string s && s == "Together.PlayerCamera_TryPerformInventoryAction_MultiplayerPatch")
+        && mpCombatType.Methods.Any(m => m.Name == "SkipNativeInventoryAction"),
+        "MultiplayerCombat guards Together TryPerformInventoryAction prefix via InventoryActionGuard");
+    Check(types.Single(t => t.Name == "SpatialPatches").Methods.Single(m => m.Name == "Inventory").Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "MarkHandled")
+        && types.Single(t => t.Name == "BeltInteractionPatches").Methods.Single(m => m.Name == "InventoryAction").Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "MarkHandled"),
+        "SpatialPatches and BeltInteractionPatches mark InventoryActionGuard");
+    var gunSaveType = types.Single(t => t.Name == "GunSaveProvider");
+    Check(gunSaveType.Methods.Single(m => m.Name == "Capture").Body.Instructions.Any(i => i.Operand is string s && s == DroneCatalog.Id)
+        && gunSaveType.Methods.Single(m => m.Name == "Restore").Body.Instructions.Any(i => i.Operand is string s && s == DroneCatalog.Id),
+        "GunSaveProvider persists CompanionDrone state");
+}
+
+// Companion Drone unit tests
+{
+    Check(DroneCatalog.Id == "dden.loongnova.utility-drone" && DroneCatalog.FlightSpeed >= 15f
+        && DroneCatalog.WorldSize == 1.25f && DroneCatalog.DockedScale == 0.6f
+        && DroneCatalog.Capacity == 18f && DroneCatalog.MaxWeightPerItem == 8f
+        && DroneCatalog.EncumbranceMultiplier(true) == 0f
+        && DroneCatalog.EncumbranceMultiplier(false) == 0.5f
+        && DroneCatalog.SentryDamage == 100f && DroneCatalog.SentryAttackSpeed == 0.5f && DroneCatalog.SentryCooldownSeconds == 2f,
+        "DroneCatalog enforces 18u/8u capacity, 100%/50% weight reduction, and 100-damage 0.5 APS sentry specs");
+    Check(DroneScrapMerger.IsAutoMergeScrap("scrapmetal") && DroneScrapMerger.IsAutoMergeScrap("woodscraps") && !DroneScrapMerger.IsAutoMergeScrap("bandages"),
+        "DroneScrapMerger identifies scrapmetal and woodscraps");
+    Check(Math.Abs(DroneScrapMerger.ComputeTransfer(0.6f, 0.7f) - 0.4f) < 0.0001f
+        && DroneScrapMerger.ComputeTransfer(1.0f, 0.5f) == 0f,
+        "DroneScrapMerger computes partial scrap stack merge transfer");
+    Check(DroneSentryRules.IsInRange(9.5f, 12f)
+        && DroneSentryRules.IsInRange(11f, 9.5f)
+        && !DroneSentryRules.IsInRange(11f, 11f),
+        "DroneSentryRules accepts targets within 10 tiles of owner or drone");
+    Check(DroneVisualRules.ShowDockedOnArm(true, DroneVisualPhase.Docked)
+        && !DroneVisualRules.ShowDockedOnArm(true, DroneVisualPhase.Active)
+        && !DroneVisualRules.ShowDockedOnArm(true, DroneVisualPhase.Recalling)
+        && !DroneVisualRules.ShowDockedOnArm(false, DroneVisualPhase.Docked),
+        "DroneVisualRules shows docked drone on arm only when worn and Docked");
+    Check(DroneFlightMotion.DesiredSpeed(0f, false, false) == 0f
+        && DroneFlightMotion.DesiredSpeed(0.2f, false, false) < DroneFlightMotion.DesiredSpeed(1.5f, false, false)
+        && DroneFlightMotion.DesiredSpeed(1.5f, false, false) < DroneFlightMotion.DesiredSpeed(5f, false, false)
+        && DroneFlightMotion.DesiredSpeed(5f, false, false) < DroneFlightMotion.DesiredSpeed(12f, false, false)
+        && DroneFlightMotion.DesiredSpeed(50f, true, false) <= DroneFlightMotion.MaxFlightSpeed
+        && DroneFlightMotion.DesiredSpeed(50f, false, true) <= DroneFlightMotion.MaxRecallSpeed,
+        "DroneFlightMotion scales speed monotonically with distance and clamps max speeds");
+    var stepped = DroneFlightMotion.StepVelocity(new UnityEngine.Vector2(0f, 0f), new UnityEngine.Vector2(0f, 0f), new UnityEngine.Vector2(10f, 0f), 10f, 0.02f, false, false);
+    Check(stepped.x > 0f && stepped.x < DroneFlightMotion.DesiredSpeed(10f, false, false),
+        "DroneFlightMotion accelerates gradually rather than snapping to full speed");
+    Check(DroneFlightMotion.BankAngleDegrees(0f) == 0f
+        && DroneFlightMotion.BankAngleDegrees(100f) == -15f
+        && DroneFlightMotion.BankAngleDegrees(-100f) == 15f,
+        "DroneFlightMotion clamps banking tilt to [-15, 15] degrees");
+    Check(DroneVisualRules.NextPhase(DroneVisualPhase.Docked, true, false, false, false) == DroneVisualPhase.Docked,
+        "Drone stays Docked when Off/unpowered");
+    Check(DroneVisualRules.NextPhase(DroneVisualPhase.Docked, true, true, false, false) == DroneVisualPhase.Active,
+        "Drone becomes Active when worn and powered");
+    Check(DroneVisualRules.NextPhase(DroneVisualPhase.Active, true, false, false, false) == DroneVisualPhase.Recalling,
+        "Drone enters Recalling when turned Off while active");
+    Check(DroneVisualRules.NextPhase(DroneVisualPhase.Recalling, true, false, false, false) == DroneVisualPhase.Recalling,
+        "Drone keeps Recalling until arrival or timeout");
+    Check(DroneVisualRules.NextPhase(DroneVisualPhase.Recalling, true, false, true, false) == DroneVisualPhase.Docked,
+        "Drone becomes Docked on arrival");
+    Check(DroneVisualRules.NextPhase(DroneVisualPhase.Recalling, true, false, false, true) == DroneVisualPhase.Docked,
+        "Drone becomes Docked on recall timeout");
+    Check(DroneVisualRules.NextPhase(DroneVisualPhase.Active, false, true, false, false) == DroneVisualPhase.Docked,
+        "Drone becomes Docked immediately when unworn");
+
+    var droneState = new DronePowerState();
+    Check(!droneState.HasPower && !droneState.IsPickupActive && !droneState.IsDeployedActive && droneState.Mode == DroneMode.Pickup, "DronePowerState starts unpowered in Pickup mode");
+    droneState.SetEnergy(true, 100f, true);
+    Check(droneState.HasPower && droneState.IsPickupActive && droneState.IsDeployedActive, "DronePowerState becomes active when loaded and in Pickup mode");
+    Check(Math.Abs(droneState.DrainRate(false) - 0.2) < 0.0001 && Math.Abs(droneState.DrainRate(true) - 0.5) < 0.0001, "Pickup drain rates match 0.2/0.5");
+    droneState.CycleMode();
+    Check(droneState.Mode == DroneMode.Sentry && droneState.IsSentryActive && droneState.IsDeployedActive && Math.Abs(droneState.DrainRate(true) - 0.1) < 0.0001, "DronePowerState cycles to Sentry (0.1/s upkeep)");
+    droneState.CycleMode();
+    Check(droneState.Mode == DroneMode.Hover && droneState.IsDeployedActive && Math.Abs(droneState.DrainRate(false) - 0.1) < 0.0001, "DronePowerState cycles to Hover (0.1/s)");
+    droneState.CycleMode();
+    Check(droneState.Mode == DroneMode.Off && !droneState.IsPickupActive && !droneState.IsDeployedActive && droneState.DrainRate(false) == 0.0, "DronePowerState cycles to Off");
+    droneState.CycleMode();
+    Check(droneState.Mode == DroneMode.Pickup, "DronePowerState wraps back to Pickup");
+    droneState.SetMode(DroneMode.Off);
+    droneState.Drain(10.0);
+    Check(Math.Abs(droneState.Energy - 90.0) < 0.001, "DronePowerState drains energy");
+    var droneRestored = new DronePowerState();
+    Check(droneRestored.Restore(droneState.Capture()) && droneRestored.Mode == DroneMode.Off && Math.Abs(droneRestored.Energy - 90.0) < 0.001 && droneRestored.Favourite,
+        "DronePowerState roundtrips Capture/Restore");
+
+    Check(DronePickupRules.IsEligibleCandidate(true, false, false, false, false, true, 1.5f, false, true),
+        "DronePickupRules accepts valid ground item within radius");
+    Check(!DronePickupRules.IsEligibleCandidate(true, false, false, true, false, true, 1.5f, false, true),
+        "DronePickupRules rejects non-empty nested containers");
+    Check(!DronePickupRules.IsEligibleCandidate(true, false, false, false, true, true, 1.5f, false, true),
+        "DronePickupRules rejects noautopickup");
+    Check(!DronePickupRules.IsEligibleCandidate(true, false, false, false, false, true, 7.0f, false, true),
+        "DronePickupRules rejects fast-moving item");
+    Check(DronePickupRules.ShouldIgnoreForDrop(10.0, 14.5) && !DronePickupRules.ShouldIgnoreForDrop(15.0, 14.5),
+        "DronePickupRules enforces 5s drop cooldown");
+
+    var path = DronePathfinder.FindPath(
+        new UnityEngine.Vector2(0.5f, 0.5f),
+        new UnityEngine.Vector2(4.5f, 0.5f),
+        (x, y) => x == 2 && y >= -1 && y <= 1,
+        null);
+    Check(path.ReachedGoal && !path.NeedsRecall && path.Waypoints.Count > 1,
+        "DronePathfinder routes around 3-tile vertical wall");
+
+    var blocked = DronePathfinder.FindPath(
+        new UnityEngine.Vector2(0.5f, 0.5f),
+        new UnityEngine.Vector2(30.5f, 0.5f),
+        (x, y) => false,
+        null);
+    Check(!blocked.ReachedGoal && blocked.NeedsRecall,
+        "DronePathfinder requests recall when target is outside GridRadius");
 }
 Console.WriteLine($"PASS {checks} LoongNova gun/belt energy/save/recipes/prices/hearing/performance checks");
 

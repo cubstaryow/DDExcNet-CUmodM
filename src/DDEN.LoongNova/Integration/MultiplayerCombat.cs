@@ -58,9 +58,20 @@ namespace DDEN.LoongNova
                 harmony.Patch(AccessTools.Method(use, "Postfix"), prefix: new HarmonyMethod(typeof(MultiplayerCombat), nameof(SkipNativeInjectorUse)));
                 harmony.Patch(AccessTools.Method(Reflect.Type("Together.DrillPod_OnUse_MultiplayerPatch"), "OnUseRewritten"),
                     prefix: new HarmonyMethod(typeof(DrillPodSource), nameof(DrillPodSource.Multiplayer)));
+                var invAction = Reflect.Type("Together.PlayerCamera_TryPerformInventoryAction_MultiplayerPatch");
+                var invPrefix = invAction != null ? AccessTools.Method(invAction, "Prefix") : null;
+                if (invPrefix != null)
+                    harmony.Patch(invPrefix, prefix: new HarmonyMethod(typeof(MultiplayerCombat), nameof(SkipNativeInventoryAction)));
                 _guards = true;
             }
             catch { harmony.UnpatchSelf(); throw; }
+        }
+
+        private static bool SkipNativeInventoryAction(ref bool __result)
+        {
+            if (!InventoryActionGuard.Handled) return true;
+            __result = false;
+            return false;
         }
 
         private static bool SkipNativeInjectorPrefix(Item item, ref bool __result)

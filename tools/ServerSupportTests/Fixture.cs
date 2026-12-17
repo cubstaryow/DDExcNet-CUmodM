@@ -73,6 +73,10 @@ public static class Program
         SlotTransaction.GuardRecovery(root);Check(true,"rollback clears pending marker");
         QolBundle.StageSingleplayerSlotAsHostBundle(root,"single.sv",null);Check(QolBundle.LastOwner=="STEAM_77","singleplayer import assigned to playing Steam account");
         Check(QolCompat.TryGetExpectedHostPersistentPlayerId()=="NAME_server","identity override scoped to import");
+        QolDedicatedHooks.UseSlotLayout = () => true;
+        QolBundle.StageSingleplayerSlotAsHostBundle(root, "single.sv", null);
+        Check(QolBundle.LastOwner == "77", "slot-layout singleplayer import uses raw SteamID");
+        QolDedicatedHooks.UseSlotLayout = null;
         QolBundle.Fail=true;Reject(()=>QolBundle.StageSingleplayerSlotAsHostBundle(root,"single.sv",null),"import failure propagated");QolBundle.Fail=false;
         Check(QolCompat.TryGetExpectedHostPersistentPlayerId()=="NAME_server","import scope restored on failure");
         owner=0;Reject(()=>QolBundle.StageSingleplayerSlotAsHostBundle(root,"single.sv",null),"missing identity import refused");owner=77;
@@ -81,6 +85,16 @@ public static class Program
         File.WriteAllText(Path.Combine(root,"broken.sv"),"x");File.WriteAllText(Path.Combine(root,"broken.sv.meta"),"{\"SaveKind\":\"MultiplayerHostBundle\"}");
         Reject(()=>QolMenu.DoLoadCore("broken.sv",3),"missing host bundle rejected");
         QolMenu.DoLoadCore("slot_1.sv",1);Check(QolMenu.Loads==1,"valid host bundle uses original loader");
+        string mpJsonSlot = Path.Combine(root, "slot_2.sv");
+        string mpJsonBundle = Path.Combine(root, "slot_2.mp");
+        Directory.CreateDirectory(mpJsonBundle);
+        File.WriteAllText(Path.Combine(mpJsonBundle, "save.sv"), "world + all players");
+        File.WriteAllText(Path.Combine(mpJsonBundle, "mp.json"), "rules");
+        File.WriteAllText(mpJsonSlot, "world + all players");
+        File.WriteAllText(mpJsonSlot + ".meta", "{\"SaveKind\":\"MultiplayerHostBundle\",\"MultiplayerBundleName\":\"slot_2.mp\"}");
+        Check(SlotTransaction.HasBundleHeader(mpJsonBundle), "mp.json recognized as valid bundle header");
+        QolMenu.DoLoadCore("slot_2.sv", 2);
+        Check(QolMenu.Loads == 2, "valid mp.json host bundle loads");
         Reject(()=>QolMenu.DoSaveCore("../escape.sv",4),"save traversal refused");
         File.WriteAllText(Path.Combine(root,"dden-slot-history","pending.txt"),"ignored root marker");
         string interrupted=Path.Combine(root,"dden-slot-history","interrupted");Directory.CreateDirectory(interrupted);File.WriteAllText(Path.Combine(interrupted,"pending.txt"),"slot_1.sv");
@@ -94,6 +108,7 @@ public static class Program
         Check(QolBuildValidator.ReviewedQolBuild("5ea3cb5d-6f49-4b39-b234-4693418f5c9d") && QolBuildValidator.ReviewedQolName("5ea3cb5d-6f49-4b39-b234-4693418f5c9d") == "QoL 1.1.6", "QoL 1.1.6 MVID recognized");
         Check(QolBuildValidator.ReviewedQolBuild("2c1a215f-b7a0-42d0-b040-f77ebc2d5009") && QolBuildValidator.ReviewedQolName("2c1a215f-b7a0-42d0-b040-f77ebc2d5009") == "QoL 1.1.7", "QoL 1.1.7 MVID recognized");
         Check(QolBuildValidator.ReviewedQolBuild("cdd4d449-8def-4098-974a-35953750d71e") && QolBuildValidator.ReviewedQolName("cdd4d449-8def-4098-974a-35953750d71e") == "QoL 1.1.8", "QoL 1.1.8 MVID recognized");
+        Check(QolBuildValidator.ReviewedQolBuild("bef8c37b-48f1-494a-8f26-516a2ac0d0a1") && QolBuildValidator.ReviewedQolName("bef8c37b-48f1-494a-8f26-516a2ac0d0a1") == "QoL 1.1.9", "QoL 1.1.9 MVID recognized");
         Check(!QolBuildValidator.ReviewedQolBuild(Guid.NewGuid().ToString("D")) && QolBuildValidator.ReviewedQolName("unknown") == null, "unknown QoL MVID rejected by allowlist");
         Check(!QolBuildValidator.TryAccept(typeof(QolMenu).Assembly, out _, out _, out string missingReason) && missingReason.Contains("SaveSaveMenuPatcher"), "missing QoL contracts rejected with diagnostic");
         Check(DDEN.DualProcess.Isolation.Patcher.TrySuppressDedicatedConsole(typeof(Together.DedicatedConsole).Assembly, typeof(Harmony).Assembly),

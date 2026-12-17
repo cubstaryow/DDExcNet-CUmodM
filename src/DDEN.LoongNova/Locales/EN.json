@@ -87,7 +87,9 @@
     "dden.loongnova.neural-resilience-ampoule": "DDArsenal-Neural Resilience Round",
     "dden.loongnova.neural-resilience-ampouledsc": "Strengthens neural resilience, allowing you to withstand one neurological drug shock.",
     "dden.loongnova.material-storage-crate": "DDArsenal-Material Storage Crate v1",
-    "dden.loongnova.material-storage-cratedsc": "A dedicated material container converted and restored from a disposable supply crate. The Astral Dragon transformation consumed its contents in exchange for far superior performance."
+    "dden.loongnova.material-storage-cratedsc": "A dedicated material container converted and restored from a disposable supply crate. The Astral Dragon transformation consumed its contents in exchange for far superior performance.",
+    "dden.loongnova.utility-drone": "DDArsenal-General Utility Drone",
+    "dden.loongnova.utility-dronedsc": "A forearm-mounted general utility companion drone that provides point lighting, pathfinds within 10 tiles to pick up ground items and auto-merge scrap (ignoring player-dropped items), or attacks hostile creatures within 10 tiles in Sentry mode. Built-in 18u cargo bay (8u/item; 100% weight reduction when powered, 50% when unpowered).\nMode switch: click the worn slot badge or middle-click while hovering (Item Pickup / Sentry / Hover Only / Off)."
   },
   "other": {
     "dden.loongnova.fluidSlots": "Slot {0}/{1} (max {2}) · {3} {4}mL / total {5}mL of {6}mL",
@@ -327,6 +329,15 @@
     "dden.loongnova.neural-resilience-fluid": "LN-Neural Resilience Plasma",
     "dden.loongnova.neural-resilience-fluiddsc": "Unknown medical plasma, indigo-violet in color. Drinking or injecting it directly may cause unknown consequences; special processing is advised before use.",
     "dden.loongnova.rawPlasmaBuffName": "Raw Dragon Plasma Aftereffect",
-    "dden.loongnova.rawPlasmaBuffDescription": "Unprocessed foreign dragon plasma is spreading through your body. An indescribable, unsettling sensation is taking hold..."
+    "dden.loongnova.rawPlasmaBuffDescription": "Unprocessed foreign dragon plasma is spreading through your body. An indescribable, unsettling sensation is taking hold...",
+    "dden.loongnova.utilityDroneCard": "Forearm Companion · 10-tile Pickup/Sentry · Light\n18u Bay (8u/item) · 100% Powered / 50% Unpowered Reduction",
+    "dden.loongnova.utilityDroneRecipe": "INT 18\nLN-Compute Chip ×2, LN-Electromagnetic Drive ×2, LN-Energy Component ×1, LN-Quantum Register ×1, LN-Heavy Engineering Component ×2. Requires Dragon Quality. Produces 1.",
+    "dden.loongnova.statusDroneActive": "Drone Status: Deployed",
+    "dden.loongnova.statusDroneInactive": "Drone Status: Docked",
+    "dden.loongnova.statusDroneModePickup": "Mode: Item Pickup (0.2-0.5/s)",
+    "dden.loongnova.statusDroneModeSentry": "Mode: Sentry (10-tile / 100 DMG / 0.5 APS / 0.1/s)",
+    "dden.loongnova.statusDroneModeHover": "Mode: Hover Only (0.1/s)",
+    "dden.loongnova.statusDroneModeOff": "Mode: Off (0/s)",
+    "dden.loongnova.utilityDroneUsePrompt": "Open Drone Cargo"
   }
 }

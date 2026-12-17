@@ -9,6 +9,7 @@ namespace DDEN.ServerManager.Support
     internal static class QolDedicatedHooks
     {
         internal static Func<bool> Active;
+        internal static Func<bool> UseSlotLayout;
         internal static Func<string> SaveRoot;
         internal static Func<ulong> OwnerId;
         internal static Action<string, string> WriteDedicatedSlot;
@@ -81,7 +82,7 @@ namespace DDEN.ServerManager.Support
             {
                 string bundle = Path.Combine(root, Path.GetFileNameWithoutExtension(__0) + ".mp");
                 SlotTransaction.CheckPath(bundle);
-                if (!File.Exists(Path.Combine(bundle, "save.sv")) || !File.Exists(Path.Combine(bundle, "mp_rules.json")))
+                if (!File.Exists(Path.Combine(bundle, "save.sv")) || !SlotTransaction.HasBundleHeader(bundle))
                     throw new IOException(DDEN.ExAPP.ExText.Get("多人存档缺少同名 .mp 目录或必要文件，请完整导入该槽位。"));
                 SlotTransaction.CheckTree(bundle);
             }
@@ -105,7 +106,9 @@ namespace DDEN.ServerManager.Support
         private static bool ImportIdentity(ref string __result)
         {
             if (_importDepth == 0) return true;
-            __result = "STEAM_" + RequireOwner().ToString(System.Globalization.CultureInfo.InvariantCulture); return false;
+            string owner = RequireOwner().ToString(System.Globalization.CultureInfo.InvariantCulture);
+            __result = UseSlotLayout?.Invoke() == true ? owner : "STEAM_" + owner;
+            return false;
         }
     }
 }

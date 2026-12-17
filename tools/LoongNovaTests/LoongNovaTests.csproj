@@ -85,5 +85,8 @@
     <Compile Include="../../src/DDEN.LoongNova/UI/InventoryStateVisuals.cs" Link="InventoryStateVisuals.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Weapons/Effects/BreachTargets.cs" Link="BreachTargets.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Weapons/Effects/DemolitionRules.cs" Link="DemolitionRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Equipment/Drone/DroneState.cs" Link="DroneState.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Equipment/Drone/DronePathfinder.cs" Link="DronePathfinder.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Integration/InventoryActionGuard.cs" Link="InventoryActionGuard.cs" />
   </ItemGroup>
 </Project>

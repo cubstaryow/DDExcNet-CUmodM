@@ -90,6 +90,7 @@ namespace DDEN.LoongNova
                 RegisterNutrition();
                 RegisterFluid();
                 RegisterJiahao();
+                RegisterCompanionDrone();
             }
             using (LiquidRegistry.BeginOwnerRegistration(LoongNovaPlugin.Guid))
             {
@@ -102,6 +103,7 @@ namespace DDEN.LoongNova
                 RegisterFluidRecipes();
                 RegisterMaterialStorageRecipes();
                 RegisterAmpouleFluidRecipes();
+                RegisterDroneRecipes();
             }
         }
 
