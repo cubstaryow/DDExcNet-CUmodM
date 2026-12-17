@@ -26,7 +26,25 @@ namespace DDEN.LoongNova
             if (item == null || item.id != Registration.TacticalGogglesId) return _active = false;
             var device = MicroSpaceCrate.For(item);
             device.Settle();
-            return _active = device.State.Powered && (!DDEN.Shared.Mp.IsRunning || DDEN.Shared.Mp.IsServer || device.Known);
+            return _active = device.State.Powered && device.State.ScanEnabled && (!DDEN.Shared.Mp.IsRunning || DDEN.Shared.Mp.IsServer || device.Known);
+        }
+        internal static bool ZoomActive(PlayerCamera camera)
+        {
+            if (camera == null || camera != PlayerCamera.main || camera.body == null || !camera.body.conscious
+                || WorldGeneration.world == null || !WorldGeneration.world.worldExists || WorldGeneration.world.generatingWorld) return false;
+            var head = camera.body.LimbByName("Head");
+            var item = head != null && !head.dismembered ? camera.body.GetWearableBySlotID("eyes", head) : null;
+            if (item == null || item.id != Registration.TacticalGogglesId) return false;
+            var device = MicroSpaceCrate.For(item);
+            device.Settle();
+            return device.State.Powered && device.State.PowerActive && (!DDEN.Shared.Mp.IsRunning || DDEN.Shared.Mp.IsServer || device.Known);
+        }
+        internal static bool TerrainScanEnabled(PlayerCamera camera)
+        {
+            if (!Active(camera)) return false;
+            var head = camera.body.LimbByName("Head");
+            var item = head != null && !head.dismembered ? camera.body.GetWearableBySlotID("eyes", head) : null;
+            return item != null && item.id == Registration.TacticalGogglesId && MicroSpaceCrate.For(item).State.TerrainScanEnabled;
         }
         [HarmonyPatch(typeof(PlayerCamera), "HandleScreenShaders"), HarmonyPostfix, HarmonyPriority(Priority.Last)]
         private static void NightVision(PlayerCamera __instance)

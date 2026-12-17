@@ -117,6 +117,9 @@ public sealed class InstallResult
     public bool UsedHardlinks { get; init; }
     public int FilesWritten { get; init; }
     public int ConfigsPreserved { get; init; }
+    public int SkippedFiles { get; init; }
+    public int RemovedDuplicateFiles { get; init; }
+    public int RetiredExtraMods { get; init; }
     public List<string> TargetPaths { get; init; } = new();
 }
 
@@ -128,6 +131,10 @@ public sealed class PlannedFileMapping
     public long SizeBytes { get; init; }
     public bool TargetExists { get; init; }
     public bool IsConfig { get; init; }
+    public string PluginGuid { get; init; } = "";
+    public bool ReplacesDifferentPath { get; init; }
+    public List<string> ReplacedModPaths { get; init; } = new();
+    public List<ModEntry> ReplacedExistingMods { get; init; } = new();
 }
 
 public sealed class InstallOptions
@@ -138,6 +145,8 @@ public sealed class InstallOptions
     public bool IncludeLanguageFiles { get; set; } = true;
     public bool IncludeAssets { get; set; } = true;
     public bool OverwriteExistingConfigs { get; set; } = false;
+    public HashSet<string> ExcludedTargetPaths { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public bool FullReplaceOnDdenExport { get; set; } = true;
 }
 
 public sealed class ExportManifest
@@ -189,6 +198,8 @@ public sealed class PackageInspectionResult
     public List<string> DetectedPlugins { get; init; } = new();
     public List<string> Warnings { get; init; } = new();
     public List<PlannedFileMapping> Mappings { get; init; } = new();
+    public List<ModEntry> ExtraEnabledModsToRetire { get; init; } = new();
+    public List<string> ReplacedOldModDescriptions { get; init; } = new();
 }
 
 public sealed class ExportResult
@@ -229,8 +240,9 @@ public sealed class ExportTreeNode : INotifyPropertyChanged
         get => _isChecked;
         set
         {
-            if (_isChecked == value) return;
-            SetCheckedInternal(value, updateChildren: true, updateParent: true);
+            bool target = value ?? false;
+            if (_isChecked == target) return;
+            SetCheckedInternal(target, updateChildren: true, updateParent: true);
         }
     }
 

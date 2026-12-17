@@ -559,6 +559,23 @@ var invalidEpoch = JObject.Parse(checkpoint); invalidEpoch["epoch"] = "old-cell"
 Check(!belt.Restore(invalidEpoch) && belt.Capture().ToString() == checkpoint, "Malformed cell identity must be rejected");
 belt.Clear();
 Check(savedBelt.Restore(belt.Capture()) && !savedBelt.Cell.Loaded && savedBelt.Remaining == 0 && savedBelt.EncumbranceMultiplier == 0.6f, "Ejected state must round-trip as an empty socket with 40 percent storage reduction");
+Check(belt.SlowFallEnabled, "New belts must enable passive slow-fall by default");
+long sfRev = belt.Revision;
+belt.SetSlowFall(false);
+Check(!belt.SlowFallEnabled && belt.Revision > sfRev, "Disabling slow-fall must update state and advance revision");
+var sfSaved = belt.Capture();
+belt.Clear();
+Check(!belt.SlowFallEnabled, "Clearing battery cell must preserve slow-fall toggle");
+belt.Load(500, false);
+Check(!belt.SlowFallEnabled, "Loading battery cell must preserve slow-fall toggle");
+var sfRestored = new BeltPowerState();
+Check(sfRestored.Restore(sfSaved) && !sfRestored.SlowFallEnabled, "Disabled slow-fall toggle must survive save roundtrip");
+var sfLegacy = (JObject)sfSaved.DeepClone();
+sfLegacy.Remove("slowFall");
+Check(sfRestored.Restore(sfLegacy) && sfRestored.SlowFallEnabled, "Legacy belt saves without slowFall must default to enabled");
+var sfBad = (JObject)sfSaved.DeepClone();
+sfBad["slowFall"] = "false";
+Check(!sfRestored.Restore(sfBad) && sfRestored.SlowFallEnabled, "Malformed slowFall flag must fail atomically");
 var reports = new WorkReportBudget();
 belt.Load(1000, false);
 string oldEpoch = belt.Epoch;
@@ -681,6 +698,25 @@ foreach (double invalid in new[] { -1d, double.NaN, double.PositiveInfinity })
     Check(authority.AdvanceActivity(1, true, invalid) == (double.IsPositiveInfinity(invalid) ? 1 : 0),
         "Only a positive infinite work limit denotes an unlimited local budget");
 }
+Check(!BeltFlightRules.NeedsHorizontalBrake(true, false, true, 30f)
+    && BeltFlightRules.DampHorizontal(30f, true, 0.02f) == 30f,
+    "Standing conscious airborne players must keep horizontal momentum when gliding");
+Check(!BeltFlightRules.NeedsSlowFall(false, true, 8f, 6f)
+    && BeltFlightRules.NeedsHorizontalBrake(false, false, true, 25f)
+    && BeltFlightRules.ClampVertical(8f, 6f) == 8f,
+    "Ragdolled or unconscious airborne players must engage horizontal air-brake even while rising or falling slowly");
+Check(Math.Abs(BeltFlightRules.DampHorizontal(30f, false, 0.02f) - 29.3f) < 0.001f,
+    "Ragdolled/unconscious horizontal braking must decelerate linearly rather than snapping to zero");
+float glidePos = 30f, glideNeg = -30f;
+for (int tick = 0; tick < 50; tick++)
+{
+    glidePos = BeltFlightRules.DampHorizontal(glidePos, false, 0.02f);
+    glideNeg = BeltFlightRules.DampHorizontal(glideNeg, false, 0.02f);
+}
+Check(glidePos == 0f && glideNeg == 0f && !BeltFlightRules.NeedsHorizontalBrake(false, false, true, BeltFlightRules.HorizontalStopThreshold),
+    "Linear horizontal braking must bring high glide speed cleanly to zero within one second without perpetual battery drain");
+Check(!BeltFlightRules.NeedsSlowFall(false, false, -20f, 6f) && !BeltFlightRules.NeedsHorizontalBrake(false, false, false, 30f),
+    "Grounded bodies must neither slow-fall nor consume air-brake charge");
 foreach (float width in new[] { 240f, 320f, 549f, 550f, 700f, 929f, 930f, 3000f })
 {
     int columns = ItemCardLayout.Columns(width);
@@ -971,6 +1007,30 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     var fixedUpdate = types.Single(type => type.Name == "GravityBelt").Methods.Single(method => method.Name == "FixedUpdate");
     Check(!fixedUpdate.Body.Instructions.Any(i => i.OpCode == Mono.Cecil.Cil.OpCodes.Stfld && i.Operand is Mono.Cecil.FieldReference f && f.Name == "condition"),
         "FixedUpdate must never reset the battery percentage to full durability");
+    Check(fixedUpdate.Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.DeclaringType.Name == "BeltFlightRules" && m.Name == "NeedsHorizontalBrake")
+        && fixedUpdate.Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "get_SlowFallEnabled")
+        && fixedUpdate.Body.Instructions.Any(i => i.Operand is Mono.Cecil.FieldReference f && f.Name == "standing")
+        && types.Single(type => type.Name == "GravityBelt").Methods.Single(method => method.Name == "IsAirborne").Body.Instructions
+            .Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "IsTouchingLayers"),
+        "GravityBelt must brake unconscious or ragdolled horizontal glide independently of slow-fall, gate both by SlowFallEnabled, and check actual ragdoll ground contact");
+    Check(!types.Single(t => t.Name == "GravityBelt").Methods.Single(m => m.Name == "ProtectLanding").Body.Instructions
+        .Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "get_SlowFallEnabled"),
+        "Disabling slow-fall must retain fall-damage immunity while powered");
+    Check(plugin.Body.Instructions.Any(i => i.Operand is Mono.Cecil.TypeReference tr && tr.Name == "EquipmentTogglePatches"),
+        "Plugin initialization must install wearable equipment toggle patches");
+    Check(types.Single(t => t.Name == "GravityBelt").Methods.Single(m => m.Name == "Execute").Body.Instructions
+        .Any(i => i.Operand as string == "toggle-slowfall")
+        && types.Single(t => t.Name == "MicroSpaceCrate").Methods.Single(m => m.Name == "Execute").Body.Instructions
+            .Any(i => i.Operand as string == "cycle-mode")
+        && types.Single(t => t.Name == "TacticalGogglesPatches").Methods.Single(m => m.Name == "Active").Body.Instructions
+            .Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "get_ScanEnabled")
+        && types.Single(t => t.Name == "CannonSightPatch").Methods.Single(m => m.Name == "Prefix").Body.Instructions
+            .Any(i => i.Operand is Mono.Cecil.MethodReference m && m.DeclaringType.Name == "TacticalGogglesPatches" && m.Name == "ZoomActive")
+        && types.Single(t => t.Name == "MicroSpaceCrate").Methods.Single(m => m.Name == "Settle").Body.Instructions
+            .Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "get_GogglesDrainRate")
+        && types.Single(t => t.Name == "TacticalGogglesOverlay").Methods.Single(m => m.Name == "LateUpdate").Body.Instructions
+            .Any(i => i.Operand is Mono.Cecil.MethodReference m && m.DeclaringType.Name == "TacticalGogglesPatches" && m.Name == "TerrainScanEnabled"),
+        "Both equipment toggles must route through authoritative execution and terrain scan gating");
     var tooltip = types.Single(type => type.Name == "EquipmentPatches").Methods.Single(method => method.Name == "ItemEnergyHint");
     var statusCard = types.Single(type => type.Name == "EquipmentStatusText").Methods.Single(method => method.Name == "Card");
     foreach (string status in new[] { "beltSocketEmpty", "beltSocketLoaded" })

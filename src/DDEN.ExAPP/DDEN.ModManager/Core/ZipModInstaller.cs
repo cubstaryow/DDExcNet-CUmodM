@@ -54,7 +54,7 @@ public static class ZipModInstaller
             }
 
             var existingMods = string.IsNullOrWhiteSpace(gameRoot) ? new List<ModEntry>() : ModScanner.ScanAll(gameRoot);
-            return AnalyzeStagedPackage(gameRoot, tempStage, packagePath, Path.GetFileNameWithoutExtension(packagePath), isSingleBareDll, existingMods);
+            return AnalyzeStagedPackage(gameRoot, tempStage, packagePath, Path.GetFileNameWithoutExtension(packagePath), isSingleBareDll, existingMods, fullReplaceDden: true);
         }
         catch (Exception ex)
         {
@@ -128,18 +128,22 @@ public static class ZipModInstaller
         InstallOptions options)
     {
         var existingMods = ModScanner.ScanAll(gameRoot);
-        var inspection = AnalyzeStagedPackage(gameRoot, stageRoot, sourcePath, fallbackName, isSingleBareDll, existingMods);
+        var inspection = AnalyzeStagedPackage(gameRoot, stageRoot, sourcePath, fallbackName, isSingleBareDll, existingMods, options.FullReplaceOnDdenExport);
         if (!inspection.Success)
             return new InstallResult { Success = false, Message = inspection.ErrorMessage };
 
         var filtered = inspection.Mappings.Where(m => ShouldIncludeMapping(m, options)).ToList();
+        int skipped = inspection.Mappings.Count - filtered.Count;
         if (filtered.Count == 0)
-            return new InstallResult { Success = false, PackageKind = inspection.Kind, Message = "没有符合当前勾选项的文件可部署。" };
+            return new InstallResult { Success = false, PackageKind = inspection.Kind, SkippedFiles = skipped, Message = "没有符合当前勾选项的文件可部署。" };
 
         bool preferHardlink = options.DeployMode == DeployMode.HardlinkLibrary;
-        int written = 0, configsPreserved = 0;
+        int written = 0, configsPreserved = 0, removedDuplicates = 0, retiredExtraMods = 0;
         bool anyHardlink = false;
         var targets = new List<string>();
+        var writtenFullPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var writtenMappings = new List<PlannedFileMapping>(filtered.Count);
+        var includedGuids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         string libRoot = GameLocator.GetLibraryRoot(gameRoot);
 
         foreach (var map in filtered)
@@ -169,13 +173,15 @@ public static class ZipModInstaller
 
                 if (isDisabledTarget)
                 {
-                    // In HardlinkLibrary mode, disabled mods stay archived in mirror library (unlinked from game folder)
                     if (File.Exists(dest))
                     {
                         try { File.Delete(dest); } catch { }
                     }
                     written++;
                     targets.Add(libFile);
+                    writtenFullPaths.Add(NormalizeFullPath(libFile));
+                    writtenMappings.Add(map);
+                    if (!string.IsNullOrWhiteSpace(map.PluginGuid)) includedGuids.Add(map.PluginGuid);
                     continue;
                 }
 
@@ -191,12 +197,73 @@ public static class ZipModInstaller
 
             written++;
             targets.Add(dest);
+            writtenFullPaths.Add(NormalizeFullPath(dest));
+            writtenMappings.Add(map);
+            if (!string.IsNullOrWhiteSpace(map.PluginGuid)) includedGuids.Add(map.PluginGuid);
         }
 
-        string msg = inspection.ReplacedExisting
+        // Step 3A: Clean up old duplicate mod files/folders when replaced across different filenames or folders
+        var processedOldPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var map in writtenMappings)
+        {
+            foreach (var oldMod in map.ReplacedExistingMods)
+            {
+                string oldFull = NormalizeFullPath(oldMod.FullPath);
+                if (!processedOldPaths.Add(oldFull)) continue;
+                if (writtenFullPaths.Contains(oldFull)) continue;
+
+                if (oldMod.IsFolderUnit && !string.IsNullOrWhiteSpace(oldMod.UnitPath))
+                {
+                    string oldDir = NormalizeDir(oldMod.UnitPath);
+                    bool wroteIntoSameDir = writtenFullPaths.Any(w => w.StartsWith(oldDir, StringComparison.OrdinalIgnoreCase));
+                    if (!wroteIntoSameDir)
+                    {
+                        ModToggleService.DeleteMod(gameRoot, oldMod);
+                        removedDuplicates++;
+                    }
+                    else
+                    {
+                        if (DeleteSingleModFileAndMirror(gameRoot, oldMod))
+                            removedDuplicates++;
+                    }
+                }
+                else
+                {
+                    if (DeleteSingleModFileAndMirror(gameRoot, oldMod))
+                        removedDuplicates++;
+                }
+            }
+        }
+
+        // Step 3B: DDEN full export package completely replaces enabled mod set (moves extra enabled mods to disabled/library)
+        if (inspection.HasManifest && options.FullReplaceOnDdenExport && options.IncludePluginsAndPatchers)
+        {
+            bool coversPlugins = inspection.ContainsPlugins
+                || (inspection.Manifest?.Sections?.Any(s => s.Equals("Plugins", StringComparison.OrdinalIgnoreCase)) == true);
+            bool coversPatchers = inspection.ContainsPatchers
+                || (inspection.Manifest?.Sections?.Any(s => s.Equals("Patchers", StringComparison.OrdinalIgnoreCase)) == true);
+
+            var activeAfterDeploy = ModScanner.ScanAll(gameRoot).Where(m => m.Enabled).ToList();
+            foreach (var m in activeAfterDeploy)
+            {
+                if ((m.Kind == ModKind.Plugin && !coversPlugins) || (m.Kind == ModKind.Patcher && !coversPatchers))
+                    continue;
+                string activeFull = NormalizeFullPath(m.FullPath);
+                if (writtenFullPaths.Contains(activeFull)) continue;
+                if (!string.IsNullOrWhiteSpace(m.Guid) && includedGuids.Contains(m.Guid)) continue;
+
+                ModToggleService.SetEnabled(gameRoot, m, enable: false, options.DeployMode);
+                retiredExtraMods++;
+            }
+        }
+
+        string msg = inspection.ReplacedExisting || removedDuplicates > 0
             ? $"已完成替换更新（{inspection.LayoutDescription}，写入 {written} 个文件）"
             : $"安装完成（{inspection.LayoutDescription}，写入 {written} 个文件）";
         if (configsPreserved > 0) msg += $"，已保留 {configsPreserved} 份现有配置";
+        if (skipped > 0) msg += $"，已忽略 {skipped} 个文件";
+        if (removedDuplicates > 0) msg += $"，已清理 {removedDuplicates} 个旧版重复文件";
+        if (retiredExtraMods > 0) msg += $"，已将 {retiredExtraMods} 个包体外已启用模组移至停用/镜像库";
 
         return new InstallResult
         {
@@ -204,16 +271,22 @@ public static class ZipModInstaller
             Message = msg,
             PackageKind = inspection.Kind,
             LayoutDetected = inspection.LayoutDescription,
-            ReplacedExisting = inspection.ReplacedExisting,
+            ReplacedExisting = inspection.ReplacedExisting || removedDuplicates > 0,
             UsedHardlinks = anyHardlink,
             FilesWritten = written,
             ConfigsPreserved = configsPreserved,
+            SkippedFiles = skipped,
+            RemovedDuplicateFiles = removedDuplicates,
+            RetiredExtraMods = retiredExtraMods,
             TargetPaths = targets
         };
     }
 
     private static bool ShouldIncludeMapping(PlannedFileMapping map, InstallOptions options)
     {
+        if (options.ExcludedTargetPaths != null && options.ExcludedTargetPaths.Contains(NormalizeRel(map.TargetRelPath)))
+            return false;
+
         return map.Category switch
         {
             "Doorstop" or "BepInExCore" => options.IncludeBepInExCoreAndDoorstop,
@@ -231,7 +304,8 @@ public static class ZipModInstaller
         string sourcePath,
         string fallbackName,
         bool isSingleBareDll,
-        List<ModEntry> existingMods)
+        List<ModEntry> existingMods,
+        bool fullReplaceDden)
     {
         var files = Directory.GetFiles(stageRoot, "*", SearchOption.AllDirectories)
             .Select(f => (Full: f, Rel: Path.GetRelativePath(stageRoot, f).Replace('\\', '/')))
@@ -252,6 +326,7 @@ public static class ZipModInstaller
             files,
             fallbackName,
             existingMods,
+            fullReplaceDden,
             out string layout,
             out bool replaced,
             out ExportManifest? manifest);
@@ -282,8 +357,10 @@ public static class ZipModInstaller
             try { len = new FileInfo(raw.SourceFullPath).Length; } catch { }
             totalBytes += len;
 
-            bool exists = !string.IsNullOrWhiteSpace(gameRoot)
-                && File.Exists(ResolveTargetFullPath(gameRoot, raw.TargetRelPath));
+            string targetFullPath = string.IsNullOrWhiteSpace(gameRoot)
+                ? ""
+                : NormalizeFullPath(ResolveTargetFullPath(gameRoot, raw.TargetRelPath));
+            bool exists = !string.IsNullOrWhiteSpace(targetFullPath) && File.Exists(targetFullPath);
             if (exists)
             {
                 overwriteCount++;
@@ -301,9 +378,15 @@ public static class ZipModInstaller
                 case "CustomSprites": hasSprites = true; hasPlugins = true; break;
             }
 
+            string pluginGuid = "";
+            bool replacesDifferentPath = false;
+            var replacedModPaths = new List<string>();
+            var replacedExistingMods = new List<ModEntry>();
+
             if ((cat == "Plugins" || cat == "Patchers") && raw.SourceFullPath.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
             {
                 var meta = ModScanner.InspectAssembly(raw.SourceFullPath);
+                pluginGuid = meta.Guid;
                 if (meta.IsPlugin)
                 {
                     string id = !string.IsNullOrWhiteSpace(meta.Guid) ? meta.Guid : Path.GetFileName(raw.SourceFullPath);
@@ -320,6 +403,25 @@ public static class ZipModInstaller
                     if (!detectedPlugins.Contains(file + " [Patcher]", StringComparer.OrdinalIgnoreCase))
                         detectedPlugins.Add(file + " [Patcher]");
                 }
+
+                ModKind kind = cat == "Patchers" ? ModKind.Patcher : ModKind.Plugin;
+                var matches = FindAllExistingMatches(raw.SourceFullPath, kind, Path.GetFileName(raw.TargetRelPath), existingMods);
+                if (matches.Count > 0)
+                {
+                    replaced = true;
+                    replacedExistingMods = matches;
+                    foreach (var m in matches)
+                    {
+                        string mFull = NormalizeFullPath(m.FullPath);
+                        if (string.IsNullOrWhiteSpace(targetFullPath) || !string.Equals(mFull, targetFullPath, StringComparison.OrdinalIgnoreCase))
+                        {
+                            replacesDifferentPath = true;
+                            string disp = FormatModDisplayPath(gameRoot, m);
+                            if (!replacedModPaths.Contains(disp, StringComparer.OrdinalIgnoreCase))
+                                replacedModPaths.Add(disp);
+                        }
+                    }
+                }
             }
 
             planned.Add(new PlannedFileMapping
@@ -329,40 +431,110 @@ public static class ZipModInstaller
                 Category = cat,
                 SizeBytes = len,
                 TargetExists = exists,
-                IsConfig = isConfig
+                IsConfig = isConfig,
+                PluginGuid = pluginGuid,
+                ReplacesDifferentPath = replacesDifferentPath,
+                ReplacedModPaths = replacedModPaths,
+                ReplacedExistingMods = replacedExistingMods
             });
         }
 
-        PackageKind kind;
+        // Propagate folder-level replacement display info to sibling files in the same single-plugin folder
+        var folderReplacements = planned
+            .Where(p => p.ReplacesDifferentPath && p.ReplacedModPaths.Count > 0)
+            .Select(p => (Folder: GetModSubfolderKey(p.TargetRelPath), Paths: p.ReplacedModPaths))
+            .Where(x => !string.IsNullOrEmpty(x.Folder))
+            .GroupBy(x => x.Folder!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.SelectMany(x => x.Paths).Distinct(StringComparer.OrdinalIgnoreCase).ToList(), StringComparer.OrdinalIgnoreCase);
+
+        if (folderReplacements.Count > 0)
+        {
+            for (int i = 0; i < planned.Count; i++)
+            {
+                var p = planned[i];
+                if (p.ReplacesDifferentPath || p.TargetExists || p.IsConfig) continue;
+                string? folder = GetModSubfolderKey(p.TargetRelPath);
+                if (!string.IsNullOrEmpty(folder) && folderReplacements.TryGetValue(folder, out var repPaths))
+                {
+                    planned[i] = new PlannedFileMapping
+                    {
+                        SourceFullPath = p.SourceFullPath,
+                        TargetRelPath = p.TargetRelPath,
+                        Category = p.Category,
+                        SizeBytes = p.SizeBytes,
+                        TargetExists = p.TargetExists,
+                        IsConfig = p.IsConfig,
+                        PluginGuid = p.PluginGuid,
+                        ReplacesDifferentPath = true,
+                        ReplacedModPaths = repPaths,
+                        ReplacedExistingMods = p.ReplacedExistingMods
+                    };
+                }
+            }
+        }
+
+        var replacedOldDescriptions = planned
+            .SelectMany(p => p.ReplacedModPaths)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        PackageKind kindPkg;
         if (isSingleBareDll)
-            kind = PackageKind.SingleDll;
+            kindPkg = PackageKind.SingleDll;
         else if (manifest != null || hasCore || hasDoorstop || (hasPlugins && hasLang))
-            kind = PackageKind.FullBepInExPack;
+            kindPkg = PackageKind.FullBepInExPack;
         else if (distinctPluginIds.Count > 1)
-            kind = PackageKind.MultiModBundle;
+            kindPkg = PackageKind.MultiModBundle;
         else if (hasPlugins && !hasSprites || hasPatchers)
-            kind = PackageKind.SingleModArchive;
+            kindPkg = PackageKind.SingleModArchive;
         else if (hasLang)
-            kind = PackageKind.LanguagePack;
+            kindPkg = PackageKind.LanguagePack;
         else if (hasSprites)
-            kind = PackageKind.AssetPack;
+            kindPkg = PackageKind.AssetPack;
         else
-            kind = PackageKind.SingleModArchive;
+            kindPkg = PackageKind.SingleModArchive;
+
+        var extraToRetire = new List<ModEntry>();
+        if (manifest != null && fullReplaceDden)
+        {
+            bool coversPlugins = hasPlugins || (manifest.Sections?.Any(s => s.Equals("Plugins", StringComparison.OrdinalIgnoreCase)) == true);
+            bool coversPatchers = hasPatchers || (manifest.Sections?.Any(s => s.Equals("Patchers", StringComparison.OrdinalIgnoreCase)) == true);
+            var incomingTargets = planned
+                .Where(p => !string.IsNullOrWhiteSpace(gameRoot))
+                .Select(p => NormalizeFullPath(ResolveTargetFullPath(gameRoot, p.TargetRelPath)))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var m in existingMods)
+            {
+                if (!m.Enabled) continue;
+                if ((m.Kind == ModKind.Plugin && !coversPlugins) || (m.Kind == ModKind.Patcher && !coversPatchers))
+                    continue;
+                if (incomingTargets.Contains(NormalizeFullPath(m.FullPath)))
+                    continue;
+                if (!string.IsNullOrWhiteSpace(m.Guid) && distinctPluginIds.Contains(m.Guid))
+                    continue;
+                extraToRetire.Add(m);
+            }
+        }
 
         var warnings = new List<string>();
-        if (kind == PackageKind.FullBepInExPack && (hasCore || hasDoorstop))
+        if (kindPkg == PackageKind.FullBepInExPack && (hasCore || hasDoorstop))
             warnings.Add("包含 BepInEx 核心框架或 Doorstop 引导文件，建议关闭游戏后再导入，或按需取消勾选框架项。");
         if (configConflicts > 0)
             warnings.Add($"检测到 {configConflicts} 份本地已有配置文件（默认会保留您的现有配置，可在下方勾选覆盖）。");
-        if (replaced)
-            warnings.Add("检测到同 GUID 或同名模组已存在，将执行文件夹内原地替换升级。");
+        if (replacedOldDescriptions.Count > 0)
+            warnings.Add($"检测到重复模组（不同文件名/目录），部署时将自动替换并清理旧文件：{string.Join("、", replacedOldDescriptions.Take(4))}{(replacedOldDescriptions.Count > 4 ? $" 等 {replacedOldDescriptions.Count} 项" : "")}。");
+        else if (replaced)
+            warnings.Add("检测到同 GUID 或同名模组已存在，将执行原地替换升级。");
+        if (extraToRetire.Count > 0)
+            warnings.Add($"DDEN 完整导出包完全替换：包体外 {extraToRetire.Count} 个已启用模组将自动移至停用目录/镜像库（不删除）。");
 
         return new PackageInspectionResult
         {
             Success = true,
             SourcePath = sourcePath,
             PackageName = Path.GetFileName(sourcePath),
-            Kind = kind,
+            Kind = kindPkg,
             LayoutDescription = layout,
             HasManifest = manifest != null,
             Manifest = manifest,
@@ -380,7 +552,9 @@ public static class ZipModInstaller
             ConfigConflictCount = configConflicts,
             DetectedPlugins = detectedPlugins,
             Warnings = warnings,
-            Mappings = planned
+            Mappings = planned,
+            ExtraEnabledModsToRetire = extraToRetire,
+            ReplacedOldModDescriptions = replacedOldDescriptions
         };
     }
 
@@ -390,6 +564,7 @@ public static class ZipModInstaller
         List<(string Full, string Rel)> files,
         string fallbackName,
         List<ModEntry> existingMods,
+        bool fullReplaceDden,
         out string layout,
         out bool replaced,
         out ExportManifest? manifest)
@@ -410,6 +585,7 @@ public static class ZipModInstaller
                 catch { }
             }
 
+            bool keepActive = manifest != null && fullReplaceDden;
             layout = manifest != null
                 ? $"DDEN 完整导出包 ({manifest.Preset})"
                 : strip.Length == 0 ? "标准 BepInEx/ 目录结构" : $"包装目录 ({strip}BepInEx/)";
@@ -423,7 +599,9 @@ public static class ZipModInstaller
                 if (f.Rel.StartsWith(strip + "BepInEx/", StringComparison.OrdinalIgnoreCase))
                 {
                     string relUnderGame = f.Rel[strip.Length..];
-                    string mapped = RemapDisabledMatchIfNeeded(f.Full, relUnderGame, existingMods, ref replaced);
+                    string mapped = keepActive
+                        ? relUnderGame
+                        : RemapDisabledMatchIfNeeded(f.Full, relUnderGame, existingMods, ref replaced);
                     result.Add(new RawFileMapping(f.Full, mapped));
                 }
                 else if (f.Rel.StartsWith(strip + "CasualtiesUnknown_Data/Lang/", StringComparison.OrdinalIgnoreCase))
@@ -439,7 +617,7 @@ public static class ZipModInstaller
                     }
                 }
             }
-            if (result.Count > 0) return result;
+            if (result.Count > 0) return keepActive ? result : RemapDisabledFolderSiblings(result);
         }
 
         // 2. Top-level or 1-level wrapped "plugins/...", "patchers/...", plus optional sibling Lang/
@@ -468,7 +646,7 @@ public static class ZipModInstaller
                     result.Add(new RawFileMapping(f.Full, "CasualtiesUnknown_Data/Lang/" + f.Rel[(subPrefix.Length + "Lang/".Length)..]));
                 }
             }
-            if (result.Count > 0) return result;
+            if (result.Count > 0) return RemapDisabledFolderSiblings(result);
         }
 
         // 3. Language-only package (CasualtiesUnknown_Data/Lang/... or Lang/... or standalone .json lang packs)
@@ -536,7 +714,12 @@ public static class ZipModInstaller
             else
             {
                 string? relDir = Path.GetDirectoryName(match.RelativePath)?.Replace('\\', '/');
-                targetSubRoot = string.IsNullOrEmpty(relDir) ? activeBase : activeBase + relDir.TrimEnd('/') + "/";
+                if (string.IsNullOrEmpty(relDir) && hasSingleRootDir && files.Count > 1)
+                    targetSubRoot = activeBase + topDirs[0] + "/";
+                else if (string.IsNullOrEmpty(relDir) && !hasSingleRootDir && files.Count > 1)
+                    targetSubRoot = activeBase + SanitizeFolderName(fallbackName) + "/";
+                else
+                    targetSubRoot = string.IsNullOrEmpty(relDir) ? activeBase : activeBase + relDir.TrimEnd('/') + "/";
             }
 
             if (!match.Enabled && !match.IsLegacyDisabledSuffix)
@@ -612,18 +795,14 @@ public static class ZipModInstaller
     {
         if (relUnderGame.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
         {
-            var meta = ModScanner.InspectAssembly(fullSourcePath);
-            string fileName = Path.GetFileName(relUnderGame);
-            ModEntry? existing = existingMods.FirstOrDefault(m =>
-                (!string.IsNullOrWhiteSpace(meta.Guid) && string.Equals(m.Guid, meta.Guid, StringComparison.OrdinalIgnoreCase))
-                || string.Equals(m.FileName, fileName, StringComparison.OrdinalIgnoreCase));
-            if (existing != null)
+            ModKind kind = relUnderGame.StartsWith("BepInEx/patchers/", StringComparison.OrdinalIgnoreCase)
+                ? ModKind.Patcher
+                : ModKind.Plugin;
+            var matches = FindAllExistingMatches(fullSourcePath, kind, Path.GetFileName(relUnderGame), existingMods);
+            if (matches.Count > 0)
             {
                 replaced = true;
-                if (existing.IsLegacyDisabledSuffix && File.Exists(existing.FullPath))
-                {
-                    try { File.Delete(existing.FullPath); } catch { }
-                }
+                var existing = matches[0];
                 if (!existing.Enabled && !existing.IsLegacyDisabledSuffix && relUnderGame.StartsWith("BepInEx/", StringComparison.OrdinalIgnoreCase))
                 {
                     return "DDENCUmodM/disabled_mods/" + relUnderGame["BepInEx/".Length..];
@@ -632,6 +811,119 @@ public static class ZipModInstaller
         }
         return relUnderGame;
     }
+
+    private static List<RawFileMapping> RemapDisabledFolderSiblings(List<RawFileMapping> mappings)
+    {
+        const string disPrefix = "DDENCUmodM/disabled_mods/";
+        var disabledFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var m in mappings)
+        {
+            if (m.TargetRelPath.StartsWith(disPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                string? folder = GetModSubfolderKey("BepInEx/" + m.TargetRelPath[disPrefix.Length..]);
+                if (!string.IsNullOrEmpty(folder)) disabledFolders.Add(folder);
+            }
+        }
+        if (disabledFolders.Count == 0) return mappings;
+
+        return mappings.Select(m =>
+        {
+            string? folder = GetModSubfolderKey(m.TargetRelPath);
+            if (!string.IsNullOrEmpty(folder) && disabledFolders.Contains(folder)
+                && m.TargetRelPath.StartsWith("BepInEx/", StringComparison.OrdinalIgnoreCase))
+            {
+                return new RawFileMapping(m.SourceFullPath, disPrefix + m.TargetRelPath["BepInEx/".Length..]);
+            }
+            return m;
+        }).ToList();
+    }
+
+    private static List<ModEntry> FindAllExistingMatches(string dllFullPath, ModKind kind, string incomingFileName, List<ModEntry> existingMods)
+    {
+        var meta = ModScanner.InspectAssembly(dllFullPath);
+        return existingMods.Where(m =>
+            m.Kind == kind
+            && ((!string.IsNullOrWhiteSpace(meta.Guid) && string.Equals(m.Guid, meta.Guid, StringComparison.OrdinalIgnoreCase))
+                || ((string.IsNullOrWhiteSpace(meta.Guid) || string.IsNullOrWhiteSpace(m.Guid))
+                    && string.Equals(m.FileName, incomingFileName, StringComparison.OrdinalIgnoreCase))))
+            .ToList();
+    }
+
+    private static bool DeleteSingleModFileAndMirror(string gameRoot, ModEntry oldMod)
+    {
+        bool deleted = false;
+        if (File.Exists(oldMod.FullPath))
+        {
+            File.SetAttributes(oldMod.FullPath, FileAttributes.Normal);
+            File.Delete(oldMod.FullPath);
+            deleted = true;
+        }
+        string pdb = Path.ChangeExtension(oldMod.FullPath, ".pdb");
+        if (File.Exists(pdb))
+        {
+            try { File.Delete(pdb); } catch { }
+        }
+        string mirrorFile = HardlinkLibraryService.GetMirrorFilePath(gameRoot, oldMod.Kind, oldMod.RelativePath);
+        if (File.Exists(mirrorFile))
+        {
+            try
+            {
+                File.SetAttributes(mirrorFile, FileAttributes.Normal);
+                File.Delete(mirrorFile);
+                deleted = true;
+            }
+            catch { }
+        }
+        return deleted;
+    }
+
+    private static string? GetModSubfolderKey(string relPath)
+    {
+        string norm = NormalizeRel(relPath);
+        foreach (string prefix in new[]
+        {
+            "BepInEx/plugins/",
+            "BepInEx/patchers/",
+            "DDENCUmodM/disabled_mods/plugins/",
+            "DDENCUmodM/disabled_mods/patchers/"
+        })
+        {
+            if (norm.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                string rest = norm[prefix.Length..];
+                int slash = rest.IndexOf('/');
+                if (slash > 0)
+                {
+                    string kindSeg = prefix.Contains("patchers", StringComparison.OrdinalIgnoreCase) ? "patchers" : "plugins";
+                    return kindSeg + "/" + rest[..slash];
+                }
+            }
+        }
+        return null;
+    }
+
+    private static string FormatModDisplayPath(string gameRoot, ModEntry entry)
+    {
+        if (string.IsNullOrWhiteSpace(gameRoot))
+            return entry.RelativePath.Replace('\\', '/');
+        string normGame = Path.GetFullPath(gameRoot).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
+        string full = Path.GetFullPath(entry.FullPath);
+        string rel = full.StartsWith(normGame, StringComparison.OrdinalIgnoreCase)
+            ? full[normGame.Length..].Replace('\\', '/')
+            : (entry.Enabled ? "BepInEx/" : "DDENCUmodM/disabled_mods/")
+                + (entry.Kind == ModKind.Patcher ? "patchers/" : "plugins/")
+                + entry.RelativePath.Replace('\\', '/');
+        return rel;
+    }
+
+    private static string NormalizeRel(string path)
+        => (path ?? "").Replace('\\', '/').TrimStart('/');
+
+    private static string NormalizeFullPath(string path)
+        => Path.GetFullPath(path).TrimEnd('\\', '/');
+
+    private static string NormalizeDir(string path)
+        => Path.GetFullPath(path).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
 
     private static ModEntry? FindExistingMatch(IEnumerable<string> dllPaths, List<ModEntry> existingMods)
     {

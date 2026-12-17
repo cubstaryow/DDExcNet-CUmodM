@@ -32,8 +32,12 @@ namespace DDEN.LoongNova
             if (item.id == Registration.BeltId)
             {
                 var belt = GravityBelt.For(item);
-                hint = EquipmentStatusText.Card(!Mp.IsRunning || Mp.IsServer || belt.Known,
-                    belt.State.Cell.Loaded, belt.State.Remaining, Registration.Text);
+                bool known = !Mp.IsRunning || Mp.IsServer || belt.Known;
+                hint = EquipmentStatusText.Card(known, belt.State.Cell.Loaded, belt.State.Remaining, Registration.Text);
+                if (known)
+                    hint += "\n" + EquipmentStatusText.Line(
+                        Registration.Text(belt.State.SlowFallEnabled ? "statusBeltModeFull" : "statusBeltModeFlightOnly"),
+                        belt.State.SlowFallEnabled ? EquipmentStatusText.Tone.Ready : EquipmentStatusText.Tone.Low);
             }
             else if (Registration.IsGun(item.id))
             {

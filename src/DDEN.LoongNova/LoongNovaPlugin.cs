@@ -101,6 +101,7 @@ namespace DDEN.LoongNova
                 _harmony.PatchAll(typeof(DragonizationPatches));
                 _harmony.PatchAll(typeof(BeltInteractionPatches));
                 _harmony.PatchAll(typeof(BeltWearPatches));
+                _harmony.PatchAll(typeof(EquipmentTogglePatches));
                 _harmony.PatchAll(typeof(LootPoolPatches));
                 _harmony.PatchAll(typeof(CannonPurchaseAmmoPatch));
                 _harmony.PatchAll(typeof(CannonDropAmmoPatch));
@@ -167,6 +168,7 @@ namespace DDEN.LoongNova
             CannonBreach.ClearDoors();
             CannonChargeAudio.Dispose();
             JiahaoOutfit.Dispose();
+            EquipmentToggleBadge.Dispose();
             DdenHub.SetPanelVisible(Id, false);
         }
     }

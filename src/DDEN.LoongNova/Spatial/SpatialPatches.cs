@@ -97,6 +97,16 @@ namespace DDEN.LoongNova
                 { active = ShieldResources.Powered(item); key = active ? "statusGuardAvailable" : "statusGuardUnavailable"; }
                 else key = active ? "statusScanAvailable" : "statusScanUnavailable";
                 hint += "\n" + EquipmentStatusText.Line(Registration.Text(key), active ? EquipmentStatusText.Tone.Ready : EquipmentStatusText.Tone.Low);
+                if (item.id == Registration.TacticalGogglesId)
+                {
+                    var mode = box.State.ScanMode;
+                    string modeKey = mode == GogglesScanMode.Full ? "statusGogglesModeFull"
+                        : mode == GogglesScanMode.UnitsOnly ? "statusGogglesModeUnitsOnly"
+                        : mode == GogglesScanMode.ZoomOnly ? "statusGogglesModeZoomOnly" : "statusGogglesModeOff";
+                    var tone = mode == GogglesScanMode.Full ? EquipmentStatusText.Tone.Ready
+                        : mode == GogglesScanMode.UnitsOnly || mode == GogglesScanMode.ZoomOnly ? EquipmentStatusText.Tone.Low : EquipmentStatusText.Tone.Neutral;
+                    hint += "\n" + EquipmentStatusText.Line(Registration.Text(modeKey), tone);
+                }
             }
             __result.Item2 = hint + "\n\n" + __result.Item2;
         }

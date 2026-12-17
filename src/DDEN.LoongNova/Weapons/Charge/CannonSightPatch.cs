@@ -21,7 +21,7 @@ namespace DDEN.LoongNova
         private static void Prefix(PlayerCamera __instance, out float __state)
         {
             __state = __instance.zoomTime;
-            if (Active(__instance, out _) || TacticalGogglesPatches.Active(__instance)) __instance.zoomTime = Mathf.Max(__state, 0.5f);
+            if (Active(__instance, out _) || TacticalGogglesPatches.ZoomActive(__instance)) __instance.zoomTime = Mathf.Max(__state, 0.5f);
         }
         private static Exception Finalizer(PlayerCamera __instance, float __state, Exception __exception)
         {

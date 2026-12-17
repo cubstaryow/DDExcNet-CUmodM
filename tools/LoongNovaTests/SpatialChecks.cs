@@ -59,6 +59,39 @@ internal static class SpatialChecks
         check(!restored.Restore(bad) && restored.Energy == before, "A corrupt precise-energy payload cannot mutate a good state");
         restored.Advance(double.PositiveInfinity, true); restored.Advance(-1, true);
         check(restored.Energy == before, "Invalid elapsed times cannot charge or drain a cell");
+        check(restored.ScanMode == GogglesScanMode.Full && restored.PowerActive && restored.ScanEnabled && restored.TerrainScanEnabled && restored.GogglesDrainRate == 1.0,
+            "Tactical goggles scan mode must default to Full at 1/s drain");
+        long scanRev = restored.Cell.Revision;
+        restored.CycleScanMode();
+        check(restored.ScanMode == GogglesScanMode.UnitsOnly && restored.PowerActive && restored.ScanEnabled && !restored.TerrainScanEnabled && restored.GogglesDrainRate == 0.8 && restored.Cell.Revision > scanRev,
+            "First cycle must switch goggles to UnitsOnly at 0.8/s drain");
+        var unitsSaved = restored.Capture();
+        restored.CycleScanMode();
+        check(restored.ScanMode == GogglesScanMode.ZoomOnly && restored.PowerActive && !restored.ScanEnabled && !restored.TerrainScanEnabled && restored.GogglesDrainRate == 0.1,
+            "Second cycle must switch goggles to ZoomOnly at 0.1/s drain");
+        var zoomSaved = restored.Capture();
+        restored.CycleScanMode();
+        check(restored.ScanMode == GogglesScanMode.Off && !restored.PowerActive && !restored.ScanEnabled && !restored.TerrainScanEnabled && restored.GogglesDrainRate == 0.0,
+            "Third cycle must switch goggles to Off at 0/s drain");
+        var offSaved = restored.Capture();
+        restored.Clear();
+        check(restored.ScanMode == GogglesScanMode.Off, "Ejecting battery must preserve scan mode");
+        restored.Load(400, false);
+        check(restored.ScanMode == GogglesScanMode.Off, "Loading battery must preserve scan mode");
+        restored.CycleScanMode();
+        check(restored.ScanMode == GogglesScanMode.Full, "Fourth cycle must wrap back to Full");
+        var scanRestored = new SpatialPowerState();
+        check(scanRestored.Restore(unitsSaved) && scanRestored.ScanMode == GogglesScanMode.UnitsOnly, "UnitsOnly mode must survive save roundtrip");
+        check(scanRestored.Restore(zoomSaved) && scanRestored.ScanMode == GogglesScanMode.ZoomOnly, "ZoomOnly mode must survive save roundtrip");
+        check(scanRestored.Restore(offSaved) && scanRestored.ScanMode == GogglesScanMode.Off, "Off mode must survive save roundtrip");
+        var scanLegacy = (JObject)unitsSaved.DeepClone(); scanLegacy.Remove("scanMode"); scanLegacy["terrainScan"] = false;
+        check(scanRestored.Restore(scanLegacy) && scanRestored.ScanMode == GogglesScanMode.UnitsOnly, "Legacy terrainScan=false saves must map to UnitsOnly");
+        var scanBlank = (JObject)unitsSaved.DeepClone(); scanBlank.Remove("scanMode");
+        check(scanRestored.Restore(scanBlank) && scanRestored.ScanMode == GogglesScanMode.Full, "Legacy spatial saves without scanMode must default to Full");
+        var scanBad = (JObject)offSaved.DeepClone(); scanBad["scanMode"] = 4;
+        check(!scanRestored.Restore(scanBad) && scanRestored.ScanMode == GogglesScanMode.Full, "Out-of-range scanMode must fail atomically");
+        scanBad["scanMode"] = "off";
+        check(!scanRestored.Restore(scanBad) && scanRestored.ScanMode == GogglesScanMode.Full, "Non-integer scanMode must fail atomically");
         foreach (float capacity in new[] { 50f, 100f, 300f, 1000f })
         {
             check(Math.Abs(SpatialChargeRules.Charge(0, capacity, 1) - 5.4 / capacity) < 1e-7,
