@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   把当前代码打成可发布的包（dist/DDExcNet-v<版本>.zip），可选直接创建 GitHub Release 并上传。
 
@@ -145,11 +145,13 @@ try {
     Write-Host "== 产物: dist/DDExcNet-$Tag-Nexus.zip（$nexusSize KB，BepInEx/plugins/DDEN/*.dll）" -ForegroundColor Green
     Write-Host "   SHA256: $nexusHash"
 
-    # ===== 4c. 外部模组：顺手编译并放到 dist/other/<版本号>/*.dll =====
+    # ===== 4c. 外部模组：顺手编译并放到 dist/other/<版本号>/ =====
+    # 带资源的模组（Assets 非空）给完整可安装目录（DLL + figure/audio/json）；
+    # 无资源的模组才只放单个 DLL。
     $externalMods = @(
-        @{ Name = 'ET-Fix';            Project = 'src/外部mod/ET-Fix/ET-Fix.csproj';                         Dll = 'ET-Fix.dll' },
-        @{ Name = 'JDI-DDEN';          Project = 'src/外部mod/JDI-DDEN/JDI-DDEN.csproj';                     Dll = 'JDI-DDEN.dll' },
-        @{ Name = 'DS Tool Extension'; Project = 'src/外部mod/DS Tool Extension/DS Tool Extension.csproj';   Dll = 'DS Tool Extension.dll' }
+        @{ Name = 'ET-Fix';            Project = 'src/外部mod/ET-Fix/ET-Fix.csproj';                         Dll = 'ET-Fix.dll';            Assets = @() },
+        @{ Name = 'JDI-DDEN';          Project = 'src/外部mod/JDI-DDEN/JDI-DDEN.csproj';                     Dll = 'JDI-DDEN.dll';          Assets = @() },
+        @{ Name = 'DS Tool Extension'; Project = 'src/外部mod/DS Tool Extension/DS Tool Extension.csproj';   Dll = 'DS Tool Extension.dll'; Assets = @('figure', 'audio', 'zh-CN.json', 'EN.json') }
     )
     $otherRoot = Join-Path $dist 'other'
     $otherLines = @()
@@ -161,12 +163,29 @@ try {
         $modVersion = Read-ProjectVersion $mod.Project
         $builtDll = Join-Path (Split-Path -Parent $projectPath) "bin/Release/$($mod.Dll)"
         if (-not (Test-Path -LiteralPath $builtDll)) { Write-Host "   （外部模组 $($mod.Name) 缺产物，已跳过）" -ForegroundColor Yellow; continue }
-        $targetDir = Join-Path $otherRoot $modVersion
-        New-Item -ItemType Directory -Force -Path $targetDir | Out-Null
-        Copy-Item -LiteralPath $builtDll -Destination (Join-Path $targetDir $mod.Dll) -Force
-        $dllHash = (Get-FileHash (Join-Path $targetDir $mod.Dll) -Algorithm SHA256).Hash.ToLower()
-        $otherLines += "$($mod.Name) $modVersion -> other/$modVersion/$($mod.Dll)  SHA256 $dllHash"
-        Write-Host "   other/$modVersion/$($mod.Dll)（$($mod.Name) $modVersion）" -ForegroundColor DarkGray
+        $projectDir = Split-Path -Parent $projectPath
+        $hasAssets = -not [string]::IsNullOrWhiteSpace($mod.Assets)
+        if ($hasAssets) {
+            # 带资源：整目录（可直接拖进 BepInEx/plugins）
+            $modDir = Join-Path $otherRoot $modVersion $mod.Name
+            New-Item -ItemType Directory -Force -Path $modDir | Out-Null
+            Copy-Item -LiteralPath $builtDll -Destination (Join-Path $modDir $mod.Dll) -Force
+            foreach ($assett in ($mod.Assets -split ';')) {
+                $assettPath = Join-Path $projectDir $assett
+                if (-not (Test-Path -LiteralPath $assettPath)) { Write-Host "   （提醒）$($mod.Name) 缺资源 $assett，已跳过" -ForegroundColor Yellow; continue }
+                Copy-Item -LiteralPath $assettPath -Destination (Join-Path $modDir $assett) -Recurse -Force
+            }
+            $dllHash = (Get-FileHash (Join-Path $modDir $mod.Dll) -Algorithm SHA256).Hash.ToLower()
+            $otherLines += "$($mod.Name) $modVersion -> other/$modVersion/$($mod.Name)/  (完整可安装目录)  SHA256 $dllHash"
+            Write-Host "   other/$modVersion/$($mod.Name)/（$($mod.Name) $modVersion，完整可安装目录）" -ForegroundColor DarkGray
+        } else {
+            $targetDir = Join-Path $otherRoot $modVersion
+            New-Item -ItemType Directory -Force -Path $targetDir | Out-Null
+            Copy-Item -LiteralPath $builtDll -Destination (Join-Path $targetDir $mod.Dll) -Force
+            $dllHash = (Get-FileHash (Join-Path $targetDir $mod.Dll) -Algorithm SHA256).Hash.ToLower()
+            $otherLines += "$($mod.Name) $modVersion -> other/$modVersion/$($mod.Dll)  SHA256 $dllHash"
+            Write-Host "   other/$modVersion/$($mod.Dll)（$($mod.Name) $modVersion）" -ForegroundColor DarkGray
+        }
     }
     if ($otherLines.Count -gt 0) {
         Set-Content -LiteralPath (Join-Path $otherRoot 'MANIFEST.txt') -Value ($otherLines -join "`r`n") -Encoding UTF8
