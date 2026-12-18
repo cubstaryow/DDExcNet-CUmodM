@@ -32,10 +32,13 @@ namespace DsToolExtension
 
             if (DsLootRules.IsRemoteClient())
             {
-                // 客机：请求主机执行，成功则吞掉本次拖拽，避免原版把两件物品做耐久合并。
+                // 客机：请求主机执行。请求没发出去也不能放行原版——CanCombine 补丁已放行，
+                // 放回去会让枪与子弹带走通用“耐久合并”分支；无论成败都吞掉本次拖拽。
                 Item beltItem = BeltShotgunRules.IsBelt(it1) ? it1 : it2;
                 Item gunItem = beltItem == it1 ? it2 : it1;
-                return !BeltShotgunNetwork.RequestLoad(beltItem, gunItem);
+                if (!BeltShotgunNetwork.RequestLoad(beltItem, gunItem) && Plugin.IsDebug)
+                    Plugin.LogInfo("[DS Tool Extension] belt-loadgun request not sent (invalid or unreachable pair).");
+                return false;
             }
 
             BeltShotgunRules.LoadFromBelt(it1, it2);
@@ -60,7 +63,8 @@ namespace DsToolExtension
         {
             if (item == null) return false;
             GunScript gun = item.GetComponent<GunScript>();
-            return gun != null && gun.ammoType == GunScript.AmmoType.Shotgun;
+            return gun != null && gun.ammoType == GunScript.AmmoType.Shotgun
+                && gun.feedType == GunScript.FeedType.Direct;
         }
 
         /// <summary>把带内 12 号霰弹逐发压进枪，直到枪满或子弹用尽。</summary>
@@ -90,26 +94,40 @@ namespace DsToolExtension
             int loaded = 0;
             for (int i = 0; i < rounds.Count; i++)
             {
-                if (gun.roundsInMag >= gun.magCapacity) break;
+                if (rounds.Count == 0) break;
+                // 与 GunScript.LoadMag 的可装条件一致：弹匣未满，或已上膛且膛内为空时还能先装一发进膛。
+                bool canChamber = gun.racked && gun.roundInChamber == GunScript.RoundInChamber.None;
+                if (gun.roundsInMag >= gun.magCapacity && !canChamber) break;
+
                 Item round = rounds[i];
                 if (round == null) continue;
                 AmmoScript ammo = round.GetComponent<AmmoScript>();
                 if (ammo == null || ammo.ammoType != gun.ammoType) continue;
                 if (ammo.itemType != AmmoScript.AmmoItemType.Round) continue;
 
+                int beforeRounds = gun.roundsInMag;
+                GunScript.RoundInChamber beforeChamber = gun.roundInChamber;
                 belt.UnloadItem(round);          // 先从带子取出，避免销毁后容器残留
-                gun.LoadMag(ammo);               // 内部会 Destroy 该子弹
-                // LoadMag 在枪满/弹药不匹配时可能不消耗子弹；若对象仍存在且还在带内，下一轮会重复处理。
-                if (round != null && round.transform.IsChildOf(belt.transform)) continue;
-                loaded++;
+                gun.LoadMag(ammo);               // 内部会 Destroy 该子弹并播枪的装填音效
+                // LoadMag 的 Destroy 延迟到帧末，用弹匣/膛室状态是否变化判断是否真的装入；
+                // 没装入的放回带子，不能让它白白掉到地上还算进 loaded。
+                if (gun.roundsInMag > beforeRounds || gun.roundInChamber != beforeChamber)
+                {
+                    loaded++;
+                    continue;
+                }
+
+                try
+                {
+                    round.transform.position = belt.transform.position;
+                    belt.LoadItem(round);
+                }
+                catch { }
             }
 
-            if (loaded > 0)
-            {
-                Sound.Play("gunloadshell", gunItem.transform.position);
-                if (Plugin.DebugLog != null && Plugin.DebugLog.Value)
-                    Plugin.LogInfo("[DS Tool Extension] belt loaded " + loaded + " shell(s) into shotgun.");
-            }
+            if (loaded > 0 && Plugin.DebugLog != null && Plugin.DebugLog.Value)
+                Plugin.LogInfo("[DS Tool Extension] belt loaded " + loaded + " shell(s) into shotgun.");
         }
+
     }
 }

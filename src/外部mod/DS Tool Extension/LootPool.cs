@@ -23,8 +23,16 @@ namespace DsToolExtension
         // 入口命中后的出货门槛（同 DDEN.LoongNova 的 AwardChance）。
         internal const double AwardChance = 0.4;
 
-        internal static bool IsTrader(int source) => source == 16 || source == 32 || source == 64 || source == 112;
-        internal static bool IsContainer(int source) => source == 8 || source == 128 || source == 256;
+        internal static bool IsTrader(int source)
+        {
+            var pool = (DropPool)source;
+            return pool == DropPool.Trader1 || pool == DropPool.Trader2 || pool == DropPool.Trader3 || pool == DropPool.AllTraders;
+        }
+        internal static bool IsContainer(int source)
+        {
+            var pool = (DropPool)source;
+            return pool == DropPool.ContainerCrate || pool == DropPool.DropCapsule || pool == DropPool.CapsuleContainer;
+        }
         internal static bool Eligible(int source, string category)
         {
             // 材料（custom 类别）只走商人，不进箱子/尸体。
@@ -172,6 +180,8 @@ namespace DsToolExtension
     {
         private static IDictionary<DropPool, List<string>> _sourcePools;
         private static bool _sourcePoolsResolved;
+        private static bool _warnedNoPools;
+        private static float _nextPoolsResolveAt;
 
         private static MethodBase TargetMethod()
         {
@@ -179,16 +189,22 @@ namespace DsToolExtension
             if (registry == null)
                 throw new MissingMemberException("CUCoreLib.Registries.DropPoolRegistry was not found.");
 
-            if (!_sourcePoolsResolved)
+            // 反射失败不永久缓存：每 5 秒最多重试一次，成功后锁定；警告只报一次。
+            if (!_sourcePoolsResolved && Time.unscaledTime >= _nextPoolsResolveAt)
             {
-                _sourcePoolsResolved = true;
+                _nextPoolsResolveAt = Time.unscaledTime + 5f;
                 FieldInfo poolsField = AccessTools.Field(registry, "ExplicitPools");
                 _sourcePools = poolsField != null
                     ? poolsField.GetValue(null) as IDictionary<DropPool, List<string>>
                     : null;
-                if (_sourcePools == null)
+                if (_sourcePools != null)
+                    _sourcePoolsResolved = true;
+                else if (!_warnedNoPools)
+                {
+                    _warnedNoPools = true;
                     Plugin.LogWarning("[DS Tool Extension] 未能解析 CUCoreLib ExplicitPools，"
-                        + "掉落池将按类别池条目数估算稀释率。");
+                        + "掉落池将按类别池条目数估算稀释率（稍后重试）。");
+                }
             }
 
             MethodBase target = AccessTools.Method(registry, "TryGetRandomItemId");

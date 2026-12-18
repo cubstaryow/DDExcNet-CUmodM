@@ -106,13 +106,5 @@ namespace DsToolExtension
             _isClient = null;
             _nextStateRefresh = 0f;
         }
-
-        /// <summary>程序集被卸载/重载时清缓存。</summary>
-        internal static void Reset()
-        {
-            ClearResolution();
-            _value = false;
-            _nextResolveAttempt = 0f;
-        }
     }
 }

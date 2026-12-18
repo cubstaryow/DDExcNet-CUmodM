@@ -14,14 +14,13 @@ namespace DsToolExtension
 
         private static AudioClip _mainClip;
         private static AudioClip _rareClip;
-        private static bool _loaded;
         private static bool _warned;
         private static float _nextLoadAttempt;
 
         private static void LoadClips()
         {
-            // 两个音效都到位才算加载完成；否则节流重试，避免资源晚就绪时永久失效。
-            if (_loaded || Plugin.Instance == null) return;
+            // 两个音效都在位才算就绪；任一缺失、或加载后又被资源卸载，都会按 RetryInterval 节流重试。
+            if (Plugin.Instance == null || (_mainClip != null && _rareClip != null)) return;
             if (Time.unscaledTime < _nextLoadAttempt) return;
             _nextLoadAttempt = Time.unscaledTime + RetryInterval;
 
@@ -29,8 +28,7 @@ namespace DsToolExtension
             {
                 if (_mainClip == null) _mainClip = Plugin.LoadAudio("audio/Ice ice ice.mp3");
                 if (_rareClip == null) _rareClip = Plugin.LoadAudio("audio/Ice ice again.mp3");
-                _loaded = _mainClip != null && _rareClip != null;
-                if (!_loaded && !_warned)
+                if ((_mainClip == null || _rareClip == null) && !_warned)
                 {
                     _warned = true;
                     Plugin.LogWarning("[DS Tool Extension] 冰玩偶音效资源未完整加载；将自动重试。");
