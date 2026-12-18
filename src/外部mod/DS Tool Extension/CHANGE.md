@@ -1,5 +1,20 @@
 # DS Tool Extension 变更记录
 
+## v1.9.8 · 2026-12-18
+
+**修复：自动装填子弹进弹夹失效（1.9.3 回归）**
+
+- `AmmoBelt.cs` `TryReload` 收集散弹时曾要求 `ammo.rounds > 0`。游戏原版只有弹夹与霰弹盒使用 `AmmoScript.rounds`（只在 `itemType == Magazine` 时赋值/计数）；散弹（`9mmround` / `556round` / `12gauge`，`itemType == Round`）的 `rounds` 恒为 0，原版 `AmmoScript.LoadRound` / `GunScript.LoadMag` 也从不读它。该条件让 `Rounds` 列表永远为空，`TryReload` 在 `mags.Count == 0 || rounds.Count == 0` 处静默返回。
+- 自动收纳（`TryTransferAll` / `MoveToBelt`）不经过此条件，所以同期仍正常。
+- 恢复 1.9.3 之前的判定 `ammo.itemType == AmmoScript.AmmoItemType.Round`。`UnloadRoundInto` 对 `boxof12gauge` 的 `box.rounds <= 0` 检查正确，保留。
+
+**修复：同一颗散弹被多个弹夹重复装填**
+
+- `mag.LoadRound(round)` 成功后 `Destroy` 延迟到帧末，同一帧内后面的未满弹夹会再次取到同一颗散弹、各加一发。
+- 现在以 `mag.rounds` 是否实际增长确认已消耗，再从本轮 `rounds` 列表移除该项（`rounds.RemoveAt(r); r--;`），`loaded` 只统计真正装入的弹数。
+
+验证边界：Release 编译通过（0 警告 0 错误）。游戏内待实测：穿着有电的子弹带，带内未满弹夹 + 同口径散弹，4 秒内自动装填生效，一颗散弹只补一发；两个未满弹夹 + 一颗散弹只涨其中一个；自动收纳照常。
+
 ## v1.9.7 · 2026-12-15
 
 代码审计与修复（不改变玩法数值）。
