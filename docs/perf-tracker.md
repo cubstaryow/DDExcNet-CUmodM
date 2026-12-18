@@ -81,7 +81,7 @@ Unity支持按计时器收集阶段数据，并提示计时可能延迟数帧、
 
 ## 独立增强模块与逐函数计时（2.3.3）
 
-`DDEN.NetPerfTracker.Enhanced`为独立可选组件0.2.3-alpha，不加入现有六组件包。配合基础跟踪器2.3.3及Shared，在“告警与联机反馈”页开启“Together探针”和“深层计时”；增强页与配置“诊断／启用深层计时”控制同一个持久开关，默认关闭。每端只观察本机，不通过网络获取另一端数据。所有页面通过管理器打开，无独立面板按键。
+`DDEN.NetPerfTracker.Enhanced`为独立可选组件0.2.3-alpha，随 GitHub DDEN-Perf 包分发。配合基础跟踪器2.3.3及Shared，在“告警与联机反馈”页开启“Together探针”和“深层计时”；增强页与配置“诊断／启用深层计时”控制同一个持久开关，默认关闭。每端只观察本机，不通过网络获取另一端数据。所有页面通过管理器打开，无独立面板按键。
 
 增强页另有默认关闭的“客机负担计时”：在原53槽之外增加SharedMain.Update、FixSimRange.Rebuild、ScavPlayer／NetBody的Update与FixedUpdate、StateSerializer.MakeDiff、LZ4Codec.Encode、LESKrokNetServerPeer的两种发送调用，共10槽。关闭时显示`peer_timing_disabled`（客机计时关闭），不计挂钩失败；切换开关清空增强窗口，仍受原三个条件控制。
 

@@ -5,18 +5,18 @@
 | 组件 | 当前产品版本 | 说明 |
 | --- | --- | --- |
 | DDEN.Shared | 2.0.5 | 公共API代际为v1；`DdenApi.CurrentVersion`及程序集`DDEN.ApiVersion`元数据均为1 |
-| SteamBridge | 0.1.10-alpha | 本机“Steam 转接专服”菜单入口与自适应按钮；专服名称缓存／主动向游玩端请求补发；好友／邀请／公开房间；本机与转接玩家按 SteamID 存档、Steam 名称显示；旧名称档不自动迁移。构造函数不再直接拒绝未核对构建，相关校验在使用处进行；Shared≥2.0.1、API v1；Together 5.5.5／5.5.6／5.5.8／5.5.9 固定构建校验，真实多人尚待验收，不加入六组件包 |
-| ServerManager.Support | 0.1.10-alpha | 专服 QoL 多槽位适配，随工具安装到 plugins/DDENServerManager；Shared≥2.0.1、API v1；**QoL 1.1.5／1.1.6／1.1.7／1.1.8／1.1.9 与 MP 5.5.5、5.5.6、5.5.8、5.5.9 固定构建均已核对**（`tools/QolContractCheck` 15/15 反射契约齐全：槽位菜单 RefreshSlots／DoSaveCore／DoLoadCore、多人包 StageSingleplayerSlotAsHostBundle、主机身份／世界状态／延时传送、计时与模组快照）；不再按 MP 构建白名单直接拒绝，缺失 MP 契约时保留原存档逻辑；按 Together `UsesSlotLayout` 选择槽位布局；专服独立检查点保存，跳过本地角色存活／站立要求，保留事务保护；真实多人往返待验收 |
+| SteamBridge | 0.1.10-alpha | 本机“Steam 转接专服”菜单入口与自适应按钮；专服名称缓存／主动向游玩端请求补发；好友／邀请／公开房间；本机与转接玩家按 SteamID 存档、Steam 名称显示；旧名称档不自动迁移。构造函数不再直接拒绝未核对构建，相关校验在使用处进行；Shared≥2.0.1、API v1；Together 5.5.5／5.5.6／5.5.8／5.5.9 固定构建校验；随独立工具 DDEN.ServerManager 打包，不放入套件插件包 |
+| ServerManager.Support | 0.1.10-alpha | 专服 QoL 多槽位适配，随工具安装到 plugins/DDENServerManager；Shared≥2.0.1、API v1；**QoL 1.1.5／1.1.6／1.1.7／1.1.8／1.1.9 与 MP 5.5.5、5.5.6、5.5.8、5.5.9 固定构建均已核对**（`tools/QolContractCheck` 15/15 反射契约齐全：槽位菜单 RefreshSlots／DoSaveCore／DoLoadCore、多人包 StageSingleplayerSlotAsHostBundle、主机身份／世界状态／延时传送、计时与模组快照）；不再按 MP 构建白名单直接拒绝，缺失 MP 契约时保留原存档逻辑；按 Together `UsesSlotLayout` 选择槽位布局；专服独立检查点保存，跳过本地角色存活／站立要求，保留事务保护；随 DDEN.ServerManager 工具包分发 |
 | ServerManager | 1.0.3-beta | 独立 Windows 工具，建立/同步专服、配置转接两端、手动启动服务器；源码归入 DDEN.ExAPP，构建自动输出独立目录；启动／同步时更新专服隔离组件，无需重建副本；.NET 10 Desktop Runtime；不自动创建房间 |
 | DDExcNet管理器 | 2.1.5 | 支持API v1；关于页组件列表不显示旧名 morethreadonmp 的减速器条目，也不显示独立发布的医疗面板再着色器（medicalpanelreshader） |
 | MPfix | 1.9.5 | 新增 MP 自定义电池兼容（CustomBatteryCompat，固定开启、不可关闭，检测到其他模组同类兼容时自动协同或让位）；本次核对 Together 5.5.9（保留 5.5.5／5.5.6／5.5.8 兼容）；声明管理器≥2.0.0、Shared≥2.0.2、API v1 |
 | 性能跟踪器 | 2.3.3 | 增加可选协调桥与客机负担标签；声明管理器≥2.0.0、Shared≥2.0.1、API v1 |
 | 存档编辑器 | 2.0.3-beta | 适配游戏 1.1.0 多存档位（当前存档读 SaveSystem.runToLoad）；多人存档包内的扁平 `.sv` 玩家快照可正确列出；声明管理器≥2.0.0、Shared≥2.0.1、API v1 |
 | UnitListMgr | 1.0.0-beta | 声明管理器≥2.0.0、Shared≥2.0.1、API v1 |
-| 性能跟踪器增强 | 0.2.3-alpha | 增加默认关闭的10个客机负担计时槽；需基础跟踪器≥2.3.1的64行能力声明，完整标签配2.3.3，Shared≥2.0.1、API v1；不加入六组件包 |
-| 减速器（DDEN.reducer） | 0.4.1-alpha | 仅 ModLoader 查看／控制及 CPU 线程观察，无 MP 版本闸门； 目录按模组来源分组折叠、紧凑显示；区分目录覆盖限制与运行故障；旧GUID／cfg不变，管理器≥2.0.0、Shared≥2.0.1、API v1，不加入六组件包 |
-| ModLoader | 0.1.4-alpha | 单程序集入口上限128、总256，准确报告实际截断；保留延后安装与独立加载提示；固定核对本机5.4.23.5／5.4.23.6加载器与Unity核心MVID；安装在patchers，无Shared依赖，不加入六组件包；反射控制桥API v1 |
-| LoongNova | 1.2.8 | 龙域武库（龙化装备包）：新增通用作业僚机（拾取/哨兵/照明/货舱）；医疗原液与安瓿配方、骨折愈合效果；腰带/护目镜模式切换；龙翼腰带、战术护目镜、微空间补给箱等修复；存档机制迁移到 CUCoreLib 接口，适配游戏 1.1.0/QoL 1.1.9 多存档位；材料收纳箱对齐材料袋（只收材料、拾取/快速储藏修复）；独立于六组件发布包，声明管理器≥2.0.0、Shared≥2.0.1、API v1 |
+| 性能跟踪器增强 | 0.2.3-alpha | 增加默认关闭的10个客机负担计时槽；需基础跟踪器≥2.3.1的64行能力声明，完整标签配2.3.3，Shared≥2.0.1、API v1；随 GitHub DDEN-Perf 包分发 |
+| 减速器（DDEN.reducer） | 0.4.1-alpha | 仅 ModLoader 查看／控制及 CPU 线程观察，无 MP 版本闸门； 目录按模组来源分组折叠、紧凑显示；区分目录覆盖限制与运行故障；旧GUID／cfg不变，管理器≥2.0.0、Shared≥2.0.1、API v1，不随套件插件包发布 |
+| ModLoader | 0.1.4-alpha | 单程序集入口上限128、总256，准确报告实际截断；保留延后安装与独立加载提示；固定核对本机5.4.23.5／5.4.23.6加载器与Unity核心MVID；安装在patchers，无Shared依赖，内置在 DDEN.ModManager 并提供一键安装；反射控制桥API v1 |
+| LoongNova | 1.2.8 | 龙域武库（龙化装备包）：新增通用作业僚机（拾取/哨兵/照明/货舱）；医疗原液与安瓿配方、骨折愈合效果；腰带/护目镜模式切换；龙翼腰带、战术护目镜、微空间补给箱等修复；存档机制迁移到 CUCoreLib 接口，适配游戏 1.1.0/QoL 1.1.9 多存档位；材料收纳箱对齐材料袋（只收材料、拾取/快速储藏修复）；随 GitHub 套件包发布，Nexus 单独发包；声明管理器≥2.0.0、Shared≥2.0.1、API v1 |
 
 版本由各组件自己的csproj和插件声明维护。程序集数字版本采用四段数字，例如`2.0.0.0`。当前BepInEx加载器不接受`2.0.0-alpha`作为BepInPlugin版本，其Version会为空；因此当前编辑器插件加载声明使用`2.0.1`，csproj发行版本、AssemblyInformationalVersion和IDdenModule.Version保留`2.0.1-alpha`。管理器总览及模块页展示含alpha的发行版本，不能仅根据加载器的数字版号称其为正式版。
 

@@ -190,7 +190,7 @@ namespace DDEN.MPfix
             get
             {
                 if (!Mp.TogetherReady) return L("Together 未就绪");
-                if (DdenGate.Blocked) return "版本核对未通过";
+                if (DdenGate.Blocked) return L("版本核对未通过");
                 if (_patchErrors.Count > 0)
                 {
                     foreach (var kv in _patchErrors) return kv.Key + "（" + kv.Value + "）";
@@ -272,7 +272,7 @@ namespace DDEN.MPfix
                 "本地规则与最近主机状态的核对间隔；0关闭此项纠正。",
                 "本地无芯片规则在同步后又发生漂移。",
                 "按间隔对照已缓存的主机状态，发现不同则纠正；不是按此间隔发网络请求。",
-                isExperimental: false, performanceImpact: DdenPerformanceImpact.Low, performanceNote: "极低");
+                isExperimental: false, performanceImpact: DdenPerformanceImpact.Low, performanceNote: "按核对间隔检查");
             DdenDocs.AddStructured("无芯片同步",
                 "纠正时提示（AnnounceToOtherPlayers）",
                 "被自动纠正时在控制台提示一行。",
@@ -722,7 +722,7 @@ namespace DDEN.MPfix
             if (reason.StartsWith("snapshot", StringComparison.Ordinal)) return L("进局时同步");
             if (reason.StartsWith("watchdog", StringComparison.Ordinal)) return L("定时核对");
             if (reason.StartsWith("manual", StringComparison.Ordinal)) return L("手动纠正");
-            if (reason.StartsWith("seed-only", StringComparison.Ordinal)) return L("只跟主机初始值");
+            if (reason.StartsWith("seed-only", StringComparison.Ordinal)) return L("仅首次与变化时跟随");
             return L("已同步");
         }
 

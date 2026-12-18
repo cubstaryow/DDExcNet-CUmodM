@@ -112,8 +112,6 @@
   "中间层控制请求未执行，请查看日志。": "A middleware control request was not applied. Check the log.",
   "部分程序集未能完成扫描，请查看日志。": "Some assembly scans could not be completed. Check the log.",
   "中间层运行提示：{0}（详见日志）": "Middleware notice: {0} (see log)",
-  "部分观察不可用": "Some observation features are unavailable",
-  "ModLoader 控制与 CPU 线程观察": "ModLoader controls and CPU thread monitoring",
   "启用 ModLoader 控制入口与线程观察。默认关闭。": "Enable ModLoader controls and thread monitoring. Disabled by default.",
   "减速器": "Reducer",
   "让超速的接口减速": "Slow down overactive interfaces."

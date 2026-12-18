@@ -1,3 +1,10 @@
+## 2026-12-18 · 套件整理：文档校准、离线检查与本地化校对
+
+- **文档**：`README.md` 重排为 DDExcNet 套件主页，各组件平权介绍；`docs/README.md` 修正索引与死链；新增根 `AGENTS.md` 简短入口；`docs/workflow.md` 按现行套件发布流程重写（`DDExcNet.slnf` 8 项、`DDEN.Build.slnf` 14 项、`package-suite.ps1 -Version`，旧 `release.ps1` 不再作为套件流程）；`docs/features.md` 去掉历史版本流水与重复示例，修正当前组件范围；`docs/development.md` 改为全量离线检查清单（CoreCLR 与 Windows .NET Framework 分开）并更新目录／构建说明；`docs/component-versions.md`、`docs/perf-tracker.md`、`docs/release-page.md`、`docs/localization-plan.md` 修正过时表述；`docs/description-audit.md` 标注为历史记录。
+- **离线测试与死代码**：删除 `tools/CoordinationTests`（仅 bin/obj 残留）、`tools/InventoryRetryTests`（已移除客机背包同步重试补丁的孤儿夹具）、`tools/DamageRepairTests`（仅检查已无生产调用的队列／身份索引辅助类型），并连同删除已无任何引用的 `src/DDEN.MPfix/FrameWorkQueue.cs` 与 `NetworkObjectIndex.cs`。其余 34 个检查／工具经核对保留；`LoongNovaExoTests`、`LoongNovaFluidCheck` 与各 netfx 夹具补进文档入口。
+- **本地化**：管理器 `config.scope`／`desc.Language` 修正语言范围说明，英文统一 Shared component 与 DDArsenal；MPfix 健康原因接入本地化、`seed-only` 标签改为「仅首次与变化时跟随」、电池协同状态提示支持英文、性能备注改为「按核对间隔检查」；LoongNova 修正作业僚机配方材料／「未满的水罐」／空投舱命名／龙源心量卡英文名（Dragonheart Energy Card）与多处中英术语，清理未引用键；PerfTracker 清理 8 条旧键并改「清空重启」英文为 `Clear & restart`；Enhanced 补译「切换后等待几秒再比较」并清理旧键；Support／reducer 清理旧键；ExText 补「无效角色存档路径」；关于页中英文加入幼龙云语气彩蛋。
+- **验证**：`DDExcNet.slnf`、`DDEN.Build.slnf` Release 构建均 0 警告 0 错误；离线检查通过：`ManagerLocalizationTests` 1479、`ManagerPolicyTests` 75、`MPfixSafetyTests` 292、`LoongNovaTests` 347105、`PerfTrackerTests` 165570、`PerfEnhancerTests` 421、`RuntimeReadinessTests` 44、`TemplateRecoveryTests` 16。未运行游戏、未部署、未打包、未推送。
+
 ## 2026-12-18 · 套件 1.10.1 发布：问题修复与兼容性强化
 
 - **版本**：管理器 2.1.5、Shared 2.0.5、MPfix 1.9.5、LoongNova 1.2.8、SaveEditor 2.0.3-beta、ModLoader 0.1.4-alpha、Support / SteamBridge 0.1.10-alpha、Isolation 0.1.2-alpha、ModManager 1.0.2；ServerManager 1.0.3-beta、性能跟踪器 2.3.3 / 增强 0.2.3-alpha、UnitListMgr 1.0.0-beta、reducer 0.4.1-alpha 未改动。管理器 `ModuleVersionCatalog`、各 csproj / `BepInPlugin` 与离线检查断言同步更新。
@@ -657,6 +664,4 @@ ETR 配方等级兼容：原版读档后将高于配方定义的 ETR INT 恢复�
 - 新增计算芯片、能源组件、量子数据寄存器和电磁动力构件，已接入双语物品卡和调试生成。四件材料目前没有制造或掉落途径，也不参与交易。
 - 四张独立 PNG 放在 LoongNova 的 images 目录，使用原版电路板、项目现有心量卡与原版无标识罐头的原尺寸像素作为重绘底稿。dist/RecipeMap.md 汇总 32 种物品、24 条已注册配方和待讨论的材料用途。
 - Release 编译零警告、零错误，22,536 项离线检查通过。实机尚未验证。
-
-
 

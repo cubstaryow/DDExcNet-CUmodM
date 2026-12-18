@@ -5,4 +5,4 @@
 title = DDExcNet
 subtitle = 龙域信息交换网络标准
 author = cubstaryow
-body = DDExcNet 是「幼龙云」所属「视界」世界观下的<b>龙域信息交换网络标准</b>。\n在《Casualties Unknown》中，提供装备、联机修复、性能分析与实用工具。
+body = DDExcNet 是「幼龙云」所属「视界」世界观下的<b>龙域信息交换网络标准</b>。\n在《Casualties: Unknown》中，提供装备、联机修复、性能分析与实用工具。\n——界面文字由幼龙云看管；要是哪句写歪了，多半是尾巴扫的，喊一声就改。

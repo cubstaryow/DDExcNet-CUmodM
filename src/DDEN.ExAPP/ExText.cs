@@ -26,6 +26,7 @@ namespace DDEN.ExAPP
         internal static string Format(string template, params object[] args) => string.Format(CultureInfo.CurrentCulture,Get(template),args);
         private const string Text = @"
 无效存档位名称。|Invalid save-slot name.
+无效角色存档路径。|Invalid character save path.
 存档路径不能为链接。|Save path must not be a link.
 存档目录不能为链接。|Save directory must not be a link.
 QoL 未生成完整多人存档，本次槽位未替换。|QoL did not produce a complete multiplayer save; slot unchanged.
