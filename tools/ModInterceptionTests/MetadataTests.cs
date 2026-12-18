@@ -45,7 +45,7 @@ internal static class MetadataTests
                     || reference.Name == "DDEN.reducer" || reference.Name == "CasualtiesMP"),
                 "preloader has no Shared, game or ordinary plugin assembly dependency");
             var bootstrap = patcher.MainModule.Types.Single(type => type.FullName == "DDEN.ModLoader.Bootstrap");
-            Program.Check(patcher.Name.Version == new Version(0, 1, 3, 0), "catalog coverage fix has independent bootstrap version 0.1.3");
+            Program.Check(patcher.Name.Version == new Version(0, 1, 4, 0), "catalog coverage fix has independent bootstrap version 0.1.4");
             var targets = bootstrap.Methods.Single(method => method.Name == "get_TargetDLLs");
             Program.Check(targets.IsPublic && targets.IsStatic && targets.Body.Instructions.Count(instruction => instruction.Operand is string) == 1
                 && targets.Body.Instructions.Any(instruction => Equals(instruction.Operand, "UnityEngine.CoreModule.dll")),

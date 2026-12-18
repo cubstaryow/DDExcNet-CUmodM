@@ -1,3 +1,14 @@
+## 2026-12-18 · 套件 1.10.1 发布：问题修复与兼容性强化
+
+- **版本**：管理器 2.1.5、Shared 2.0.5、MPfix 1.9.5、LoongNova 1.2.8、SaveEditor 2.0.3-beta、ModLoader 0.1.4-alpha、Support / SteamBridge 0.1.10-alpha、Isolation 0.1.2-alpha、ModManager 1.0.2；ServerManager 1.0.3-beta、性能跟踪器 2.3.3 / 增强 0.2.3-alpha、UnitListMgr 1.0.0-beta、reducer 0.4.1-alpha 未改动。管理器 `ModuleVersionCatalog`、各 csproj / `BepInPlugin` 与离线检查断言同步更新。
+- **MPfix 新增 MP 自定义电池兼容（CustomBatteryCompat）**：固定开启、不可关闭；`CustomBatteryCodec.cs` / `CustomBatterySyncFix.cs` 把任意模组的自定义电池映射到保留字节槽位并恢复电池信息，检测到其他模组提供同类兼容时自动协同或让位。包含配置展示锁定与状态提示。
+- **管理器关于页**：`HiddenFromAbout` 统一过滤旧名 `morethreadonmp` 与独立发布的医疗面板再着色器 `medicalpanelreshader`，行数与滚动高度计算同步。
+- **龙域武库（v1.10.0 之后累计）**：新增通用作业僚机（照明、自动拾取与废料合并、哨兵模式、货舱）及配方；医疗安瓿新增多类龙原液配方，治疗与后效加入骨折愈合；龙翼腰带、战术护目镜支持穿戴栏角标／中键切换模式；龙翼腰带、微空间补给箱等修复；存档机制迁移到 CUCoreLib 接口（`MultiSlotSaveCompat.cs` / `MultiSlotSaveRules.cs`）；`RelicFacility` 梯子联机同步、`PulseVisual` 僚机射击特效。
+- **专服 / Steam 转接 / 隔离 / ModLoader**：Support 适配 QoL 1.1.9 契约兼容与 Together `UsesSlotLayout`，不再按 MP 构建白名单直接拒绝；SteamBridge 构造函数不再直接拒绝未核对 MP，校验改在使用处；Isolation 放宽 Unity 引擎版本判定；ModLoader 兼容 BepInEx 5.4.23.5 与 5.4.23.6。
+- **存档编辑器 / 模组管理器**：存档编辑器列出多人存档包内扁平 `.sv` 玩家快照（`SaveCodec.cs` 同步）；ModManager 1.0.2 改进压缩包安装与导入导出预览，替换旧版时清理旧路径重复文件，DDEN 整包导出替换原有启用模组集合。
+- **文档与打包**：同步 README、docs/release-page.md、component-versions.md、development.md、features.md；恢复并更新 docs/release/INSTALL.md（package-suite.ps1 作为专服包 README）。产物：`dist/DDEN-Suite-v1.10.1.zip`、`DDEN-Perf-v1.10.1.zip`、`DDEN-ServerManager-v1.10.1.zip`、`DDEN.ModManager-v1.0.2.exe`、`DDEN-Suite-v1.10.1-Nexus.zip`、`DDEN-LoongNova-v1.10.1-Nexus.zip`，清单 `dist/MANIFEST-v1.10.1.txt`，发布说明 `dist/RELEASE-v1.10.1.md`。
+- **验证（2026-12-18）**：`DDExcNet.slnf` Release 构建 0 警告 0 错误；ModLoader、ServerManager 及依赖、ModManager 单文件发布均成功。离线检查通过：ManagerLocalizationTests 1537、ManagerPolicyTests 75、MPfixSafetyTests 292、EditorTests 542、LoongNovaTests 347126、ModManagerTests 91、ModInterceptionTests 221（netfx）、ServerSupportTests 52（netfx）、QolContractCheck 15/15、HostAuthorityTests 40、DamageRepairTests 11647、PerfTrackerTests 165570、PerfEnhancerTests 421、UnitListTests 411、RuntimeReadinessTests 44。`SteamBridgeTests` 仍卡在本地回环 `bounded loopback completion`（环境问题，与本次改动无关）。发布包内 DLL 与 Release 构建逐字节一致，SHA256 与清单一致。未启动游戏，真实联机与界面表现待实机验收。
+
 ## 2026-12-14 · 材料收纳箱 v1 数值调整与改名
 
 - `dden.loongnova.material-storage-crate` 改名「龙域武库-材料收纳箱v1」（EN `DDArsenal-Material Storage Crate v1`），贴图沿用工作区新增的 `material-storage-crate.png`（22×18，与旧图同尺寸，加载参数不变）。
@@ -646,7 +657,6 @@ ETR 配方等级兼容：原版读档后将高于配方定义的 ETR INT 恢复�
 - 新增计算芯片、能源组件、量子数据寄存器和电磁动力构件，已接入双语物品卡和调试生成。四件材料目前没有制造或掉落途径，也不参与交易。
 - 四张独立 PNG 放在 LoongNova 的 images 目录，使用原版电路板、项目现有心量卡与原版无标识罐头的原尺寸像素作为重绘底稿。dist/RecipeMap.md 汇总 32 种物品、24 条已注册配方和待讨论的材料用途。
 - Release 编译零警告、零错误，22,536 项离线检查通过。实机尚未验证。
-
 
 
 

@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace DDEN.SaveEditor
 {
-    [BepInPlugin(Guid, "DDEN Save Editor", "2.0.2")]
+    [BepInPlugin(Guid, "DDEN Save Editor", "2.0.3")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("org.bepinex.plugins.qol_unknown", BepInDependency.DependencyFlags.SoftDependency)]
     public class SaveEditorPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion
@@ -28,12 +28,12 @@ namespace DDEN.SaveEditor
         public string Id => "saveeditor";
         public string DisplayName => Title;
         public string MinimumManagerVersion => "2.0.0";
-        public string TestedManagerVersion => "2.1.4";
+        public string TestedManagerVersion => "2.1.5";
         public string MinimumSharedVersion => "2.0.1";
         public string TestedSharedVersion => "2.0.1";
         public int RequiredSharedApiVersion => DdenApi.Version;
 // The loader accepts numeric versions only; the release and module UI retain the release tag.
-        public const string ReleaseVersion = "2.0.2-beta";
+        public const string ReleaseVersion = "2.0.3-beta";
         public string Version => ReleaseVersion;
         public bool Ready => true;
         public string Summary

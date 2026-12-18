@@ -95,10 +95,10 @@ foreach (string suffix in new[] { "manager.zh-CN.txt", "manager.en.txt", "about.
 string hubSource = File.ReadAllText(Path.Combine(root, "src/DDExcNet.CUmodM/HubPlugin.cs"));
 foreach (Match call in Regex.Matches(hubSource, "\\bT\\(\"([^\"]+)\""))
     Check(ManagerText.Has(call.Groups[1].Value), "manager UI text ID exists: " + call.Groups[1].Value);
-Check(manager.Name.Version == new Version(2,1,4,0), "manager assembly version is 2.1.4");
+Check(manager.Name.Version == new Version(2,1,5,0), "manager assembly version is 2.1.5");
 var plugin = manager.MainModule.Types.Single(t => t.Name == "HubPlugin");
-Check((string)plugin.CustomAttributes.Single(a => a.AttributeType.Name == "BepInPlugin").ConstructorArguments[2].Value == "2.1.4", "manager plugin metadata version matches assembly");
-Check(shared.Name.Version == new Version(2,0,4,0), "Shared independent release is 2.0.4");
+Check((string)plugin.CustomAttributes.Single(a => a.AttributeType.Name == "BepInPlugin").ConstructorArguments[2].Value == "2.1.5", "manager plugin metadata version matches assembly");
+Check(shared.Name.Version == new Version(2,0,5,0), "Shared independent release is 2.0.5");
 var route = plugin.Methods.Single(m => m.Name == "DrawContent");
 foreach (var id in new[] { "overview", "compat", "config", "about", "config:", "ext:", "extconfig:" })
     Check(route.Body.Instructions.Any(i => i.Operand is string s && s == id), "native page route preserved: " + id);
@@ -244,16 +244,16 @@ declaration.Id = "future-module";
 Check(DdenVersionPolicy.Evaluate("3.0", null, "2.0", declaration, 1).ReleaseStatus == DdenReleaseStatus.Unrecorded, "unrecorded release is explicit");
 foreach (DdenReleaseStatus state in Enum.GetValues<DdenReleaseStatus>()) Check(ManagerText.Has("versions.release." + state), "release status translation exists: " + state);
 using (var mp = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.MPfix/bin/Release/DDEN.MPfix.dll")))
-    Check(mp.Name.Version == new Version(1,9,4,0), "MPfix independent assembly version");
+    Check(mp.Name.Version == new Version(1,9,5,0), "MPfix independent assembly version");
 using (var perf = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll")))
     Check(perf.Name.Version == new Version(2,3,3,0), "tracker independent assembly version");
 using (var editor = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.SaveEditor/bin/Release/DDEN.SaveEditor.dll")))
 {
-    Check(editor.Name.Version == new Version(2,0,2,0), "editor numeric assembly version");
-    Check(((string)editor.CustomAttributes.Single(a => a.AttributeType.Name == "AssemblyInformationalVersionAttribute").ConstructorArguments[0].Value).StartsWith("2.0.2-beta"), "editor preserves alpha release metadata");
+    Check(editor.Name.Version == new Version(2,0,3,0), "editor numeric assembly version");
+    Check(((string)editor.CustomAttributes.Single(a => a.AttributeType.Name == "AssemblyInformationalVersionAttribute").ConstructorArguments[0].Value).StartsWith("2.0.3-beta"), "editor preserves alpha release metadata");
     var editorPlugin = editor.MainModule.Types.Single(t => t.Name == "SaveEditorPlugin");
-    Check((string)editorPlugin.CustomAttributes.Single(a => a.AttributeType.Name == "BepInPlugin").ConstructorArguments[2].Value == "2.0.2", "editor loader uses a valid numeric version");
-    Check((string)editorPlugin.Fields.Single(f => f.Name == "ReleaseVersion").Constant == "2.0.2-beta", "editor module display preserves alpha");
+    Check((string)editorPlugin.CustomAttributes.Single(a => a.AttributeType.Name == "BepInPlugin").ConstructorArguments[2].Value == "2.0.3", "editor loader uses a valid numeric version");
+    Check((string)editorPlugin.Fields.Single(f => f.Name == "ReleaseVersion").Constant == "2.0.3-beta", "editor module display preserves alpha");
 }
 Check(shared.MainModule.Types.Single(t => t.Name == "DdenApi").Fields.Single(f => f.Name == "Version").Constant.Equals(1), "Shared v2 exports API generation 1");
 foreach (string file in new[] { "src/DDEN.MPfix/bin/Release/DDEN.MPfix.dll", "src/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll", "src/DDEN.SaveEditor/bin/Release/DDEN.SaveEditor.dll" })
