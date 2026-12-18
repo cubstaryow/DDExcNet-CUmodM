@@ -21,5 +21,6 @@
     <Project Path="src/外部mod/ET-Fix/ET-Fix.csproj" />
     <Project Path="src/外部mod/JDI-DDEN/JDI-DDEN.csproj" />
     <Project Path="src/外部mod/DS Tool Extension/DS Tool Extension.csproj" />
+    <Project Path="src/外部mod/ShrapnelVariants/ShrapnelVariants.csproj" />
   </Folder>
 </Solution>
