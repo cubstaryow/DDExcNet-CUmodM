@@ -126,7 +126,7 @@ namespace DDEN.UnitListMgr
         {
             if (!Enabled || Busy) return;
             QuickFeedback = request?.AtCursor == true;
-            _requestedName = request == null ? "" : Catalog.Name(request.ItemId ?? "");
+            _requestedName = request == null ? "" : Catalog.DisplayName(request.ItemId ?? "", request.IsEntity);
             string problem = SpawnRules.Validate(request);
             if (problem != null && Mp.IsRunning && !Mp.IsServer) { Status = problem; return; }
             if (Mp.IsRunning && !Mp.IsServer && !CanGive(true))
@@ -150,7 +150,24 @@ namespace DDEN.UnitListMgr
         {
             if (response?["achievementsDisabled"]?.Value<bool>() == true) SteamManager.disableAchievements = true;
             if (response?["ok"]?.Value<bool>() == true)
-                Status = UnitListPlugin.T("已生成 ", "Created ") + (response["count"]?.ToString() ?? "0");
+            {
+                int count = response["count"]?.Value<int>() ?? 0;
+                bool giveRequested = response["giveRequested"]?.Value<bool>() == true;
+                int given = response["given"]?.Value<int>() ?? 0;
+                if (giveRequested && count > 0)
+                {
+                    if (given >= count)
+                        Status = UnitListPlugin.T("已给予 ", "Given ") + count;
+                    else if (given > 0)
+                        Status = UnitListPlugin.T($"已生成 {count}（入包 {given}，其余落于身旁）", $"Created {count} ({given} given, rest dropped)");
+                    else
+                        Status = UnitListPlugin.T($"已生成 {count}（背包已满，已落于身旁）", $"Created {count} (inventory full, dropped nearby)");
+                }
+                else
+                {
+                    Status = UnitListPlugin.T("已生成 ", "Created ") + count;
+                }
+            }
             else Status = UnitListPlugin.T("生成未完成：", "Creation incomplete: ") + (response?["error"]?.ToString() ?? "No response")
                 + (response?["count"]?.Value<int>() > 0 ? " (" + response["count"] + ")" : "");
             Notice = response?["ok"]?.Value<bool>() == true ? NoticeKind.Success : NoticeKind.Failure;
@@ -183,9 +200,10 @@ namespace DDEN.UnitListMgr
             string parameters = r == null ? "" : JObject.FromObject(r).ToString(Newtonsoft.Json.Formatting.None);
             string detail = result?["error"]?.ToString() ?? "";
             Journal.Add(new SpawnRecord {
-                Time = DateTime.Now, Player = playerName, Sender = sender, ItemId = r?.ItemId ?? "?", ItemName = Catalog.Name(r?.ItemId ?? ""),
+                Time = DateTime.Now, Player = playerName, Sender = sender, ItemId = r?.ItemId ?? "?", ItemName = Catalog.DisplayName(r?.ItemId ?? "", r?.IsEntity == true),
                 Requested = r?.Count ?? 0, Created = result?["count"]?.Value<int>() ?? 0,
-                Success = result?["ok"]?.Value<bool>() == true, Mode = r?.AtCursor == true ? "cursor" : "feet",
+                Success = result?["ok"]?.Value<bool>() == true,
+                Mode = r?.IsEntity == true ? "entity" : r?.AtCursor == true ? "cursor" : r?.GiveToSelf == true ? "give" : "feet",
                 X = result?["x"]?.Value<float>() ?? (r?.AtCursor == true ? r.X : body != null ? body.transform.position.x : 0),
                 Y = result?["y"]?.Value<float>() ?? (r?.AtCursor == true ? r.Y : body != null ? body.transform.position.y : 0),
                 Detail = detail.Length > 2048 ? detail.Substring(0, 2048) : detail,
@@ -205,8 +223,11 @@ namespace DDEN.UnitListMgr
             if (body == null || !body.alive || world == null || !world.worldExists || world.generatingWorld
                 || Catalog.Read(world, "doingRegen") is bool regenerating && regenerating)
                 return Error("Player/world not ready");
-            if (_next.TryGetValue(sender, out float next) && Time.unscaledTime < next) return Error("Please wait before generating more items");
-            _next[sender] = Time.unscaledTime + 0.5f;
+            if (remote)
+            {
+                if (_next.TryGetValue(sender, out float next) && Time.unscaledTime < next) return Error("Please wait before generating more items");
+                _next[sender] = Time.unscaledTime + 0.08f;
+            }
             Vector2 at = Feet(body);
             if (r.AtCursor)
             {
@@ -215,25 +236,50 @@ namespace DDEN.UnitListMgr
                 if ((at - (Vector2)body.transform.position).sqrMagnitude > 60 * 60) return Error("Cursor must be within 60 m of your player");
             }
             int made = 0;
+            int given = 0;
             JObject result;
             try
             {
-                var spec = Catalog.Inspect(r.ItemId);
-                invalid = CheckProperties(r, spec);
-                if (invalid != null) return Error(invalid);
-                // Record before side effects. Replayed bridge requests cannot create a second copy.
-                Remember(key, Error("Request already started"));
-                for (int i = 0; i < r.Count; i++)
+                if (r.IsEntity)
                 {
-                    var obj = Create(r.ItemId, at + new Vector2(i * 0.06f, 0));
-                    if (obj == null) throw new InvalidOperationException("Item factory returned no object");
-                    var item = obj.GetComponent<Item>();
-                    if (item == null) { UnityEngine.Object.Destroy(obj); throw new InvalidOperationException("Template has no Item"); }
-                    made++;
-                    AchievementPolicy.Mark(UnitListPlugin.DisableAchievementsOnSpawn, made);
-                    Apply(item, r);
+                    var prefab = Catalog.EntityPrefab(r.ItemId);
+                    if (prefab == null || prefab.GetComponent<BuildingEntity>() == null)
+                        return Error("Template has no BuildingEntity");
+                    Remember(key, Error("Request already started"));
+                    for (int i = 0; i < r.Count; i++)
+                    {
+                        Vector2 pos = at + new Vector2((i - (r.Count - 1) * 0.5f) * 0.6f, 0f);
+                        var obj = CreateEntity(r.ItemId, pos);
+                        if (obj == null) throw new InvalidOperationException("Entity factory returned no object");
+                        var building = obj.GetComponent<BuildingEntity>();
+                        if (building == null) { UnityEngine.Object.Destroy(obj); throw new InvalidOperationException("Template has no BuildingEntity"); }
+                        building.blockPlacedOn = world.WorldToBlockPos(pos + Vector2.down);
+                        made++;
+                        AchievementPolicy.Mark(UnitListPlugin.DisableAchievementsOnSpawn, made);
+                    }
+                    result = new JObject { ["ok"] = true, ["count"] = made };
                 }
-                result = new JObject { ["ok"] = true, ["count"] = made };
+                else
+                {
+                    var spec = Catalog.Inspect(r.ItemId);
+                    invalid = CheckProperties(r, spec);
+                    if (invalid != null) return Error(invalid);
+                    // Record before side effects. Replayed bridge requests cannot create a second copy.
+                    Remember(key, Error("Request already started"));
+                    for (int i = 0; i < r.Count; i++)
+                    {
+                        var obj = Create(r.ItemId, at + new Vector2(i * 0.06f, 0));
+                        if (obj == null) throw new InvalidOperationException("Item factory returned no object");
+                        var item = obj.GetComponent<Item>();
+                        if (item == null) { UnityEngine.Object.Destroy(obj); throw new InvalidOperationException("Template has no Item"); }
+                        made++;
+                        AchievementPolicy.Mark(UnitListPlugin.DisableAchievementsOnSpawn, made);
+                        Apply(item, r);
+                        if (r.GiveToSelf && TryGiveToBody(body, item))
+                            given++;
+                    }
+                    result = new JObject { ["ok"] = true, ["count"] = made, ["giveRequested"] = r.GiveToSelf, ["given"] = given };
+                }
             }
             catch (Exception ex)
             {
@@ -248,6 +294,19 @@ namespace DDEN.UnitListMgr
         {
             _completed.Put(key, result, Time.unscaledTime);
         }
+        private static bool TryGiveToBody(Body body, Item item)
+        {
+            if (body == null || item == null) return false;
+            try
+            {
+                body.AutoPickUpItem(item);
+                return item != null && item.transform.parent != null && item.transform.parent.GetComponentInParent<Body>() == body;
+            }
+            catch
+            {
+                return false;
+            }
+        }
         private static Vector2 Feet(Body body)
         {
             Vector2 at = body.transform.position;
@@ -259,7 +318,7 @@ namespace DDEN.UnitListMgr
                         var col = limb.GetComponent<Collider2D>();
                         lowest = Mathf.Min(lowest, col != null ? col.bounds.min.y : limb.transform.position.y);
                     }
-            return new Vector2(at.x, lowest + 0.25f);
+            return new Vector2(at.x, Mathf.Max(lowest + 0.95f, at.y - 0.1f));
         }
         private static string CheckProperties(SpawnRequest r, ItemDefaults s)
         {
@@ -286,6 +345,14 @@ namespace DDEN.UnitListMgr
             }
             return null;
         }
+        private static GameObject CreateEntity(string id, Vector2 at)
+        {
+            if (Resources.Load<GameObject>(id) != null) return Utils.Create(id, at, 0);
+            var factory = Reflect.Type("CUCoreLib.Helpers.CustomInstantiate")?.GetMethod("InstantiateReturn", new[] { typeof(string), typeof(Vector3), typeof(Quaternion), typeof(float?) });
+            if (factory == null) throw new InvalidOperationException("CCL entity factory is unavailable");
+            return factory.Invoke(null, new object[] { id, (Vector3)at, Quaternion.identity, null }) as GameObject;
+        }
+
         private static GameObject Create(string id, Vector2 at)
         {
             GameObject obj;

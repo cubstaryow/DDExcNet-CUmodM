@@ -38,8 +38,8 @@ namespace DDEN.LoongNova
             {
                 var drone = CompanionDrone.For(item);
                 known = !Mp.IsRunning || Mp.IsServer || drone.Known;
-                stage = (int)drone.State.Mode;
-                stageCount = 4;
+                stage = DronePowerState.CycleIndex(drone.State.Mode);
+                stageCount = 5;
                 return true;
             }
             return false;
@@ -80,7 +80,7 @@ namespace DDEN.LoongNova
         {
             if (slotObject == null || !EquipmentToggles.SupportsToggle(item)) return;
             EnsureSprites();
-            int expectedPips = item.id == Registration.TacticalGogglesId ? 3 : 2;
+            int expectedPips = item.id == DroneCatalog.Id ? 4 : (item.id == Registration.TacticalGogglesId ? 3 : 2);
             var existing = slotObject.transform.Find("LoongNovaToggle");
             EquipmentToggleBadge badge;
             if (existing != null)
@@ -122,8 +122,8 @@ namespace DDEN.LoongNova
             icon.raycastTarget = false;
 
             var pips = new Image[expectedPips];
-            float pipW = expectedPips == 3 ? 7f : 10f;
-            float pipGap = expectedPips == 3 ? 2f : 3f;
+            float pipW = expectedPips >= 4 ? 5f : (expectedPips == 3 ? 7f : 10f);
+            float pipGap = expectedPips >= 4 ? 1.5f : (expectedPips == 3 ? 2f : 3f);
             float totalW = expectedPips * pipW + (expectedPips - 1) * pipGap;
             float startX = -totalW * 0.5f + pipW * 0.5f;
             for (int i = 0; i < expectedPips; i++)
@@ -185,7 +185,9 @@ namespace DDEN.LoongNova
                 return;
             }
 
-            int litCount = stageCount == 4 ? 3 - stage : stageCount - stage;
+            int litCount = stageCount == 5
+                ? 4 - stage
+                : (stageCount == 4 ? 3 - stage : stageCount - stage);
 
             Color litColor;
             if (stage == 0)
@@ -194,10 +196,16 @@ namespace DDEN.LoongNova
                 litColor = new Color(0.30f, 0.91f, 0.69f, 1f);
                 _icon.color = litColor;
             }
-            else if (stageCount == 4 && stage == 2)
+            else if (stageCount == 5 && stage == 2)
+            {
+                _backdrop.color = new Color(0.18f, 0.08f, 0.07f, 0.92f);
+                litColor = new Color(1.00f, 0.46f, 0.36f, 1f);
+                _icon.color = litColor;
+            }
+            else if ((stageCount == 5 && stage == 3) || (stageCount == 4 && stage == 2))
             {
                 _backdrop.color = new Color(0.07f, 0.13f, 0.18f, 0.92f);
-                litColor = new Color(0.42f, 0.80f, 1.00f, 1f);
+                litColor = new Color(0.48f, 0.86f, 1.00f, 1f);
                 _icon.color = litColor;
             }
             else if (litCount > 0)

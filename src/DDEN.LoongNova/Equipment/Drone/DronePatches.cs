@@ -125,6 +125,10 @@ namespace DDEN.LoongNova
                         modeKey = "statusDroneModeSentry";
                         modeTone = EquipmentStatusText.Tone.Ready;
                         break;
+                    case DroneMode.Light:
+                        modeKey = "statusDroneModeLight";
+                        modeTone = EquipmentStatusText.Tone.Ready;
+                        break;
                     case DroneMode.Hover:
                         modeKey = "statusDroneModeHover";
                         modeTone = EquipmentStatusText.Tone.Low;

@@ -10,7 +10,8 @@ namespace DDEN.LoongNova
         Pickup = 0,
         Sentry = 1,
         Hover = 2,
-        Off = 3
+        Off = 3,
+        Light = 4
     }
 
     public sealed class DroneModuleContext
@@ -57,7 +58,7 @@ namespace DDEN.LoongNova
         public const string WearLimb = "DownArmF";
         public const string WearSlotId = "armdrone";
         public const float PickupRadius = 10f;
-        public const float MaxTetherRadius = 22f;
+        public const float MaxTetherRadius = 28f;
         public const float Capacity = 18f;
         public const float MaxWeightPerItem = 8f;
         public const float PoweredEncumbranceMult = 0f;
@@ -67,8 +68,21 @@ namespace DDEN.LoongNova
         public const double IdleDrainPerSecond = 0.2;
         public const double WorkDrainPerSecond = 0.5;
         public const double HoverDrainPerSecond = 0.1;
-        public const double SentryDrainPerSecond = 0.1;
+        public const double SentryDrainPerSecond = 0.4;
+        public const double LightDrainPerSecond = 0.2;
         public const float SentryRadius = 10f;
+        public const float SentryPursuitTriggerRadius = 15f;
+        public const float SentryScanRadius = 20f;
+        public const float SentryEngageDistance = 5.5f;
+        public const float LightFollowRadius = 18f;
+        public const float DefaultLightIntensity = 0.85f;
+        public const float DefaultLightInnerRadius = 2.0f;
+        public const float DefaultLightOuterRadius = 9.5f;
+        public const float DefaultLightFalloff = 0.55f;
+        public const float BoostLightIntensity = 1.3f;
+        public const float BoostLightInnerRadius = 4.0f;
+        public const float BoostLightOuterRadius = 17.5f;
+        public const float BoostLightFalloff = 0.42f;
         public const float SentryDamage = 100f;
         public const float SentryAttackSpeed = 0.5f;
         public const float SentryCooldownSeconds = 1f / SentryAttackSpeed;
@@ -189,16 +203,36 @@ namespace DDEN.LoongNova
 
     public sealed class DronePowerState
     {
+        private static readonly DroneMode[] ModeCycle =
+        {
+            DroneMode.Hover,
+            DroneMode.Pickup,
+            DroneMode.Sentry,
+            DroneMode.Light,
+            DroneMode.Off
+        };
+
         public bool Loaded { get; private set; }
         public double Energy { get; private set; }
         public bool Favourite { get; private set; }
-        public DroneMode Mode { get; private set; } = DroneMode.Pickup;
+        public DroneMode Mode { get; private set; } = DroneMode.Hover;
         public int Revision { get; private set; }
 
         public bool HasPower => Loaded && Energy > 0.05;
         public bool IsDeployedActive => Mode != DroneMode.Off && HasPower;
         public bool IsPickupActive => Mode == DroneMode.Pickup && HasPower;
         public bool IsSentryActive => Mode == DroneMode.Sentry && HasPower;
+        public bool IsLightActive => Mode == DroneMode.Light && HasPower;
+
+        public static int CycleIndex(DroneMode mode)
+        {
+            for (int i = 0; i < ModeCycle.Length; i++)
+            {
+                if (ModeCycle[i] == mode)
+                    return i;
+            }
+            return 0;
+        }
 
         public void SetEnergy(bool loaded, float energy, bool favourite = false)
         {
@@ -214,7 +248,7 @@ namespace DDEN.LoongNova
         public void SetMode(DroneMode mode)
         {
             int val = (int)mode;
-            DroneMode normalized = (val >= 0 && val <= 3) ? mode : DroneMode.Pickup;
+            DroneMode normalized = (val >= 0 && val <= 4) ? mode : DroneMode.Hover;
             if (Mode == normalized) return;
             Mode = normalized;
             Revision++;
@@ -222,7 +256,8 @@ namespace DDEN.LoongNova
 
         public DroneMode CycleMode()
         {
-            DroneMode next = (DroneMode)(((int)Mode + 1) % 4);
+            int idx = CycleIndex(Mode);
+            DroneMode next = ModeCycle[(idx + 1) % ModeCycle.Length];
             SetMode(next);
             return next;
         }
@@ -235,6 +270,8 @@ namespace DDEN.LoongNova
                     return isWorking ? DroneCatalog.WorkDrainPerSecond : DroneCatalog.IdleDrainPerSecond;
                 case DroneMode.Sentry:
                     return DroneCatalog.SentryDrainPerSecond;
+                case DroneMode.Light:
+                    return DroneCatalog.LightDrainPerSecond;
                 case DroneMode.Hover:
                     return DroneCatalog.HoverDrainPerSecond;
                 default:
@@ -270,12 +307,12 @@ namespace DDEN.LoongNova
             bool loaded = obj.Value<bool?>("loaded") ?? false;
             double energy = obj.Value<double?>("energy") ?? 0.0;
             bool fav = obj.Value<bool?>("fav") ?? false;
-            int modeVal = obj.Value<int?>("mode") ?? (int)DroneMode.Pickup;
+            int modeVal = obj.Value<int?>("mode") ?? (int)DroneMode.Hover;
             int rev = obj.Value<int?>("rev") ?? (Revision + 1);
             Loaded = loaded;
             Energy = loaded ? Math.Max(0.0, Math.Min(EnergyState.Capacity, energy)) : 0.0;
             Favourite = loaded && fav;
-            Mode = (modeVal >= 0 && modeVal <= 3) ? (DroneMode)modeVal : DroneMode.Pickup;
+            Mode = (modeVal >= 0 && modeVal <= 4) ? (DroneMode)modeVal : DroneMode.Hover;
             Revision = rev;
             return true;
         }
@@ -298,6 +335,37 @@ namespace DDEN.LoongNova
     {
         public static bool IsInRange(float ownerDist, float droneDist) =>
             ownerDist <= DroneCatalog.SentryRadius || droneDist <= DroneCatalog.SentryRadius;
+
+        public static bool CanScan(float ownerDist) =>
+            ownerDist <= DroneCatalog.SentryScanRadius;
+
+        public static bool CanTriggerPursuit(float ownerDist, float droneDist, bool inSight) =>
+            inSight && (ownerDist <= DroneCatalog.SentryPursuitTriggerRadius || droneDist <= DroneCatalog.SentryPursuitTriggerRadius);
+
+        public static bool CanContinuePursuit(float ownerDist) =>
+            ownerDist <= DroneCatalog.SentryScanRadius;
+
+        public static Vector2 ComputeLightTarget(Vector2 ownerPos, Vector2 pointerPos, float maxRadius)
+        {
+            if (float.IsNaN(pointerPos.x) || float.IsInfinity(pointerPos.x) ||
+                float.IsNaN(pointerPos.y) || float.IsInfinity(pointerPos.y) ||
+                maxRadius <= 0f)
+                return ownerPos;
+
+            float dx = pointerPos.x - ownerPos.x;
+            float dy = pointerPos.y - ownerPos.y;
+            float distSq = dx * dx + dy * dy;
+            if (float.IsNaN(distSq) || float.IsInfinity(distSq))
+                return ownerPos;
+
+            if (distSq <= maxRadius * maxRadius)
+                return pointerPos;
+
+            float dist = (float)Math.Sqrt(distSq);
+            if (dist <= 0.0001f) return ownerPos;
+            float scale = maxRadius / dist;
+            return new Vector2(ownerPos.x + dx * scale, ownerPos.y + dy * scale);
+        }
     }
 
     public static class DronePickupRules

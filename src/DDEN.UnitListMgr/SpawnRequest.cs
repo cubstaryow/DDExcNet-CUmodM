@@ -9,7 +9,7 @@ namespace DDEN.UnitListMgr
         public int Protocol = 1;
         public string RequestId, ItemId;
         public int Count = 1;
-        public bool AtCursor, DefaultOnly;
+        public bool AtCursor, DefaultOnly, IsEntity, GiveToSelf;
         public float X, Y;
         public float? Condition;
         public int? Rounds;
@@ -26,10 +26,41 @@ namespace DDEN.UnitListMgr
 
     internal static class SpawnRules
     {
-        internal const int MaxCount = 20, MaxLiquids = 16;
+        internal const int MaxCount = 20, MaxEntityCount = 5, MaxLiquids = 16;
+        internal const string EntitySlotPrefix = "entity:";
         internal static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
         internal static bool Allowed(bool multiplayer, bool serverCheats, bool remote, bool clientCheats)
             => !multiplayer || serverCheats && (!remote || clientCheats);
+
+        internal static string EncodeSlot(string id, bool isEntity)
+        {
+            if (string.IsNullOrWhiteSpace(id)) return "";
+            string trimmed = id.Trim();
+            return isEntity ? EntitySlotPrefix + trimmed : trimmed;
+        }
+
+        internal static bool ParseSlot(string raw, out bool isEntity, out string id)
+        {
+            isEntity = false;
+            id = "";
+            if (string.IsNullOrWhiteSpace(raw)) return false;
+            string trimmed = raw.Trim();
+            if (trimmed.StartsWith(EntitySlotPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                isEntity = true;
+                id = trimmed.Substring(EntitySlotPrefix.Length).Trim();
+            }
+            else
+            {
+                id = trimmed;
+            }
+            if (id.Length == 0)
+            {
+                isEntity = false;
+                return false;
+            }
+            return true;
+        }
 
         internal static string Validate(SpawnRequest r)
         {
@@ -40,7 +71,17 @@ namespace DDEN.UnitListMgr
             if (r.Condition.HasValue && (!Finite(r.Condition.Value) || r.Condition < 0 || r.Condition > 1)) return "Condition must be 0–100%";
             if (r.Rounds.HasValue && (r.Rounds < 0 || r.Rounds > 100000)) return "Invalid ammunition count";
             if (r.Battery != null && r.Battery.Length > 128) return "Invalid battery";
-            if (r.AtCursor && (!r.DefaultOnly || r.Count != 1)) return "Quick menu only permits one default item";
+            if (r.GiveToSelf && (r.AtCursor || r.IsEntity)) return "Cannot give directly in cursor or entity mode";
+            if (r.IsEntity)
+            {
+                if (!r.AtCursor) return "Entities must spawn at cursor";
+                if (!r.DefaultOnly) return "Entities cannot include property overrides";
+                if (r.Count < 1 || r.Count > MaxEntityCount) return "Entity count must be 1–5";
+            }
+            else if (r.AtCursor && (!r.DefaultOnly || r.Count != 1))
+            {
+                return "Quick menu only permits one default item";
+            }
             if (r.DefaultOnly && (r.Condition.HasValue || r.Rounds.HasValue || r.HasMagazine.HasValue || r.Battery != null || r.Liquids != null))
                 return "Default items cannot include property overrides";
             if (r.Liquids != null)

@@ -34,4 +34,13 @@ namespace DDEN.UnitListMgr
         internal static bool Matches(ItemSource source, ItemKind kind, ItemSource sources, ItemKind kinds)
             => (source & sources) != 0 && (kinds == 0 || (kind & kinds) != 0);
     }
+
+    [Flags]
+    internal enum EntityKind { Unit = 1, Hostile = 2, Hazard = 4, All = 7 }
+
+    internal static class EntityFilters
+    {
+        internal static bool Matches(ItemSource source, EntityKind kind, ItemSource sources, EntityKind kinds)
+            => (source & sources) != 0 && (kinds == 0 || (kind & kinds) != 0);
+    }
 }

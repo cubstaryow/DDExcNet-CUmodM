@@ -90,6 +90,36 @@ DDEN.Shared.Mp.IsRunning = true; DDEN.Shared.Mp.IsServer = true;
 AchievementPolicy.Mark(true, 1);
 Check(SteamManager.disableAchievements && TestAchievementSync.Calls == 1 && !TestAchievementSync.LastAlert, "host broadcasts achievement state via native MP API without oversized alerts");
 AchievementPolicy.Mark(true, 2); Check(TestAchievementSync.Calls == 1, "batch creation never repeats the achievement broadcast");
+
+// Unit / Hostile entity & GiveToSelf & slot encoding checks
+Check(SpawnRules.EncodeSlot("bandage", false) == "bandage"
+    && SpawnRules.EncodeSlot("crystalenemy", true) == "entity:crystalenemy"
+    && SpawnRules.EncodeSlot("  ", true) == "",
+    "EncodeSlot encodes item and entity slots cleanly");
+Check(SpawnRules.ParseSlot("bandage", out bool isEnt1, out string id1) && !isEnt1 && id1 == "bandage"
+    && SpawnRules.ParseSlot("ENTITY:crystalenemy", out bool isEnt2, out string id2) && isEnt2 && id2 == "crystalenemy"
+    && !SpawnRules.ParseSlot("entity:   ", out _, out _)
+    && !SpawnRules.ParseSlot("", out _, out _),
+    "ParseSlot parses item and entity slots case-insensitively and rejects blanks");
+
+var er = new SpawnRequest { RequestId = Guid.NewGuid().ToString("N"), ItemId = "crystalenemy", IsEntity = true, AtCursor = true, DefaultOnly = true, Count = 3 };
+Check(SpawnRules.Validate(er) == null, "valid entity cursor spawn accepted");
+er.AtCursor = false; Check(SpawnRules.Validate(er) != null, "entity spawn requires cursor position"); er.AtCursor = true;
+er.DefaultOnly = false; Check(SpawnRules.Validate(er) != null, "entity spawn rejects non-default flag"); er.DefaultOnly = true;
+er.Count = 6; Check(SpawnRules.Validate(er) != null, "entity spawn bounded to 5"); er.Count = 3;
+er.GiveToSelf = true; Check(SpawnRules.Validate(er) != null, "entity spawn rejects GiveToSelf"); er.GiveToSelf = false;
+er.Condition = 0.5f; Check(SpawnRules.Validate(er) != null, "entity spawn rejects property overrides"); er.Condition = null;
+
+var gr = Request(); gr.GiveToSelf = true; gr.Count = 5; gr.Condition = 0.8f;
+Check(SpawnRules.Validate(gr) == null, "GiveToSelf item request supports count and property overrides");
+gr.AtCursor = true; gr.DefaultOnly = true; gr.Condition = null; gr.Count = 1;
+Check(SpawnRules.Validate(gr) != null, "GiveToSelf rejects AtCursor mode");
+
+Check(EntityFilters.Matches(ItemSource.Native, EntityKind.Hostile, ItemSource.All, EntityKind.Hostile)
+    && !EntityFilters.Matches(ItemSource.Native, EntityKind.Unit, ItemSource.All, EntityKind.Hostile)
+    && EntityFilters.Matches(ItemSource.Ccl, EntityKind.Hazard, ItemSource.Ccl, 0),
+    "EntityFilters matches source and kind filters accurately");
+
 Console.WriteLine($"PASS {checks} item permissions/journal/achievements/filter/layout checks; no game started");
 
 public class Body { }

@@ -3,8 +3,8 @@ namespace DDEN.LoongNova
 {
     internal static class NutritionQualityRules
     {
-        internal const float UnderweightRatePerSecond = 0.06f;
-        internal const float OverweightRatePerSecond = 0.015f;
+        internal const float UnderweightRatePerSecond = 0.24f;
+        internal const float OverweightRatePerSecond = 0.06f;
         internal const float BoneHealPerSecond = 0.2f;
         internal static float Recover(float value, float seconds) =>
             !NutritionState.Finite(value) || !NutritionState.Finite(seconds) || seconds <= 0 || value >= 100
