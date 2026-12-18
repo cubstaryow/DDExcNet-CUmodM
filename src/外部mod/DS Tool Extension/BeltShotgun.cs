@@ -99,6 +99,8 @@ namespace DsToolExtension
 
                 belt.UnloadItem(round);          // 先从带子取出，避免销毁后容器残留
                 gun.LoadMag(ammo);               // 内部会 Destroy 该子弹
+                // LoadMag 在枪满/弹药不匹配时可能不消耗子弹；若对象仍存在且还在带内，下一轮会重复处理。
+                if (round != null && round.transform.IsChildOf(belt.transform)) continue;
                 loaded++;
             }
 

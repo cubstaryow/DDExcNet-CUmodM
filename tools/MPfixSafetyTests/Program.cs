@@ -361,5 +361,84 @@ internal static class Program
             ("RegisterClientHandler", new[] { "System.String", "System.Action`1<Newtonsoft.Json.Linq.JToken>" }),
             ("RegisterServerHandler", new[] { "System.String", "System.Func`2<Newtonsoft.Json.Linq.JToken,Newtonsoft.Json.Linq.JToken>" }) })
             Check(bridge.Methods.Any(m => m.IsPublic && m.Name == spec.Item1 && m.Parameters.Select(p => p.ParameterType.FullName).SequenceEqual(spec.Item2)), "installed bridge signature matches: " + spec.Item1);
+
+        Check(!DDEN.Shared.DdenGate.Blocked, "DdenGate.Blocked stays false under contract-first policy");
+
+        // Universal custom battery codec & MPfix wiring
+        Check(DDEN.MPfix.CustomBatteryCodec.IsVanillaBatteryName("None")
+            && DDEN.MPfix.CustomBatteryCodec.IsVanillaBatteryName("smallbattery")
+            && DDEN.MPfix.CustomBatteryCodec.IsVanillaBatteryName("mediumbattery")
+            && DDEN.MPfix.CustomBatteryCodec.IsVanillaBatteryName("largebattery")
+            && !DDEN.MPfix.CustomBatteryCodec.IsVanillaBatteryName("dden.loongnova.dragon-breath-cell"),
+            "CustomBatteryCodec distinguishes vanilla and custom battery IDs");
+
+        var codecA = new DDEN.MPfix.CustomBatteryCodec();
+        var codecB = new DDEN.MPfix.CustomBatteryCodec();
+        Check(!codecA.TryEncode("smallbattery", out _) && !codecA.TryEncode("", out _),
+            "CustomBatteryCodec never overrides vanilla or empty battery IDs");
+        string[] sampleCatalog =
+        {
+            "dden.loongnova.dragon-breath-cell",
+            "other.mod.plasma-cell",
+            "third.mod.nuclear-cell",
+            "smallbattery"
+        };
+        codecA.PreloadCatalog(sampleCatalog);
+        codecB.PreloadCatalog(sampleCatalog.Reverse());
+        foreach (string id in new[] { "dden.loongnova.dragon-breath-cell", "other.mod.plasma-cell", "third.mod.nuclear-cell" })
+        {
+            Check(codecA.TryEncode(id, out byte codeA) && codeA >= DDEN.MPfix.CustomBatteryCodec.FirstCustomCode
+                && codecB.TryEncode(id, out byte codeB) && codeA == codeB
+                && codecA.TryDecode(codeA, out string decoded) && decoded == id,
+                "CustomBatteryCodec preloads identically regardless of catalog order: " + id);
+        }
+
+        // Force two colliding hashes by filling many distinct IDs and verify zero collisions
+        var collisionCodec = new DDEN.MPfix.CustomBatteryCodec();
+        var seenCodes = new HashSet<byte>();
+        for (int i = 0; i < 150; i++)
+        {
+            string id = "mod.battery." + i;
+            Check(collisionCodec.TryEncode(id, out byte c) && seenCodes.Add(c)
+                && collisionCodec.TryDecode(c, out string roundtrip) && roundtrip == id,
+                "CustomBatteryCodec resolves hash collisions via linear probing");
+        }
+
+        // Peer-compatibility policy tests
+        Check(DDEN.MPfix.CustomBatteryCodec.EvaluatePeerMode(true, false, false) == DDEN.MPfix.CustomBatteryCompatMode.Standalone,
+            "EvaluatePeerMode returns Standalone when no peer battery patches exist");
+        Check(DDEN.MPfix.CustomBatteryCodec.EvaluatePeerMode(true, false, true) == DDEN.MPfix.CustomBatteryCompatMode.CooperatingDoBattery,
+            "EvaluatePeerMode returns CooperatingDoBattery when peer only patches DoBattery");
+        Check(DDEN.MPfix.CustomBatteryCodec.EvaluatePeerMode(false, false, false) == DDEN.MPfix.CustomBatteryCompatMode.YieldToPeer,
+            "EvaluatePeerMode returns YieldToPeer when Enum.TryParse<CurrentBattery> is already replaced or native");
+        Check(DDEN.MPfix.CustomBatteryCodec.EvaluatePeerMode(true, true, true) == DDEN.MPfix.CustomBatteryCompatMode.YieldToPeer,
+            "EvaluatePeerMode returns YieldToPeer when peer patches both sender sync and DoBattery");
+
+        var mpfixPluginType = mpfix.MainModule.Types.Single(t => t.FullName == "DDEN.MPfix.MPfixPlugin");
+        Check(mpfixPluginType.Fields.Any(f => f.Name == "CfgCustomBatteryCompat"),
+            "MPfixPlugin defines CfgCustomBatteryCompat read-only switch");
+        var installRuntimeInstrs = mpfixPluginType
+            .Methods.Single(m => m.Name == "InstallRuntimeSupport").Body.Instructions;
+        Check(installRuntimeInstrs.Any(i => i.Operand is MethodReference m && m.DeclaringType.Name == "CustomBatterySyncFix" && m.Name == "Install"),
+            "MPfix runtime installation wires CustomBatterySyncFix");
+        Check(!installRuntimeInstrs.Any(i => i.Operand is MethodReference m && m.DeclaringType.Name == "TogetherMultiSlotSaveFix"),
+            "MPfix runtime installation does not touch TogetherMultiSlotSaveFix or SaveCoordinator");
+
+        // Mono.Cecil contract checks against installed Together 5.5.9
+        var syncInfoType = nativeTypes["Together.SyncInfo"];
+        Check(syncInfoType.Methods.Any(m => m.Name == "InactiveChanged")
+            && syncInfoType.Methods.Any(m => m.Name == "WriteObjectIntoPacket")
+            && syncInfoType.Methods.Any(m => m.Name == "DoBattery"),
+            "installed Together SyncInfo exposes InactiveChanged, WriteObjectIntoPacket, and DoBattery");
+        Check(nativeTypes["Together.Con"].Methods.Any(m => m.Name == "UpdatePlayerListAutocomplete")
+            && nativeTypes["Together.Con"].Methods.Any(m => m.Name == "TryGetPlayerFromPartialName"),
+            "installed Together.Con exposes UpdatePlayerListAutocomplete and TryGetPlayerFromPartialName");
+
+        // Console Chinese autocomplete & partial lookup hooks
+        Check(name.Methods.Any(m => m.Name == "InstallConsoleHooks")
+            && name.Methods.Any(m => m.Name == "RepairConsoleAutocomplete")
+            && name.Methods.Any(m => m.Name == "FindPlayerByDisplayName")
+            && name.Methods.Any(m => m.Name == "PrepareConsoleFonts"),
+            "PlayerNameRepair includes Together.Con console autocomplete/lookup/font hooks");
     }
 }

@@ -43,6 +43,10 @@ internal static class Program
             TestThemeScaleAndAppIcon(tempRoot);
             TestArcticLightTooltipPalette();
             TestHardlinkModeSwitchAndMirrorLibrary(tempRoot);
+            TestExportTreeTwoStateCheckboxBehavior();
+            TestPerFileIgnoreDuringImport(tempRoot);
+            TestDuplicateReplacementDifferentFileAndFolderNames(tempRoot);
+            TestDdenFullExportCompleteReplacement(tempRoot);
             TestWpfWindowInstantiationSmoke(tempRoot);
             Console.WriteLine($"PASS {_checks} mod manager & ModLoader telemetry checks (real Mono.Cecil/Zip/NTFS hardlinks + STA WPF UI smoke, no game launched)");
         }
@@ -754,6 +758,250 @@ internal static class Program
                 && !File.Exists(libSkinDll)
                 && File.Exists(Path.Combine(ManagerPaths.DisabledModsRoot, "plugins", "OffMod.dll")),
                 "after switching back to StandardReplace, active link count drops to 1 and disabled mod returns to disabled_mods");
+        }
+        finally
+        {
+            ManagerPaths.OverrideDataRoot = prev;
+        }
+    }
+
+    private static void TestExportTreeTwoStateCheckboxBehavior()
+    {
+        var parent = new ExportTreeNode { Name = "Root", RelativePath = "BepInEx/plugins", IsDirectory = true, IsChecked = true };
+        var child1 = new ExportTreeNode { Name = "A.dll", RelativePath = "BepInEx/plugins/A.dll", IsDirectory = false, Parent = parent, IsChecked = true };
+        var child2 = new ExportTreeNode { Name = "B.dll", RelativePath = "BepInEx/plugins/B.dll", IsDirectory = false, Parent = parent, IsChecked = true };
+        parent.Children.Add(child1);
+        parent.Children.Add(child2);
+
+        // User unchecking a checked node or setting null must coerce directly to false (never true -> null)
+        parent.IsChecked = null;
+        Check(parent.IsChecked == false && child1.IsChecked == false && child2.IsChecked == false,
+            "direct null coercion on ExportTreeNode.IsChecked unchecks parent and all children");
+
+        parent.IsChecked = true;
+        Check(parent.IsChecked == true && child1.IsChecked == true && child2.IsChecked == true,
+            "re-checking parent checks all children");
+
+        // Partial child state still sets parent to indeterminate (null) via RecomputeFromChildren
+        child1.IsChecked = false;
+        Check(parent.IsChecked == null && child2.IsChecked == true,
+            "unchecking one child still shows indeterminate parent");
+
+        // Clicking an indeterminate parent moves cleanly to false (unchecks remaining children)
+        parent.IsChecked = false;
+        Check(parent.IsChecked == false && child1.IsChecked == false && child2.IsChecked == false,
+            "unchecking indeterminate parent unchecks all children");
+    }
+
+    private static void TestPerFileIgnoreDuringImport(string root)
+    {
+        string game = CreateMockGame(root, "game-ignore-file");
+        string dll = CreatePluginDll(root, "IgnoreMod.dll", "com.test.ignore", "IgnoreMod", "1.0.0");
+        string zipPath = Path.Combine(root, "IgnorePack.zip");
+        BuildZip(zipPath, z =>
+        {
+            AddFile(z, "IgnoreMod.dll", File.ReadAllBytes(dll));
+            AddText(z, "README.md", "ignore-me");
+            AddText(z, "notes.txt", "keep-me");
+        });
+
+        var options = new InstallOptions
+        {
+            DeployMode = DeployMode.StandardReplace,
+            ExcludedTargetPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "BepInEx/plugins/IgnorePack/README.md"
+            }
+        };
+
+        var res = ZipModInstaller.InstallFromPath(game, zipPath, options);
+        Check(res.Success && res.FilesWritten == 2 && res.SkippedFiles == 1,
+            "per-file exclusion skips ignored file and counts SkippedFiles accurately");
+        Check(File.Exists(Path.Combine(game, "BepInEx", "plugins", "IgnorePack", "IgnoreMod.dll"))
+            && File.Exists(Path.Combine(game, "BepInEx", "plugins", "IgnorePack", "notes.txt"))
+            && !File.Exists(Path.Combine(game, "BepInEx", "plugins", "IgnorePack", "README.md")),
+            "excluded README.md is not written while included files deploy");
+    }
+
+    private static void TestDuplicateReplacementDifferentFileAndFolderNames(string root)
+    {
+        // Case 3: Loose DLL with different filename (e.g. 性能优化-PerfMod.dll -> PerfMod/PerfMod.dll)
+        string game = CreateMockGame(root, "game-dup-replace");
+        string oldLoosePath = Path.Combine(game, "BepInEx", "plugins", "性能优化-PerfMod.dll");
+        File.Copy(CreatePluginDll(root, "PerfOld.dll", "com.test.perf", "PerfMod", "0.1.9"), oldLoosePath);
+
+        string newPerfDll = CreatePluginDll(root, "PerfMod.dll", "com.test.perf", "PerfMod", "0.1.10");
+        string perfZip = Path.Combine(root, "PerfMod_0.1.10.zip");
+        BuildZip(perfZip, z =>
+        {
+            AddFile(z, "PerfMod/PerfMod.dll", File.ReadAllBytes(newPerfDll));
+            AddText(z, "PerfMod/README.md", "docs");
+        });
+
+        var inspect = ZipModInstaller.InspectPackage(game, perfZip);
+        Check(inspect.Success && inspect.ReplacedExisting
+            && inspect.Mappings.Any(m => m.ReplacesDifferentPath && m.ReplacedModPaths.Any(p => p.Contains("性能优化-PerfMod.dll"))),
+            "InspectPackage detects cross-filename duplicate mod and marks ReplacesDifferentPath without mutating disk");
+        Check(File.Exists(oldLoosePath), "InspectPackage never deletes existing files before confirmation");
+
+        // Ignoring README.md still replaces old DLL cleanly and removes 性能优化-PerfMod.dll
+        var resPerf = ZipModInstaller.InstallFromPath(game, perfZip, new InstallOptions
+        {
+            ExcludedTargetPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "BepInEx/plugins/PerfMod/README.md"
+            }
+        });
+        Check(resPerf.Success && resPerf.ReplacedExisting && resPerf.RemovedDuplicateFiles == 1 && resPerf.SkippedFiles == 1,
+            "deploying cross-filename replacement removes old differently-named DLL and respects ignored README");
+        Check(!File.Exists(oldLoosePath)
+            && File.Exists(Path.Combine(game, "BepInEx", "plugins", "PerfMod", "PerfMod.dll"))
+            && !File.Exists(Path.Combine(game, "BepInEx", "plugins", "PerfMod", "README.md")),
+            "new folderized PerfMod.dll exists cleanly without old loose DLL or ignored README");
+        var perfScan = ModScanner.ScanAll(game).Where(m => m.Guid == "com.test.perf").ToList();
+        Check(perfScan.Count == 1 && perfScan[0].Version == "0.1.10",
+            "ModScanner sees single updated v0.1.10 entry with zero DUP_GUID");
+
+        // Case 4A: Different folder name in BepInEx/plugins/ layout
+        string oldDir = Path.Combine(game, "BepInEx", "plugins", "OldPerfDir");
+        Directory.CreateDirectory(oldDir);
+        File.Copy(CreatePluginDll(root, "OldPerf.dll", "com.test.folderdup", "FolderDup", "1.0.0"), Path.Combine(oldDir, "OldPerf.dll"));
+        File.WriteAllText(Path.Combine(oldDir, "extra.txt"), "old");
+
+        string newDirZip = Path.Combine(root, "NewPerfDir.zip");
+        BuildZip(newDirZip, z =>
+        {
+            AddFile(z, "BepInEx/plugins/NewPerfDir/NewPerf.dll", File.ReadAllBytes(
+                CreatePluginDll(root, "NewPerf.dll", "com.test.folderdup", "FolderDup", "2.0.0")));
+        });
+        var inspectFolder = ZipModInstaller.InspectPackage(game, newDirZip);
+        Check(inspectFolder.Success && inspectFolder.ReplacedExisting
+            && inspectFolder.Mappings.Any(m => m.ReplacesDifferentPath),
+            "InspectPackage detects duplicate mod across differently-named BepInEx/plugins folders");
+
+        var resFolder = ZipModInstaller.InstallFromPath(game, newDirZip, DeployMode.StandardReplace);
+        Check(resFolder.Success && resFolder.RemovedDuplicateFiles == 1
+            && !Directory.Exists(oldDir)
+            && File.Exists(Path.Combine(game, "BepInEx", "plugins", "NewPerfDir", "NewPerf.dll")),
+            "deploying differently-named folder replaces and deletes OldPerfDir");
+
+        // Case 4B: Different DLL filename inside same folder (Layout 4 in-place)
+        string sameFolder = Path.Combine(game, "BepInEx", "plugins", "MyFolder");
+        Directory.CreateDirectory(sameFolder);
+        File.Copy(CreatePluginDll(root, "OldFile.dll", "com.test.samefolder", "SameFolder", "1.0.0"), Path.Combine(sameFolder, "OldFile.dll"));
+        string sameFolderZip = Path.Combine(root, "MyFolder-v2.zip");
+        BuildZip(sameFolderZip, z =>
+        {
+            AddFile(z, "MyFolder-v2/NewFile.dll", File.ReadAllBytes(
+                CreatePluginDll(root, "NewFile.dll", "com.test.samefolder", "SameFolder", "2.0.0")));
+        });
+        var resSame = ZipModInstaller.InstallFromPath(game, sameFolderZip, DeployMode.StandardReplace);
+        Check(resSame.Success && resSame.RemovedDuplicateFiles == 1
+            && File.Exists(Path.Combine(sameFolder, "NewFile.dll"))
+            && !File.Exists(Path.Combine(sameFolder, "OldFile.dll"))
+            && !Directory.Exists(Path.Combine(game, "BepInEx", "plugins", "MyFolder-v2")),
+            "Layout 4 in-place replacement removes OldFile.dll when NewFile.dll has a different filename");
+
+        // Case 4C: Multi-plugin directory safety (never deletes sibling plugins)
+        string suiteDir = Path.Combine(game, "BepInEx", "plugins", "Suite");
+        Directory.CreateDirectory(suiteDir);
+        string suiteAOld = Path.Combine(suiteDir, "ModA_old.dll");
+        string suiteB = Path.Combine(suiteDir, "ModB.dll");
+        File.Copy(CreatePluginDll(root, "ModA_old.dll", "com.suite.a", "SuiteA", "1.0.0"), suiteAOld);
+        File.Copy(CreatePluginDll(root, "ModB.dll", "com.suite.b", "SuiteB", "1.0.0"), suiteB);
+        string suiteAZip = Path.Combine(root, "SuiteA_v2.zip");
+        BuildZip(suiteAZip, z => AddFile(z, "ModA_new.dll", File.ReadAllBytes(
+            CreatePluginDll(root, "ModA_new.dll", "com.suite.a", "SuiteA", "2.0.0"))));
+        var resSuite = ZipModInstaller.InstallFromPath(game, suiteAZip, DeployMode.StandardReplace);
+        Check(resSuite.Success && !File.Exists(suiteAOld)
+            && File.Exists(Path.Combine(suiteDir, "ModA_new.dll"))
+            && File.Exists(suiteB),
+            "multi-plugin directory replacement removes only old ModA_old.dll and preserves sibling ModB.dll");
+
+        // Case 4D: Ignoring replacement DLL must NOT delete existing mod
+        var resIgnoredDll = ZipModInstaller.InstallFromPath(game, suiteAZip, new InstallOptions
+        {
+            ExcludedTargetPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "BepInEx/plugins/Suite/ModA_new.dll"
+            }
+        });
+        Check(!resIgnoredDll.Success && File.Exists(Path.Combine(suiteDir, "ModA_new.dll")),
+            "ignoring the replacement DLL never deletes the existing mod");
+    }
+
+    private static void TestDdenFullExportCompleteReplacement(string root)
+    {
+        string prev = ManagerPaths.OverrideDataRoot;
+        ManagerPaths.OverrideDataRoot = Path.Combine(root, "DDENCUmodM-full-replace");
+        try
+        {
+            // 1. Create source game and export a DDEN full pack with PackModA
+            string sourceGame = CreateMockGame(root, "game-dden-src");
+            File.Copy(CreatePluginDll(root, "PackModA.dll", "com.dden.packa", "PackModA", "2.0.0"),
+                Path.Combine(sourceGame, "BepInEx", "plugins", "PackModA.dll"));
+            var tree = ModPackExporter.BuildExportTree(sourceGame, ExportPreset.FullPack);
+            string fullZip = Path.Combine(root, "DDEN-FullPack.zip");
+            var exp = ModPackExporter.ExportToZip(sourceGame, tree, fullZip, ExportPreset.FullPack, writeManifest: true, note: "full replace");
+            Check(exp.Success, "exported DDEN full pack with manifest");
+
+            // 2. Target game (StandardReplace) has old disabled PackModA_old.dll + two extra enabled mods
+            string targetGame = CreateMockGame(root, "game-dden-target");
+            string disDir = Path.Combine(ManagerPaths.DisabledModsRoot, "plugins");
+            Directory.CreateDirectory(disDir);
+            File.Copy(CreatePluginDll(root, "PackModA_old.dll", "com.dden.packa", "PackModA", "1.0.0"),
+                Path.Combine(disDir, "PackModA_old.dll"));
+            File.Copy(CreatePluginDll(root, "ExtraLoose.dll", "com.extra.loose", "ExtraLoose", "1.0.0"),
+                Path.Combine(targetGame, "BepInEx", "plugins", "ExtraLoose.dll"));
+            string extraFolder = Path.Combine(targetGame, "BepInEx", "plugins", "ExtraFolder");
+            Directory.CreateDirectory(extraFolder);
+            File.Copy(CreatePluginDll(root, "ExtraFolder.dll", "com.extra.folder", "ExtraFolder", "1.0.0"),
+                Path.Combine(extraFolder, "ExtraFolder.dll"));
+
+            var ins = ZipModInstaller.InspectPackage(targetGame, fullZip);
+            Check(ins.Success && ins.HasManifest && ins.ExtraEnabledModsToRetire.Count == 2,
+                "InspectPackage previews 2 extra enabled mods to retire on DDEN full export");
+
+            var resStd = ZipModInstaller.InstallFromPath(targetGame, fullZip, new InstallOptions
+            {
+                DeployMode = DeployMode.StandardReplace,
+                FullReplaceOnDdenExport = true
+            });
+            Check(resStd.Success && resStd.RetiredExtraMods == 2 && resStd.RemovedDuplicateFiles == 1,
+                "DDEN full export retires extra enabled mods and cleans old duplicate disabled copy");
+            Check(File.Exists(Path.Combine(targetGame, "BepInEx", "plugins", "PackModA.dll"))
+                && !File.Exists(Path.Combine(disDir, "PackModA_old.dll"))
+                && !File.Exists(Path.Combine(targetGame, "BepInEx", "plugins", "ExtraLoose.dll"))
+                && !Directory.Exists(extraFolder)
+                && File.Exists(Path.Combine(ManagerPaths.DisabledModsRoot, "plugins", "ExtraLoose.dll"))
+                && File.Exists(Path.Combine(ManagerPaths.DisabledModsRoot, "plugins", "ExtraFolder", "ExtraFolder.dll")),
+                "StandardReplace DDEN full export activates PackModA and moves extra mods to DDENCUmodM\\disabled_mods");
+
+            // 3. HardlinkLibrary mode: re-enable ExtraLoose, switch to mirror library, then apply DDEN full export
+            var extraEntry = ModScanner.ScanAll(targetGame).Single(m => m.Guid == "com.extra.loose");
+            ModToggleService.SetEnabled(targetGame, extraEntry, true, DeployMode.StandardReplace);
+            HardlinkLibraryService.SwitchMode(targetGame, DeployMode.HardlinkLibrary);
+
+            var resLink = ZipModInstaller.InstallFromPath(targetGame, fullZip, new InstallOptions
+            {
+                DeployMode = DeployMode.HardlinkLibrary,
+                FullReplaceOnDdenExport = true
+            });
+            Check(resLink.Success && resLink.RetiredExtraMods == 1
+                && !File.Exists(Path.Combine(targetGame, "BepInEx", "plugins", "ExtraLoose.dll"))
+                && File.Exists(Path.Combine(ManagerPaths.LibraryRoot, "BepInEx", "plugins", "ExtraLoose.dll")),
+                "HardlinkLibrary DDEN full export unlinks extra mod from game folder and keeps it mirrored in library");
+
+            // 4. Turning off FullReplaceOnDdenExport keeps extra enabled mods active
+            ModToggleService.SetEnabled(targetGame, ModScanner.ScanAll(targetGame).Single(m => m.Guid == "com.extra.loose"), true, DeployMode.HardlinkLibrary);
+            var resMerge = ZipModInstaller.InstallFromPath(targetGame, fullZip, new InstallOptions
+            {
+                DeployMode = DeployMode.HardlinkLibrary,
+                FullReplaceOnDdenExport = false
+            });
+            Check(resMerge.Success && resMerge.RetiredExtraMods == 0
+                && File.Exists(Path.Combine(targetGame, "BepInEx", "plugins", "ExtraLoose.dll")),
+                "FullReplaceOnDdenExport=false preserves extra enabled mods");
         }
         finally
         {

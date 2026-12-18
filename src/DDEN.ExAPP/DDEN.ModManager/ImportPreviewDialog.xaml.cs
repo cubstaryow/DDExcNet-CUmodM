@@ -17,12 +17,14 @@ public partial class ImportPreviewDialog : Window
     private static Brush BrushMint => ThemeManager.AccentMint;
     private static Brush BrushAmber => ThemeManager.AccentAmber;
     private static Brush BrushCrimson => ThemeManager.AccentCrimson;
+    private static Brush BrushMuted => ThemeManager.TextMuted;
     private static Brush BrushCyanBg => ThemeManager.MintSoftBg;
     private static Brush BrushMintBg => ThemeManager.MintSoftBg;
     private static Brush BrushAmberBg => ThemeManager.ConflictBgWarn;
     private static Brush BrushErrBg => ThemeManager.ConflictBgErr;
 
     private readonly List<PackageImportPlan> _plans;
+    private List<MappingRowViewModel> _currentRows = new();
     private bool _syncingOptions;
     private bool _isInitialized;
 
@@ -69,7 +71,55 @@ public partial class ImportPreviewDialog : Window
         opt.IncludeLanguageFiles = OptLangCheck.IsChecked == true;
         opt.IncludeAssets = OptAssetsCheck.IsChecked == true;
         opt.OverwriteExistingConfigs = OptOverwriteCfgCheck.IsChecked == true;
+        opt.FullReplaceOnDdenExport = OptFullReplaceCheck.IsChecked == true;
+        RefreshWarnings(ActivePlan);
         RefreshMappingsPreview(ActivePlan);
+        UpdateFooterState();
+    }
+
+    private void OnMappingFileCheckClick(object sender, RoutedEventArgs e)
+    {
+        UpdateFileSelectionCount();
+        UpdateFooterState();
+    }
+
+    private void OnSelectAllFilesClick(object sender, RoutedEventArgs e)
+    {
+        if (ActivePlan == null) return;
+        foreach (var row in _currentRows)
+        {
+            ActivePlan.Options.ExcludedTargetPaths.Remove(NormalizeRel(row.TargetRelPath));
+            row.NotifyIncludedChanged();
+        }
+        UpdateFileSelectionCount();
+        UpdateFooterState();
+    }
+
+    private void OnSelectNoneFilesClick(object sender, RoutedEventArgs e)
+    {
+        if (ActivePlan == null) return;
+        foreach (var row in _currentRows)
+        {
+            ActivePlan.Options.ExcludedTargetPaths.Add(NormalizeRel(row.TargetRelPath));
+            row.NotifyIncludedChanged();
+        }
+        UpdateFileSelectionCount();
+        UpdateFooterState();
+    }
+
+    private void OnIgnoreDocsClick(object sender, RoutedEventArgs e)
+    {
+        if (ActivePlan == null) return;
+        foreach (var row in _currentRows)
+        {
+            if (row.TargetRelPath.EndsWith(".md", StringComparison.OrdinalIgnoreCase)
+                || row.TargetRelPath.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
+            {
+                ActivePlan.Options.ExcludedTargetPaths.Add(NormalizeRel(row.TargetRelPath));
+                row.NotifyIncludedChanged();
+            }
+        }
+        UpdateFileSelectionCount();
         UpdateFooterState();
     }
 
@@ -90,8 +140,10 @@ public partial class ImportPreviewDialog : Window
             ComponentChipsPanel.Children.Clear();
             WarningsCard.Visibility = Visibility.Visible;
             WarningsText.Text = ins.ErrorMessage;
-            OptCoreCheck.Visibility = OptPluginsCheck.Visibility = OptLangCheck.Visibility = OptAssetsCheck.Visibility = OptOverwriteCfgCheck.Visibility = Visibility.Collapsed;
-            MappingsList.ItemsSource = Array.Empty<object>();
+            OptCoreCheck.Visibility = OptPluginsCheck.Visibility = OptLangCheck.Visibility = OptAssetsCheck.Visibility = OptOverwriteCfgCheck.Visibility = OptFullReplaceCheck.Visibility = Visibility.Collapsed;
+            _currentRows = new List<MappingRowViewModel>();
+            MappingsList.ItemsSource = _currentRows;
+            FileSelectionCountText.Text = "0/0 已选";
             return;
         }
 
@@ -112,16 +164,7 @@ public partial class ImportPreviewDialog : Window
         }
 
         BuildComponentChips(ins);
-
-        if (ins.Warnings.Count > 0)
-        {
-            WarningsCard.Visibility = Visibility.Visible;
-            WarningsText.Text = string.Join("\n", ins.Warnings.Select(w => "• " + w));
-        }
-        else
-        {
-            WarningsCard.Visibility = Visibility.Collapsed;
-        }
+        RefreshWarnings(plan);
 
         _syncingOptions = true;
         try
@@ -131,12 +174,14 @@ public partial class ImportPreviewDialog : Window
             OptLangCheck.Visibility = ins.ContainsLanguageFiles ? Visibility.Visible : Visibility.Collapsed;
             OptAssetsCheck.Visibility = ins.ContainsCustomSprites ? Visibility.Visible : Visibility.Collapsed;
             OptOverwriteCfgCheck.Visibility = (ins.ContainsConfig || ins.ConfigConflictCount > 0) ? Visibility.Visible : Visibility.Collapsed;
+            OptFullReplaceCheck.Visibility = ins.HasManifest ? Visibility.Visible : Visibility.Collapsed;
 
             OptCoreCheck.IsChecked = plan.Options.IncludeBepInExCoreAndDoorstop;
             OptPluginsCheck.IsChecked = plan.Options.IncludePluginsAndPatchers;
             OptLangCheck.IsChecked = plan.Options.IncludeLanguageFiles;
             OptAssetsCheck.IsChecked = plan.Options.IncludeAssets;
             OptOverwriteCfgCheck.IsChecked = plan.Options.OverwriteExistingConfigs;
+            OptFullReplaceCheck.IsChecked = plan.Options.FullReplaceOnDdenExport;
         }
         finally
         {
@@ -144,6 +189,31 @@ public partial class ImportPreviewDialog : Window
         }
 
         RefreshMappingsPreview(plan);
+    }
+
+    private void RefreshWarnings(PackageImportPlan plan)
+    {
+        var ins = plan.Inspection;
+        var lines = ins.Warnings
+            .Where(w => plan.Options.FullReplaceOnDdenExport || !w.StartsWith("DDEN 完整导出包完全替换", StringComparison.Ordinal))
+            .ToList();
+
+        if (ins.HasManifest && plan.Options.FullReplaceOnDdenExport && ins.ExtraEnabledModsToRetire.Count > 0)
+        {
+            string names = string.Join("、", ins.ExtraEnabledModsToRetire.Take(6).Select(m => m.Name));
+            if (ins.ExtraEnabledModsToRetire.Count > 6) names += $" 等 {ins.ExtraEnabledModsToRetire.Count} 个";
+            lines.Add($"将移入停用/镜像库的额外已启用模组：{names}");
+        }
+
+        if (lines.Count > 0)
+        {
+            WarningsCard.Visibility = Visibility.Visible;
+            WarningsText.Text = string.Join("\n", lines.Select(w => "• " + w));
+        }
+        else
+        {
+            WarningsCard.Visibility = Visibility.Collapsed;
+        }
     }
 
     private void BuildComponentChips(PackageInspectionResult ins)
@@ -186,28 +256,48 @@ public partial class ImportPreviewDialog : Window
         var rows = new List<MappingRowViewModel>();
         foreach (var m in plan.Inspection.Mappings)
         {
-            bool included = m.Category switch
-            {
-                "Doorstop" or "BepInExCore" => opt.IncludeBepInExCoreAndDoorstop,
-                "Plugins" or "Patchers" => opt.IncludePluginsAndPatchers,
-                "Lang" => opt.IncludeLanguageFiles,
-                "CustomSprites" => opt.IncludeAssets,
-                "Config" => opt.IncludeBepInExCoreAndDoorstop || opt.IncludePluginsAndPatchers,
-                _ => true
-            };
-            if (!included) continue;
-            rows.Add(new MappingRowViewModel(m, opt.OverwriteExistingConfigs));
+            if (!IsCategorySelected(m.Category, opt)) continue;
+            rows.Add(new MappingRowViewModel(m, opt));
         }
-        MappingsList.ItemsSource = rows;
+        _currentRows = rows;
+        MappingsList.ItemsSource = _currentRows;
+        UpdateFileSelectionCount();
+    }
+
+    private static bool IsCategorySelected(string category, InstallOptions opt) => category switch
+    {
+        "Doorstop" or "BepInExCore" => opt.IncludeBepInExCoreAndDoorstop,
+        "Plugins" or "Patchers" => opt.IncludePluginsAndPatchers,
+        "Lang" => opt.IncludeLanguageFiles,
+        "CustomSprites" => opt.IncludeAssets,
+        "Config" => opt.IncludeBepInExCoreAndDoorstop || opt.IncludePluginsAndPatchers,
+        _ => true
+    };
+
+    private void UpdateFileSelectionCount()
+    {
+        int included = _currentRows.Count(r => r.IsIncluded);
+        FileSelectionCountText.Text = $"{included}/{_currentRows.Count} 已选";
     }
 
     private void UpdateFooterState()
     {
-        int ready = _plans.Count(p => p.SelectedForImport && p.Inspection.Success);
-        int files = _plans.Where(p => p.SelectedForImport && p.Inspection.Success).Sum(p => p.Inspection.TotalFileCount);
-        FooterSummaryText.Text = $"将导入 {ready}/{_plans.Count} 个包体 · 最多涉及 {files} 个目标文件";
-        ConfirmInstallBtn.IsEnabled = ready > 0;
+        int ready = 0;
+        int files = 0;
+        foreach (var plan in _plans.Where(p => p.SelectedForImport && p.Inspection.Success))
+        {
+            int count = plan.Inspection.Mappings.Count(m =>
+                IsCategorySelected(m.Category, plan.Options)
+                && !plan.Options.ExcludedTargetPaths.Contains(NormalizeRel(m.TargetRelPath)));
+            if (count > 0) ready++;
+            files += count;
+        }
+        FooterSummaryText.Text = $"将导入 {ready}/{_plans.Count} 个包体 · 涉及 {files} 个目标文件";
+        ConfirmInstallBtn.IsEnabled = ready > 0 && files > 0;
     }
+
+    private static string NormalizeRel(string path)
+        => (path ?? "").Replace('\\', '/').TrimStart('/');
 
     private void OnConfirmClick(object sender, RoutedEventArgs e)
     {
@@ -278,33 +368,67 @@ public partial class ImportPreviewDialog : Window
         };
     }
 
-    private sealed class MappingRowViewModel
+    private sealed class MappingRowViewModel : INotifyPropertyChanged
     {
         private readonly PlannedFileMapping _m;
-        private readonly bool _overwriteCfg;
+        private readonly InstallOptions _options;
+        public event PropertyChangedEventHandler? PropertyChanged;
 
-        public MappingRowViewModel(PlannedFileMapping m, bool overwriteCfg)
+        public MappingRowViewModel(PlannedFileMapping m, InstallOptions options)
         {
             _m = m;
-            _overwriteCfg = overwriteCfg;
+            _options = options;
         }
 
         public string Category => _m.Category;
         public string TargetRelPath => _m.TargetRelPath;
         public string SizeText => ExportTreeNode.FormatBytes(_m.SizeBytes);
 
-        public string ActionLabel => !_m.TargetExists ? "新增"
-            : _m.IsConfig && !_overwriteCfg ? "保留本地"
-            : "覆盖替换";
+        public bool IsIncluded
+        {
+            get => !_options.ExcludedTargetPaths.Contains(NormalizeRel(_m.TargetRelPath));
+            set
+            {
+                string key = NormalizeRel(_m.TargetRelPath);
+                bool changed = value
+                    ? _options.ExcludedTargetPaths.Remove(key)
+                    : _options.ExcludedTargetPaths.Add(key);
+                if (changed) NotifyIncludedChanged();
+            }
+        }
 
-        public Brush ActionFg => !_m.TargetExists ? BrushMint
-            : _m.IsConfig && !_overwriteCfg ? BrushCyan
-            : BrushAmber;
+        public void NotifyIncludedChanged()
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsIncluded)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RowOpacity)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ActionLabel)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ActionFg)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ActionBorder)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ActionBg)));
+        }
+
+        public double RowOpacity => IsIncluded ? 1.0 : 0.45;
+
+        public string RowToolTip => _m.ReplacedModPaths.Count > 0
+            ? $"{_m.TargetRelPath}\n将替换并移除旧模组：{string.Join("、", _m.ReplacedModPaths)}"
+            : _m.TargetRelPath;
+
+        public string ActionLabel => !IsIncluded ? "已忽略"
+            : _m.IsConfig && !_options.OverwriteExistingConfigs && _m.TargetExists ? "保留本地"
+            : _m.ReplacesDifferentPath ? "替换旧版"
+            : _m.TargetExists ? "覆盖替换"
+            : "新增";
+
+        public Brush ActionFg => !IsIncluded ? BrushMuted
+            : _m.IsConfig && !_options.OverwriteExistingConfigs && _m.TargetExists ? BrushCyan
+            : _m.ReplacesDifferentPath || _m.TargetExists ? BrushAmber
+            : BrushMint;
 
         public Brush ActionBorder => ActionFg;
 
-        public Brush ActionBg => !_m.TargetExists ? BrushMintBg
-            : _m.IsConfig && !_overwriteCfg ? BrushCyanBg
-            : BrushAmberBg;
+        public Brush ActionBg => !IsIncluded ? Brushes.Transparent
+            : _m.IsConfig && !_options.OverwriteExistingConfigs && _m.TargetExists ? BrushCyanBg
+            : _m.ReplacesDifferentPath || _m.TargetExists ? BrushAmberBg
+            : BrushMintBg;
     }
 }

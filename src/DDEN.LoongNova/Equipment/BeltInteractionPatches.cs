@@ -22,6 +22,7 @@ namespace DDEN.LoongNova
                 var injector = MedicalInjector.For(target);
                 if (MedicalCatalog.IsAmpoule(dragged.id)) injector.Request("load", __instance.body, dragged);
                 else return true;
+                InventoryActionGuard.MarkHandled();
                 __result = true; return false;
             }
             if (Registration.IsGun(target.id))
@@ -29,6 +30,7 @@ namespace DDEN.LoongNova
                 bool compatible = target.id == Registration.ChargeGunId ? CannonAmmoState.IsRound(dragged.id) : dragged.id == Registration.CellId;
                 if (!compatible) return true;
                 DragonGun.For(target).Request("load", __instance.body, dragged);
+                InventoryActionGuard.MarkHandled();
                 __result = true; return false;
             }
             if (target.id != Registration.BeltId) return true;
@@ -39,6 +41,7 @@ namespace DDEN.LoongNova
                 belt.Request("eject", __instance.body);
             else return true;
             // Consume the UI action even while awaiting the host; never store the cell/tool too.
+            InventoryActionGuard.MarkHandled();
             __result = true;
             return false;
         }

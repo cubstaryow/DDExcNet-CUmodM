@@ -224,7 +224,7 @@ if (!File.Exists(qolPath)) qolPath = Path.Combine(game, "BepInEx/plugins/QoL Unk
 using (var qol = AssemblyDefinition.ReadAssembly(qolPath))
 {
     string qolMvid = qol.MainModule.Mvid.ToString("D");
-    Check(qolMvid == "5ea3cb5d-6f49-4b39-b234-4693418f5c9d" || qolMvid == "00541570-251e-48b6-bb5f-335d505c5a9a" || qolMvid == "2c1a215f-b7a0-42d0-b040-f77ebc2d5009" || qolMvid == "cdd4d449-8def-4098-974a-35953750d71e", "audited dedicated QoL build");
+    Check(qolMvid == "5ea3cb5d-6f49-4b39-b234-4693418f5c9d" || qolMvid == "00541570-251e-48b6-bb5f-335d505c5a9a" || qolMvid == "2c1a215f-b7a0-42d0-b040-f77ebc2d5009" || qolMvid == "cdd4d449-8def-4098-974a-35953750d71e" || qolMvid == "bef8c37b-48f1-494a-8f26-516a2ac0d0a1", "audited dedicated QoL build");
     var compat = qol.MainModule.Types.Single(t => t.FullName == "QoL_Unknown.MultiplayerCompat");
     Check(compat.Methods.Single(m => m.Name == "TeleportClientsToHostAfterDelay").Parameters.Single().ParameterType.FullName == "System.Single", "QoL delayed regroup scheduling signature");
     var regroup = compat.Methods.Single(m => m.Name == "TryTeleportClientsToHost");

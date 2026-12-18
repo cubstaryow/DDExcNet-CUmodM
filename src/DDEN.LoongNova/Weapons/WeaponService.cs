@@ -54,6 +54,7 @@ namespace DDEN.LoongNova
                     if (!Mp.RegisterClientHandler(WingVisualSync.Channel, WingVisualSync.Receive)) return;
                     if (!Mp.RegisterSyncModule("dden.loongnova.breach-doors.v1", CannonBreach.CaptureDoors, data => CannonBreach.ReceiveDoors(data))) return;
                     if (!Mp.RegisterSyncModule("dden.loongnova.healing-fields.v1", HealingFields.Capture, data => HealingFields.Receive(data, true))) return;
+                    if (!Mp.RegisterSyncModule("dden.loongnova.drones.v1", CompanionDrone.CaptureSnapshot, data => CompanionDrone.ReceiveSnapshot(data))) return;
                     SpatialDecayGuard.TryInstall();
                     MultiplayerCombat.InstallGuards();
                     _handler = receiver;
@@ -108,8 +109,14 @@ namespace DDEN.LoongNova
                     reply["request"]=request;Remember(peer,request,reply);return reply;
                 }
                 var item = NetworkAccess.Item(packet.Value<int>("gun"));
-                if (item == null || !Registration.IsGun(item.id) && item.id != Registration.BeltId && item.id != MedicalCatalog.InjectorId && item.id != Registration.NutritionId && !SpatialCatalog.IsDevice(item.id))
+                if (item == null || !Registration.IsGun(item.id) && item.id != Registration.BeltId && item.id != MedicalCatalog.InjectorId && item.id != Registration.NutritionId && item.id != DroneCatalog.Id && !SpatialCatalog.IsDevice(item.id))
                     return new JObject { ["ok"] = false, ["request"] = request };
+                if (item.id == DroneCatalog.Id)
+                {
+                    int argId = packet.Value<int?>("arg") ?? packet.Value<int?>("cell") ?? 0;
+                    var reply = CompanionDrone.For(item).Execute(packet.Value<string>("operation"), NetworkAccess.Body(sender), NetworkAccess.Item(argId));
+                    StateDelta.Compact(reply, packet); reply["request"] = request; Remember(peer, request, reply); return reply;
+                }
                 if (SpatialCatalog.IsDevice(item.id))
                 {
                     var reply = MicroSpaceCrate.For(item).Execute(packet.Value<string>("operation"), NetworkAccess.Item(packet.Value<int>("cell")), NetworkAccess.Body(sender));

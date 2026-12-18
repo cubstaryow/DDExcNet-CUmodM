@@ -161,5 +161,17 @@ internal static class Program
         doc.DiscardChanges(); Check(doc.Items.Count == 4 && doc.Changes().Count == 0, "discard restores complete component session");
         doc.Doc["itemComponents"] = new JArray(); doc.Rebuild();
         Check(doc.Items.All(i => !i.PropertiesAvailable && i.Sections.Count == 0), "mismatched component arrays cannot edit another item's properties");
+        string slotPath = Path.Combine(folder, "slot_1.sv");
+        string bundleDir = Path.Combine(folder, "slot_1.mp");
+        Directory.CreateDirectory(Path.Combine(bundleDir, "STEAM_123"));
+        File.WriteAllText(Path.Combine(bundleDir, "save.sv"), "{}");
+        File.WriteAllText(Path.Combine(bundleDir, "STEAM_123", "save.sv"), "{}");
+        File.WriteAllText(Path.Combine(bundleDir, "76561198000000001.sv"), "{}");
+        var mpSaves = SaveCodec.ListMpPlayerSaves(slotPath);
+        Check(mpSaves.Count == 3
+            && Path.GetFileName(mpSaves[0]) == "save.sv"
+            && mpSaves.Any(p => p.EndsWith(Path.Combine("STEAM_123", "save.sv"), StringComparison.OrdinalIgnoreCase))
+            && mpSaves.Any(p => Path.GetFileName(p) == "76561198000000001.sv"),
+            "ListMpPlayerSaves discovers world save, legacy STEAM_* subdir saves, and QoL 1.1.9 flat <steamId>.sv saves");
     }
 }

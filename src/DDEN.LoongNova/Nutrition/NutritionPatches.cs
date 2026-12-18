@@ -60,7 +60,13 @@ namespace DDEN.LoongNova
                 if(limb==null || limb.dismembered || limb.prostheticInfo.hasProsthetic)continue;
                 limb.muscleHealth=NutritionQualityRules.Recover(limb.muscleHealth,seconds);
                 limb.skinHealth=NutritionQualityRules.Recover(limb.skinHealth,seconds);
+                if(limb.broken)
+                {
+                    limb.boneHealTimer=NutritionQualityRules.HealBone(limb.boneHealTimer,seconds);
+                    if(limb.boneHealTimer<=0f)limb.MendBone();
+                }
             }
+            if(status.Remaining<=0)MedicalEffects.PushHealth(__instance);
         }
     }
 }

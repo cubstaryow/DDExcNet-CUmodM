@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><AssemblyName>DDEN.DualProcess.Isolation</AssemblyName><Version>0.1.1-alpha</Version></PropertyGroup>
+  <PropertyGroup><AssemblyName>DDEN.DualProcess.Isolation</AssemblyName><Version>0.1.2-alpha</Version></PropertyGroup>
   <ItemGroup>
     <Reference Remove="@(Reference)" />
     <Reference Include="BepInEx"><HintPath>$(BepInExCoreDir)/BepInEx.dll</HintPath><Private>false</Private></Reference>

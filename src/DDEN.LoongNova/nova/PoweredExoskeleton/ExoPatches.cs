@@ -114,6 +114,7 @@ namespace DDEN.LoongNova
             var exo = PoweredExoskeleton.For(target);
             if (!Compatible(exo, dragged)) return true;
             Interact(exo, dragged, __instance.body);
+            InventoryActionGuard.MarkHandled();
             __result = true;
             return false;
         }

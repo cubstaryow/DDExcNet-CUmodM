@@ -69,6 +69,8 @@
     <Compile Include="../../src/DDEN.LoongNova/UI/GunVisualState.cs" Link="GunVisualState.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Weapons/WorkReportBudget.cs" Link="WorkReportBudget.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Medical/AmpouleState.cs" Link="AmpouleState.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Medical/AmpouleFluidRules.cs" Link="AmpouleFluidRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Medical/RawDragonPlasmaEffects.cs" Link="RawDragonPlasmaEffects.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Medical/MedicalRules.cs" Link="MedicalRules.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Medical/SupportMedicalRules.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Medical/SupportMedicalEffects.cs" />
@@ -83,5 +85,8 @@
     <Compile Include="../../src/DDEN.LoongNova/UI/InventoryStateVisuals.cs" Link="InventoryStateVisuals.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Weapons/Effects/BreachTargets.cs" Link="BreachTargets.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Weapons/Effects/DemolitionRules.cs" Link="DemolitionRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Equipment/Drone/DroneState.cs" Link="DroneState.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Equipment/Drone/DronePathfinder.cs" Link="DronePathfinder.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Integration/InventoryActionGuard.cs" Link="InventoryActionGuard.cs" />
   </ItemGroup>
 </Project>

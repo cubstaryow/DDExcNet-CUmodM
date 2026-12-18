@@ -3,6 +3,8 @@ using Newtonsoft.Json.Linq;
 
 namespace DDEN.LoongNova
 {
+    internal enum GogglesScanMode { Full = 0, UnitsOnly = 1, ZoomOnly = 2, Off = 3 }
+
     internal static class SpatialCatalog
     {
         internal const string MembraneId = "dden.loongnova.spatial-membrane";
@@ -27,6 +29,20 @@ namespace DDEN.LoongNova
         internal readonly EnergyState Cell = new EnergyState();
         internal double Energy { get; private set; }
         internal bool Activated { get; private set; }
+        internal GogglesScanMode ScanMode { get; private set; } = GogglesScanMode.Full;
+        internal bool PowerActive => ScanMode != GogglesScanMode.Off;
+        internal bool ScanEnabled => ScanMode == GogglesScanMode.Full || ScanMode == GogglesScanMode.UnitsOnly;
+        internal bool TerrainScanEnabled => ScanMode == GogglesScanMode.Full;
+        internal double GogglesDrainRate => ScanMode == GogglesScanMode.Full ? 1.0
+            : ScanMode == GogglesScanMode.UnitsOnly ? 0.8
+            : ScanMode == GogglesScanMode.ZoomOnly ? 0.1 : 0.0;
+        internal void SetScanMode(GogglesScanMode mode)
+        {
+            if (mode < GogglesScanMode.Full || mode > GogglesScanMode.Off || ScanMode == mode) return;
+            ScanMode = mode;
+            Cell.Set(Cell.Loaded, (float)Energy, Cell.Favourite);
+        }
+        internal void CycleScanMode() => SetScanMode((GogglesScanMode)(((int)ScanMode + 1) % 4));
         internal bool Powered => Cell.Loaded && Energy > 0;
         internal float Multiplier => SpatialCatalog.WeightMultiplier(Cell.Loaded, Energy);
         internal void Load(float charge, bool favourite)
@@ -55,14 +71,37 @@ namespace DDEN.LoongNova
             Cell.Set(true, (float)Energy, Cell.Favourite);
         }
         internal JObject Capture()
-        { var data = Cell.Capture(); data["exactEnergy"] = Energy; data["activated"] = Activated; return data; }
+        {
+            var data = Cell.Capture();
+            data["exactEnergy"] = Energy;
+            data["activated"] = Activated;
+            if (ScanMode != GogglesScanMode.Full) data["scanMode"] = (int)ScanMode;
+            return data;
+        }
         internal bool Restore(JToken data)
         {
             var next = new EnergyState();
             if (!next.Restore(data)) return false;
             double exact = data.Value<double?>("exactEnergy") ?? next.Energy;
+            var modeToken = data["scanMode"];
+            var legacyToken = data["terrainScan"];
+            GogglesScanMode restoredMode = GogglesScanMode.Full;
+            if (modeToken != null)
+            {
+                if (modeToken.Type != JTokenType.Integer) return false;
+                int raw = modeToken.Value<int>();
+                if (raw < 0 || raw > 3) return false;
+                restoredMode = (GogglesScanMode)raw;
+            }
+            else if (legacyToken != null)
+            {
+                if (legacyToken.Type != JTokenType.Boolean) return false;
+                restoredMode = legacyToken.Value<bool>() ? GogglesScanMode.Full : GogglesScanMode.UnitsOnly;
+            }
             if (double.IsNaN(exact) || double.IsInfinity(exact) || exact < 0 || exact > EnergyState.Capacity) return false;
-            Cell.Restore(data); Energy = Cell.Loaded ? exact : 0; Activated = Cell.Loaded && data.Value<bool?>("activated") == true; return true;
+            Cell.Restore(data); Energy = Cell.Loaded ? exact : 0; Activated = Cell.Loaded && data.Value<bool?>("activated") == true;
+            ScanMode = restoredMode;
+            return true;
         }
     }
 }

@@ -94,6 +94,12 @@ namespace DDEN.LoongNova
             });
         }
 
+        internal static void ShowDroneShot(Vector2 start, Vector2 end)
+        {
+            SpawnBeam(start, end, 0.14f, 0.06f, new Color(0.35f, 0.92f, 1f, 0.95f), new Color(1f, 0.82f, 0.35f, 0.9f), 0.14f);
+            Sound.Play("pistolshot", start, twoDimensional: false, pitchShift: true);
+        }
+
         internal static void Play(JToken data, bool drawBeam = true, Item originGun = null)
         {
             if (data == null) return;
@@ -101,6 +107,14 @@ namespace DDEN.LoongNova
             if (data.Value<bool?>("healingFields") == true) { HealingFields.Receive(data); return; }
             if (data["spatial"] != null) { MicroSpaceCrate.Receive(data); return; }
             if (data["nutrition"] != null) { NutritionConverter.Receive(data); return; }
+            if (data["drone"] != null) { CompanionDrone.Receive(data); return; }
+            if (data.Value<bool?>("droneShot") == true)
+            {
+                ShowDroneShot(
+                    new Vector2(data.Value<float?>("x0") ?? 0f, data.Value<float?>("y0") ?? 0f),
+                    new Vector2(data.Value<float?>("x1") ?? 0f, data.Value<float?>("y1") ?? 0f));
+                return;
+            }
             if (data["injector"] != null) { MedicalInjector.Receive(data); return; }
             if (data.Value<bool?>("breachDoors") == true) { CannonBreach.ReceiveDoors(data); return; }
             if (data.Value<bool?>("chargeAudio") == true) { CannonChargeAudio.Receive(data); return; }

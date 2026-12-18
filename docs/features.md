@@ -90,6 +90,8 @@ Together主机的原合成结果经 `Utils.Create`生成；CCL已有正常模组
 
 `FeatureDependencies`限制本地与主机临时配置。所有MPfix功能需要Together；无芯片、合成兜底、权威配置、商人快照／静音还需CCL。基础伤害、名称和娱乐不因缺CCL连带关闭；缺依赖的bool置false，补齐并重启后由用户开启。
 
+**MP 自定义电池兼容（CustomBatteryCompat）**：固定开启、不可关闭，配置项仅用于展示与说明。Together 原版只识别 3 种原版电池，其他模组的自定义电池在联机同步时会报错并被卸载。`CustomBatterySyncFix` 将任意模组的自定义电池映射到保留字节槽位并恢复电池信息；若检测到其他模组提供同类兼容，自动协同或让位，避免冲突。仅在电池同步时触发。源码入口：`DDEN.MPfix/CustomBatteryCodec.cs`、`CustomBatterySyncFix.cs`。
+
 ## 7. 存档编辑器与性能分析
 
 编辑器以 `DocumentSession/SaveDocument`保存原始JSON工作副本，常用操作在图形分区，未知字段保留。只写用户修改字段；弹药与附加组件按索引成对处理，支持弹膛／弹匣、电池与混合液体。数组错位时停止相应编辑，不猜测重建。已知规格校验容量；未知规格说明限制。图标保持比例，不拉伸图集。

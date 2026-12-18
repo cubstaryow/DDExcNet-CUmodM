@@ -171,6 +171,7 @@ namespace DsToolExtension
     internal static class LootPoolPatches
     {
         private static IDictionary<DropPool, List<string>> _sourcePools;
+        private static bool _sourcePoolsResolved;
 
         private static MethodBase TargetMethod()
         {
@@ -178,10 +179,17 @@ namespace DsToolExtension
             if (registry == null)
                 throw new MissingMemberException("CUCoreLib.Registries.DropPoolRegistry was not found.");
 
-            FieldInfo poolsField = AccessTools.Field(registry, "ExplicitPools");
-            _sourcePools = poolsField != null
-                ? poolsField.GetValue(null) as IDictionary<DropPool, List<string>>
-                : null;
+            if (!_sourcePoolsResolved)
+            {
+                _sourcePoolsResolved = true;
+                FieldInfo poolsField = AccessTools.Field(registry, "ExplicitPools");
+                _sourcePools = poolsField != null
+                    ? poolsField.GetValue(null) as IDictionary<DropPool, List<string>>
+                    : null;
+                if (_sourcePools == null)
+                    Plugin.LogWarning("[DS Tool Extension] 未能解析 CUCoreLib ExplicitPools，"
+                        + "掉落池将按类别池条目数估算稀释率。");
+            }
 
             MethodBase target = AccessTools.Method(registry, "TryGetRandomItemId");
             if (target == null)

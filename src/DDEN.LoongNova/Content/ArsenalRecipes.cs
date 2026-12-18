@@ -31,16 +31,16 @@ namespace DDEN.LoongNova
             }, (Recipes.RecipeCategory)2);
             yield return Make(MedicalCatalog.MedicalId, new List<RecipeItem>
             {
-                Material(MedicalCatalog.EmptyId), Liquid("lrdserum", 20), Liquid("antivenom", 10), LiquidQuality("disinfectant", 10),
-                Liquid("painkillers", 10), Liquid("biochem", 10), Liquid("antirad", 10), Material("flammablepowder"),
-                Dragonization(100), LiquidQuality("opiate", 10), LiquidQuality("water", 20)
-            }, (Recipes.RecipeCategory)2);
+                Material(MedicalCatalog.EmptyId),
+                Liquid(AmpouleFluidCatalog.MedicalFluidId, 200),
+                Dragonization(AmpouleFluidCatalog.CraftDragonization)
+            }, (Recipes.RecipeCategory)2, AmpouleFluidCatalog.CraftIntelligence);
         }
         // Smallest float above 0.9f: the native >= matcher must reject exactly 90% charge.
         internal const float BatteryMinimum = 0.90000004f;
-        private static Recipe Make(string id, List<RecipeItem> items, Recipes.RecipeCategory category = (Recipes.RecipeCategory)1) => new Recipe
+        private static Recipe Make(string id, List<RecipeItem> items, Recipes.RecipeCategory category = (Recipes.RecipeCategory)1, int intelligence = 18) => new Recipe
         {
-            INT = 18, category = category,
+            INT = intelligence, category = category,
             result = new RecipeResult { id = id, amount = 1, resultCondition = 1 }, items = items
         };
         private static RecipeItem Material(string id, float minimum = 0, bool consume = true) => new RecipeItem(minimum)

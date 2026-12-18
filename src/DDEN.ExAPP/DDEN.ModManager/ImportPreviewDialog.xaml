@@ -138,7 +138,8 @@
                     <CheckBox x:Name="OptPluginsCheck" Content="部署 Plugins / Patchers 模组" Margin="0,2,18,2" Checked="OnOptionChanged" Unchecked="OnOptionChanged" />
                     <CheckBox x:Name="OptLangCheck" Content="部署语言文件 (Lang)" Margin="0,2,18,2" Checked="OnOptionChanged" Unchecked="OnOptionChanged" />
                     <CheckBox x:Name="OptAssetsCheck" Content="部署 CustomSprites 皮肤资源" Margin="0,2,18,2" Checked="OnOptionChanged" Unchecked="OnOptionChanged" />
-                    <CheckBox x:Name="OptOverwriteCfgCheck" Content="覆盖已有 .cfg 配置文件" Margin="0,2,0,2" Foreground="{DynamicResource AccentAmberBrush}" Checked="OnOptionChanged" Unchecked="OnOptionChanged" />
+                    <CheckBox x:Name="OptOverwriteCfgCheck" Content="覆盖已有 .cfg 配置文件" Margin="0,2,18,2" Foreground="{DynamicResource AccentAmberBrush}" Checked="OnOptionChanged" Unchecked="OnOptionChanged" />
+                    <CheckBox x:Name="OptFullReplaceCheck" Content="完全替换启用模组（包体外已启用模组移入停用目录/镜像库）" Margin="0,2,0,2" Foreground="{DynamicResource AccentAmberBrush}" Checked="OnOptionChanged" Unchecked="OnOptionChanged" />
                 </WrapPanel>
             </Border>
 
@@ -149,7 +150,19 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <TextBlock Grid.Row="0" Text="目标文件部署清单预览（可确认写入路径、新增或覆盖行为）" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="6,4,6,8" />
+                    <Grid Margin="6,4,6,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="目标文件部署清单预览（可勾选/取消以忽略单个文件）" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="FileSelectionCountText" Text="0/0 已选" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{DynamicResource AccentCyanBrush}" Margin="0,0,10,0" VerticalAlignment="Center" />
+                            <Button Style="{StaticResource SciFiButtonStyle}" Content="全选" Padding="7,2" FontSize="11" Margin="0,0,5,0" Click="OnSelectAllFilesClick" />
+                            <Button Style="{StaticResource SciFiButtonStyle}" Content="全不选" Padding="7,2" FontSize="11" Margin="0,0,5,0" Click="OnSelectNoneFilesClick" />
+                            <Button Style="{StaticResource SciFiButtonStyle}" Content="忽略文档(.md/.txt)" Padding="7,2" FontSize="11" Click="OnIgnoreDocsClick" />
+                        </StackPanel>
+                    </Grid>
                     <ListBox x:Name="MappingsList"
                              Grid.Row="1"
                              Background="Transparent"
@@ -177,20 +190,22 @@
                         </ListBox.ItemContainerStyle>
                         <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="2" Padding="8,5">
+                                <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="2" Padding="8,5" Opacity="{Binding RowOpacity}" ToolTip="{Binding RowToolTip}">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="96" />
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <Border Background="{DynamicResource BgSelectedBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="2" Padding="5,1" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                        <CheckBox Grid.Column="0" IsChecked="{Binding IsIncluded, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,8,0" Click="OnMappingFileCheckClick" />
+                                        <Border Grid.Column="1" Background="{DynamicResource BgSelectedBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="2" Padding="5,1" HorizontalAlignment="Left" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding Category}" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="{DynamicResource AccentCyanBrush}" />
                                         </Border>
-                                        <TextBlock Grid.Column="1" Text="{Binding TargetRelPath}" FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding TargetRelPath}" />
-                                        <TextBlock Grid.Column="2" Text="{Binding SizeText}" FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" Margin="10,0" VerticalAlignment="Center" />
-                                        <Border Grid.Column="3" Background="{Binding ActionBg}" BorderBrush="{Binding ActionBorder}" BorderThickness="1" CornerRadius="2" Padding="6,1" VerticalAlignment="Center">
+                                        <TextBlock Grid.Column="2" Text="{Binding TargetRelPath}" FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="3" Text="{Binding SizeText}" FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" Margin="10,0" VerticalAlignment="Center" />
+                                        <Border Grid.Column="4" Background="{Binding ActionBg}" BorderBrush="{Binding ActionBorder}" BorderThickness="1" CornerRadius="2" Padding="6,1" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding ActionLabel}" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="{Binding ActionFg}" />
                                         </Border>
                                     </Grid>

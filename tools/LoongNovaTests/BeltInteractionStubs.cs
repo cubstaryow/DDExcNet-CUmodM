@@ -8,6 +8,7 @@ namespace HarmonyLib
         public HarmonyPatch(System.Type type, string method) { }
     }
     public sealed class HarmonyPrefix : System.Attribute { }
+    public sealed class HarmonyFinalizer : System.Attribute { }
     public sealed class HarmonyPriority : System.Attribute { public HarmonyPriority(int value) { } }
     public static class Priority { public const int First = 800, Last = 0; }
 }

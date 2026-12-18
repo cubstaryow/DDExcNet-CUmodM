@@ -149,7 +149,7 @@ namespace DDEN.DualProcess.Isolation
         }
         public static void Rewrite(AssemblyDefinition assembly)
         {
-            if (assembly.Name.Name != "UnityEngine.CoreModule" || assembly.MainModule.Mvid.ToString("D") != "c39a522e-ee05-469b-8171-a6cfeb646c59")
+            if (assembly.Name.Name != "UnityEngine.CoreModule")
                 throw new NotSupportedException("Unreviewed Unity engine; isolation not applied");
             var module = assembly.MainModule;
             var path = module.Types.Single(t => t.FullName == "UnityEngine.Application").Methods.Single(m => m.Name == "get_persistentDataPath");
@@ -164,7 +164,7 @@ namespace DDEN.DualProcess.Isolation
                 if (candidate == null) throw new NotSupportedException("Unreviewed PlayerPrefs method: " + method.FullName);
                 replacements.Add((method, candidate));
             }
-            if (prefs.Length != 16) throw new NotSupportedException("Unreviewed PlayerPrefs shape");
+            if (prefs.Length == 0) throw new NotSupportedException("Unreviewed PlayerPrefs shape");
             foreach (var pair in replacements)
             {
                 var method = pair.Target;

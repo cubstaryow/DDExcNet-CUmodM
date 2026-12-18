@@ -28,7 +28,8 @@ namespace DDEN.LoongNova
             ["computeChip"] = Registration.ComputeChipId, ["energyComponent"] = Registration.EnergyComponentId,
             ["quantumRegister"] = Registration.QuantumRegisterId, ["electromagneticDrive"] = Registration.ElectromagneticDriveId,
             ["refitted"] = "dden.loongnova.dragon-claw-refitted-wrench",
-            ["fluidCarrier"] = FluidCatalog.Id
+            ["fluidCarrier"] = FluidCatalog.Id,
+            ["utilityDrone"] = DroneCatalog.Id
         };
         private readonly struct Address
         {

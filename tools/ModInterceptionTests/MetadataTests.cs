@@ -10,10 +10,13 @@ internal static class MetadataTests
     internal static void Run()
     {
         string game = Environment.GetEnvironmentVariable("CUMOD_GAME_DIR") ?? @"L:\SteamLibrary\steamapps\common\Casualties Unknown";
+        string installedBepMvid;
         using (var bepin = AssemblyDefinition.ReadAssembly(Path.Combine(game, "BepInEx/core/BepInEx.dll")))
         {
-            Program.Check(bepin.Name.Version == new Version(5, 4, 23, 6)
-                && bepin.MainModule.Mvid.ToString("D") == "83313e36-e388-498e-a597-9931cf0d08bb",
+            installedBepMvid = bepin.MainModule.Mvid.ToString("D");
+            bool supportedBep = bepin.Name.Version == new Version(5, 4, 23, 5) && installedBepMvid == "d1b92069-86c2-41dc-ad96-bb21eee55a97"
+                || bepin.Name.Version == new Version(5, 4, 23, 6) && installedBepMvid == "83313e36-e388-498e-a597-9931cf0d08bb";
+            Program.Check(supportedBep,
                 "loader adapter pins the actual installed BepInEx identity without executing it");
             var type = bepin.MainModule.Types.Single(candidate => candidate.FullName == "BepInEx.Bootstrap.Chainloader");
             var start = type.Methods.Single(method => method.Name == "Start");
@@ -42,7 +45,7 @@ internal static class MetadataTests
                     || reference.Name == "DDEN.reducer" || reference.Name == "CasualtiesMP"),
                 "preloader has no Shared, game or ordinary plugin assembly dependency");
             var bootstrap = patcher.MainModule.Types.Single(type => type.FullName == "DDEN.ModLoader.Bootstrap");
-            Program.Check(patcher.Name.Version == new Version(0, 1, 3, 0), "catalog coverage fix has independent bootstrap version 0.1.3");
+            Program.Check(patcher.Name.Version == new Version(0, 1, 4, 0), "catalog coverage fix has independent bootstrap version 0.1.4");
             var targets = bootstrap.Methods.Single(method => method.Name == "get_TargetDLLs");
             Program.Check(targets.IsPublic && targets.IsStatic && targets.Body.Instructions.Count(instruction => instruction.Operand is string) == 1
                 && targets.Body.Instructions.Any(instruction => Equals(instruction.Operand, "UnityEngine.CoreModule.dll")),
@@ -66,6 +69,9 @@ internal static class MetadataTests
                 "actual injector imports the callback from the canonical product assembly identity");
             var hooks = patcher.MainModule.Types.Single(type => type.FullName == "DDEN.ModLoader.RuntimeHooks");
             Program.Check(!hooks.IsBeforeFieldInit, "runtime hooks cannot initialize their Harmony/Unity metadata ahead of an explicit runtime call");
+            Program.Check(hooks.Methods.Where(method => method.HasBody).SelectMany(method => method.Body.Instructions)
+                    .Any(instruction => Equals(instruction.Operand, installedBepMvid)),
+                "compiled ModLoader accepts the installed BepInEx MVID");
             var after = hooks.Methods.Single(method => method.Name == "After");
             Program.Check(after.ReturnType.FullName == "System.Void" && after.Parameters.Count == 2
                 && after.Parameters.All(parameter => !parameter.ParameterType.IsByReference)

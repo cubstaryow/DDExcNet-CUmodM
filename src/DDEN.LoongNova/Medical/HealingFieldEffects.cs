@@ -44,6 +44,7 @@ namespace DDEN.LoongNova
             body.hemothorax = Mathf.Max(0, body.hemothorax - 20 * seconds);
             body.septicShock = Mathf.Max(0, body.septicShock - 20 * seconds);
             MedicalEffects.RecoverBlood(body, seconds);
+            RawDragonPlasmaEffects.Purge(body, AmpouleFluidCatalog.HealingFieldPurgePerSecond * seconds);
             return missing != null;
         }
     }

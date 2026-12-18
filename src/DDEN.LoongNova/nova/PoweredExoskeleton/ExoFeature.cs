@@ -22,7 +22,7 @@ namespace DDEN.LoongNova
                 _enabled = config.Bind("Nova", "PoweredExoskeletonAssistance", true,
                     "动力外骨骼助力（多人由主机决定）。关闭后保留装备、护甲和电量，停止助力及耗电。 / Powered exoskeleton assistance (host-controlled in multiplayer). Disable to retain armour and stored energy without assistance or drain.");
                 ExoRegistration.Register();
-                SaveRegistry.RegisterItemProvider(LoongNovaPlugin.Guid + ".exoskeleton.v1", new ExoSaveProvider());
+                MultiSlotSaveCompat.RegisterItemProvider(LoongNovaPlugin.Guid + ".exoskeleton.v1", new ExoSaveProvider());
                 ExoNetwork.Initialize(() => Available && _enabled.Value);
                 _patches = new Harmony(LoongNovaPlugin.Guid + ".exoskeleton");
                 _patches.PatchAll(typeof(ExoPatches));

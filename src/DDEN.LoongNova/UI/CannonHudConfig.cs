@@ -14,6 +14,7 @@ namespace DDEN.LoongNova
         internal static ConfigEntry<GogglesScanIconStyle> GogglesIconStyleEntry;
         internal static ConfigEntry<bool> ShowBeltHudEntry;
         internal static ConfigEntry<bool> ShowExoHudEntry;
+        internal static ConfigEntry<bool> ShowDroneHudEntry;
         internal static ConfigEntry<EquipmentBadgeLayout> BadgeLayoutEntry;
         internal static ConfigEntry<float> HudScaleEntry;
 
@@ -26,6 +27,7 @@ namespace DDEN.LoongNova
         internal static GogglesScanIconStyle GogglesIconStyle => GogglesIconStyleEntry != null ? GogglesIconStyleEntry.Value : GogglesScanIconStyle.RadarSweep;
         internal static bool ShowBeltHud => ShowBeltHudEntry == null || ShowBeltHudEntry.Value;
         internal static bool ShowExoHud => ShowExoHudEntry != null && ShowExoHudEntry.Value;
+        internal static bool ShowDroneHud => ShowDroneHudEntry == null || ShowDroneHudEntry.Value;
         internal static EquipmentBadgeLayout BadgeLayout => BadgeLayoutEntry != null ? BadgeLayoutEntry.Value : EquipmentBadgeLayout.WeaponFlanks;
         internal static float HudScale => HudScaleEntry != null ? HudScaleEntry.Value : 1f;
 
@@ -86,6 +88,12 @@ namespace DDEN.LoongNova
                 "ShowExoHud",
                 false,
                 "（实验性）穿戴动力外骨骼时显示外环电量与低耐久预警纯图标徽章（默认关闭）。 / (Experimental) Show barless perimeter-arc energy icon badge when wearing Powered Exoskeleton (off by default).");
+
+            ShowDroneHudEntry = config.Bind(
+                "HUD",
+                "ShowDroneHud",
+                true,
+                "佩戴通用作业僚机时显示外环电量纯图标徽章（无横条）。 / Show barless perimeter-arc energy icon badge when wearing General Utility Drone.");
 
             BadgeLayoutEntry = config.Bind(
                 "HUD",
@@ -160,6 +168,12 @@ namespace DDEN.LoongNova
                 "开启后显示 40×40 胸脊外环电量图标，护甲耐久 ≤25% 时底部点亮红点提示。",
                 isExperimental: true, performanceImpact: DdenPerformanceImpact.Low,
                 experimentalNote: "外骨骼为实验性装备 / Experimental exoskeleton");
+
+            DdenDocs.AddStructured("HUD", "ShowDroneHud",
+                "佩戴通用作业僚机时以纯图标外环方式显示剩余电量与激活状态。",
+                "僚机在外作业或待命时可快速确认余电。",
+                "40×40 纯图标无横条，外围 270° 矢量弧显示电量比例，开启非关闭模式时亮起运行标识。",
+                isExperimental: false, performanceImpact: DdenPerformanceImpact.Low);
 
             DdenDocs.AddStructured("HUD", "EquipmentBadgeLayout",
                 "控制龙翼腰带与动力外骨骼纯图标环相对于底部主武器框的摆放位置（U1 两侧耳翼 / U2 正下方）。",

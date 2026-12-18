@@ -19,7 +19,12 @@ namespace DDEN.LoongNova
                 var building = hit.collider.GetComponent<BuildingEntity>();
                 if (hit.collider.gameObject.layer != 6 && target == null && (building == null || building.cantHit)) continue;
                 // A wall, living character or unrelated corpse still stops the round. It never inflicts normal damage.
-                if (target != null) RevivalEffects.TryRevive(target);
+                if (target != null)
+                {
+                    bool cleared = RawDragonPlasmaEffects.Clear(target);
+                    bool revived = RevivalEffects.TryRevive(target);
+                    if (cleared && !revived && target.alive) MedicalEffects.PushHealth(target);
+                }
                 HealingFields.Create(hit.point);
                 return hit.point;
             }

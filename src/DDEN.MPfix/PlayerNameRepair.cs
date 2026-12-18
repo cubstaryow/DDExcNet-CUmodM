@@ -140,6 +140,7 @@ namespace DDEN.MPfix
                 if (chatFont != null) harmony.Patch(chatFont, postfix: new HarmonyMethod(typeof(PlayerNameRepair), nameof(GameFont)));
                 var fancy = AccessTools.Method(Reflect.Type("Together.CharStatusVisuals"), "TryMakeNametagFancy");
                 if (fancy != null) harmony.Patch(fancy, postfix: new HarmonyMethod(typeof(PlayerNameRepair), nameof(PrepareViewerName)));
+                InstallConsoleHooks(harmony);
                 TogetherChineseRepair.Install(harmony);
                 _installed = true;
                 return true;
@@ -461,9 +462,167 @@ namespace DDEN.MPfix
             catch (Exception ex) { MPfixPlugin.Log.Debug("[名称显示] 名单字体不可用：" + ex.Message); return original; }
         }
         private static void GameFont(ref Font __result) { __result = GuiFont(__result); }
+        private static MethodInfo _updateAutocomplete;
+        private static PropertyInfo _allPlayersProp;
+        private static MemberInfo _consoleCommandsMember;
+        private static MethodInfo _getArgAutofillMethod;
+
+        private static void InstallConsoleHooks(Harmony harmony)
+        {
+            Type conType = Reflect.Type("Together.Con");
+            if (conType == null) return;
+
+            _allPlayersProp = AccessTools.Property(_player, "AllPlayers");
+            Type consoleType = AccessTools.TypeByName("ConsoleScript");
+            if (consoleType != null)
+            {
+                _consoleCommandsMember = (MemberInfo)AccessTools.Field(consoleType, "Commands")
+                    ?? AccessTools.Property(consoleType, "Commands");
+            }
+
+            _updateAutocomplete = AccessTools.Method(conType, "UpdatePlayerListAutocomplete");
+            if (_updateAutocomplete != null)
+            {
+                harmony.Patch(_updateAutocomplete,
+                    postfix: new HarmonyMethod(typeof(PlayerNameRepair), nameof(RepairConsoleAutocomplete)));
+            }
+
+            MethodInfo tryGetPartial = AccessTools.Method(conType, "TryGetPlayerFromPartialName");
+            if (tryGetPartial != null)
+            {
+                harmony.Patch(tryGetPartial,
+                    postfix: new HarmonyMethod(typeof(PlayerNameRepair), nameof(FallbackPartialPlayerOut)));
+            }
+        }
+
+        private static void RepairConsoleAutocomplete()
+        {
+            try
+            {
+                if (!Enabled || !Mp.IsRunning) return;
+                var players = _allPlayersProp?.GetValue(null, null) as System.Collections.IEnumerable;
+                if (players == null) return;
+
+                var nativeToDisplay = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (object p in players)
+                {
+                    if (!Live(p)) continue;
+                    string native = _nativeName?.GetValue(p) as string;
+                    if (string.IsNullOrEmpty(native)) continue;
+                    string display = Display(p);
+                    if (string.IsNullOrEmpty(display) || string.Equals(native, display, StringComparison.Ordinal)) continue;
+                    ObserveText(display);
+                    nativeToDisplay[native] = display;
+                }
+
+                if (nativeToDisplay.Count > 0 && _consoleCommandsMember != null)
+                {
+                    var commands = (_consoleCommandsMember is FieldInfo cf ? cf.GetValue(null) : ((PropertyInfo)_consoleCommandsMember).GetValue(null, null)) as System.Collections.IEnumerable;
+                    if (commands != null)
+                    {
+                        foreach (object cmd in commands)
+                        {
+                            if (cmd == null) continue;
+                            if (_getArgAutofillMethod == null)
+                                _getArgAutofillMethod = AccessTools.Method(cmd.GetType(), "GetArgAutofill");
+                            var autofills = _getArgAutofillMethod?.Invoke(cmd, null) as System.Collections.IEnumerable;
+                            if (autofills == null) continue;
+
+                            foreach (object argListObj in autofills)
+                            {
+                                if (!(argListObj is IList<string> argList)) continue;
+                                for (int i = 0; i < argList.Count; i++)
+                                {
+                                    string entry = argList[i];
+                                    if (string.IsNullOrEmpty(entry)) continue;
+                                    if (entry.StartsWith("plr:", StringComparison.Ordinal))
+                                    {
+                                        string key = entry.Substring(4);
+                                        if (nativeToDisplay.TryGetValue(key, out string disp))
+                                            argList[i] = "plr:" + disp;
+                                    }
+                                    else if (nativeToDisplay.TryGetValue(entry, out string disp))
+                                    {
+                                        argList[i] = disp;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                PrepareConsoleFonts();
+            }
+            catch (Exception ex) { MPfixPlugin.Log.Debug("[名称显示] 修复控制台补全列表失败：" + ex.Message); }
+        }
+
+        private static void PrepareConsoleFonts()
+        {
+            try
+            {
+                if (!FontEnabled || !_needsUnicode) return;
+                Type consoleType = AccessTools.TypeByName("ConsoleScript");
+                if (consoleType == null) return;
+                object instance = AccessTools.Field(consoleType, "instance")?.GetValue(null)
+                    ?? AccessTools.Property(consoleType, "instance")?.GetValue(null);
+                if (instance is Component comp && comp != null)
+                {
+                    foreach (TMP_Text label in comp.GetComponentsInChildren<TMP_Text>(true))
+                    {
+                        if (label != null) PlayerNameFonts.Prepare(label);
+                    }
+                }
+            }
+            catch (Exception ex) { MPfixPlugin.Log.Debug("[名称显示] 补充控制台字体失败：" + ex.Message); }
+        }
+
+        private static void FallbackPartialPlayerOut(string __0, ref object __1, object __2, ref bool __result)
+        {
+            if (__result || !Enabled) return;
+            object found = FindPlayerByDisplayName(__0, __2 as System.Collections.IEnumerable);
+            if (found != null)
+            {
+                __1 = found;
+                __result = true;
+            }
+        }
+
+        internal static object FindPlayerByDisplayName(string partialName, System.Collections.IEnumerable candidates = null)
+        {
+            if (string.IsNullOrWhiteSpace(partialName) || _player == null) return null;
+            string query = partialName.Trim();
+            if (query.StartsWith("plr:", StringComparison.OrdinalIgnoreCase))
+                query = query.Substring(4);
+            if (string.IsNullOrEmpty(query)) return null;
+
+            System.Collections.IEnumerable players = candidates ?? (_allPlayersProp?.GetValue(null, null) as System.Collections.IEnumerable);
+            if (players == null) return null;
+
+            object startsWith = null;
+            object contains = null;
+            foreach (object obj in players)
+            {
+                if (!Live(obj)) continue;
+                string display = Display(obj);
+                if (string.IsNullOrEmpty(display)) continue;
+                if (string.Equals(display, query, StringComparison.OrdinalIgnoreCase))
+                    return obj;
+                if (startsWith == null && display.StartsWith(query, StringComparison.OrdinalIgnoreCase))
+                    startsWith = obj;
+                else if (contains == null && display.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                    contains = obj;
+            }
+            return startsWith ?? contains;
+        }
+
         internal static void Invalidate()
         {
             Names.Invalidate();
+            if (Enabled && Mp.IsRunning && _updateAutocomplete != null)
+            {
+                try { _updateAutocomplete.Invoke(null, null); }
+                catch (Exception ex) { MPfixPlugin.Log.Debug("[名称显示] 刷新控制台玩家列表失败：" + ex.Message); }
+            }
         }
         // This only releases local font/cache resources. Name updates belong to MP's own callbacks.
         internal static void UpdateLifecycle()
@@ -477,11 +636,13 @@ namespace DDEN.MPfix
                 _needsUnicode = false;
             }
             if (Enabled)
+            {
                 for (int i = LabelStates.Count - 1; i >= 0; i--)
                 {
                     if (!LabelStates[i].TryGetTarget(out var state) || state.Label == null) { LabelStates.RemoveAt(i); continue; }
                     RefreshLabel(state);
                 }
+            }
             if (!running && _wasRunning)
             {
                 LabelStates.Clear();

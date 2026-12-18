@@ -18,7 +18,7 @@ namespace DDEN.LoongNova
         private RectTransform _topRoot, _weaponRoot, _badgeRoot;
         private CannonVectorGraphic _topGraphic, _weaponGraphic, _badgeGraphic;
         private readonly Vector2[] _poly8 = new Vector2[8];
-        private readonly BadgeEntry[] _badges = new BadgeEntry[3];
+        private readonly BadgeEntry[] _badges = new BadgeEntry[4];
 
         internal void HideAll()
         {
@@ -94,6 +94,23 @@ namespace DDEN.LoongNova
                         CardLoaded = exoKnown && exo.State.Cell.Loaded,
                         ActiveHighlight = exoKnown && exo.Assisting(body),
                         DurabilityOrNeg = exo.Item != null ? exo.Item.condition : 1f
+                    };
+                }
+            }
+
+            if (CannonHudConfig.ShowDroneHud)
+            {
+                var drone = CompanionDrone.Worn(body);
+                if (drone != null)
+                {
+                    bool droneKnown = !Mp.IsRunning || Mp.IsServer || drone.Known;
+                    _badges[badgeCount++] = new BadgeEntry
+                    {
+                        IconKind = 3,
+                        EnergyFraction = droneKnown ? (float)(drone.State.Energy / EnergyState.Capacity) : 0f,
+                        CardLoaded = droneKnown && drone.State.Loaded,
+                        ActiveHighlight = droneKnown && drone.State.IsDeployedActive,
+                        DurabilityOrNeg = -1f
                     };
                 }
             }

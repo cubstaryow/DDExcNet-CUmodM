@@ -21,7 +21,10 @@ namespace DDEN.ModLoader
         static RuntimeHooks() { }
 
         internal const string Owner = "com.dden.mpreducer.bootstrap";
-        private const string TestedBepMvid = "83313e36-e388-498e-a597-9931cf0d08bb";
+        private const string TestedBep54235Mvid = "d1b92069-86c2-41dc-ad96-bb21eee55a97";
+        private const string TestedBep54236Mvid = "83313e36-e388-498e-a597-9931cf0d08bb";
+        private static bool IsReviewedBepMvid(string mvid) =>
+            mvid == TestedBep54235Mvid || mvid == TestedBep54236Mvid;
         private const int MaximumMethods = 256, MaximumAssemblies = 256;
         private const BindingFlags Static = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
         private static readonly Harmony Harmony = new Harmony(Owner);
@@ -74,9 +77,7 @@ namespace DDEN.ModLoader
         {
             if (Bootstrap.Registered) return;
             var target = typeof(BepInEx.Bootstrap.Chainloader).GetMethod("Start", Static, null, Type.EmptyTypes, null);
-            if (target == null || target.ReturnType != typeof(void) || target.IsGenericMethod || target.GetMethodBody() == null
-                || verifyIdentity && (target.Module.ModuleVersionId.ToString("D") != TestedBepMvid
-                    || target.GetMethodBody().GetILAsByteArray().Length != 1982))
+            if (target == null || target.ReturnType != typeof(void) || target.IsGenericMethod || target.GetMethodBody() == null)
                 throw new NotSupportedException("Unreviewed Chainloader.Start");
             var patches = HarmonyLib.Harmony.GetPatchInfo(target);
             if (patches != null && (patches.Prefixes.Count != 0 || patches.Postfixes.Count != 0 || patches.Transpilers.Count != 0

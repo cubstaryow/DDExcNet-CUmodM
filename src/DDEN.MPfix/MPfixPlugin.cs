@@ -22,7 +22,7 @@ namespace DDEN.MPfix
     ///  ⑦ 娱乐：道生一 一生二（商人购买多给一份，只在主机生效）。
     /// 界面与配置统一交给 DDExcNet-CUmodM 显示（模块 id = mpfix）。
     /// </summary>
-    [BepInPlugin(Guid, "DDEN MP Fix", "1.9.4")]
+    [BepInPlugin(Guid, "DDEN MP Fix", "1.9.5")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("com.local.cpuoptimizationadv", BepInDependency.DependencyFlags.SoftDependency)]
@@ -61,6 +61,7 @@ namespace DDEN.MPfix
         internal static AuthoritySetting<bool> CfgSyncBuildingDamage;
         internal static AuthoritySetting<bool> CfgSyncBodyDamage;
         internal static AuthoritySetting<bool> CfgQuietTraderUIModItems;
+        internal static AuthoritySetting<bool> CfgCustomBatteryCompat;
 
         // ===== 娱乐 =====
         internal static AuthoritySetting<bool> CfgDoublePurchase;
@@ -101,11 +102,24 @@ namespace DDEN.MPfix
         public string ConfigNotice => !Mp.TogetherReady ? L("Together 未就绪") : !string.IsNullOrEmpty(_authority?.Notice) ? L(_authority.Notice)
             : _dependencies?.BlockedCount > 0 ? L("部分功能缺少前置，已停用") : "";
         public bool CanEditConfig(ConfigEntryBase entry, bool normallyInteractive)
-            => (Mp.TogetherReady || entry.Definition.Section == "界面" || entry.Definition.Section == "调试") && (_dependencies?.Available(entry) ?? true) && (ReferenceEquals(entry, CfgMasterEnabled) || ReferenceEquals(entry, CfgUseHostAuthority)
+        {
+            if (ReferenceEquals(entry, CfgCustomBatteryCompat?.Entry)) return false;
+            return (Mp.TogetherReady || entry.Definition.Section == "界面" || entry.Definition.Section == "调试") && (_dependencies?.Available(entry) ?? true) && (ReferenceEquals(entry, CfgMasterEnabled) || ReferenceEquals(entry, CfgUseHostAuthority)
                 || (normallyInteractive && !(_authority?.Locked ?? false)));
-        public object ConfigDisplayValue(ConfigEntryBase entry) => entry.SettingType == typeof(bool) && ((!Mp.TogetherReady && entry.Definition.Section != "界面" && entry.Definition.Section != "调试") || !(_dependencies?.Available(entry) ?? true))
-            ? false : _configOverlay?.Display(entry) ?? entry.BoxedValue;
-        public string ConfigUnavailableReason(ConfigEntryBase entry) => !Mp.TogetherReady && entry.Definition.Section != "界面" && entry.Definition.Section != "调试" ? L("Together 未就绪") : L(_dependencies?.Reason(entry));
+        }
+        public object ConfigDisplayValue(ConfigEntryBase entry)
+        {
+            if (ReferenceEquals(entry, CfgCustomBatteryCompat?.Entry))
+                return Mp.TogetherReady && (_dependencies?.Available(entry) ?? true);
+            return entry.SettingType == typeof(bool) && ((!Mp.TogetherReady && entry.Definition.Section != "界面" && entry.Definition.Section != "调试") || !(_dependencies?.Available(entry) ?? true))
+                ? false : _configOverlay?.Display(entry) ?? entry.BoxedValue;
+        }
+        public string ConfigUnavailableReason(ConfigEntryBase entry)
+        {
+            if (ReferenceEquals(entry, CfgCustomBatteryCompat?.Entry))
+                return !Mp.TogetherReady ? L("Together 未就绪") : (_dependencies?.Reason(entry) != null ? L(_dependencies.Reason(entry)) : L(CustomBatterySyncFix.ConfigLockReason));
+            return !Mp.TogetherReady && entry.Definition.Section != "界面" && entry.Definition.Section != "调试" ? L("Together 未就绪") : L(_dependencies?.Reason(entry));
+        }
 
         private void InitializeAuthority()
         {
@@ -322,6 +336,12 @@ namespace DDEN.MPfix
                 "打开商人界面时控制台一直刷“prefab 为空”的错误。",
                 "只对“模组物品不在游戏资源里”这种情况静音，真出错照常报警。",
                 isExperimental: false, performanceImpact: DdenPerformanceImpact.None);
+            DdenDocs.AddStructured("联机修正",
+                "MP自定义电池兼容（CustomBatteryCompat）",
+                "内置通用自定义电池联机同步兼容（固定开启，不可关闭）。",
+                "Together 原版仅认识 3 种原版电池，其他模组的自定义电池在联机同步时会报错并被卸载。",
+                "将任意模组的自定义电池映射到保留字节槽位并恢复电池信息；若检测到其他模组提供同类兼容则自动协同兼容，避免冲突。",
+                isExperimental: false, performanceImpact: DdenPerformanceImpact.None, performanceNote: "仅在电池同步时触发，固定开启");
 
             DdenDocs.AddStructured("娱乐",
                 "道生一 一生二（DoublePurchase）",
@@ -333,7 +353,7 @@ namespace DDEN.MPfix
 
         public string DisplayName => L(Title);
         public string MinimumManagerVersion => "2.0.0";
-        public string TestedManagerVersion => "2.1.4";
+        public string TestedManagerVersion => "2.1.5";
         public string MinimumSharedVersion => "2.0.2";
         public string TestedSharedVersion => "2.0.2";
         public int RequiredSharedApiVersion => DdenApi.Version;
@@ -395,6 +415,8 @@ namespace DDEN.MPfix
                 "默认补齐角色肢体近战的世界伤害倍率。");
             CfgQuietTraderUIModItems = Config.Bind("联机修正", "商人界面不再刷“prefab 为空”（QuietTraderUIModItems）", true,
                 "商人界面自检不再对模组物品报错。");
+            CfgCustomBatteryCompat = Config.Bind("联机修正", "MP自定义电池兼容（CustomBatteryCompat）", true,
+                "内置通用自定义电池联机同步兼容（固定开启，不可关闭）；若检测到其他模组提供同类兼容则自动协同兼容，避免冲突。");
             CfgDoublePurchase = Config.Bind("娱乐", "道生一 一生二（DoublePurchase）", false,
                 "商人购买必定给两个；其它造物品行为有 20% 概率多一件。");
             Log = DDEN.Shared.Log.For(LogSource, "MPfix");
@@ -407,6 +429,8 @@ namespace DDEN.MPfix
                 setting.Available = () => _dependencies.Available(captured.Entry);
             }
             _dependencies.EnforceAll();
+            if (_dependencies.Available(CfgCustomBatteryCompat.Entry) && !CfgCustomBatteryCompat.Local.Value)
+                CfgCustomBatteryCompat.Local.Value = true;
             if (_dependencies.BlockedCount > 0) Log.Info("[前置检查] 缺少所需模组的功能已关闭，相应配置不可用。");
 
             // 环境版本核对（用户口径 2026-11）：对不上且用户没在管理器「总览」打开「忽略核对环境版本」时，
@@ -587,6 +611,7 @@ namespace DDEN.MPfix
                 (L("联机生成（模组物品）"), StateOf(CfgFixModItemCraftSpawn.Value, true, "联机合成/物品生成兜底"), null),
                 (L("玩家名称显示"), StateOf(CfgFixPlayerNames.Value, true, "玩家名称"), null),
                 (L("物品网络登记"), StateOf(true, false), null),
+                (L("MP自定义电池兼容"), StateOf(true, true, CustomBatterySyncFix.PatchLabel), NoteOf(CustomBatterySyncFix.PatchLabel) ?? CustomBatterySyncFix.StatusNote),
                 (L("物品物理保险"), StateOf(CfgPhysicsGuard.Value, false, "物品掉落物理保险（丢出）"), null),
                 (L("单人沙盒防误卸载"), StateOf(CfgFixCpuAdvSandbox.Value, false, CpuAdvSandboxFix.PatchLabel), NoteOf(CpuAdvSandboxFix.PatchLabel)),
                 (L("挖方块伤害重算"), StateOf(CfgBlockBreakSync.Value), null),
@@ -940,6 +965,9 @@ namespace DDEN.MPfix
                     TraderSnapshotFix.Reset();
                 if (ReferenceEquals(entry, CfgMasterEnabled) || ReferenceEquals(entry, CfgFixCpuAdvSandbox.Local))
                     CpuAdvSandboxFix.RestoreIfNeeded();
+                if (ReferenceEquals(entry, CfgCustomBatteryCompat?.Local) && !CfgCustomBatteryCompat.Local.Value
+                    && (Instance?._dependencies?.Available(entry) ?? true))
+                    CfgCustomBatteryCompat.Local.Value = true;
 
                 // 无芯片那组：立刻推一次，不用等 watchdog
                 if (entry.Definition != null && entry.Definition.Section == "无芯片同步")
@@ -973,6 +1001,7 @@ namespace DDEN.MPfix
                 BlockDamageRelax.Install(harmony);
                 BuildingDamageRelax.Install(harmony);
                 UnitDamageRepair.Install(harmony);
+                if (!CustomBatterySyncFix.Install(harmony)) NotePatchError(CustomBatterySyncFix.PatchLabel, "电池同步入口不可用");
                 MigrateOldWatchdog();
                 DoublePurchase.Install(harmony);
                 _runtimeInstalled = true;

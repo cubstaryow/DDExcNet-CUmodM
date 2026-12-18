@@ -36,6 +36,7 @@ namespace DsToolExtension
             _container = GetComponent<Container>();
             _item = GetComponent<Item>();
             All.Add(this);
+            _ownerCache = null;
             _nextReload = Time.unscaledTime + ReloadInterval;
             if (_nextTransferAll < 0f)
                 _nextTransferAll = Time.unscaledTime + TransferInterval;
@@ -44,6 +45,7 @@ namespace DsToolExtension
         private void OnDestroy()
         {
             All.Remove(this);
+            _ownerCache = null;
         }
 
         /// <summary>子弹带装了电池且有电才工作；无电池/没电时停止自动装填与收纳。</summary>
@@ -66,14 +68,18 @@ namespace DsToolExtension
         private void OnTransformParentChanged()
         {
             _wornNext = 0f;
+            _ownerCache = null;
         }
+
+        private Body _ownerCache;
 
         private bool ComputeWorn()
         {
             if (_item == null) return false;
 
             // 优先按正式 wearable slot 判断，避免把手持/普通背包中的弹药带误认为已穿戴。
-            Body owner = _item.GetComponentInParent<Body>();
+            Body owner = _ownerCache;
+            if (owner == null) owner = _ownerCache = _item.GetComponentInParent<Body>();
             if (owner != null)
                 return owner.GetWearableBySlotID("bandolier") == _item;
 
@@ -238,7 +244,8 @@ namespace DsToolExtension
         /// <summary>拆一颗霰弹出盒并直接装入子弹带（不走 AutoPickUpItem，避免落到执行端玩家/地上）。</summary>
         private static int UnloadRoundInto(Container belt, AmmoScript box)
         {
-            if (belt == null || box == null || box.rounds <= 0) return 0;
+            if (belt == null || box == null) return 0;
+            if (box.rounds <= 0 || float.IsNaN(box.rounds)) return 0;
 
             string id = AmmoScript.AmmoTypeToItem(box.ammoType);
             if (string.IsNullOrWhiteSpace(id)) return 0;

@@ -69,6 +69,7 @@ namespace DDEN.LoongNova
                 if (blessing.Remaining <= 0) blessing.Delay = MedicalRules.TreatmentSeconds;
                 blessing.Remaining = MedicalRules.BlessingSeconds;
                 blessing.RapidRemaining = MedicalRules.TreatmentSeconds;
+                RawDragonPlasmaEffects.Purge(body, AmpouleFluidCatalog.MedicalAmpoulePurgeSeconds);
             }
             else if (MedicalCatalog.IsSupport(id)) SupportMedicalEffects.Apply(body, id);
             Sound.Play("syringe", body.transform.position);
@@ -137,6 +138,11 @@ namespace DDEN.LoongNova
             if (__instance.infectionAmount == 0) __instance.infected = false;
             __instance.bleedAmount = Mathf.Max(0, __instance.bleedAmount - MedicalRules.BurstBleedPerSecond * seconds);
             __instance.pain = Mathf.Max(0, __instance.pain - MedicalRules.BurstPainPerSecond * seconds);
+            if (__instance.broken)
+            {
+                __instance.boneHealTimer = MedicalRules.HealBone(__instance.boneHealTimer, MedicalRules.BurstBoneHealPerSecond * seconds);
+                if (__instance.boneHealTimer <= 0f) __instance.MendBone();
+            }
             __instance.SetDisinfect(status.Remaining);
         }
     }
@@ -168,6 +174,11 @@ namespace DDEN.LoongNova
                 limb.infectionAmount = Mathf.Max(0, limb.infectionAmount - MedicalRules.BlessingInfectionPerSecond * seconds);
                 if (limb.infectionAmount == 0) limb.infected = false;
                 limb.pain = Mathf.Max(0, limb.pain - MedicalRules.BlessingPainPerSecond * seconds);
+                if (limb.broken)
+                {
+                    limb.boneHealTimer = MedicalRules.HealBone(limb.boneHealTimer, MedicalRules.BlessingBoneHealPerSecond * seconds);
+                    if (limb.boneHealTimer <= 0f) limb.MendBone();
+                }
             }
         }
     }

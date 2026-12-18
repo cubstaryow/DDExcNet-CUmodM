@@ -218,13 +218,16 @@ namespace DDEN.SaveEditor
                 foreach (string playerSave in SaveCodec.ListMpPlayerSaves(full))
                 {
                     string slotName = System.IO.Path.GetFileNameWithoutExtension(full);
-                    string playerDir = System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(playerSave));
-                    bool isWorld = string.Equals(playerDir, slotName + ".mp", StringComparison.OrdinalIgnoreCase);
+                    string fileName = System.IO.Path.GetFileName(playerSave);
+                    string parentDir = System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(playerSave));
+                    bool inBundleRoot = string.Equals(parentDir, slotName + ".mp", StringComparison.OrdinalIgnoreCase);
+                    bool isWorld = inBundleRoot && string.Equals(fileName, "save.sv", StringComparison.OrdinalIgnoreCase);
+                    string playerKey = inBundleRoot ? System.IO.Path.GetFileNameWithoutExtension(fileName) : parentDir;
 
                     targets.Add(new TargetRow
                     {
                         Path = playerSave,
-                        Label = isWorld ? slotName + ".mp · 世界存档" : slotName + ".mp · " + ShortenPlayer(playerDir),
+                        Label = isWorld ? slotName + ".mp · 世界存档" : slotName + ".mp · " + ShortenPlayer(playerKey),
                         IsMain = false,
                         IsCurrent = false,
                         Kind = isWorld ? "多人世界" : "多人玩家快照"

@@ -30,6 +30,10 @@ namespace DsToolExtension
         /// <summary>用 CCL 的方式生成一个指定 id 的物品实例（支持自定义物品）。</summary>
         internal static Item SpawnCustomItem(string id, Vector3 position, float condition)
         {
+            if (string.IsNullOrWhiteSpace(id)) return null;
+            // condition 必须是 0..1 的有限值，否则物品生成后耐久会变成 NaN。
+            if (float.IsNaN(condition) || float.IsInfinity(condition)) condition = 0f;
+            condition = Mathf.Clamp01(condition);
             try
             {
                 GameObject go = CustomInstantiate.InstantiateReturn(

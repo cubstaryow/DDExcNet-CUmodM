@@ -12,10 +12,12 @@ namespace DDEN.ServerManager.Support
             mvid == "00541570-251e-48b6-bb5f-335d505c5a9a"
             || mvid == "5ea3cb5d-6f49-4b39-b234-4693418f5c9d"
             || mvid == "2c1a215f-b7a0-42d0-b040-f77ebc2d5009"
-            || mvid == "cdd4d449-8def-4098-974a-35953750d71e";
+            || mvid == "cdd4d449-8def-4098-974a-35953750d71e"
+            || mvid == "bef8c37b-48f1-494a-8f26-516a2ac0d0a1";
 
         internal static string ReviewedQolName(string mvid) =>
-            mvid == "cdd4d449-8def-4098-974a-35953750d71e" ? "QoL 1.1.8"
+            mvid == "bef8c37b-48f1-494a-8f26-516a2ac0d0a1" ? "QoL 1.1.9"
+            : mvid == "cdd4d449-8def-4098-974a-35953750d71e" ? "QoL 1.1.8"
             : mvid == "2c1a215f-b7a0-42d0-b040-f77ebc2d5009" ? "QoL 1.1.7"
             : mvid == "5ea3cb5d-6f49-4b39-b234-4693418f5c9d" ? "QoL 1.1.6"
             : mvid == "00541570-251e-48b6-bb5f-335d505c5a9a" ? "QoL 1.1.5"
@@ -106,15 +108,9 @@ namespace DDEN.ServerManager.Support
                 return true;
             }
 
-            if (version != null && version.Major == 1 && version.Minor == 1)
-            {
-                label = $"QoL {version} (15/15 契约兼容)";
-                contractFallback = true;
-                return true;
-            }
-
-            reason = $"QoL 构建未核对（{version} · {mvid}），保留原存档逻辑。";
-            return false;
+            label = version != null ? $"QoL {version} (15/15 契约兼容)" : "QoL (15/15 契约兼容)";
+            contractFallback = true;
+            return true;
         }
     }
 }

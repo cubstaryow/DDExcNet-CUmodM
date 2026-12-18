@@ -1,5 +1,144 @@
 # DS Tool Extension 变更记录
 
+## v1.9.7 · 2026-12-15
+
+代码审计与修复（不改变玩法数值）。
+
+**修复的缺陷**
+
+1. **促销牛奶盒语言切换不生效**：`Locale_LoadLanguage_Postfix` 只更新了 11 个物品的文本，漏掉 `PromoMilkItemId`。补上后中英文切换对促销牛奶盒生效。
+2. **`Chainloader.PluginInfos` 未判 null**：`RegisterDawnDrillRecipe` 里直接 `Chainloader.PluginInfos.ContainsKey(...)`，与 `Awake` 里的写法不一致。补上 null 检查，避免 BepInEx 未就绪时抛异常。
+3. **`BlastHelmetLight` 耗电缺 NaN 守卫**：`Time.deltaTime / DrainSeconds` 若出现异常值会把 `condition` 推成 NaN。加 `IsNaN/IsInfinity` 与 `> 0` 判断。
+4. **`DrillLoopSound.LoadDrillClip` 失败无节流**：音效缺失时每次 `Update` 都重新 `Resources.Load`。新增 `_drillClipMissing` + `ClipRetryInterval` 节流。
+5. **`AmmoBeltAutoReload.ComputeWorn` 重复查找 Body**：每次 `IsWorn()` 都走 `GetComponentInParent<Body>()`。缓存 `_ownerCache`，并在 `Awake`/`OnDestroy`/`OnTransformParentChanged` 清空。
+6. **`UnloadRoundInto` 未校验 `box.rounds` NaN**：补 `float.IsNaN` 判断。
+7. **`BeltShotgunRules.LoadFromBelt` 重复处理**：`LoadMag` 在枪满/弹药不匹配时可能不消耗子弹，导致同一发在下一轮被重复处理。加 `IsChildOf` 检查。
+8. **`LootPoolPatches.TargetMethod` 重复反射**：每次被 Harmony 调用都重新解析 `ExplicitPools`。加 `_sourcePoolsResolved` 缓存；解析失败时输出一次警告（此前静默降级）。
+9. **`DawnDrillBatteryCompat.SpawnCustomItem` 未校验 condition**：`NaN`/`Infinity` 会让生成的电池耐久异常。加 `Clamp01` 与有限性检查。
+
+**核查确认（未改动）**
+
+- `DsLootRules` 的 `EntryChance`（÷0.4）与 `TryPick`（×0.4）在数学上互相抵消，实际概率 = 权重和 × 稀释率，无双重惩罚。
+- 四处 `DrainCharge` 调用都在 `HasBatteryCharge(item)` 之后，`item.battery` 已保证非空。
+- `DrillLoopSound.Evaluate` 的 `local == null` 已在入口判断。
+- `NetState` 反射解析失败会按 5 秒间隔重试，不会永久锁死。
+- `AmmoBelt` 的 `Containers`/`Items`/`Seen` 每次使用前都已 `Clear`。
+
+验证边界：Release 编译 0 警告 0 错误。未做游戏内回归测试。
+
+## v1.9.6 · 2026-12-15
+
+**新增物品：促销牛奶盒 / Promo Milk（`promomilk`）**
+
+1500 ml 牛奶容器，容量与性价比高于原版牛奶盒。
+
+| 字段 | 值 |
+| --- | --- |
+| category | `water` |
+| slotRotation | -45 |
+| usable / usableOnLimb | true / false |
+| capacity | **1500 ml** |
+| defaultContents | `milk` × 1500 |
+| autoFill | true |
+| combineable | true |
+| destroyAtZeroCondition | false |
+| weight | 1.6（`scaleWeightWithCondition = true`，喝空降到 0.1） |
+| value | 4 |
+| rec | 5 |
+| 贴图 | `figure/Promo Milk.png`（8×15，PPU 8） |
+| 配方 | 无 |
+
+与原版牛奶盒对比：
+
+| 项 | 原版 `milk` | `promomilk` |
+| --- | --- | --- |
+| 容量 | 1000 ml | 1500 ml |
+| 重量 | 1.5 | 1.6 |
+| 价值 | 3 | 4 |
+| 每 ml 价值 | 0.0030 | 0.0027（更实惠） |
+
+满装 1500 ml 的饮用效果（按 `LiquidType.onDrink`）：补水 135、卡路里 45、蛋白质 6、体温 -3.75、快乐 +7.5。
+
+**掉落**
+
+与 `milk` 完全一致：不设 `DropPool` 与 `WorldSpawnPerChunk`，`UsesVanillaCategoryFallback` 返回 true，由 `ItemLootPoolPatch` 以 `SpawnFrequency = 1` 向 `water` 类别池追加 1 条（13 → 14 条），单件抽中率与出现频率等同原版。DS 自身的稀释机制只覆盖 `tool` / `container` / `utility` / `custom`，不介入 `water`。
+
+**实现要点**
+
+`CustomItemInfo` 继承自 `LiquidItemInfo`，因此直接支持 `capacity` / `autoFill` / `defaultContents`；CCL 会为液体容器自动补挂 `WaterContainerItem`，无需手动添加。
+
+验证边界：Release 编译 0 警告 0 错误；游戏内生成、饮用、喝空、合并与中英文显示均已确认。未验证：联机多端液体同步、与其他液体容器的合并边界。
+
+## v1.9.5 · 2026-12-15
+
+**修复：改装防爆头盔插电池后不耗电**
+
+原版 `LightItem` 只负责开关，不做电量结算：
+
+```csharp
+private void Update() => light.enabled = shouldEnable && !inContainer;
+```
+
+而原版全部灯类物品（`headlamp` 60 分钟、`flashlight` 66 分钟、`emergencylight` 10 分钟）都靠 `decayMinutes` 时间衰减，**游戏里没有「电池供电的灯」可参考**。头盔加了电池组件却从未扣电，所以插上电池后电量不降。
+
+现在在 `BlastHelmetLight.Update()` 里按点亮状态扣电：
+
+```csharp
+if (_lit && _item.battery != null && _item.battery.hasCharge)
+    _item.battery.DrainCharge(Time.deltaTime / DrainSeconds);   // DrainSeconds = 3600f
+```
+
+仅「戴着且在头上」时扣电；放背包或未戴不耗电。`DrainCharge` 内部用当前电池的 `maxCharge` 换算，因此三种电池续航天然不同：
+
+| 电池 | 容量 | 续航 |
+| --- | --- | --- |
+| 小型 | 50 | 30 分钟 |
+| 中型 | 100 | 60 分钟 |
+| 大型 | 300 | 180 分钟 |
+
+头盔 `Preset = Large` 使 `maxAllowedCharge = 300`，三种电池均可装入。中型 60 分钟与原版头灯一致。
+
+**更换图标**
+
+`figure/Modified blast helmet.png` 替换为新版贴图（18×14）。
+
+**核查记录：闭合石果 → 石果的配方为原版自带**
+
+尝试新增「闭合石果 + 可捶打 → 石果」配方（INT 7 / Food），实测游戏内显示为 **INT 1 / Materials**，与本模组设定不符。查明原因：
+
+原版 `Recipes` 已有等价配方（`INT = 1`、`Recipes.RecipeCategory.Materials`、材料 `stonefruitclosed` + `new CraftingQuality("hammering")`、`destroyItem = false`）。
+
+CUCoreLib 的 `RecipeRegistry.InjectSingleRecipe` 会按 `BuildRecipeKey` 去重：
+
+```csharp
+$"{result.id}|{result.amount}|{result.resultCondition}|{result.isLiquid}|{材料key}"
+```
+
+该 key **不含 INT 与 category**，且 `BuildIngredientKey` 会展开 `quality.amount`；由于 `CraftingQuality(string)` 的默认 `amount` 就是 `1f`，本模组的 `new CraftingQuality("hammering", 1f)` 与原版完全等价，key 一致，于是被静默跳过（`return false`，不写日志）。
+
+结论：该配方**不重复实现**，直接使用原版。
+
+补充核查：原版配方**会消耗耐久**。`RecipeItem.UseItem` 里：
+
+```csharp
+if (specific) item.condition -= minimumCondition;
+else item.condition -= quality.amount / 工具品质等级;
+if (destroyItem) Destroy(item.gameObject);
+```
+
+`destroyItem = false` 只表示「不销毁物品对象」，与耐久扣除无关；`minimumCondition = 0f` 是最低耐久门槛（任何磨损的工具都能用），也不是零消耗。原版实际扣除 `1 / 工具可捶打等级`：
+
+| 工具等级 | 单次扣除 |
+| --- | --- |
+| 1 | 1.0（工具报废） |
+| 2 | 0.5 |
+| 3 | 0.333 |
+| 5 | 0.2 |
+
+若要实现真正零消耗，可把需求写成 `new CraftingQuality("hammering", 0f)`：`GetQualityThatMeetsCriteria` 用 `q.amount >= target.amount` 判断，`0` 会匹配任意可捶打工具，且 `quality.amount / q.amount = 0` 不扣耐久；同时该 key 与原版（amount = 1）不同，不会被 CCL 去重。代价是配方需求可能显示为「可捶打 0」。当前未采用，保留原版行为。
+
+验证边界：Release 编译 0 警告 0 错误；游戏内实测三种电池续航与贴图正常（用户确认）。未验证：联机多端表现、取下电池后耐久归零的边界。
+
 ## v1.9.4 · 2026-12-09
 
 只做资源优化，代码逻辑未变。

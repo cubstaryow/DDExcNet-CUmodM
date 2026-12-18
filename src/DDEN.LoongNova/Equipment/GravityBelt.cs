@@ -37,6 +37,7 @@ namespace DDEN.LoongNova
         private AudioSource _flightAudio;
         private Talker _warningTalker;
         private readonly LowEnergyNotice _lowEnergyNotice = new LowEnergyNotice();
+        private static int _groundMask;
 
         internal static GravityBelt For(Item item) => item.GetComponent<GravityBelt>() ?? item.gameObject.AddComponent<GravityBelt>();
         internal static GravityBelt Worn(Body body)
@@ -108,10 +109,14 @@ namespace DDEN.LoongNova
             if (!Local(body) || !Powered) return;
             var rb = body.standing || _wearLimb == null ? body.rb : _wearLimb.rb;
             float cap = Mathf.Clamp(body.jumpSpeed * 0.5f, 1, 12);
-            if (body.grounded || rb.velocity.y <= 0) _boosting = false;
+            bool airborne = IsAirborne(body);
+            bool controlled = body.standing && body.conscious;
+            if (!airborne || rb == null || rb.velocity.y <= 0 || !controlled) _boosting = false;
             bool flying = body.conscious && !DdenHub.AnyPanelVisible && !body.forceWalk && body.currentClimbable == null
                 && Input.GetKey(KeyBinds.GetBind("up"));
-            bool slowing = !flying && !body.grounded && rb.velocity.y <= -cap + 0.05f;
+            bool falling = State.SlowFallEnabled && BeltFlightRules.NeedsSlowFall(flying, airborne, MinVerticalVelocity(body, rb), cap);
+            bool braking = State.SlowFallEnabled && BeltFlightRules.NeedsHorizontalBrake(controlled, flying, airborne, MaxAbsHorizontalVelocity(body, rb));
+            bool slowing = falling || braking;
             if (!flying && !_boosting && !slowing) return;
             double budget = Mp.IsRunning && !Mp.IsServer
                 ? Math.Max(0, (_streaming ? UnconfirmedLimit : flying ? BeltPowerState.MaxUnconfirmedWork : 2) - (State.WorkTotal - _confirmedWork)) : double.PositiveInfinity;
@@ -121,14 +126,50 @@ namespace DDEN.LoongNova
             if (flying) { _flying = true; ApplyFlight(body, paidSeconds); }
             else if (slowing)
             {
-                float horizontalDrag = body.conscious ? 0 : paidSeconds * 40;
-                Clamp(body.rb, cap, horizontalDrag);
-                if (!body.standing)
-                    foreach (var limb in body.limbs) if (limb != null && !limb.dismembered) Clamp(limb.rb, cap, horizontalDrag);
-                body.lastTimeStepVelocity = new Vector2(Mathf.MoveTowards(body.lastTimeStepVelocity.x, 0, horizontalDrag), Mathf.Max(body.lastTimeStepVelocity.y, -cap));
-                _protectedUntil = Time.time + Time.fixedDeltaTime * 2;
+                Clamp(body.rb, cap, controlled, paidSeconds);
+                if (!body.standing && body.limbs != null)
+                    foreach (var limb in body.limbs) if (limb != null && !limb.dismembered) Clamp(limb.rb, cap, controlled, paidSeconds);
+                body.lastTimeStepVelocity = new Vector2(
+                    BeltFlightRules.DampHorizontal(body.lastTimeStepVelocity.x, controlled, paidSeconds),
+                    BeltFlightRules.ClampVertical(body.lastTimeStepVelocity.y, cap));
+                if (falling) _protectedUntil = Time.time + Time.fixedDeltaTime * 2;
             }
             RefreshEncumbrance();
+        }
+
+        private static bool IsAirborne(Body body)
+        {
+            if (body.standing) return !body.grounded;
+            if (_groundMask == 0) _groundMask = LayerMask.GetMask("Ground");
+            if (body.rb != null && body.rb.IsTouchingLayers(_groundMask)) return false;
+            if (body.limbs != null)
+                foreach (var limb in body.limbs)
+                    if (limb != null && !limb.dismembered && limb.rb != null && limb.rb.IsTouchingLayers(_groundMask))
+                        return false;
+            return true;
+        }
+
+        private static float MinVerticalVelocity(Body body, Rigidbody2D primary)
+        {
+            float minY = primary != null ? primary.velocity.y : 0f;
+            if (body.rb != null && body.rb.velocity.y < minY) minY = body.rb.velocity.y;
+            if (!body.standing && body.limbs != null)
+                foreach (var limb in body.limbs)
+                    if (limb != null && !limb.dismembered && limb.rb != null && limb.rb.velocity.y < minY)
+                        minY = limb.rb.velocity.y;
+            return minY;
+        }
+
+        private static float MaxAbsHorizontalVelocity(Body body, Rigidbody2D primary)
+        {
+            float maxX = primary != null ? Mathf.Abs(primary.velocity.x) : 0f;
+            if (body.rb != null) maxX = Mathf.Max(maxX, Mathf.Abs(body.rb.velocity.x));
+            maxX = Mathf.Max(maxX, Mathf.Abs(body.lastTimeStepVelocity.x));
+            if (!body.standing && body.limbs != null)
+                foreach (var limb in body.limbs)
+                    if (limb != null && !limb.dismembered && limb.rb != null)
+                        maxX = Mathf.Max(maxX, Mathf.Abs(limb.rb.velocity.x));
+            return maxX;
         }
 
         private void ApplyFlight(Body body, float seconds)
@@ -140,9 +181,9 @@ namespace DDEN.LoongNova
                 target.MoveRotation(Mathf.LerpAngle(_wearLimb.transform.eulerAngles.z, 0, seconds * 15));
             target.AddForce((upward * 198000 + Vector2.right * (60000 * body.moveDir.x)) * seconds);
         }
-        private static void Clamp(Rigidbody2D rb, float cap, float horizontalDrag)
+        private static void Clamp(Rigidbody2D rb, float cap, bool controlled, float seconds)
         {
-            if (rb != null) rb.velocity = new Vector2(Mathf.MoveTowards(rb.velocity.x, 0, horizontalDrag), Mathf.Max(rb.velocity.y, -cap));
+            if (rb != null) rb.velocity = new Vector2(BeltFlightRules.DampHorizontal(rb.velocity.x, controlled, seconds), BeltFlightRules.ClampVertical(rb.velocity.y, cap));
         }
 
         internal bool ProtectLanding(Body body, Collision2D collision)
@@ -170,7 +211,7 @@ namespace DDEN.LoongNova
                 _ejectQueued = false; _reportedMode = -1; _nextActionReport = Time.unscaledTime + 1; _nextRead = Time.unscaledTime + 1; Status = Registration.Text("rejected");
             }
             if (Mp.IsRunning && Mp.IsServer && _activity.Running)
-                _activity.Tick(State, Time.time, _streamOwner != null && Owner == _streamOwner && _streamOwner.conscious);
+                _activity.Tick(State, Time.time, _streamOwner != null && Owner == _streamOwner && (_activity.Mode != 16 || _streamOwner.conscious));
             PublishLocalWingPose();
             UpdateFeedback();
             var body = PlayerCamera.main != null ? PlayerCamera.main.body : null;
@@ -361,7 +402,7 @@ namespace DDEN.LoongNova
         {
             if (Item == null || Item.id != Registration.BeltId || body == null
                 || Mp.IsRunning && (!Mp.IsServer || !LoongNovaPlugin.Service.Ready)
-                || (operation == "load" || operation == "eject" || operation == "read" ? !NetworkAccess.CanAccess(body, Item) : !NetworkAccess.Carries(body, Item))) return Reply(false);
+                || (operation == "load" || operation == "eject" || operation == "read" || operation == "toggle-slowfall" ? !NetworkAccess.CanAccess(body, Item) : !NetworkAccess.Carries(body, Item))) return Reply(false);
             if (packet != null && (operation == "work" || operation == "eject"))
             {
                 if (!(packet["mode"] != null
@@ -379,6 +420,12 @@ namespace DDEN.LoongNova
                 return Reply(true);
             }
             if (!body.conscious) return Reply(false);
+            if (operation == "toggle-slowfall")
+            {
+                State.SetSlowFall(!State.SlowFallEnabled);
+                Known = true;
+                return Reply(true);
+            }
             if (operation == "load")
             {
                 if (State.Cell.Loaded || cell == null || cell.id != Registration.CellId

@@ -521,12 +521,29 @@ namespace DDEN.LoongNova
 
             if (iconKind == 0) DrawBeltWingGlyph(center, 0.92f, col, activeHighlight && cardLoaded);
             else if (iconKind == 1) DrawExoFrameGlyph(center, 0.92f, col);
+            else if (iconKind == 3) DrawDroneGlyph(center, 0.92f, col, activeHighlight && cardLoaded);
             else DrawShieldGlyph(center, 7.2f, col, activeHighlight && cardLoaded);
 
             if (durabilityOrNeg >= 0f && durabilityOrNeg <= 0.25f)
             {
                 CircleFill(center + new Vector2(0f, -arcRadius - 0.5f), 2.3f, new Color(0.94f, 0.27f, 0.27f, pulse), 8);
             }
+        }
+
+        internal void DrawDroneGlyph(Vector2 center, float scale, Color col, bool active)
+        {
+            float arm = 5.4f * scale;
+            float rotor = 2.0f * scale;
+            Line(center + new Vector2(-arm, -arm), center + new Vector2(arm, arm), 1.4f * scale, col);
+            Line(center + new Vector2(-arm, arm), center + new Vector2(arm, -arm), 1.4f * scale, col);
+            CircleFill(center + new Vector2(-arm, arm), rotor, col, 8);
+            CircleFill(center + new Vector2(arm, arm), rotor, col, 8);
+            CircleFill(center + new Vector2(-arm, -arm), rotor, col, 8);
+            CircleFill(center + new Vector2(arm, -arm), rotor, col, 8);
+            if (active)
+                CircleFill(center, 2.6f * scale, col, 8);
+            else
+                CircleOutline(center, 2.6f * scale, 1.2f * scale, col, 8);
         }
 
         internal static Vector2 PointOnCircle(Vector2 center, float radius, float deg)

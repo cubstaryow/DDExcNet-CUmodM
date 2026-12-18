@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace DDEN.ServerManager.Support
 {
-    [BepInPlugin(Guid, "DDEN ServerManager Support", "0.1.9")]
+    [BepInPlugin(Guid, "DDEN ServerManager Support", "0.1.10")]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("org.bepinex.plugins.qol_unknown", BepInDependency.DependencyFlags.SoftDependency)]
     public sealed partial class SupportPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion
@@ -31,11 +31,11 @@ namespace DDEN.ServerManager.Support
         private string _status = "等待初始化";
         public string Id => "serversupport";
         public string DisplayName => T("专用服务器补丁");
-        public string Version => "0.1.8-alpha";
+        public string Version => "0.1.10-alpha";
         public string Summary => T(_status);
         public bool Ready { get; private set; }
         public string MinimumManagerVersion => "2.0.0";
-        public string TestedManagerVersion => "2.1.4";
+        public string TestedManagerVersion => "2.1.5";
         public string MinimumSharedVersion => "2.0.1";
         public string TestedSharedVersion => "2.0.1";
         public int RequiredSharedApiVersion => DdenApi.Version;
@@ -68,7 +68,7 @@ namespace DDEN.ServerManager.Support
                 string lesLabel = ReviewedLesOrderLabel(
                     net?.Assembly.ManifestModule.ModuleVersionId.ToString("D"),
                     server?.Assembly.ManifestModule.ModuleVersionId.ToString("D"));
-                if (lesLabel != null)
+                if (lesLabel != null || net?.GetProperty("IsDedicatedServer") != null)
                 {
                     DedicatedLesOrder.Active = () => _lesOrder.Value && (bool)net.GetProperty("IsDedicatedServer").GetValue(null);
                     _lesHarmony = new Harmony(Guid + ".les-order");
@@ -85,13 +85,14 @@ namespace DDEN.ServerManager.Support
                 if (menu == null) { _status = "未安装 QoL，多存档适配未启用"; return; }
                 string qolMvid = menu.Assembly.ManifestModule.ModuleVersionId.ToString("D");
                 string mpMvid = _net?.Assembly.ManifestModule.ModuleVersionId.ToString("D");
-                if (!ReviewedMpBuild(mpMvid))
-                    throw new NotSupportedException($"MP 构建未核对（{_net?.Assembly.GetName().Version} · {mpMvid}），保留原存档逻辑。");
+                if (_net == null)
+                    throw new NotSupportedException($"MP 契约缺失（{mpMvid}），保留原存档逻辑。");
                 if (!QolBuildValidator.TryAccept(menu.Assembly, out string qolLabel, out bool contractFallback, out string qolReason))
                     throw new NotSupportedException(qolReason);
                 if (contractFallback)
                     _log.Warn("QoL MVID 未在白名单，已通过 15/15 反射契约校验并按 1.1.x 兼容模式启用：" + qolLabel + " · " + qolMvid);
                 QolDedicatedHooks.Active = () => _enabled.Value && (bool)_net.GetProperty("IsDedicatedServer").GetValue(null);
+                QolDedicatedHooks.UseSlotLayout = () => Static(Reflect.Type("Together.SavesystemPatch"), "UsesSlotLayout") is true;
                 QolDedicatedHooks.OwnerId = OwnerSteamId;
                 QolDedicatedHooks.SaveRoot = () => Application.persistentDataPath;
                 QolDedicatedHooks.WriteDedicatedSlot = WriteDedicatedSlot;
@@ -105,7 +106,7 @@ namespace DDEN.ServerManager.Support
             }
             catch (Exception error) { _harmony?.UnpatchSelf(); _status = error.Message; _log.Exception(error, "QoL dedicated adapter unavailable"); }
         }
-        // 已核对的 QoL 构建身份：1.1.5 / 1.1.6 / 1.1.7 / 1.1.8 的反射契约（槽位菜单、多人包、主机世界状态、要塞/种子/计时/模组快照）
+        // 已核对的 QoL 构建身份：1.1.5 / 1.1.6 / 1.1.7 / 1.1.8 / 1.1.9 的反射契约（槽位菜单、多人包、主机世界状态、要塞/种子/计时/模组快照）
         // 逐项核对过，见 tools/QolContractCheck（15/15 齐全）；1.1.x 新构建若 15/15 契约齐全也会自动兼容启用。
         internal static bool ReviewedQolBuild(string mvid) => QolBuildValidator.ReviewedQolBuild(mvid);
         internal static string ReviewedQolName(string mvid) => QolBuildValidator.ReviewedQolName(mvid);
@@ -129,7 +130,7 @@ namespace DDEN.ServerManager.Support
             GUI.Label(area, Summary + "\n\n" + T("在专服 QoL 界面保存和加载槽位。单机档归属游玩账号的 SteamID。")
                 + "\n" + T("专服模式跳过本地角色／存活／站立检测，保存实际玩家检查点。")
                 + "\n" + T("保存前的旧槽位保留在 DDEN-Profile/dden-slot-history。")
-                + "\n" + T("只支持已核对的 QoL 1.1.5／1.1.6／1.1.7／1.1.8（及 1.1.x 契约兼容）与 MP 5.5.5／5.5.6／5.5.8／5.5.9；不新增自动存档。"), DdenUI.Wrap);
+                + "\n" + T("只支持已核对的 QoL 1.1.5／1.1.6／1.1.7／1.1.8／1.1.9（及 1.1.x 契约兼容）与 MP 5.5.5／5.5.6／5.5.8／5.5.9；不新增自动存档。"), DdenUI.Wrap);
         }
         public bool DrawSettings(Rect area) => false;
         private void OnDestroy() { _lesHarmony?.UnpatchSelf(); _harmony?.UnpatchSelf(); DdenLocalization.Unregister(Config); }

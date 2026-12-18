@@ -37,7 +37,7 @@ namespace DDEN.LoongNova
             if(__instance.body==null || __instance.dragItem?.id!=Registration.MatterId || hit.gameObject==null
                 || !hit.gameObject.TryGetComponent<InvButton>(out var button) || !button.Overlaps(uiCasts))return true;
             var smelter=button.GetItem();if(!Pair(smelter,__instance.dragItem,out _,out _))return true;
-            Request(__instance.body,smelter,__instance.dragItem);__result=true;return false;
+            Request(__instance.body,smelter,__instance.dragItem);InventoryActionGuard.MarkHandled();__result=true;return false;
         }
         internal static void Request(Body body,Item smelter,Item matter)
         {

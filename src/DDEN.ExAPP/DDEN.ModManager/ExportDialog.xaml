@@ -100,7 +100,7 @@
                     <TreeView.ItemTemplate>
                         <HierarchicalDataTemplate DataType="{x:Type core:ExportTreeNode}" ItemsSource="{Binding Children}">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" ToolTip="{Binding RelativePath}">
-                                <CheckBox IsThreeState="True"
+                                <CheckBox IsThreeState="False"
                                           IsChecked="{Binding IsChecked, Mode=TwoWay}"
                                           VerticalAlignment="Center"
                                           Margin="0,0,7,0" />

@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using CUCoreLib.Data;
 using CUCoreLib.Helpers;
 using CUCoreLib.Registries;
@@ -327,6 +328,7 @@ namespace DDEN.LoongNova
                 var collider = made.GetComponent<BoxCollider2D>();
                 if (collider != null) collider.size = new Vector2(1.5f, entry.LadderHeight);
                 if (building != null) building.requireGround = false;
+                AnnounceTogetherLadder(made);
             }
             else if (entry.Id == "LifePodLight")
             {
@@ -358,6 +360,24 @@ namespace DDEN.LoongNova
                     float surface = world.BlockToWorldPos(corner + new Vector2Int(entry.X, entry.Floor)).y + 0.55f + entry.Elevation;
                     made.transform.position += Vector3.up * (surface - sprite.bounds.min.y);
                 }
+            }
+        }
+        private static void AnnounceTogetherLadder(GameObject ladder)
+        {
+            if (ladder == null || !Mp.IsRunning || !Mp.IsServer) return;
+            try
+            {
+                Type trackerType = Reflect.Type("Together.TrackerClimbableEntity");
+                if (trackerType == null) return;
+                Component tracker = ladder.GetComponent(trackerType) ?? ladder.AddComponent(trackerType);
+                if (tracker == null) return;
+                MethodInfo announce = trackerType.GetMethod("Server_Announce",
+                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                announce?.Invoke(tracker, null);
+            }
+            catch (Exception error)
+            {
+                LoongNovaPlugin.Log?.Warn("Relay ladder sync failed: " + error.GetBaseException().Message);
             }
         }
         private static void Alert(string key) { if (ConsoleScript.instance != null) ConsoleScript.instance.Alert(Registration.Text(key)); }

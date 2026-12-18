@@ -27,6 +27,7 @@ namespace DDEN.LoongNova
                 var body = Item.GetComponentInParent<Body>();
                 var head = body != null && body.conscious ? body.LimbByName("Head") : null;
                 return head != null && !head.dismembered && body.GetWearableBySlotID("eyes", head) == Item
+                    && State.PowerActive
                     && (GogglesScanActive == null || GogglesScanActive(body));
             }
         }
@@ -74,9 +75,10 @@ namespace DDEN.LoongNova
             if (_lastTime < 0 || now < _lastTime) { _lastTime = now; return; }
             double elapsed = now - _lastTime; _lastTime = now;
             if (Item == null) return;
+            double rate = IsGoggles ? State.GogglesDrainRate : SpatialCatalog.DrainPerSecond;
             if (Mp.IsRunning && !Mp.IsServer)
             {
-                if (Known && _remoteMode == 1 && (!IsGoggles || OperatingGoggles)) State.Advance(elapsed, true, IsGoggles ? 1 : SpatialCatalog.DrainPerSecond);
+                if (Known && _remoteMode == 1 && (!IsGoggles || OperatingGoggles)) State.Advance(elapsed, true, rate);
                 else if (Known && _remoteMode == 2) State.SelfCharge(elapsed);
                 Refresh(); return;
             }
@@ -91,7 +93,7 @@ namespace DDEN.LoongNova
                             battery.condition = SpatialChargeRules.Charge(battery.condition, info.maxCharge, elapsed);
                 }
             }
-            else State.Advance(elapsed, IsGoggles ? OperatingGoggles : _container != null && _container.itemCount > 0, IsGoggles ? 1 : SpatialCatalog.DrainPerSecond);
+            else State.Advance(elapsed, IsGoggles ? OperatingGoggles : _container != null && _container.itemCount > 0, rate);
             Refresh();
         }
         internal static void Tick()
@@ -153,6 +155,13 @@ namespace DDEN.LoongNova
             Settle();
             if (operation == "read") return Reply(true);
             if (!body.conscious) return Reply(false);
+            if (operation == "cycle-mode")
+            {
+                if (!IsGoggles) return Reply(false);
+                State.CycleScanMode();
+                Known = true; Refresh(); PublishIfChanged();
+                return Reply(true);
+            }
             if (operation == "load")
             {
                 if (State.Cell.Loaded || cell == null || cell.id != Registration.CellId || !BeltPowerState.Finite(cell.condition)
@@ -208,7 +217,7 @@ namespace DDEN.LoongNova
             int mode = EnergyMode;
             int stamp = mode | (State.Cell.Loaded ? 4 : 0) | (State.Activated ? 8 : 0)
                 | (State.Energy >= EnergyState.Capacity ? 16 : 0) | (State.Energy <= 0 ? 32 : 0)
-                | (State.Cell.Favourite ? 64 : 0);
+                | (State.Cell.Favourite ? 64 : 0) | ((int)State.ScanMode << 7);
             if (_publishedMode == stamp) return;
             if (_publishedMode == -1 && !State.Cell.Loaded) { _publishedMode = stamp; return; }
             // Minute queries provide checkpoints; only structural and activity transitions broadcast.

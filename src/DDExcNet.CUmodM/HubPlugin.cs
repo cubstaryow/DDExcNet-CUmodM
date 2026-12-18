@@ -16,7 +16,7 @@ namespace DDExcNet.CUmodM
     /// ① 一个窗口管全部功能界面与配置界面；② 兼容性总控（互斥检测、快捷键抢键、补丁栈、旧文件残留）；
     /// ③ 各模块功能页统一由管理器打开。
     /// </summary>
-    [BepInPlugin(Guid, "DDExcNet CUmod Manager", "2.1.4")]
+    [BepInPlugin(Guid, "DDExcNet CUmod Manager", "2.1.5")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("org.bepinex.plugins.qol_unknown", BepInDependency.DependencyFlags.SoftDependency)]
@@ -429,7 +429,7 @@ namespace DDExcNet.CUmodM
         }
         private void DrawEnvWarning()
         {
-            if (CfgIgnoreEnv.Value || DdenGate.VersionOk || !DdenGate.HasParticipants) return;
+            if (CfgIgnoreEnv.Value || DdenGate.VersionOk || !DdenGate.Blocked || !DdenGate.HasParticipants) return;
             Matrix4x4 old = GUI.matrix; int oldDepth = GUI.depth;
             try
             {
@@ -1073,7 +1073,7 @@ namespace DDExcNet.CUmodM
         private Vector2 _aboutScroll;
         private void DrawAbout(Rect area)
         {
-        float contentHeight = 280 + (ModuleVersionCatalog.KnownIds.Count(id => id != "morethreadonmp") + DdenHub.Modules.Count(m => m.Id != "morethreadonmp" && ModuleVersionCatalog.Latest(m.Id) == null) + 2) * 22;
+        float contentHeight = 280 + (ModuleVersionCatalog.KnownIds.Count(id => !HiddenFromAbout(id)) + DdenHub.Modules.Count(m => !HiddenFromAbout(m.Id) && ModuleVersionCatalog.Latest(m.Id) == null) + 2) * 22;
             _aboutScroll = DdenUI.BeginScrollView(area, _aboutScroll, new Rect(0, 0, Mathf.Max(1, area.width - 20), Mathf.Max(area.height, contentHeight)));
             try { DrawAboutContent(new Rect(0, 0, Mathf.Max(1, area.width - 20), contentHeight)); }
             finally { DdenUI.EndScrollView(); }
@@ -1115,12 +1115,12 @@ namespace DDExcNet.CUmodM
             };
         foreach (string id in ModuleVersionCatalog.KnownIds)
         {
-            if (id == "morethreadonmp") continue; // 关于页不展示旧名 morethreadonmp 的减速器条目
+            if (HiddenFromAbout(id)) continue;
             var module = DdenHub.Find(id);
             rows.Add((ManagerText.ModuleName(id, id), SafeModuleVersion(module), AboutModuleNote(id)));
         }
         foreach (var module in DdenHub.Modules)
-            if (module.Id != "morethreadonmp" && ModuleVersionCatalog.Latest(module.Id) == null) rows.Add((VersionModuleName(module), SafeModuleVersion(module), ""));
+            if (!HiddenFromAbout(module.Id) && ModuleVersionCatalog.Latest(module.Id) == null) rows.Add((VersionModuleName(module), SafeModuleVersion(module), ""));
 
             foreach ((string name, string ver, string note) in rows)
             {
@@ -1141,6 +1141,10 @@ namespace DDExcNet.CUmodM
             if (module == null) return T("value.notInstalled");
             try { return module.Version; } catch { return T("value.unknown"); }
         }
+        /// <summary>关于页“全部组件”不展示的模块：旧名 morethreadonmp 的减速器条目，以及独立发布的医疗面板再着色器（medicalpanelreshader）。</summary>
+        private static bool HiddenFromAbout(string id)
+            => string.Equals(id, "morethreadonmp", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(id, "medicalpanelreshader", StringComparison.OrdinalIgnoreCase);
         private static string AboutModuleNote(string id) => ManagerText.Get("about." + id);
         private static string ModuleVersion(string id)
         {

@@ -12,6 +12,9 @@ namespace DsToolExtension
         private const float BuildRetryInterval = 5f;
         private const float StateRefreshInterval = 0.2f;
 
+        /// <summary>满电（300）点亮可持续的秒数。原版手电 decayMinutes 是 66 分钟，这里取 1 小时。</summary>
+        private const float DrainSeconds = 3600f;
+
         private Item _item;
         private Body _wearer;
         private LightItem _lightItem;
@@ -19,6 +22,7 @@ namespace DsToolExtension
         private float _nextBuildAttempt;
         private bool _built;
         private bool _warnedBuildFailure;
+        private bool _lit;
 
         private void Awake()
         {
@@ -128,7 +132,19 @@ namespace DsToolExtension
             }
 
             if (!_built) Build();
-            if (_lightItem == null || Time.unscaledTime < _nextStateRefresh) return;
+            if (_lightItem == null) return;
+
+            // 灯亮着就耗电。原版 LightItem 只管开关，不做电量结算，
+            // 原版灯类物品也是靠 decayMinutes 衰减而非电池，所以这里自己扣。
+            if (_lit && _item != null && _item.battery != null && _item.battery.hasCharge)
+            {
+                float drain = Time.deltaTime / DrainSeconds;
+                // 电池数值异常时跳过扣电，避免把 condition 推成 NaN。
+                if (!float.IsNaN(drain) && !float.IsInfinity(drain) && drain > 0f)
+                    _item.battery.DrainCharge(drain);
+            }
+
+            if (Time.unscaledTime < _nextStateRefresh) return;
             _nextStateRefresh = Time.unscaledTime + StateRefreshInterval;
 
             // 兜底刷新，避免初次挂载时没有收到 ParentChanged。
@@ -137,12 +153,14 @@ namespace DsToolExtension
 
             bool worn = _wearer != null && _wearer.GetWearableBySlotID("hat") == _item;
             bool charged = Plugin.HasBatteryCharge(_item);
-            _lightItem.shouldEnable = worn && charged;
+            _lit = worn && charged;
+            _lightItem.shouldEnable = _lit;
             _lightItem.inContainer = !worn;
         }
 
         private void SetOff()
         {
+            _lit = false;
             if (_lightItem == null) return;
             _lightItem.shouldEnable = false;
             _lightItem.inContainer = true;

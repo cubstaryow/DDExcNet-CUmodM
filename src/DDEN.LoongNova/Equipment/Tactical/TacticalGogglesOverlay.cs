@@ -71,6 +71,7 @@ namespace DDEN.LoongNova
         }
         private Camera _camera;
         private bool _locatorOnly;
+        private bool _terrainEnabled = true;
         private Rect _view;
         private Vector2 _player;
         private static readonly Color TerrainColor = new Color(0.32f, 0.96f, 1f, 0.88f),
@@ -283,7 +284,14 @@ namespace DDEN.LoongNova
                 _locatorOnly=locatorOnly;_targetIndex=0;_nextTargets=0;_nextTerrain=0;_nextTerrainMove=0;
                 _warnings.Clear();_bosses.Clear();_traders.Clear();_relics.Clear();_onScreenIcons.Clear();
             }
-            _terrain.Show(!_locatorOnly); _hazards.Show(!_locatorOnly);
+            bool terrainEnabled=!locatorOnly && TacticalGogglesPatches.TerrainScanEnabled(PlayerCamera.main);
+            if(_terrainEnabled!=terrainEnabled)
+            {
+                _terrainEnabled=terrainEnabled;
+                if(terrainEnabled){_nextTerrain=0;_nextTerrainMove=0;}
+                else{_terrain?.Begin();_terrain?.Commit();}
+            }
+            _terrain.Show(terrainEnabled); _hazards.Show(!_locatorOnly);
             // MP can enable or rebuild a region without calling native Start again. Reconcile locally.
             if(_seed==null && (Time.unscaledTime>=_nextDiscovery || Time.unscaledTime>=_nextMoveDiscovery && ((Vector2)PlayerCamera.main.body.transform.position-_discoveryPosition).sqrMagnitude>=32*32))
             {
@@ -297,7 +305,7 @@ namespace DDEN.LoongNova
             var a = _camera.ViewportToWorldPoint(new Vector3(0,0,0)); var b = _camera.ViewportToWorldPoint(new Vector3(1,1,0));
             _view = Rect.MinMaxRect(Mathf.Min(a.x,b.x),Mathf.Min(a.y,b.y),Mathf.Max(a.x,b.x),Mathf.Max(a.y,b.y));
             _player = PlayerCamera.main.body.transform.position;
-            if(!_locatorOnly)ScanTerrain(); ScanTargets(); DrawHud();
+            if(terrainEnabled)ScanTerrain(); ScanTargets(); DrawHud();
         }
         private void ScanTargets()
         {
