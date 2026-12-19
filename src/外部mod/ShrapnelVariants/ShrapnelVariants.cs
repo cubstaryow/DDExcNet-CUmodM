@@ -14,7 +14,7 @@ using UnityEngine.UI;
 
 namespace ShrapnelVariants;
 
-[BepInPlugin("local.casualtiesunknown.randomshrapnelpieces", "ShrapnelVariants", "1.2.1")]
+[BepInPlugin("local.casualtiesunknown.randomshrapnelpieces", "ShrapnelVariants", "1.2.2")]
 [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
 public sealed class Plugin : BaseUnityPlugin
 {
@@ -22,7 +22,7 @@ public sealed class Plugin : BaseUnityPlugin
 
 	public const string PluginName = "ShrapnelVariants";
 
-	public const string PluginVersion = "1.2.1";
+	public const string PluginVersion = "1.2.2";
 
 	internal static Sprite MetalSprite { get; private set; }
 
@@ -30,6 +30,7 @@ public sealed class Plugin : BaseUnityPlugin
 
 	internal static Plugin Instance;
 	internal static bool DebugLog = false;
+	private BepInEx.Configuration.ConfigEntry<bool> _debugLog;
 
 	internal static void LogInfo(string message) { if (Instance != null) Instance.Logger.LogInfo((object)message); }
 	internal static void LogWarning(string message) { if (Instance != null) Instance.Logger.LogWarning((object)message); }
@@ -42,6 +43,8 @@ public sealed class Plugin : BaseUnityPlugin
 	private void Awake()
 	{
 		Instance = this;
+		_debugLog = Config.Bind("General", "DebugLog", true, "Log shrapnel gains and sync state changes.");
+		DebugLog = _debugLog.Value;
 		//IL_002f: Unknown result type (might be due to invalid IL or missing references)
 		MetalSprite = LoadEmbeddedSprite("metalSplinter.png", "Random Shrapnel Metal Splinter");
 		GlassSprite = LoadEmbeddedSprite("glassSplinter.png", "Random Shrapnel Glass Splinter");
@@ -51,6 +54,7 @@ public sealed class Plugin : BaseUnityPlugin
 		{
 			Logger.LogInfo((object)("[ShrapnelVariants] patched: " + (patchedMethod.DeclaringType != null ? patchedMethod.DeclaringType.Name : "?") + "." + patchedMethod.Name));
 		}
+		TogetherShrapnelPatches.Install(harmony);
 		Logger.LogInfo((object)"Random shrapnel source patch applied.");
 	}
 
@@ -146,6 +150,10 @@ internal static class ShrapnelProfiles
 
 	public static readonly ShrapnelProfile Bullet = new ShrapnelProfile(4, 5, (ShrapnelVisualCategory.Metal, 1f));
 
+	// Weak gun hits: the employee guard's pistol writes 1-2 in the original (playerDamageMultiplier 0.35),
+	// so it rolls 1-2 metal instead of the turret's 4-5.
+	public static readonly ShrapnelProfile SmallBullet = new ShrapnelProfile(1, 2, (ShrapnelVisualCategory.Metal, 1f));
+
 	public static readonly ShrapnelProfile MineExplosion = new ShrapnelProfile(4, 5, (ShrapnelVisualCategory.Metal, 0.8f), (ShrapnelVisualCategory.Wood, 0.2f));
 
 	public static readonly ShrapnelProfile DynamiteExplosion = new ShrapnelProfile(4, 5, (ShrapnelVisualCategory.Wood, 1f));
@@ -160,10 +168,37 @@ internal static class ShrapnelState
 {
 	private static readonly Dictionary<Limb, List<ShrapnelVisualCategory>> CategoriesByLimb = new Dictionary<Limb, List<ShrapnelVisualCategory>>();
 
+	/// <summary>
+	/// Brings the recorded category list in line with Limb.shrapnel after a write made outside this
+	/// mod (Together's own damage code, pulling the last shard, Limb.Heal, ...). Shrinking drops
+	/// categories from the end; a missing category is filled with Metal (the vanilla shard) instead
+	/// of a random kind, so an uncategorised count can never turn into surprise glass or wood.
+	/// </summary>
+	public static void Reconcile(Limb limb)
+	{
+		if (limb == null) return;
+		int count = Math.Max(0, limb.shrapnel);
+		List<ShrapnelVisualCategory> list;
+		if (!CategoriesByLimb.TryGetValue(limb, out list) || list == null)
+		{
+			if (count == 0)
+			{
+				CategoriesByLimb.Remove(limb);
+				return;
+			}
+			list = new List<ShrapnelVisualCategory>(count);
+			CategoriesByLimb[limb] = list;
+		}
+		if (list.Count > count) list.RemoveRange(count, list.Count - count);
+		while (list.Count < count) list.Add(ShrapnelVisualCategory.Metal);
+		if (count == 0) CategoriesByLimb.Remove(limb);
+	}
+
 	public static void ApplyProfile(Limb limb, ShrapnelProfile profile)
 	{
-		if (limb != null)
+		if (limb != null && profile != null)
 		{
+			Reconcile(limb);
 			int num = profile.RollCount();
 			limb.shrapnel += num;
 			List<ShrapnelVisualCategory> orCreateList = GetOrCreateList(limb);
@@ -228,7 +263,7 @@ internal static class ShrapnelState
 		for (int i = 0; i < count; i++)
 		{
 			if (categories != null && i < categories.Count) list.Add(categories[i]);
-			else list.Add(ChooseFallbackCategory());
+			else list.Add(ShrapnelVisualCategory.Metal);
 		}
 		CategoriesByLimb[limb] = list;
 	}
@@ -239,10 +274,11 @@ internal static class ShrapnelState
 		{
 			return new List<ShrapnelVisualCategory>(count);
 		}
+		Reconcile(limb);
 		List<ShrapnelVisualCategory> orCreateList = GetOrCreateList(limb);
 		while (orCreateList.Count < count)
 		{
-			orCreateList.Add(ChooseFallbackCategory());
+			orCreateList.Add(ShrapnelVisualCategory.Metal);
 		}
 		if (orCreateList.Count > count)
 		{
@@ -284,14 +320,39 @@ internal static class ShrapnelState
 		return value;
 	}
 
-	private static ShrapnelVisualCategory ChooseFallbackCategory()
+}
+// Together's host-side ShrapnelMinigameSession only tracks the five vanilla shard positions.
+// This mod lets a limb carry more than five, so the host session's location list is grown to
+// limb.shrapnel before Init() computes how many positions to hide (5 - shrapnel). Without this,
+// the host counts only five pieces: pulling those five ends the minigame and the rest vanish.
+[HarmonyPatch(typeof(MinigameMPManager.ShrapnelMinigameSession), nameof(MinigameMPManager.ShrapnelMinigameSession.Init))]
+internal static class ShrapnelSessionInitPatch
+{
+	[HarmonyPriority(Priority.First)]
+	private static void Prefix(MinigameMPManager.ShrapnelMinigameSession __instance)
 	{
-		return UnityEngine.Random.Range(0, 3) switch
+		try
 		{
-			1 => ShrapnelVisualCategory.Metal, 
-			2 => ShrapnelVisualCategory.Glass, 
-			_ => ShrapnelVisualCategory.Wood, 
-		};
+			if (!Net.IsRunning || !Net.IsServer) return;
+			Limb limb = __instance.limb;
+			if (limb == null) return;
+			List<Vector2> locations = __instance.shrapnel_locations;
+			if (locations == null || locations.Count == 0) return;
+			int need = limb.shrapnel;
+			if (need <= locations.Count) return;
+			int baseCount = locations.Count;
+			for (int i = locations.Count; i < need; i++)
+			{
+				Vector2 pos = locations[i % baseCount] + UnityEngine.Random.insideUnitCircle * 20f;
+				locations.Add(pos);
+			}
+			if (Plugin.DebugLog)
+				Plugin.LogInfo("[ShrapnelVariants] shrapnel session locations extended: " + baseCount + " -> " + locations.Count);
+		}
+		catch (Exception ex)
+		{
+			Plugin.LogWarning("[ShrapnelVariants] shrapnel session init failed: " + ex.Message);
+		}
 	}
 }
 [HarmonyPatch(typeof(ShrapnelMinigame), "Start")]
@@ -316,6 +377,8 @@ internal static class ShrapnelMinigameStartPatch
 			return;
 		}
 		int count = list.Count;
+		if (Plugin.DebugLog)
+			Plugin.LogInfo("[ShrapnelVariants] minigame start limb.shrapnel=" + val.shrapnel + " objects=" + count);
 		int num = Math.Min(count, val.shrapnel);
 		int templateHiddenCount = Math.Max(0, count - num);
 		EnsureAllPiecesExist(list, val.shrapnel);

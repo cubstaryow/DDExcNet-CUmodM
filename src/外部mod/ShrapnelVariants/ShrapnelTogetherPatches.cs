@@ -1,0 +1,256 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
+using Together;
+using UnityEngine;
+
+namespace ShrapnelVariants
+{
+    /// <summary>
+    /// Together 5.5.9 re-implements several damage paths and writes Limb.shrapnel directly
+    /// (Stolen_ShootApplyDamageLimb for turret / gunmine claims and PvP gun hits, ApplyBoomLimb for
+    /// explosion claims, ApplyGlassLimb for the host's glass claim). Those writes bypass this mod's
+    /// profile layer. On the host (the only peer that owns the authoritative limb state) the limb is
+    /// parked before the original method and its fixed write is replaced with a profile roll.
+    /// Clients keep Together's local prediction; the host's result arrives through BroadcastState.
+    /// </summary>
+    internal static class TogetherShrapnelPatches
+    {
+        internal static bool Installed { get; private set; }
+
+        internal static void Install(Harmony harmony)
+        {
+            if (harmony == null) return;
+            Type trapClaim = FindTrapClaim();
+            if (trapClaim == null)
+            {
+                Plugin.LogWarning("[ShrapnelVariants] Together TrapClaim type not found; host-side shrapnel bridge disabled.");
+                return;
+            }
+
+            bool any = false;
+            any |= Patch(harmony, trapClaim, "ApplyBoomLimb", new[] { typeof(Limb), typeof(ExplosionParams), typeof(bool) },
+                typeof(TrapClaimBoomPatch), nameof(TrapClaimBoomPatch.Prefix), nameof(TrapClaimBoomPatch.Postfix));
+            any |= Patch(harmony, trapClaim, "ApplyGlassLimb", new[] { typeof(Limb) },
+                typeof(TrapClaimGlassPatch), nameof(TrapClaimGlassPatch.Prefix), nameof(TrapClaimGlassPatch.Postfix));
+
+            MethodInfo shoot = AccessTools.Method(typeof(TurretScript_Shoot_MultiplayerPatch), "Stolen_ShootApplyDamageLimb");
+            if (shoot != null)
+            {
+                harmony.Patch(shoot,
+                    prefix: new HarmonyMethod(typeof(TrapClaimBulletPatch), nameof(TrapClaimBulletPatch.Prefix)),
+                    postfix: new HarmonyMethod(typeof(TrapClaimBulletPatch), nameof(TrapClaimBulletPatch.Postfix)));
+                Plugin.LogInfo("[ShrapnelVariants] patched: Together.TurretScript_Shoot_MultiplayerPatch.Stolen_ShootApplyDamageLimb");
+                any = true;
+            }
+            else
+            {
+                Plugin.LogWarning("[ShrapnelVariants] Together Stolen_ShootApplyDamageLimb not found.");
+            }
+            Installed = any;
+        }
+
+        internal static Type FindTrapClaim()
+        {
+            Type type = AccessTools.TypeByName("Together.TrapClaim");
+            if (type != null) return type;
+            try
+            {
+                Assembly[] assemblies = AppDomain.CurrentDomain.GetAssemblies();
+                for (int i = 0; i < assemblies.Length; i++)
+                {
+                    Type[] types;
+                    try { types = assemblies[i].GetTypes(); } catch { continue; }
+                    for (int j = 0; j < types.Length; j++)
+                        if (types[j].Name == "TrapClaim" && types[j].Namespace == "Together") return types[j];
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        private static bool Patch(Harmony harmony, Type type, string name, Type[] args, Type patchType, string prefix, string postfix)
+        {
+            MethodInfo method = AccessTools.Method(type, name, args);
+            if (method == null)
+            {
+                Plugin.LogWarning("[ShrapnelVariants] Together." + type.Name + "." + name + " not found.");
+                return false;
+            }
+            harmony.Patch(method,
+                prefix: new HarmonyMethod(patchType, prefix),
+                postfix: new HarmonyMethod(patchType, postfix));
+            Plugin.LogInfo("[ShrapnelVariants] patched: Together." + type.Name + "." + name);
+            return true;
+        }
+    }
+
+    /// <summary>Host-side bridge for Together's Stolen_ShootApplyDamageLimb (turret / gunmine / PvP gun damage).</summary>
+    internal static class TrapClaimBulletPatch
+    {
+        private static Limb _limb;
+        private static int _prev;
+        private static bool _active;
+
+        internal static void Prefix(Limb limb)
+        {
+            _active = false;
+            _limb = null;
+            if (!Net.IsRunning || !Net.IsServer || limb == null) return;
+            _limb = limb;
+            _prev = limb.shrapnel;
+            _active = true;
+            limb.shrapnel = -1;
+        }
+
+        internal static void Postfix(Limb limb)
+        {
+            if (!_active) return;
+            _active = false;
+            _limb = null;
+            if (limb == null) return;
+            int now = limb.shrapnel;
+            limb.shrapnel = _prev;
+            if (now <= 0) return; // -1: Together did not write; 0: its roll gave no shrapnel
+            ShardSource source = now <= 2 ? ShardSource.SmallBullet : ShardSource.Bullet;
+            if (Plugin.DebugLog)
+                Plugin.LogInfo("[ShrapnelVariants] together bullet: prev=" + _prev + " rolled=" + now + " source=" + source);
+            ShrapnelNetwork.Gain(limb, source);
+        }
+
+        internal static void RecoverPending()
+        {
+            if (_active && _limb != null) _limb.shrapnel = _prev;
+            _active = false;
+            _limb = null;
+        }
+    }
+
+    /// <summary>Host-side bridge for Together's ApplyBoomLimb (explosion claims and host-local explosions).</summary>
+    internal static class TrapClaimBoomPatch
+    {
+        private static Limb _limb;
+        private static int _prev;
+        private static bool _active;
+
+        internal static void Prefix(Limb limb, ExplosionParams param, bool local)
+        {
+            _active = false;
+            _limb = null;
+            if (!Net.IsRunning || !Net.IsServer || limb == null) return;
+            _limb = limb;
+            _prev = limb.shrapnel;
+            _active = true;
+            limb.shrapnel = -1;
+        }
+
+        internal static void Postfix(Limb limb, ExplosionParams param, bool local)
+        {
+            if (!_active) return;
+            _active = false;
+            _limb = null;
+            if (limb == null) return;
+            int now = limb.shrapnel;
+            limb.shrapnel = _prev;
+            if (now <= 0) return;
+            ShardSource source = WorldGenerationCreateExplosionPatch.SourceFor(param);
+            if (Plugin.DebugLog)
+                Plugin.LogInfo("[ShrapnelVariants] together boom: prev=" + _prev + " rolled=" + now + " source=" + source);
+            ShrapnelNetwork.Gain(limb, source);
+        }
+
+        internal static void RecoverPending()
+        {
+            if (_active && _limb != null) _limb.shrapnel = _prev;
+            _active = false;
+            _limb = null;
+        }
+    }
+
+    /// <summary>
+    /// Host-side bridge for Together's ApplyGlassLimb.
+    /// Together's glass claim (AcceptGlass) runs on the host as soon as the unreliable claim arrives
+    /// and only applies damage while the limb has no shrapnel yet. That write is suppressed here for
+    /// remote limbs: the ordered request handler (HandleGroundGlass) then runs ApplyGlassLimb exactly
+    /// once through AllowApplyOnce, so damage lands once no matter which message arrives first.
+    /// For a host-local body (listen server) the vanilla damage path stays untouched and only the
+    /// fixed shrapnel = 5 write is parked and restored; GroundGlassPatch.Postfix rolls the profile.
+    /// </summary>
+    internal static class TrapClaimGlassPatch
+    {
+        private static Limb _limb;
+        private static int _prev;
+        private static bool _active;
+        private static bool _allowApply;
+        private static MethodInfo _applyGlass;
+
+        private static bool IsLocalBody(Body body)
+        {
+            return body != null && PlayerCamera.main != null && PlayerCamera.main.body == body;
+        }
+
+        internal static bool Prefix(Limb limb)
+        {
+            _active = false;
+            _limb = null;
+            if (!Net.IsRunning || !Net.IsServer || limb == null) return true;
+            if (!_allowApply && !IsLocalBody(limb.body))
+            {
+                // Together's AcceptGlass claim for a remote limb: leave the damage to HandleGroundGlass.
+                return false;
+            }
+            _limb = limb;
+            _prev = limb.shrapnel;
+            _active = true;
+            limb.shrapnel = -1;
+            return true;
+        }
+
+        internal static void Postfix(Limb limb)
+        {
+            if (!_active) return;
+            _active = false;
+            _limb = null;
+            if (limb == null) return;
+            int now = limb.shrapnel;
+            limb.shrapnel = _prev;
+        }
+
+        internal static void AllowApplyOnce(Limb limb)
+        {
+            if (limb == null) return;
+            bool previous = _allowApply;
+            _allowApply = true;
+            try
+            {
+                ApplyGlassLimb(limb);
+            }
+            catch (Exception ex)
+            {
+                Plugin.LogWarning("[ShrapnelVariants] ApplyGlassLimb call failed: " + ex.Message);
+            }
+            finally
+            {
+                _allowApply = previous;
+            }
+        }
+
+        private static void ApplyGlassLimb(Limb limb)
+        {
+            if (_applyGlass == null)
+            {
+                Type trapClaim = TogetherShrapnelPatches.FindTrapClaim();
+                if (trapClaim != null) _applyGlass = AccessTools.Method(trapClaim, "ApplyGlassLimb", new[] { typeof(Limb) });
+            }
+            if (_applyGlass != null) _applyGlass.Invoke(null, new object[] { limb });
+        }
+
+        internal static void RecoverPending()
+        {
+            if (_active && _limb != null) _limb.shrapnel = _prev;
+            _active = false;
+            _limb = null;
+        }
+    }
+}

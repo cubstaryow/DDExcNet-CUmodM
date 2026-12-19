@@ -187,7 +187,12 @@ namespace ShrapnelVariants
     // ------------------------------------------------------------------------------------------------
     // TurretScript.Shoot: every hit limb is written to Clamp(...) by the original. Park all limbs at -1
     // before the shot and compare after: any limb no longer at -1 was hit by this shot -> restore its
-    // old count and roll Bullet (4-5 metal). Unhit limbs are restored untouched.
+    // old count and roll a bullet profile. The count the original wrote decides the profile:
+    // 1-2 (the employee guard's pistol, playerDamageMultiplier 0.35) -> SmallBullet (1-2 metal),
+    // 3-5 (turret / gunmine, multiplier 1) -> Bullet (4-5 metal).
+    // Online clients skip the gain here: Together's own claim re-applies this hit on the host through
+    // Stolen_ShootApplyDamageLimb, which is bridged to the profile layer as well. Sending a request
+    // from the client as well would stack 5 (Together) + 4-5 (this mod) on the host.
     // ------------------------------------------------------------------------------------------------
     [HarmonyPatch(typeof(TurretScript), nameof(TurretScript.Shoot))]
     internal static class TurretShootPatch
@@ -214,6 +219,7 @@ namespace ShrapnelVariants
         private static void Postfix(FireInfo info)
         {
             if (Prevs.Count == 0) return;
+            bool togetherOwnsClientShot = Net.IsRunning && Net.IsClient && TogetherShrapnelPatches.Installed;
             List<Limb> limbs = new List<Limb>(Prevs.Keys);
             for (int i = 0; i < limbs.Count; i++)
             {
@@ -223,8 +229,12 @@ namespace ShrapnelVariants
                 if (limb == null) continue;
                 int now = limb.shrapnel;
                 limb.shrapnel = prev;
-                if (now != -1)
-                    ShrapnelNetwork.Gain(limb, ShardSource.Bullet);
+                if (now <= 0) continue;
+                if (togetherOwnsClientShot) continue;
+                ShardSource source = now <= 2 ? ShardSource.SmallBullet : ShardSource.Bullet;
+                if (Plugin.DebugLog)
+                    Plugin.LogInfo("[ShrapnelVariants] turret write: prev=" + prev + " rolled=" + now + " source=" + source);
+                ShrapnelNetwork.Gain(limb, source);
             }
             Prevs.Clear();
         }
@@ -298,11 +308,25 @@ namespace ShrapnelVariants
     internal static class WorldGenerationCreateExplosionPatch
     {
         private static readonly Dictionary<Limb, int> Prevs = new Dictionary<Limb, int>();
+        private static readonly Dictionary<ExplosionParams, ShardSource> Sources = new Dictionary<ExplosionParams, ShardSource>();
+
+        /// <summary>Source remembered for an ExplosionParams instance (Together's boom claims reuse the same instance).</summary>
+        internal static ShardSource SourceFor(ExplosionParams param)
+        {
+            ShardSource source;
+            if (param != null && Sources.TryGetValue(param, out source)) return source;
+            return ShardSource.GenericExplosion;
+        }
 
         [HarmonyPrefix]
         private static bool Prefix(ExplosionParams param)
         {
             Prevs.Clear();
+            if (param != null)
+            {
+                if (Sources.Count > 256) Sources.Clear();
+                Sources[param] = ResolveExplosionSource();
+            }
             ShardPatchUtil.CollectLimbs();
             List<Limb> limbs = ShardPatchUtil.Limbs;
             for (int i = 0; i < limbs.Count; i++)
@@ -318,7 +342,7 @@ namespace ShrapnelVariants
         private static void Postfix(ExplosionParams param)
         {
             if (Prevs.Count == 0) return;
-            ShardSource source = ResolveExplosionSource();
+            ShardSource source = SourceFor(param);
             List<Limb> limbs = new List<Limb>(Prevs.Keys);
             for (int i = 0; i < limbs.Count; i++)
             {
@@ -344,6 +368,7 @@ namespace ShrapnelVariants
                 {
                     string text = methodBase.DeclaringType?.Name;
                     string name = methodBase.Name;
+                    if (text == "TrapClaim" && name == "ConsumeMine") return ShardSource.MineExplosion;
                     if (text == "MineScript" && (name == "Update" || name == "OnDestroy")) return ShardSource.MineExplosion;
                     if (text == "CustomItemBehaviour" && name == "DynamiteExplode") return ShardSource.DynamiteExplosion;
                     if (text == "TurretScript" && name == "Update") return ShardSource.TurretExplosion;
@@ -373,6 +398,9 @@ namespace ShrapnelVariants
             TurretShootPatch.RecoverPending();
             SyringeMinigamePatch.RecoverPending();
             WorldGenerationCreateExplosionPatch.RecoverPending();
+            TrapClaimBulletPatch.RecoverPending();
+            TrapClaimBoomPatch.RecoverPending();
+            TrapClaimGlassPatch.RecoverPending();
         }
     }
 }

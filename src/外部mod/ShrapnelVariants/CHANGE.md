@@ -1,5 +1,30 @@
 # ShrapnelVariants 变更记录
 
+## v1.2.2 · 2026-12-19
+
+**1.2.1 实机反馈（客机）**：炮塔 / 枪地雷命中出 7–10 片且混材质；注射器事故有时 1 金属 + 1 其他；正式版员工手枪命中变 5 金属（原版 1–2）；其他客机拔片没拔完就判定拔完、剩下的自己消失。主机日志（`E:\DDEN\DDEN-Server\server\BepInEx\LogOutput.log`）与客机日志只有 1.2.1 的全部 `patched:` 与频道注册，没有异常——问题在补丁叠加与 Together 5.5.9 的内部写值，不是加载失败。
+
+**根因（对照 Together 5.5.9 源码）**
+- 炮塔 / 枪地雷（`TurretScript.Shoot`）：受害客机本地原版 `Shoot` 写 `shrapnel = 5` → 本模组 1.2.1 的 `TurretShootPatch` 后置又发一次 `Gain(Bullet)` 请求给主机；同时 Together 自己也有 claim（`TrapClaim.NoteTurret` → `EndShot` → 主机 `AcceptTurret` / `AcceptGun`）→ 主机 `Stolen_ShootApplyDamageLimb` 再写 `shrapnel = 5`。两笔叠加成 9–10；Together 写的那 5 片没有材质记录，`GetVisuals` 的 `ChooseFallbackCategory` 随机回填木/玻璃/金属 → 混材质。
+- 员工手枪：`GuardScript.Fire` 也走 `TurretScript.Shoot`，`playerDamageMultiplier = 0.35` → 原版写 `RoundToInt(0.35 * 5) = 2`。1.2.1 的 `TurretShootPatch` 不看原值，一律 `Gain(Bullet)` 4–5 金属。
+- 注射器：1.2.1 的 `GetVisuals` / `SetRemote` 在材质记录数少于 `shrapnel` 时用 `ChooseFallbackCategory` 随机补材质 → 多出来的“其他破片”。
+- 拔片：Together 的主机 `ShrapnelMinigameSession.shrapnel_locations` 只有 5 个位置，`Init` 用 `5 - limb.shrapnel` 隐藏；>5 时仍只有 5 个位置可拖。主机 `ServerReceiver_ShrapnelMinigame_MovingShrapnel` 只数这 5 个，`num == 0` 就 `Server_EndMinigame` → 客机端小游戏被强制结束、剩余碎片消失。1.2.1 只扩了 `client_shrapnel_owners`，没扩主机的 `shrapnel_locations`。
+
+**修复**
+- 新增 `ShrapnelTogetherPatches.cs`：在 `Plugin.Awake` 里 `AccessTools` 取 `Together.TrapClaim`，用 Harmony 手动挂三个主机侧桥：
+  - `Stolen_ShootApplyDamageLimb`（炮塔/枪地雷 claim 与 PvP 枪击）：主机上 prefix 哨兵 `-1`，postfix 还原旧值；原值 ≤2 → 新 `SmallBullet`（1–2 金属），≥3 → `Bullet`（4–5 金属）；0 则不加。
+  - `ApplyBoomLimb`（爆炸 claim / 主机本地爆炸）：同上，按 `ExplosionParams` 找回 `WorldGeneration.CreateExplosion` 当时判定的来源（`SourceFor`；新增 `TrapClaim.ConsumeMine` → 地雷）；客机本地预测不动。
+  - `ApplyGlassLimb`（踩玻璃 claim）：主机上对远端肢体的 claim 直接抑制（不扣伤也不写 5），由有序的 `HandleGroundGlass` 调 `AllowApplyOnce` 跑一次 Together 原版 ApplyGlassLimb（伤害/贴图/音效）后叠 `GroundGlass` 3–5 玻璃；主机本地玩家踩玻璃仍由原 `GroundGlassPatch.Postfix` 处理。这样 Together claim（ReliableUnordered）与本模组请求（ReliableOrdered）谁先到都只扣一次伤。
+- `TurretShootPatch.Postfix`：按原版写下的数量选 profile（≤2 → `SmallBullet` 1–2 金属；≥3 → `Bullet` 4–5 金属；0 不加）。联机客机不再发 `Gain(Bullet)` 请求（Together 的 claim 会走主机 `Stolen_ShootApplyDamageLimb` 桥，避免双份）。
+- `ShrapnelProfiles` 新增 `SmallBullet`（1–2 金属）；`ShardSource.SmallBullet = 9`（旧值未改）；`ShrapnelNetwork.ServerLoad` 校验上限同步到 `SmallBullet`。
+- `ShrapnelState.Reconcile`：每次 `ApplyProfile` / `GetVisuals` 前把材质列表对齐 `limb.shrapnel`（多则从尾部裁、少则用金属补齐）；删除 `ChooseFallbackCategory` 随机回填，`SetRemote` 缺项也固定补金属——不再凭空出现玻璃/木头。
+- 新增 `ShrapnelSessionInitPatch`：`[HarmonyPriority(Priority.First)]` 挂在 Together 的 `MinigameMPManager.ShrapnelMinigameSession.Init`，主机侧把 `shrapnel_locations` 从 5 扩到 `limb.shrapnel`（在 `Init` 计算 `5 - shrapnel` 之前），位置按原 5 个基准点抖动复制；`last_shrapnel_movement` 由 `Init` 自己按新长度补齐。这样主机 `FixedUpdate` 广播、`MovingShrapnel` 索引/计数、`ClientReceiver` 的 5 片限制都按实际数量走。
+- `ShrapnelNetwork.HandleGroundGlass` 重写为上面的“Together 原版伤害 + profile 叠加”，不再依赖 `recorded == 0 && actual == 5` 启发式。
+- `ShrapnelNetwork.CheckBody`：首次见到某肢体时若材质记录数与 `shrapnel` 不符也补一次广播；调试日志。
+- `Plugin` 新增 BepInEx 配置 `General.DebugLog`（默认 **true**，本次排查用）：打印每个 gain 的来源/前后数量、广播、客户端收到状态、踩玻璃请求、Together 桥的原值、小游戏位置扩展、巡扫变化等；日志标签 `[ShrapnelVariants]`。
+- 版本 1.2.2（程序集 / 文件 1.2.2.0）。
+- 验证边界：Release 编译 0 警告 0 错误；DLL 内可见新类型/字符串；**尚未实机**，需验证：炮塔/枪地雷 4–5 金属、员工手枪 1–2 金属、注射器事故 1 金属（若肢体原有别的材质仍按累加保留）、>5 片客机拔片完整、踩玻璃仍扣伤。
+
 ## v1.2.1 · 2026-12-19
 
 **1.2.0 客机实机反馈**：只有第一次踩玻璃渣扣肢体的生命与疼痛，之后只出碎片不扣；玻璃渣拔不出来。日志确认六个现代补丁全部挂上（`patched:` 齐全）。

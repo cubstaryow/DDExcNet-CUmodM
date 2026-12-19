@@ -22,6 +22,7 @@ namespace ShrapnelVariants
         TurretExplosion = 6,
         GenericExplosion = 7,
         Syringe = 8,
+        SmallBullet = 9,
     }
 
     /// <summary>
@@ -61,6 +62,7 @@ namespace ShrapnelVariants
                 case ShardSource.DynamiteExplosion: return ShrapnelProfiles.DynamiteExplosion;
                 case ShardSource.TurretExplosion: return ShrapnelProfiles.TurretExplosion;
                 case ShardSource.Syringe: return ShrapnelProfiles.Syringe;
+                case ShardSource.SmallBullet: return ShrapnelProfiles.SmallBullet;
                 default: return ShrapnelProfiles.GenericExplosion;
             }
         }
@@ -71,10 +73,12 @@ namespace ShrapnelVariants
             if (limb == null) return;
             ShrapnelProfile profile = ProfileOf(source);
             if (profile == null) return;
+            int before = limb.shrapnel;
 
             if (!IsOnline)
             {
                 ShrapnelState.ApplyProfile(limb, profile);
+                DebugGain(source, before, limb);
                 return;
             }
 
@@ -82,12 +86,27 @@ namespace ShrapnelVariants
             {
                 // Host authority: roll here and tell the clients what the limb now carries.
                 ShrapnelState.ApplyProfile(limb, profile);
+                DebugGain(source, before, limb);
                 BroadcastState(limb);
             }
             else
             {
                 SendRequest(limb, source);
             }
+        }
+
+        private static void DebugGain(ShardSource source, int before, Limb limb)
+        {
+            if (!Plugin.DebugLog || limb == null) return;
+            Plugin.LogInfo("[ShrapnelVariants] gain source=" + source + " limb=" + LimbLabel(limb) + " before=" + before + " after=" + limb.shrapnel);
+        }
+
+        private static string LimbLabel(Limb limb)
+        {
+            if (limb == null) return "null";
+            int index = -1;
+            if (limb.body != null && limb.body.limbs != null) index = Array.IndexOf(limb.body.limbs, limb);
+            return (limb.body != null ? limb.body.name : "?") + "#" + index;
         }
 
         private static void SendRequest(Limb limb, ShardSource source)
@@ -109,30 +128,21 @@ namespace ShrapnelVariants
             }
         }
 
-        // GroundGlass is a special case: Together 5.5.9 also owns the barefoot glass hit.
-        // On the first hit Together's own claim applied the damage on the host copy (shrapnel 5).
-        // Later hits Together skips the re-injury once the limb has shrapnel, so the host re-applies
-        // the same barefoot damage here and queues a health publish; otherwise clients get the
-        // one-hit server health back and only the first step seems to hurt.
+        // GroundGlass is a special case: Together 5.5.9 also owns the barefoot glass hit. Its claim is
+        // sent ReliableUnordered while this request is ReliableOrdered, so either can arrive first.
+        // TrapClaimGlassPatch suppresses Together's claim-side ApplyGlassLimb for remote limbs; here the
+        // same method is run exactly once through AllowApplyOnce (damage, sprite, sound) and then the
+        // GroundGlass profile (3-5 glass, additive) is rolled on top of the limb's current count.
         private static void HandleGroundGlass(ScavPlayer plr, Limb limb)
         {
+            if (limb == null) return;
             int recorded = ShrapnelState.RecordedCount(limb);
             int actual = limb.shrapnel;
-            if (recorded == 0 && actual == 5)
-            {
-                limb.shrapnel = 0;
-            }
-            else
-            {
-                if (recorded > 0 && !limb.prostheticInfo.hasProsthetic)
-                {
-                    limb.skinHealth -= UnityEngine.Random.Range(25f, 40f);
-                    limb.muscleHealth -= 20f;
-                    limb.bleedAmount += UnityEngine.Random.Range(5f, 20f);
-                    limb.pain += 80f;
-                }
-                limb.shrapnel = recorded;
-            }
+            if (Plugin.DebugLog)
+                Plugin.LogInfo("[ShrapnelVariants] glass request: recorded=" + recorded + " actual=" + actual);
+            if (limb.prostheticInfo.hasProsthetic) return;
+            TrapClaimGlassPatch.AllowApplyOnce(limb);
+            ShrapnelState.Reconcile(limb);
             ShrapnelState.ApplyProfile(limb, ProfileOf(ShardSource.GroundGlass));
             BroadcastState(limb);
         }
@@ -152,7 +162,7 @@ namespace ShrapnelVariants
             Net.Server_SendToClients(DeliveryMethod.ReliableOrdered, writer, ServerMain.AllClientIdsExceptHost);
             LastBroadcast[limb] = limb.shrapnel;
             if (Plugin.DebugLog)
-                Plugin.LogInfo("[ShrapnelVariants] broadcast shard state count=" + count);
+                Plugin.LogInfo("[ShrapnelVariants] broadcast limb=" + LimbLabel(limb) + " count=" + count + " cats=" + cats.Count);
         }
 
         private static void ServerLoad(ScavPlayer plr, NetDataReader reader)
@@ -165,8 +175,10 @@ namespace ShrapnelVariants
                 reader.Get(out byte sourceRaw);
                 reader.Get(out AnyObjectNetId target);
                 ShardSource source = (ShardSource)sourceRaw;
-                if (source < ShardSource.GroundGlass || source > ShardSource.Syringe) return;
+                if (source < ShardSource.GroundGlass || source > ShardSource.SmallBullet) return;
                 if (!target.TryGetLimb(out Limb limb) || limb == null || limb.body == null) return;
+                if (Plugin.DebugLog)
+                    Plugin.LogInfo("[ShrapnelVariants] request source=" + source + " limb=" + LimbLabel(limb) + " before=" + limb.shrapnel);
 
                 // The client never rolls. The host is the only place a shard list grows.
                 if (source == ShardSource.GroundGlass)
@@ -202,7 +214,7 @@ namespace ShrapnelVariants
                 if (!target.TryGetLimb(out Limb limb) || limb == null) return;
                 ShrapnelState.SetRemote(limb, count, cats);
                 if (Plugin.DebugLog)
-                    Plugin.LogInfo("[ShrapnelVariants] applied shard state count=" + count);
+                    Plugin.LogInfo("[ShrapnelVariants] client state limb=" + LimbLabel(limb) + " count=" + count + " cats=" + cats.Count);
             }
             catch (Exception ex)
             {
@@ -296,11 +308,19 @@ namespace ShrapnelVariants
                 if (!LastBroadcast.TryGetValue(limb, out last))
                 {
                     LastBroadcast[limb] = now;
+                    if (ShrapnelState.RecordedCount(limb) != now)
+                    {
+                        if (Plugin.DebugLog)
+                            Plugin.LogInfo("[ShrapnelVariants] sweep initial mismatch limb=" + LimbLabel(limb) + " count=" + now + " recorded=" + ShrapnelState.RecordedCount(limb));
+                        BroadcastState(limb);
+                    }
                     continue;
                 }
                 if (last == now) continue;
                 // A shrink normally comes from pulling shards out in ShrapnelMinigame; trim the recorded kinds to match.
                 if (now < last) ShrapnelState.TrimToCount(limb, now);
+                if (Plugin.DebugLog)
+                    Plugin.LogInfo("[ShrapnelVariants] sweep limb=" + LimbLabel(limb) + " " + last + " -> " + now);
                 BroadcastState(limb);
             }
         }

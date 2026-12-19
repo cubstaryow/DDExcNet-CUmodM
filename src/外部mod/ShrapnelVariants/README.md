@@ -2,7 +2,7 @@
 
 《Casualties Unknown》的独立外部模组：新增玻璃 / 金属视觉碎片变体，并按伤害来源调整弹出的弹片数量与材质。
 
-当前版本：**1.2.1**（程序集 / 插件名 `ShrapnelVariants`，GUID `local.casualtiesunknown.randomshrapnelpieces`）。
+当前版本：**1.2.2**（程序集 / 插件名 `ShrapnelVariants`，GUID `local.casualtiesunknown.randomshrapnelpieces`）。
 
 ## 来源
 
@@ -16,14 +16,15 @@
 | --- | --- | --- |
 | 踩到地面玻璃碎片（`GroundGlass.OnCollisionEnter2D`） | 3–5 | 100% 玻璃 |
 | 灯泡在头部槽位爆裂（`lightbulb`，`CustomItemBehaviour.Update`） | 2–4 | 100% 玻璃 |
-| 炮塔 / 陷阱弹击杀（`TurretScript.Shoot`） | 4–5 | 100% 金属 |
+| 炮塔 / 枪地雷 / 陷阱弹击杀（`TurretScript.Shoot`，原版写 3–5） | 4–5 | 100% 金属 |
+| 员工手枪等低伤害枪击（`GuardScript.Fire` → `TurretScript.Shoot`，原版写 1–2） | 1–2 | 100% 金属 |
 | 地雷爆炸（`MineScript.Update` / `OnDestroy` 引发的 `CreateExplosion`） | 4–5 | 80% 金属、20% 木头 |
 | 炸药爆炸（`CustomItemBehaviour.DynamiteExplode` 引发的 `CreateExplosion`） | 4–5 | 100% 木头 |
 | 受损炮塔自毁（`TurretScript.Update` 引发的 `CreateExplosion`） | 4–5 | 90% 金属、10% 木头 |
 | 通用爆炸（其余 `CreateExplosion`，包括重力袋等；来源不归入上面三种爆炸时） | 4–5 | 木头 / 玻璃 / 金属各 1/3 |
 | 注射器事故（`SyringeMinigame.Update` 拔针过深） | 1 | 100% 金属 |
 
-分布与数量表在 `ShrapnelProfile` / `ShrapnelProfiles` 中（`GroundGlass`、`Lightbulb`、`Bullet`、`MineExplosion`、`DynamiteExplosion`、`TurretExplosion`、`GenericExplosion`、`Syringe`）。
+分布与数量表在 `ShrapnelProfile` / `ShrapnelProfiles` 中（`GroundGlass`、`Lightbulb`、`Bullet`、`SmallBullet`、`MineExplosion`、`DynamiteExplosion`、`TurretExplosion`、`GenericExplosion`、`Syringe`）。`TurretScript.Shoot` 命中的数量由原版写下的值决定：≤2 走 `SmallBullet`，≥3 走 `Bullet`。
 
 **视觉**
 - 每个受伤肢体记录一份材质列表（`ShrapnelState.CategoriesByLimb`，`Wood` / `Glass` / `Metal`），抽出弹片的迷你游戏（`ShrapnelMinigame`）按材质把碎片渲染为：
@@ -59,6 +60,15 @@
 - 联机依赖 **Together / CasualtiesMP 5.5.9**（软依赖 `CasualtiesMP`）；未安装时不会注册任何频道，按单机运行。
 - 本模组只负责“弹片数量/材质/视觉”的同步；生命值、出血、真正拔出后的原版小游戏网络交互仍走 Together 5.5.9 自己的 `ShrapnelMinigame` 补丁。
 
+## 1.2.2：与 Together 5.5.9 写值点的协作
+
+- `ShrapnelTogetherPatches.cs`（`Plugin.Awake` 里经 `AccessTools` + Harmony 手动挂载，主机侧生效）：`Together.TrapClaim.ApplyBoomLimb`、`Together.TrapClaim.ApplyGlassLimb`、`Together.TurretScript_Shoot_MultiplayerPatch.Stolen_ShootApplyDamageLimb` 这三处 Together 自己直接写 `limb.shrapnel` 的方法，先由本模组哨兵暂存原值，再把固定写值换成对应 profile 的随机（`SmallBullet` / `Bullet` / 各爆炸 profile / `GroundGlass`）。客机侧不动 Together 的本地预测，等主机广播覆盖。
+- `TurretShootPatch` 在联机客机不再额外发 `Gain(Bullet)` 请求：Together 的炮塔/枪地雷 claim 已经由主机 `Stolen_ShootApplyDamageLimb` 桥接，否则会 5 + 4–5 叠加成 9–10。
+- 踩玻璃：`TrapClaimGlassPatch` 抑制主机上远端肢体的 `AcceptGlass → ApplyGlassLimb`，由有序的 `HandleGroundGlass` 调 `AllowApplyOnce` 跑一次 Together 原版伤害后叠 `GroundGlass` profile——Together claim（ReliableUnordered）与本模组请求（ReliableOrdered）无论谁先到都只扣一次伤。
+- `ShrapnelState.Reconcile` 在每次 `ApplyProfile` / `GetVisuals` 前对齐材质列表；缺项固定补金属（不再随机补木/玻璃），删除 `ChooseFallbackCategory`。
+- `ShrapnelSessionInitPatch`：在 Together 主机 `ShrapnelMinigameSession.Init` 之前把 `shrapnel_locations` 从 5 扩到 `limb.shrapnel`，让 >5 片时主机的移动索引、计数与结束条件都按实际数量走。
+- BepInEx 配置 `General.DebugLog`（默认 true）：`[ShrapnelVariants]` 前缀记录 gain / 广播 / 状态接收 / 玻璃请求 / Together 桥 / 位置扩展等日志，便于下一次实机核对。
+
 ## 安装
 
 本模组只有单个 DLL（贴图已内嵌在 DLL 里，没有外部资源目录），直接放进 `BepInEx/plugins/` 根目录即可，不必另建子文件夹：
@@ -82,8 +92,8 @@ dotnet build "src\外部mod\ShrapnelVariants\ShrapnelVariants.csproj" -c Release
 ## 验证边界（重要）
 
 - 1.2.1 已做：Release 编译 0 警告 0 错误；DLL 内含两张原版内嵌图像数据；类型表确认现代补丁类（GroundGlassPatch / CustomItemBehaviourUpdatePatch / TurretShootPatch / SyringeMinigamePatch / WorldGenerationCreateExplosionPatch / ShardPatchRecover）均在，旧转译器类（ShrapnelTranspilers）已不存在。
-- **1.2.1 尚未在游戏内实测**：需要确认每个现代补丁被 HarmonyX 实际挂上（日志 `patched:` 应出现 `GroundGlass.OnCollisionEnter2D`、`CustomItemBehaviour.Update`、`TurretScript.Shoot`、`SyringeMinigame.Update`、`WorldGeneration.CreateExplosion`）、踩玻璃只出玻璃且可累加、各爆炸来源分布、拔出、联机两端同步。
-- 多人同步设计见上一节；1.1.0 加入，仍只在静态/编译层核对，未在真实多人房间跑过。
+- **1.2.2 尚未在游戏内实测**：日志 `patched:` 应出现原有挂点，以及 `Together.TrapClaim.ApplyBoomLimb`、`Together.TrapClaim.ApplyGlassLimb`、`Together.TurretScript_Shoot_MultiplayerPatch.Stolen_ShootApplyDamageLimb`；需验证炮塔/枪地雷 4–5 金属、员工手枪 1–2 金属、注射器事故 1 金属（肢体原有别的材质按累加保留）、>5 片客机拔片完整、踩玻璃仍扣伤。
+- 多人同步已由客机实机反馈迭代到 1.2.2（1.2.0 / 1.2.1 的客机实机日志确认补丁挂上、无异常）；1.2.2 新增的 Together 写值桥、拔片位置扩展与去随机回填尚未实机验证。
 
 ## 维护
 

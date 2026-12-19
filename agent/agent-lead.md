@@ -21,3 +21,10 @@
 - 在 `src/外部mod/DS Tool Extension/` 新建外部模组：`Plugin.cs`、`DrillLoopSound.cs`、`DS Tool Extension.csproj`、`zh-CN.json`、`EN.json`、`images/`、README/AGENTS/CHANGE 与许可文件；
 - 更新 `CUmod.slnx`、`scripts/build.sh`、`src/AGENTS.md`；
 - 第一件装备：实验性钛合金钻机（CCL 物品，1.0.1）。
+
+## 2026-12-19 · ShrapnelVariants 1.2.2
+
+- 客机实机反馈：炮塔/枪地雷 7–10 片混材质、员工手枪变 5 金属、注射器偶发多一片其他材质、客机拔片提前判定结束。
+- 根因：Together 5.5.9 自己也在 `Stolen_ShootApplyDamageLimb` / `ApplyBoomLimb` / `ApplyGlassLimb` 写 `Limb.shrapnel`，客机本地 `TurretScript.Shoot` 又触发本模组额外请求；`GetVisuals` 缺材质时随机回填；主机 `ShrapnelMinigameSession.shrapnel_locations` 只有 5 个位置。
+- 改动：新增 `ShrapnelTogetherPatches.cs`（主机侧桥接 Together 三个写值方法）、`ShrapnelSessionInitPatch`（Init 前把位置扩到 `limb.shrapnel`）、`TurretShootPatch` 按原版写值选 `SmallBullet` 1–2 金属 / `Bullet` 4–5 金属并在联机客机跳过、`ShrapnelState.Reconcile` 去随机回填、BepInEx 配置 `General.DebugLog`（默认 true）；版本 1.2.2。
+- 验证：Release 0 警告 0 错误；DLL 1.2.2.0 含新类型/字符串；已部署到客机与专服 `BepInEx/plugins/ShrapnelVariants.dll` 根目录（1.2.1 备份在 `E:\临时\临时文件\_backup_ShrapnelVariants_1.2.1.dll`）；未实机，待梦角测试日志。
