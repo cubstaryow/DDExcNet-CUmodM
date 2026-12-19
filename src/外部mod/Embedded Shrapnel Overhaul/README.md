@@ -2,7 +2,7 @@
 
 《Casualties Unknown》的独立外部模组：新增玻璃 / 金属视觉碎片变体，并按伤害来源调整弹出的弹片数量与材质。
 
-当前版本：**1.2.3**（程序集 / 插件显示名 `Embedded Shrapnel Overhaul`，原名 `ShrapnelVariants`；GUID `local.casualtiesunknown.randomshrapnelpieces` 保持不变，配置文件名 / 网络频道不变）。
+当前版本：**1.2.4**（程序集 / 插件显示名 `Embedded Shrapnel Overhaul`，原名 `ShrapnelVariants`；GUID `local.casualtiesunknown.randomshrapnelpieces` 保持不变，配置文件名 / 网络频道不变）。
 
 ## 来源
 
@@ -28,8 +28,8 @@
 
 **视觉**
 - 每个受伤肢体记录一份材质列表（`ShrapnelState.CategoriesByLimb`，`Wood` / `Glass` / `Metal`），抽出弹片的迷你游戏（`ShrapnelMinigame`）按材质把碎片渲染为：
-  - 金属 → `metalSplinter.png`（原 DLL 内嵌贴图，已提取并重新嵌入）
-  - 玻璃 → `glassSplinter.png`（同上）
+  - 金属 → `metalSplinter.png`（1.2.4 起为梦角新做的金属碎片贴图，26×138 RGBA PNG，由 `Resources/Embedded/metalSplinter.png` 内嵌；1.2.3 及以前是旧 DLL 的原版内嵌贴图）
+  - 玻璃 → `glassSplinter.png`（1.2.4 起为梦角新做的玻璃碎片贴图，26×138 RGBA PNG，由 `Resources/Embedded/glassSplinter.png` 内嵌；1.2.3 及以前是旧 DLL 的原版内嵌贴图）
   - 木头 → 保持原版碎片贴图（`ResolveSprite` 返回原 `original`）
 - `ShrapnelMinigame.Start` / `Update` 的后缀补丁会在碎片数超过原版 5 个对象时克隆出额外对象并重新分配位置（沿用旧模组做法），并把材质贴图套回。
 - 抽走弹片时，`ShrapnelState.TrimToCount` / `Update` 后置会把记录的材质列表裁到剩余数量。
@@ -93,7 +93,8 @@ dotnet build "src\外部mod\Embedded Shrapnel Overhaul\Embedded Shrapnel Overhau
 ## 验证边界（重要）
 
 - 1.2.1 已做：Release 编译 0 警告 0 错误；DLL 内含两张原版内嵌图像数据；类型表确认现代补丁类（GroundGlassPatch / CustomItemBehaviourUpdatePatch / TurretShootPatch / SyringeMinigamePatch / WorldGenerationCreateExplosionPatch / ShardPatchRecover）均在，旧转译器类（ShrapnelTranspilers）已不存在。
-- **1.2.3 已由梦角实机验证全项正常**（炮塔/枪地雷、员工手枪、注射器事故 1 金属、>5 片客机拔片等）；本次更名只改显示名 / 程序集名 / 项目目录，版本与逻辑未变，尚未在游戏内重新加载验证新文件名。
+- 1.2.3 已由梦角实机验证全项正常（炮塔/枪地雷、员工手枪、注射器事故 1 金属、>5 片客机拔片等）；更名后版本与逻辑未变。
+- **1.2.4 尚未在游戏内实测**：只换了内嵌的金属/玻璃两张贴图并升版（同尺寸 26×138、同 RGBA 格式），玩法逻辑、补丁、GUID、频道、配置都没改；需重启游戏确认新碎片外观正确、旧贴图不再出现。
 - 日志 `patched:` 应出现原有挂点，以及 `Together.TrapClaim.ApplyBoomLimb`、`Together.TrapClaim.ApplyGlassLimb`、`Together.TurretScript_Shoot_MultiplayerPatch.Stolen_ShootApplyDamageLimb`、`Together.MinigameBase_EndMinigame_MultiplayerPatch.Server_SyringMinigame_BrokeNeedle`。
 
 ## 维护

@@ -14,7 +14,7 @@ using UnityEngine.UI;
 
 namespace EmbeddedShrapnelOverhaul;
 
-[BepInPlugin("local.casualtiesunknown.randomshrapnelpieces", "Embedded Shrapnel Overhaul", "1.2.3")]
+[BepInPlugin("local.casualtiesunknown.randomshrapnelpieces", "Embedded Shrapnel Overhaul", "1.2.4")]
 [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
 public sealed class Plugin : BaseUnityPlugin
 {
@@ -22,7 +22,7 @@ public sealed class Plugin : BaseUnityPlugin
 
 	public const string PluginName = "Embedded Shrapnel Overhaul";
 
-	public const string PluginVersion = "1.2.3";
+	public const string PluginVersion = "1.2.4";
 
 	internal static Sprite MetalSprite { get; private set; }
 

@@ -42,3 +42,11 @@
 - 显示名 / 程序集名 / 项目目录 / csproj / 命名空间改为 Embedded Shrapnel Overhaul（EmbeddedShrapnelOverhaul）；日志前缀 `[Embedded Shrapnel Overhaul]`；版本保持 1.2.3（程序集 1.2.3.0）；GUID、配置、网络频道不变。
 - 同步更新 `CUmod.slnx`、README/CHANGE/AGENTS、工作区镜像（`E:\临时\Embedded Shrapnel Overhaul`）与 dist。
 - 验证：两工程 Release 0 警告 0 错误；新 DLL 37376 B，hash E29E93F5…A062DA307；已删客机/专服旧 `ShrapnelVariants.dll` 并部署新 `Embedded Shrapnel Overhaul.dll`；旧 1.2.3 备份 `E:\临时\临时文件\_backup_ShrapnelVariants_1.2.3.dll`；反编译临时目录已移入 `E:\临时\临时文件\`。已提交并推送 GitHub（dev）。
+
+## 2026-12-19 · Embedded Shrapnel Overhaul 1.2.4
+
+- 梦角在 `E:\临时\Embedded Shrapnel Overhaul\贴图\` 放了新金属/新玻璃贴图，要求替换模组内嵌贴图并升 1.2.4。
+- 仓库与工作区 `Resources\Embedded\metalSplinter.png` ← 新金属碎片.png（1071 B，26×138 RGBA，SHA256 5E161EC2…83B124ECF）；`glassSplinter.png` ← 新玻璃碎片.png（1515 B，26×138 RGBA，SHA256 91A07A2E…CCDDE018）。
+- 升版 1.2.4：`ShrapnelVariants.cs` 的 `[BepInPlugin]`/`PluginVersion`，两个 csproj 的 Version/AssemblyVersion/FileVersion=1.2.4.0；README/CHANGE/AGENTS 同步。玩法逻辑、补丁、GUID、频道均未动。
+- 验证：仓库与工作区 Release 0 警告 0 错误；DLL 37888 B，FileVersion 1.2.4.0，哈希 D6A28FFE…360ECD54F；DLL 内直接匹配到新金属/新玻璃完整字节，旧两张字节不存在。已部署客机 + 专服 + dist；旧 1.2.3（更名后）DLL 备份 `E:\临时\临时文件\_backup_Embedded Shrapnel Overhaul_1.2.3.dll`，旧贴图备份 `_backup_ESO_1.2.3_metalSplinter.png` / `_backup_ESO_1.2.3_glassSplinter.png`。
+- 尚未实机验证新外观；未推送（未要求）。

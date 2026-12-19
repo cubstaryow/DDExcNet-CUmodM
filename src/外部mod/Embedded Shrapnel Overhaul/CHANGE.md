@@ -1,5 +1,14 @@
 # Embedded Shrapnel Overhaul 变更记录（原 ShrapnelVariants）
 
+## v1.2.4 · 2026-12-19
+
+- 更换金属 / 玻璃碎片贴图：按梦角放在 `E:\临时\Embedded Shrapnel Overhaul\贴图\` 的新图替换内嵌资源。
+  - `Resources/Embedded/metalSplinter.png` ← `新金属碎片.png`（1071 B，26×138 RGBA 8-bit PNG，SHA256 `5E161EC2…83B124ECF`）
+  - `Resources/Embedded/glassSplinter.png` ← `新玻璃碎片.png`（1515 B，26×138 RGBA 8-bit PNG，SHA256 `91A07A2E…CCDDE018`）
+- 三张旧贴图备份在 `E:\临时\临时文件\_backup_ESO_1.2.3_metalSplinter.png` / `_backup_ESO_1.2.3_glassSplinter.png`；原版破片 `shrapnelPiece` 与说明留在 `贴图\`。
+- 只是换资源 + 升版：玩法逻辑、补丁、分布表、GUID、配置、网络频道均未改。版本 1.2.4（程序集 / 文件 1.2.4.0）。
+- 验证边界：Release 编译 0 警告 0 错误；DLL 内嵌块字节与新图一致；尚未实机验证新外观。
+
 ## 更名 · 2026-12-19（版本仍为 1.2.3）
 
 - 模组显示名 / 程序集名 / 项目目录 / csproj 文件名改为 **Embedded Shrapnel Overhaul**（原 `ShrapnelVariants`）；C# 命名空间 `EmbeddedShrapnelOverhaul`，日志前缀 `[Embedded Shrapnel Overhaul]`。

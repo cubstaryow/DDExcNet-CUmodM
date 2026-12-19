@@ -1,6 +1,6 @@
 # Embedded Shrapnel Overhaul 维护说明
 
-独立外部模组：重置自旧 `更多破片-ShrapnelVariants.dll` 并补多人同步。显示名 / 程序集名 `Embedded Shrapnel Overhaul`（原名 `ShrapnelVariants`）；GUID `local.casualtiesunknown.randomshrapnelpieces` 与网络频道保持不变；版本 **1.2.3**。
+独立外部模组：重置自旧 `更多破片-ShrapnelVariants.dll` 并补多人同步。显示名 / 程序集名 `Embedded Shrapnel Overhaul`（原名 `ShrapnelVariants`）；GUID `local.casualtiesunknown.randomshrapnelpieces` 与网络频道保持不变；版本 **1.2.4**。
 
 ## 文件入口
 
@@ -20,7 +20,7 @@
   - `ShardPatchUtil.CollectLimbs`：收集 `ScavPlayer.AllPlayers` 与本地 `PlayerCamera.main.body` 的所有肢体。
 - `ShrapnelNetwork.cs`：多人桥（`Gain`、频道 `shrapnelvariants.shard.sync.v1`、消息 1=请求 / 2=状态、主机广播、`Tick` 注册与巡扫）。
 - `ShrapnelTogetherPatches.cs`：主机侧 Together 5.5.9 桥（`AccessTools.TypeByName("Together.TrapClaim")` + `Harmony.Patch`）：`Stolen_ShootApplyDamageLimb`（炮塔/枪地雷/PvP 枪击）、`ApplyBoomLimb`（爆炸 claim）、`ApplyGlassLimb`（踩玻璃 claim，远端肢体抑制后由 `HandleGroundGlass` 调 `AllowApplyOnce` 跑一次原版伤害）、`MinigameBase_EndMinigame_MultiplayerPatch.Server_SyringMinigame_BrokeNeedle`（注射器断针：快照/还原 Together 的 `Math.Max(shrapnel,1)` 写值，保留 `pain += 20`，`SyringeBrokePatch`）。`RecoverPending` 由 `ShardPatchRecover` 调用。
-- `Resources/Embedded/`：从旧 DLL 提取的两张内嵌贴图数据（游戏自订 PGN/IHDR 数据块，不是普通 PNG，不要用图片编辑器改写）。
+- `Resources/Embedded/`：内嵌的金属（`metalSplinter.png`，1071 B）与玻璃（`glassSplinter.png`，1515 B）碎片贴图。1.2.4 起是梦角新做的两张，26×138 RGBA 8-bit 标准 PNG（块名 IHDR/IDAT/IEND、CRC 正常，可直接用图片查看器看，也可编辑后原样重嵌）；游戏原版破片贴图 `shrapnelPiece`（26×138）以及新旧贴图副本在 `E:\临时\Embedded Shrapnel Overhaul\贴图\`。
 - `Embedded Shrapnel Overhaul.csproj`、[README.md](README.md)、[CHANGE.md](CHANGE.md)。
 
 ## 不变量
