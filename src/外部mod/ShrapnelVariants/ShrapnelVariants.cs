@@ -8,12 +8,13 @@ using System.Runtime.CompilerServices;
 using System.Runtime.Versioning;
 using BepInEx;
 using HarmonyLib;
+using Together;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace ShrapnelVariants;
 
-[BepInPlugin("local.casualtiesunknown.randomshrapnelpieces", "ShrapnelVariants", "1.2.0")]
+[BepInPlugin("local.casualtiesunknown.randomshrapnelpieces", "ShrapnelVariants", "1.2.1")]
 [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
 public sealed class Plugin : BaseUnityPlugin
 {
@@ -21,7 +22,7 @@ public sealed class Plugin : BaseUnityPlugin
 
 	public const string PluginName = "ShrapnelVariants";
 
-	public const string PluginVersion = "1.2.0";
+	public const string PluginVersion = "1.2.1";
 
 	internal static Sprite MetalSprite { get; private set; }
 
@@ -212,6 +213,13 @@ internal static class ShrapnelState
 		}
 	}
 
+	public static int RecordedCount(Limb limb)
+	{
+		if (limb == null) return 0;
+		List<ShrapnelVisualCategory> list;
+		return CategoriesByLimb.TryGetValue(limb, out list) && list != null ? list.Count : 0;
+	}
+
 	public static void SetRemote(Limb limb, int count, List<ShrapnelVisualCategory> categories)
 	{
 		if (limb == null) return;
@@ -311,6 +319,17 @@ internal static class ShrapnelMinigameStartPatch
 		int num = Math.Min(count, val.shrapnel);
 		int templateHiddenCount = Math.Max(0, count - num);
 		EnsureAllPiecesExist(list, val.shrapnel);
+		if (Net.IsRunning)
+		{
+			// Together 5.5.9 only knows 5 shrapnel owner slots / 5 synced locations. Make room for the extra pieces this mod allows.
+			try
+			{
+				var owners = MinigameMPManager.ShrapnelMinigameSession.client_shrapnel_owners;
+				int need = Math.Max(list.Count, val.shrapnel);
+				while (owners.Count < need) owners.Add(null);
+			}
+			catch { }
+		}
 		int num2 = Math.Min(list.Count, val.shrapnel);
 		int num3 = Math.Max(0, list.Count - num2);
 		RedistributeVisiblePieces(list, num3, num2, templateHiddenCount, num);

@@ -2,7 +2,7 @@
 
 《Casualties Unknown》的独立外部模组：新增玻璃 / 金属视觉碎片变体，并按伤害来源调整弹出的弹片数量与材质。
 
-当前版本：**1.2.0**（程序集 / 插件名 `ShrapnelVariants`，GUID `local.casualtiesunknown.randomshrapnelpieces`）。
+当前版本：**1.2.1**（程序集 / 插件名 `ShrapnelVariants`，GUID `local.casualtiesunknown.randomshrapnelpieces`）。
 
 ## 来源
 
@@ -33,9 +33,9 @@
 - `ShrapnelMinigame.Start` / `Update` 的后缀补丁会在碎片数超过原版 5 个对象时克隆出额外对象并重新分配位置（沿用旧模组做法），并把材质贴图套回。
 - 抽走弹片时，`ShrapnelState.TrimToCount` / `Update` 后置会把记录的材质列表裁到剩余数量。
 
-## 实现方式（1.2.0：现代 Prefix / Postfix 补丁）
+## 实现方式（1.2.1：现代 Prefix / Postfix 补丁）
 
-1.1.0 曾试图原样沿用旧 DLL 的 IL 转译器（`Transpiler` + `CodeInstruction`）。实机在客机测试中发现：踩玻璃仍固定写回 5（不叠加）、材质随机混杂——旧转译器在当前 HarmonyX 下没有命中，只有视觉后置补丁在跑、种类表为空而随机回填。1.2.0 因此把注入点全部改写为现代 HarmonyX 补丁（`ShrapnelPatches.cs`），不再含任何转译器：
+1.1.0 曾试图原样沿用旧 DLL 的 IL 转译器（`Transpiler` + `CodeInstruction`）。实机在客机测试中发现：踩玻璃仍固定写回 5（不叠加）、材质随机混杂——旧转译器在当前 HarmonyX 下没有命中，只有视觉后置补丁在跑、种类表为空而随机回填。1.2.1 因此把注入点全部改写为现代 HarmonyX 补丁（`ShrapnelPatches.cs`），不再含任何转译器：
 
 - **GroundGlass.OnCollisionEnter2D → `GroundGlassPatch`（`[HarmonyPrefix]` 整段接管）**：复刻原版玻璃渣逻辑（脚部磨损判定、假肢、伤害、临时贴图、音效、`TalkGlass`），仅把 `limb.shrapnel = 5` 换成 `ShrapnelNetwork.Gain(limb, ShardSource.GroundGlass)`。
 - **CustomItemBehaviour.Update → `CustomItemBehaviourUpdatePatch`（Prefix/Postfix）**：只对 `lightbulb` 生效。前缀把其所在槽位肢体的 `shrapnel` 暂记为 -1 并保存原值；若本次 Update 把灯泡爆掉（原版写 5），后置检测到不再是 -1：还原旧值并 `Gain(Lightbulb)`。没爆则原样还原，不产生任何碎片。
@@ -79,8 +79,8 @@ dotnet build "src\外部mod\ShrapnelVariants\ShrapnelVariants.csproj" -c Release
 
 ## 验证边界（重要）
 
-- 1.2.0 已做：Release 编译 0 警告 0 错误；DLL 内含两张原版内嵌图像数据；类型表确认现代补丁类（GroundGlassPatch / CustomItemBehaviourUpdatePatch / TurretShootPatch / SyringeMinigamePatch / WorldGenerationCreateExplosionPatch / ShardPatchRecover）均在，旧转译器类（ShrapnelTranspilers）已不存在。
-- **1.2.0 尚未在游戏内实测**：需要确认每个现代补丁被 HarmonyX 实际挂上（日志 `patched:` 应出现 `GroundGlass.OnCollisionEnter2D`、`CustomItemBehaviour.Update`、`TurretScript.Shoot`、`SyringeMinigame.Update`、`WorldGeneration.CreateExplosion`）、踩玻璃只出玻璃且可累加、各爆炸来源分布、拔出、联机两端同步。
+- 1.2.1 已做：Release 编译 0 警告 0 错误；DLL 内含两张原版内嵌图像数据；类型表确认现代补丁类（GroundGlassPatch / CustomItemBehaviourUpdatePatch / TurretShootPatch / SyringeMinigamePatch / WorldGenerationCreateExplosionPatch / ShardPatchRecover）均在，旧转译器类（ShrapnelTranspilers）已不存在。
+- **1.2.1 尚未在游戏内实测**：需要确认每个现代补丁被 HarmonyX 实际挂上（日志 `patched:` 应出现 `GroundGlass.OnCollisionEnter2D`、`CustomItemBehaviour.Update`、`TurretScript.Shoot`、`SyringeMinigame.Update`、`WorldGeneration.CreateExplosion`）、踩玻璃只出玻璃且可累加、各爆炸来源分布、拔出、联机两端同步。
 - 多人同步设计见上一节；1.1.0 加入，仍只在静态/编译层核对，未在真实多人房间跑过。
 
 ## 维护

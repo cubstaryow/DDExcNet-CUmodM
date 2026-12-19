@@ -66,61 +66,77 @@ namespace ShrapnelVariants
     [HarmonyPatch(typeof(GroundGlass), "OnCollisionEnter2D")]
     internal static class GroundGlassPatch
     {
+        private sealed class Snap
+        {
+            internal int Shrap;
+            internal float Pain;
+        }
+
+        private static readonly Dictionary<Limb, Snap> Snaps = new Dictionary<Limb, Snap>();
+        private static Body _snappedBody;
+
+        // Together 5.5.9 has its own GroundGlass prefix (TrapClaim.GlassHitLocal) for multiplayer.
+        // This prefix runs first only to take a snapshot, then lets Together / the original method run.
+        [HarmonyPriority(Priority.First)]
         [HarmonyPrefix]
         private static bool Prefix(GroundGlass __instance, Collision2D collision)
         {
-            if (__instance == null || collision == null) return true;
-
-            if (!collision.gameObject.TryGetComponent<Body>(out var component) ||
-                !(__instance.transform.position.y < component.transform.position.y))
-                return false;
-
-            Item wearableBySlotID = component.GetWearableBySlotID("feet");
-            if (wearableBySlotID != null)
+            Snaps.Clear();
+            _snappedBody = null;
+            if (collision == null || collision.gameObject == null) return true;
+            if (!collision.gameObject.TryGetComponent<Body>(out var body) || body == null || body.limbs == null) return true;
+            _snappedBody = body;
+            for (int i = 0; i < body.limbs.Length; i++)
             {
-                wearableBySlotID.SetCondition(wearableBySlotID.condition -
-                    0.1f * wearableBySlotID.Stats.wearableHitDurabilityLossMultiplier);
-                Sound.Play("glassshard", __instance.transform.position);
-                Sound.Play("glass", __instance.transform.position);
-                UnityEngine.Object.Destroy(__instance.gameObject);
-                return false;
+                Limb limb = body.limbs[i];
+                if (limb == null) continue;
+                Snaps[limb] = new Snap { Shrap = limb.shrapnel, Pain = limb.pain };
             }
+            return true;
+        }
 
-            Limb limb = ((UnityEngine.Random.value > 0.5f) ? component.limbs[11] : component.limbs[14]);
-            while (limb.dismembered)
-                limb = limb.connectedLimbs[0];
-            if (limb.prostheticInfo.hasProsthetic)
+        // After Together's prefix (or the original method in singleplayer) ran:
+        // a barefoot hit raised the chosen limb's pain and wrote shrapnel = 5.
+        // Restore that limb's old count and roll GroundGlass (3-5 glass) through the authority layer.
+        [HarmonyPostfix]
+        private static void Postfix(GroundGlass __instance, Collision2D collision)
+        {
+            Body body = _snappedBody;
+            _snappedBody = null;
+            if (body == null || Snaps.Count == 0)
             {
-                limb.skinHealth -= 10f;
-                Sound.Play("glass", __instance.transform.position);
-                UnityEngine.Object.Destroy(__instance.gameObject);
-                return false;
+                Snaps.Clear();
+                return;
             }
+            bool isLocal = PlayerCamera.main != null && PlayerCamera.main.body == body;
+            if (!isLocal)
+            {
+                Snaps.Clear();
+                return;
+            }
+            foreach (KeyValuePair<Limb, Snap> pair in Snaps)
+            {
+                Limb limb = pair.Key;
+                if (limb == null) continue;
+                Snap sn = pair.Value;
+                if (limb.prostheticInfo.hasProsthetic) continue;
+                if (limb.pain == sn.Pain) continue; // boots wore, or no limb was injured
+                limb.shrapnel = sn.Shrap;
+                ShrapnelNetwork.Gain(limb, ShardSource.GroundGlass);
+            }
+            Snaps.Clear();
+        }
 
-            limb.skinHealth -= UnityEngine.Random.Range(25f, 40f);
-            limb.muscleHealth -= 20f;
-            limb.bleedAmount += UnityEngine.Random.Range(5f, 20f);
-            limb.pain += 80f;
-            ShrapnelNetwork.Gain(limb, ShardSource.GroundGlass);
-            limb.body.adrenaline = 70f;
-            limb.CreateTemporarySprite(Resources.Load<Sprite>("Special/footglass"), 0f, null, scaleLimb: false, 60f,
-                (Limb x) => !x.hasShrapnel);
-            WoundView.view.AddImageToLimb(limb, Resources.Load<Sprite>("Special/footglasshealthpanel"), flip: false,
-                (Limb x) => !x.hasShrapnel || x.dismembered);
-            Sound.Play("glassshard", __instance.transform.position);
-            component.DoGoreSound();
-            component.talker.Invoke("TalkGlass", 30f);
-            UnityEngine.Object.Destroy(__instance.gameObject);
-            return false;
+        internal static void RecoverPending()
+        {
+            if (Snaps.Count == 0) return;
+            foreach (KeyValuePair<Limb, Snap> pair in Snaps)
+                if (pair.Key != null) pair.Key.shrapnel = pair.Value.Shrap;
+            Snaps.Clear();
+            _snappedBody = null;
         }
     }
 
-    // ------------------------------------------------------------------------------------------------
-    // Lightbulb: the original CustomItemBehaviour.Update writes component2.shrapnel = 5 when the bulb
-    // in head slot 2 survives 1500 ms. We keep the whole Update method, but while it runs on a lightbulb
-    // we park the target limb's shrapnel at -1. If the Update ends with a different value the bulb burst:
-    // restore the previous count and roll the Lightbulb profile through the authority layer.
-    // ------------------------------------------------------------------------------------------------
     [HarmonyPatch(typeof(CustomItemBehaviour), nameof(CustomItemBehaviour.Update))]
     internal static class CustomItemBehaviourUpdatePatch
     {
@@ -352,6 +368,7 @@ namespace ShrapnelVariants
     {
         internal static void RecoverPending()
         {
+            GroundGlassPatch.RecoverPending();
             CustomItemBehaviourUpdatePatch.RecoverPending();
             TurretShootPatch.RecoverPending();
             SyringeMinigamePatch.RecoverPending();

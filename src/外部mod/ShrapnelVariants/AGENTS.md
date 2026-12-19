@@ -1,6 +1,6 @@
 # ShrapnelVariants 维护说明
 
-独立外部模组：重置自旧 `更多破片-ShrapnelVariants.dll` 并补多人同步。保持程序集 / 插件名 `ShrapnelVariants`、GUID `local.casualtiesunknown.randomshrapnelpieces`、版本 **1.2.0**。
+独立外部模组：重置自旧 `更多破片-ShrapnelVariants.dll` 并补多人同步。保持程序集 / 插件名 `ShrapnelVariants`、GUID `local.casualtiesunknown.randomshrapnelpieces`、版本 **1.2.1**。
 
 ## 文件入口
 
@@ -9,8 +9,8 @@
   - `ShrapnelProfile` / `ShrapnelProfiles`：各来源数量/材质分布。
   - `ShrapnelState`：按 `Limb` 记录材质列表；`ApplyProfile`（累加）、`TrimToCount`、`GetVisuals`、`SetRemote`、`ResolveSprite`（金属/玻璃换内嵌贴图、木保留原版）。
   - `ShrapnelMinigameStartPatch` / `ShrapnelMinigameUpdatePatch`：`ShrapnelMinigame.Start`/`Update` 的普通 Postfix，按种类套贴图并在 >5 时克隆碎片对象。
-- `ShrapnelPatches.cs`：1.2.0 起的**现代 HarmonyX 补丁**（无 IL 转译器）。
-  - `GroundGlassPatch`：`[HarmonyPrefix]` 整段接管 `GroundGlass.OnCollisionEnter2D`，`shrapnel = 5` → `ShrapnelNetwork.Gain(limb, GroundGlass)`。
+- `ShrapnelPatches.cs`：1.2.1 起的**现代 HarmonyX 补丁**（无 IL 转译器）。
+  - `GroundGlassPatch`：`[HarmonyPriority(Priority.First)] [HarmonyPrefix]` 快照（记录各 Limb 的 `shrapnel`/`pain`）+ `[HarmonyPostfix]` 调整。Together 5.5.9 自己的 GroundGlass 多人前缀或单机原版照常运行；后置只对本地 Body 中 `pain` 确实升高的非假肢 Limb 还原旧 `shrapnel` 再 `Gain(limb, GroundGlass)`。`GroundGlassPatch.RecoverPending` 兜底还原。
   - `CustomItemBehaviourUpdatePatch`：`CustomItemBehaviour.Update` Prefix/Postfix，仅 `lightbulb`（哨兵 -1 检测爆裂 → `Gain(Lightbulb)`）。
   - `TurretShootPatch`：`TurretScript.Shoot`（静态）Prefix/Postfix 哨兵 → 命中肢体还原后 `Gain(Bullet)`。
   - `SyringeMinigamePatch`：`SyringeMinigame.Update` Prefix/Postfix，经 `AccessTools.Field(typeof(SyringeMinigame), "limb")` 取目标 → 事故后 `Gain(Syringe)`。

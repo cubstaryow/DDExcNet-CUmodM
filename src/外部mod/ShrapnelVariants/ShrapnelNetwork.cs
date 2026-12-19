@@ -109,6 +109,34 @@ namespace ShrapnelVariants
             }
         }
 
+        // GroundGlass is a special case: Together 5.5.9 also owns the barefoot glass hit.
+        // On the first hit Together's own claim applied the damage on the host copy (shrapnel 5).
+        // Later hits Together skips the re-injury once the limb has shrapnel, so the host re-applies
+        // the same barefoot damage here and queues a health publish; otherwise clients get the
+        // one-hit server health back and only the first step seems to hurt.
+        private static void HandleGroundGlass(ScavPlayer plr, Limb limb)
+        {
+            int recorded = ShrapnelState.RecordedCount(limb);
+            int actual = limb.shrapnel;
+            if (recorded == 0 && actual == 5)
+            {
+                limb.shrapnel = 0;
+            }
+            else
+            {
+                if (recorded > 0 && !limb.prostheticInfo.hasProsthetic)
+                {
+                    limb.skinHealth -= UnityEngine.Random.Range(25f, 40f);
+                    limb.muscleHealth -= 20f;
+                    limb.bleedAmount += UnityEngine.Random.Range(5f, 20f);
+                    limb.pain += 80f;
+                }
+                limb.shrapnel = recorded;
+            }
+            ShrapnelState.ApplyProfile(limb, ProfileOf(ShardSource.GroundGlass));
+            BroadcastState(limb);
+        }
+
         private static void BroadcastState(Limb limb)
         {
             if (limb == null || !Net.IsRunning || !Net.IsServer) return;
@@ -141,6 +169,11 @@ namespace ShrapnelVariants
                 if (!target.TryGetLimb(out Limb limb) || limb == null || limb.body == null) return;
 
                 // The client never rolls. The host is the only place a shard list grows.
+                if (source == ShardSource.GroundGlass)
+                {
+                    HandleGroundGlass(plr, limb);
+                    return;
+                }
                 ShrapnelState.ApplyProfile(limb, ProfileOf(source));
                 BroadcastState(limb);
             }
