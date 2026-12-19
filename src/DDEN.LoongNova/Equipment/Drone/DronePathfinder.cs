@@ -41,8 +41,8 @@ namespace DDEN.LoongNova
 
     public static class DronePathfinder
     {
-        public const int GridRadius = 18;
-        public const int MaxExpansions = 320;
+        public const int GridRadius = 26;
+        public const int MaxExpansions = 768;
 
         private static readonly (int dx, int dy, int cost)[] Directions =
         {
@@ -79,17 +79,35 @@ namespace DDEN.LoongNova
             if (Math.Abs(goal.X - centerX) > GridRadius || Math.Abs(goal.Y - centerY) > GridRadius)
                 return new DronePathResult(null, false, true);
 
-            if (isBlocked(goal.X, goal.Y))
+            int width = GridRadius * 2 + 1;
+            int total = width * width;
+            sbyte[] blockedCache = new sbyte[total];
+
+            int ToIndex(int x, int y) => (y - (centerY - GridRadius)) * width + (x - (centerX - GridRadius));
+            bool InBounds(int x, int y) =>
+                x >= centerX - GridRadius && x <= centerX + GridRadius &&
+                y >= centerY - GridRadius && y <= centerY + GridRadius;
+
+            bool IsBlockedCached(int x, int y)
             {
-                if (!TryFindNearestWalkable(goal, centerX, centerY, isBlocked, out goal))
+                if (!InBounds(x, y)) return isBlocked(x, y);
+                int idx = ToIndex(x, y);
+                sbyte cached = blockedCache[idx];
+                if (cached != 0) return cached == 2;
+                bool blocked = isBlocked(x, y);
+                blockedCache[idx] = blocked ? (sbyte)2 : (sbyte)1;
+                return blocked;
+            }
+
+            if (IsBlockedCached(goal.X, goal.Y))
+            {
+                if (!TryFindNearestWalkable(goal, centerX, centerY, IsBlockedCached, out goal))
                     return new DronePathResult(null, false, true);
             }
 
             if (start.Equals(goal))
                 return new DronePathResult(new List<Vector2> { goalWorld }, true, false);
 
-            int width = GridRadius * 2 + 1;
-            int total = width * width;
             int[] gScore = new int[total];
             int[] parent = new int[total];
             bool[] closed = new bool[total];
@@ -98,11 +116,6 @@ namespace DDEN.LoongNova
                 gScore[i] = int.MaxValue;
                 parent[i] = -1;
             }
-
-            int ToIndex(int x, int y) => (y - (centerY - GridRadius)) * width + (x - (centerX - GridRadius));
-            bool InBounds(int x, int y) =>
-                x >= centerX - GridRadius && x <= centerX + GridRadius &&
-                y >= centerY - GridRadius && y <= centerY + GridRadius;
 
             int startIdx = ToIndex(start.X, start.Y);
             int goalIdx = ToIndex(goal.X, goal.Y);
@@ -148,13 +161,13 @@ namespace DDEN.LoongNova
 
                     int nIdx = ToIndex(nx, ny);
                     if (closed[nIdx]) continue;
-                    if (isBlocked(nx, ny)) continue;
+                    if (IsBlockedCached(nx, ny)) continue;
 
                     // Prevent diagonal corner-cutting through solid blocks
                     if (Directions[d].dx != 0 && Directions[d].dy != 0)
                     {
-                        if (isBlocked(current.x + Directions[d].dx, current.y) ||
-                            isBlocked(current.x, current.y + Directions[d].dy))
+                        if (IsBlockedCached(current.x + Directions[d].dx, current.y) ||
+                            IsBlockedCached(current.x, current.y + Directions[d].dy))
                             continue;
                     }
 

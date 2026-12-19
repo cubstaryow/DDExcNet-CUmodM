@@ -3,7 +3,10 @@ using DDEN.LoongNova;
 public class ItemInfo { public delegate void Use(Body body,Item item);public Use useAction;public string category="food";public bool usable=true; }
 public class LiquidItemInfo:ItemInfo { public float capacity; }
 public class WaterContainerItem { }
-public class Item { public string id="testfood";public float condition=1;public ItemInfo Stats=new ItemInfo();public WaterContainerItem Liquid;public T GetComponent<T>()where T:class=>Liquid as T; }
+namespace UnityEngine { public static class Object { public static void Destroy(object obj) {} } }
+public class NonDescriptCan { public float foodValue; public float waterValue; }
+public static class FakeTuning { public static float BaoziHunger => 14f; public static float BaoziConditionCost => 0.25f; }
+public class Item { public string id="testfood";public float condition=1;public ItemInfo Stats=new ItemInfo();public WaterContainerItem Liquid;public NonDescriptCan Can;public Item gameObject => this;public T GetComponent<T>()where T:class=>Liquid as T;public object GetComponent(string name)=>name=="NonDescriptCan"?Can:null; }
 public class Body { public int charType;public float sickness; public void Eat(float hunger,float fat,int type) { throw new Exception("Food callback must never execute"); }public void Drink(float water){throw new Exception("Food callback must never execute");} }
 internal static class Program
 {
@@ -14,12 +17,12 @@ internal static class Program
         Check(Math.Abs(NutritionQualityRules.Recover(50,30)-53)<0.00001f,"Thirty seconds heals three health/mood points");
         Check(NutritionQualityRules.Recover(99.99f,1)==100 && NutritionQualityRules.Recover(110,1)==110,
             "Recovery caps at normal without reducing an existing bonus");
-        Check(Math.Abs(NutritionQualityRules.Weight(-10,30)+8.2f)<0.00001f,"Underweight compensates moderately (+1.8 over thirty seconds)");
-        Check(NutritionQualityRules.Weight(-0.05f,1)==0 && NutritionQualityRules.Weight(0.01f,1)==0 && NutritionQualityRules.Weight(0,30)==0,
+        Check(Math.Abs(NutritionQualityRules.Weight(-10,30)+2.8f)<0.00001f,"Underweight compensates at 4x rate (+7.2 over thirty seconds)");
+        Check(NutritionQualityRules.Weight(-0.1f,1)==0 && NutritionQualityRules.Weight(0.04f,1)==0 && NutritionQualityRules.Weight(0,30)==0,
             "Weight alignment clamps at zero from either side without overshooting");
-        Check(Math.Abs(NutritionQualityRules.Weight(10,30)-9.55f)<0.00001f
+        Check(Math.Abs(NutritionQualityRules.Weight(10,30)-8.2f)<0.00001f
             && NutritionQualityRules.UnderweightRatePerSecond > NutritionQualityRules.OverweightRatePerSecond,
-            "Overweight aligns gently toward zero at a lower rate than underweight");
+            "Overweight aligns toward zero at 4x rate (still lower than underweight)");
         Check(Math.Abs(NutritionQualityRules.HealBone(100,30)-94f)<0.00001f
             && NutritionQualityRules.HealBone(3,30)==0 && NutritionQualityRules.HealBone(0,30)==0
             && NutritionQualityRules.HealBone(50,-1)==50 && NutritionQualityRules.HealBone(50,float.NaN)==50
@@ -40,11 +43,54 @@ internal static class Program
         food.condition=0.5f;Check(SolidFoodNutrition.TryValue(food,out v)&&v==29,"Remaining portion only");
         food.condition=0.1f;Check(SolidFoodNutrition.TryValue(food,out v)&&v==29,"Native final bite semantics");
         food.condition=0;Check(!SolidFoodNutrition.TryValue(food,out v),"Empty food rejected");food.condition=1;
-        food.id="nondescriptcan";Check(!SolidFoodNutrition.TryValue(food,out v),"Unmarked can rejected");food.id="testfood";
+        food.id="nondescriptcan";Check(!SolidFoodNutrition.TryValue(food,out v),"Unmarked can without component rejected");
+        food.Can=new NonDescriptCan{foodValue=10f,waterValue=2f};
+        Check(SolidFoodNutrition.TryValue(food,out v)&&Math.Abs(v-100f)<0.001f,"NonDescriptCan with component priced across 5 bites");
+        food.Can=null;food.id="testfood";
+
+        // Custom-category food (e.g. cookedanimalflesh / geofruit)
+        food.Stats=new ItemInfo{category="custom",useAction=(body,item)=>{body.Eat(8.5f,1f,1);item.condition--;}};
+        Check(SolidFoodNutrition.TryValue(food,out v)&&Math.Abs(v-8.5f)<0.001f,"Custom-category solid foods are accepted");
+
+        // Single-use zeroing condition (spicevineleaf / heatfernsponge)
+        food.Stats=new ItemInfo{category="custom",useAction=(body,item)=>{item.condition=0f;body.Eat(8f,0.15f,2);}};
+        Check(SolidFoodNutrition.TryValue(food,out v)&&Math.Abs(v-8f)<0.001f,"Single-use condition=0 foods are accepted");
+
+        // Destroy(item.gameObject) single-use food (exposedcore)
+        food.Stats=new ItemInfo{category="custom",useAction=(body,item)=>{body.Eat(12f,1f,0);body.Drink(15f);UnityEngine.Object.Destroy(item.gameObject);}};
+        Check(SolidFoodNutrition.TryValue(food,out v)&&Math.Abs(v-87f)<0.001f,"Destroy-on-eat foods are accepted");
+
+        // Branching food with random fat arg (browncap-style): takes conservative min food (7f)
+        food.Stats=new ItemInfo{category="custom",useAction=(body,item)=>{
+            item.condition--;
+            float r=body.sickness;
+            if(r<20f)body.Eat(10f,r,0);
+            else if(r<50f)body.Eat(10f,r*0.5f,0);
+            else body.Eat(7f,r,0);
+        }};
+        Check(SolidFoodNutrition.TryValue(food,out v)&&Math.Abs(v-7f)<0.001f,"Branching foods use conservative minimum nutrition");
+
+        // Many sequential non-sensitive branches (funguschunk-style) finish in O(N)
+        food.Stats=new ItemInfo{category="custom",useAction=(body,item)=>{
+            item.condition--;body.Eat(10f,0.25f,0);
+            if(body.charType==1)body.sickness+=1;if(body.charType==2)body.sickness+=2;if(body.charType==3)body.sickness+=3;
+            if(body.charType==4)body.sickness+=4;if(body.charType==5)body.sickness+=5;if(body.charType==6)body.sickness+=6;
+            if(body.charType==7)body.sickness+=7;if(body.charType==8)body.sickness+=8;if(body.charType==9)body.sickness+=9;
+            if(body.charType==10)body.sickness+=10;if(body.charType==11)body.sickness+=11;if(body.charType==12)body.sickness+=12;
+        }};
+        Check(SolidFoodNutrition.TryValue(food,out v)&&Math.Abs(v-10f)<0.001f,"Sequential non-sensitive branches complete cleanly");
+
+        // Mod food using static property getters + Math.Max(0f, item.condition - cost) (Baozi-style)
+        food.Stats=new ItemInfo{category="food",useAction=(body,item)=>{
+            if(body==null||item==null)return;
+            body.Eat(FakeTuning.BaoziHunger,1f,0);
+            item.condition=Math.Max(0f,item.condition-FakeTuning.BaoziConditionCost);
+        }};
+        Check(SolidFoodNutrition.TryValue(food,out v)&&Math.Abs(v-56f)<0.001f,"Mod foods with static config getters and Math.Max deduction are accepted");
         food.Liquid=new WaterContainerItem();Check(!SolidFoodNutrition.TryValue(food,out v),"Liquid component rejected");food.Liquid=null;
         var action=food.Stats.useAction;food.Stats=new LiquidItemInfo{capacity=100,useAction=action};Check(!SolidFoodNutrition.TryValue(food,out v),"Liquid definitions rejected even without component");
         food.Stats=new LiquidItemInfo{capacity=0,useAction=action};
-        Check(SolidFoodNutrition.TryValue(food,out v)&&v==58,"Solid custom items inheriting LiquidItemInfo are accepted when they have no fluid capacity");
+        Check(SolidFoodNutrition.TryValue(food,out v)&&v==56,"Solid custom items inheriting LiquidItemInfo are accepted when they have no fluid capacity");
         food.Stats=new ItemInfo{useAction=(body,item)=>{body.Eat(14,1.2f,1);item.condition-=0.334f;}};
         Check(SolidFoodNutrition.TryValue(food,out v)&&v==42,"Three burger bites without losing rounding information");
         food.Stats.useAction=(body,item)=>{if(item.condition>0){body.Eat(12,0.5f,1);item.condition-=0.5f;}};

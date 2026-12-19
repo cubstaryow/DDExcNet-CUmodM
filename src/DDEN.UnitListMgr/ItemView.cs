@@ -9,26 +9,35 @@ namespace DDEN.UnitListMgr
 {
     internal sealed class ItemView
     {
+        private enum ViewTab { Items, Entities, Journal }
         private readonly SpawnService _service;
         private readonly string[] _slots;
         private readonly Action _saveSlots;
+        private readonly Func<string> _getArmedId;
+        private readonly Func<int> _getArmedCount;
+        private readonly Action<string, int> _armEntity;
+        private readonly Action _clearArmed;
         private List<string> _all = new List<string>(), _filtered = new List<string>();
-        private ItemSource _sources = ItemSource.All;
+        private List<EntityEntry> _allEntities = new List<EntityEntry>(), _filteredEntities = new List<EntityEntry>();
+        private ItemSource _sources = ItemSource.All, _entitySources = ItemSource.All;
         private ItemKind _kinds;
+        private EntityKind _entityKinds;
         private readonly Dictionary<string, ItemSource> _origins = new Dictionary<string, ItemSource>();
         private readonly Dictionary<string, ItemKind> _types = new Dictionary<string, ItemKind>();
         private int _languageRevision = -1;
         private bool _showFilters;
-        private bool _showJournal, _showErrorDetails;
+        private ViewTab _tab = ViewTab.Items;
+        private bool _showErrorDetails;
         private Vector2 _errorDetailsScroll;
         private Vector2 _journalScroll, _recordScroll;
         private SpawnRecord _record;
         private string _search = "", _lastSearch, _selected, _error = "";
+        private string _entitySearch = "", _lastEntitySearch, _selectedEntity, _entityCount = "1";
         private string _count = "1", _condition = "100", _rounds = "0", _battery = "";
         private bool _hasMag, _editBattery, _editLiquids;
         private ItemDefaults _spec;
-        private Vector2 _listScroll, _detailScroll;
-        private float _detailHeight = 900;
+        private Vector2 _listScroll, _detailScroll, _entityListScroll, _entityDetailScroll;
+        private float _detailHeight = 900, _entityDetailHeight = 700;
         private readonly List<(string Id, string Amount)> _liquids = new List<(string, string)>();
         private string _picker, _pickSearch = "";
         private int _liquidIndex;
@@ -37,7 +46,17 @@ namespace DDEN.UnitListMgr
         private static string T(string zh, string en) => UnitListPlugin.T(zh, en);
         private static string Number(float value) => value.ToString("0.####", CultureInfo.InvariantCulture);
         private static bool Float(string value, out float result) => float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out result) && SpawnRules.Finite(result);
-        internal ItemView(SpawnService service, string[] slots, Action saveSlots) { _service = service; _slots = slots; _saveSlots = saveSlots; }
+        internal ItemView(SpawnService service, string[] slots, Action saveSlots,
+            Func<string> getArmedId, Func<int> getArmedCount, Action<string, int> armEntity, Action clearArmed)
+        {
+            _service = service;
+            _slots = slots;
+            _saveSlots = saveSlots;
+            _getArmedId = getArmedId;
+            _getArmedCount = getArmedCount;
+            _armEntity = armEntity;
+            _clearArmed = clearArmed;
+        }
 
         internal void Draw(Rect area)
         {
@@ -47,9 +66,25 @@ namespace DDEN.UnitListMgr
                 int count = Item.GlobalItems?.Count ?? 0;
                 if (count != _knownCount) Refresh();
             }
-            if (_languageRevision != DdenLocalization.Revision) { _languageRevision = DdenLocalization.Revision; _lastSearch = null; }
-            if (DdenUI.Button(new Rect(area.x, area.y, 102, 28), T("物品", "Items"), !_showJournal)) _showJournal = false;
-            if (DdenUI.Button(new Rect(area.x + 108, area.y, 112, 28), T("生成记录", "Spawn history"), _showJournal)) _showJournal = true;
+            if (_languageRevision != DdenLocalization.Revision) { _languageRevision = DdenLocalization.Revision; _lastSearch = null; _lastEntitySearch = null; }
+            if (DdenUI.Button(new Rect(area.x, area.y, 92, 28), T("物品", "Items"), _tab == ViewTab.Items)) _tab = ViewTab.Items;
+            if (DdenUI.Button(new Rect(area.x + 98, area.y, 120, 28), T("单位 / 生物", "Units & Hostiles"), _tab == ViewTab.Entities))
+            {
+                _tab = ViewTab.Entities;
+                if (_allEntities.Count == 0) RefreshEntities();
+            }
+            if (DdenUI.Button(new Rect(area.x + 224, area.y, 108, 28), T("生成记录", "Spawn history"), _tab == ViewTab.Journal)) _tab = ViewTab.Journal;
+            string armedId = _getArmedId?.Invoke();
+            if (!string.IsNullOrWhiteSpace(armedId) && area.width > 480)
+            {
+                float chipX = area.x + 340;
+                float chipW = area.xMax - chipX;
+                string chipText = T("已武装：", "Armed: ") + Catalog.EntityName(armedId) + " ×" + (_getArmedCount?.Invoke() ?? 1);
+                DdenUI.Fill(new Rect(chipX, area.y, chipW - 56, 28), new Color(0.16f, 0.24f, 0.30f, 0.85f));
+                DdenUI.Frame(new Rect(chipX, area.y, chipW - 56, 28), DdenUI.Accent);
+                DdenUI.Label(new Rect(chipX + 8, area.y + 3, chipW - 72, 22), DdenUI.ElideToWidth(chipText, chipW - 72), DdenUI.Sub);
+                if (DdenUI.Button(new Rect(area.xMax - 52, area.y, 52, 28), T("取消", "Clear"))) _clearArmed?.Invoke();
+            }
             area = new Rect(area.x, area.y + 38, area.width, Mathf.Max(40, area.height - 38));
             if (!string.IsNullOrEmpty(_service.Status))
             {
@@ -68,16 +103,33 @@ namespace DDEN.UnitListMgr
                     area = new Rect(area.x, area.y + details.height + 8, area.width, Mathf.Max(40, area.height - details.height - 8));
                 }
             }
-            if (_showJournal) { DrawJournal(area); return; }
+            if (_tab == ViewTab.Journal) { DrawJournal(area); return; }
             float leftWidth = Mathf.Max(160, Mathf.Min(area.width * 0.62f, area.width - 290));
             var left = new Rect(area.x, area.y, leftWidth, area.height);
             var right = new Rect(left.xMax + 12, area.y, Mathf.Max(150, area.width - leftWidth - 12), area.height);
+            if (_tab == ViewTab.Entities)
+            {
+                if (_allEntities.Count == 0) RefreshEntities();
+                DrawEntityList(left);
+                DdenUI.Fill(right, DdenUI.Panel);
+                var evp = new Rect(right.x + 8, right.y + 8, right.width - 16, right.height - 16);
+                _entityDetailScroll = DdenUI.BeginScrollView(evp, _entityDetailScroll, new Rect(0, 0, evp.width - 20, _entityDetailHeight));
+                try { DrawEntityDetail(evp.width - 20); }
+                finally { DdenUI.EndScrollView(); }
+                return;
+            }
             DrawList(left);
             DdenUI.Fill(right, DdenUI.Panel);
             var viewport = new Rect(right.x + 8, right.y + 8, right.width - 16, right.height - 16);
             _detailScroll = DdenUI.BeginScrollView(viewport, _detailScroll, new Rect(0, 0, viewport.width - 20, _detailHeight));
             try { DrawDetail(viewport.width - 20); }
             finally { DdenUI.EndScrollView(); }
+        }
+        private void RefreshEntities()
+        {
+            Catalog.RefreshEntities();
+            _allEntities = Catalog.Entities();
+            _lastEntitySearch = null;
         }
         private void Refresh()
         {
@@ -262,23 +314,165 @@ namespace DDEN.UnitListMgr
             GUI.enabled = enabled && _service.CanSubmit && SpawnService.LocalBody != null;
             try
             {
-                if (DdenUI.Button(new Rect(0, y, width, 34), T("生成物品 · 本玩家脚下", "Spawn item · at your feet"), true)) Generate();
+                float half = (width - 6) * 0.5f;
+                if (DdenUI.Button(new Rect(0, y, half, 34), T("直接给予自身", "Give to self"), true)) Generate(true);
+                if (DdenUI.Button(new Rect(half + 6, y, half, 34), T("生成到身旁", "Spawn nearby"))) Generate(false);
             }
             finally { GUI.enabled = enabled; }
             y += 41;
             if (SpawnService.IsGuest && !_service.GuestChannelReady) Label(T("客机生成所需的 CCL 请求通道尚不可用。", "The CCL request channel required for guest spawning is unavailable."), DdenUI.Sub, 42);
             if (Mp.IsRunning) Label(T("多人：须开启主机作弊；客机另须允许客机作弊。", "MP: host cheats required; guests also need client cheats."), DdenUI.Sub, 42);
 
-            Label(T("快捷轮盘 · 按住 ", "Quick menu · hold ") + UnitListPlugin.QuickKeyLabel, DdenUI.Title, 27);
+            Label(T("快捷轮盘 · 按住 ", "Quick wheel · hold ") + UnitListPlugin.QuickKeyLabel, DdenUI.Title, 27);
             Label(T("只使用默认属性，在鼠标位置生成；中心 / Esc 取消。", "Default properties only; spawns at cursor. Center / Esc cancels."), DdenUI.Sub, 42);
             for (int i = 0; i < 8; i++)
             {
-                string text = (i + 1) + "  " + (string.IsNullOrWhiteSpace(_slots[i]) ? T("空槽 · 点击分配当前物品", "Empty · assign selected item") : Catalog.Name(_slots[i]));
-                if (DdenUI.Button(new Rect(0, y, width - 33, 25), text)) { _slots[i] = _selected; _saveSlots(); }
+                string slotLabel = FormatSlotLabel(i);
+                if (DdenUI.Button(new Rect(0, y, width - 33, 25), slotLabel)) { _slots[i] = SpawnRules.EncodeSlot(_selected, false); _saveSlots(); }
                 if (DdenUI.Button(new Rect(width - 28, y, 28, 25), "×")) { _slots[i] = ""; _saveSlots(); }
                 y += 31;
             }
             _detailHeight = y + 10;
+        }
+        private string FormatSlotLabel(int index)
+        {
+            if (!SpawnRules.ParseSlot(_slots[index], out bool isEntity, out string targetId))
+                return (index + 1) + "  " + T("空槽 · 点击分配当前", "Empty · assign selected");
+            string prefix = "";
+            if (isEntity)
+            {
+                var kind = Catalog.TryGetEntity(targetId, out var e) ? e.Kind : EntityKind.Unit;
+                prefix = kind == EntityKind.Hostile ? T("[敌] ", "[H] ")
+                    : kind == EntityKind.Hazard ? T("[陷] ", "[T] ")
+                    : T("[单] ", "[U] ");
+            }
+            return (index + 1) + "  " + prefix + Catalog.DisplayName(targetId, isEntity);
+        }
+        private static Color EntityAccent(EntityKind kind) =>
+            kind == EntityKind.Hostile ? new Color(0.92f, 0.34f, 0.30f)
+            : kind == EntityKind.Hazard ? new Color(0.96f, 0.68f, 0.26f)
+            : new Color(0.48f, 0.78f, 0.96f);
+        private static string EntityKindLabel(EntityKind kind) =>
+            kind == EntityKind.Hostile ? T("敌对目标", "Hostile")
+            : kind == EntityKind.Hazard ? T("陷阱炮台", "Hazard")
+            : T("单位建筑", "Unit");
+        private void DrawEntityList(Rect box)
+        {
+            _entitySearch = DdenUI.TextField(new Rect(box.x, box.y, box.width - 64, 27), _entitySearch);
+            if (DdenUI.Button(new Rect(box.xMax - 58, box.y, 58, 27), T("刷新", "Refresh"))) RefreshEntities();
+            float top = box.y + 34;
+            float btnW = (box.width - 12) * 0.25f;
+            if (DdenUI.Button(new Rect(box.x, top, btnW, 24), T("全部", "All"), _entityKinds == 0)) { _entityKinds = 0; _lastEntitySearch = null; }
+            if (DdenUI.Button(new Rect(box.x + (btnW + 4), top, btnW, 24), T("敌对目标", "Hostile"), _entityKinds == EntityKind.Hostile)) { _entityKinds = EntityKind.Hostile; _lastEntitySearch = null; }
+            if (DdenUI.Button(new Rect(box.x + (btnW + 4) * 2, top, btnW, 24), T("陷阱炮台", "Hazard"), _entityKinds == EntityKind.Hazard)) { _entityKinds = EntityKind.Hazard; _lastEntitySearch = null; }
+            if (DdenUI.Button(new Rect(box.x + (btnW + 4) * 3, top, btnW, 24), T("单位建筑", "Unit"), _entityKinds == EntityKind.Unit)) { _entityKinds = EntityKind.Unit; _lastEntitySearch = null; }
+            top += 30;
+            bool srcNat = (_entitySources & ItemSource.Native) != 0;
+            bool nextNat = DdenUI.CheckBoxLabeled(new Rect(box.x, top, 86, 22), srcNat, T("原版", "Vanilla"));
+            if (nextNat != srcNat) { _entitySources ^= ItemSource.Native; _lastEntitySearch = null; }
+            bool srcCcl = (_entitySources & ItemSource.Ccl) != 0;
+            bool nextCcl = DdenUI.CheckBoxLabeled(new Rect(box.x + 90, top, 92, 22), srcCcl, T("CCL 模组", "CCL"));
+            if (nextCcl != srcCcl) { _entitySources ^= ItemSource.Ccl; _lastEntitySearch = null; }
+            if (_lastEntitySearch != _entitySearch)
+            {
+                _lastEntitySearch = _entitySearch;
+                _filteredEntities = _allEntities.Where(e =>
+                    EntityFilters.Matches(e.Source, e.Kind, _entitySources, _entityKinds)
+                    && (e.Id.IndexOf(_entitySearch, StringComparison.OrdinalIgnoreCase) >= 0
+                        || e.Name.IndexOf(_entitySearch, StringComparison.OrdinalIgnoreCase) >= 0)).ToList();
+                _entityListScroll = Vector2.zero;
+            }
+            DdenUI.Label(new Rect(box.x + 190, top, box.width - 190, 22), _filteredEntities.Count + " / " + _allEntities.Count, DdenUI.Sub);
+            top += 28;
+            var view = new Rect(box.x, top, box.width, Mathf.Max(25, box.yMax - top));
+            const float pitch = 78;
+            int columns = Mathf.Max(1, (int)((view.width - 20) / 94));
+            float cellWidth = (view.width - 20) / columns;
+            int rows = Mathf.CeilToInt(_filteredEntities.Count / (float)columns);
+            _entityListScroll = DdenUI.BeginScrollView(view, _entityListScroll, new Rect(0, 0, view.width - 20, rows * pitch));
+            try
+            {
+                int firstRow = Mathf.Max(0, (int)(_entityListScroll.y / pitch));
+                int end = Mathf.Min(_filteredEntities.Count, (firstRow + Mathf.CeilToInt(view.height / pitch) + 2) * columns);
+                var nameStyle = new GUIStyle(DdenUI.Sub) { alignment = TextAnchor.MiddleCenter };
+                for (int i = firstRow * columns; i < end; i++)
+                {
+                    var e = _filteredEntities[i];
+                    var cell = new Rect(i % columns * cellWidth, i / columns * pitch, cellWidth - 4, pitch - 4);
+                    bool selected = string.Equals(e.Id, _selectedEntity, StringComparison.OrdinalIgnoreCase);
+                    bool hovered = cell.Contains(Event.current.mousePosition);
+                    Color accent = EntityAccent(e.Kind);
+                    DdenUI.Fill(cell, selected || hovered ? DdenUI.PanelAlt : DdenUI.Panel);
+                    DdenUI.Frame(cell, selected ? accent : DdenUI.AccentDim);
+                    DdenUI.Fill(new Rect(cell.x, cell.y, selected ? 4 : 2, cell.height), accent);
+                    Catalog.DrawIcon(new Rect(cell.center.x - 19, cell.y + 6, 38, 38), e.Id, true);
+                    DdenUI.Label(new Rect(cell.x + 4, cell.y + 49, cell.width - 8, 20), DdenUI.ElideToWidth(e.Name, cell.width - 8, nameStyle), nameStyle);
+                    DdenUI.Hover(cell, $"{e.Name}\n{e.Id} · {EntityKindLabel(e.Kind)} · HP {Number(e.Health)}");
+                    if (GUI.Button(cell, GUIContent.none, GUIStyle.none)) { _selectedEntity = e.Id; _entityDetailScroll = Vector2.zero; }
+                }
+                if (_filteredEntities.Count == 0)
+                    DdenUI.Label(new Rect(8, 8, view.width - 30, 48), T("没有符合条件的单位或敌对目标。", "No matching units or hostiles."), DdenUI.Sub);
+            }
+            finally { DdenUI.EndScrollView(); }
+        }
+        private void DrawEntityDetail(float width)
+        {
+            float y = 0;
+            void Label(string text, GUIStyle style = null, float height = 23)
+            {
+                DdenUI.Label(new Rect(0, y, width, height), text, style ?? DdenUI.Row); y += height + 3;
+            }
+            Label(T("单位 / 敌对生成", "Unit & Hostile Spawner"), DdenUI.Title);
+            if (string.IsNullOrWhiteSpace(_selectedEntity) || !Catalog.TryGetEntity(_selectedEntity, out var e))
+            {
+                Label(T("点击左侧单位或敌对目标，武装到快捷键后可在鼠标位置生成。", "Select a unit or hostile on the left to arm it for cursor spawning."), DdenUI.Sub, 44);
+                return;
+            }
+            Catalog.DrawIcon(new Rect(0, y, 54, 54), e.Id, true);
+            DdenUI.Label(new Rect(64, y, width - 64, 28), e.Name, DdenUI.Title);
+            DdenUI.Label(new Rect(64, y + 28, width - 64, 22), e.Id, DdenUI.Sub);
+            y += 64;
+            Label(T("类型：", "Type: ") + EntityKindLabel(e.Kind) + " · " + (e.Source == ItemSource.Ccl ? "CCL" : T("原版", "Vanilla")), DdenUI.Sub);
+            Label(T("生命值：", "HP: ") + (e.Indestructible ? T("无敌", "Indestructible") : Number(e.Health))
+                + (e.RequireGround ? T(" · 需贴地", " · Ground") : ""), DdenUI.Sub);
+            if (!string.IsNullOrWhiteSpace(e.Description))
+            {
+                var descStyle = new GUIStyle(DdenUI.Sub) { wordWrap = true };
+                float dh = Mathf.Min(90, descStyle.CalcHeight(new GUIContent(e.Description), width));
+                DdenUI.Label(new Rect(0, y, width, dh), e.Description, descStyle);
+                y += dh + 6;
+            }
+            DdenUI.Label(new Rect(0, y, width * 0.55f, 25), T("单次生成数量（1–5）", "Spawn count (1–5)"), DdenUI.Row);
+            _entityCount = DdenUI.TextField(new Rect(width * 0.57f, y, width * 0.43f, 25), _entityCount);
+            y += 33;
+            int parsedCount = int.TryParse(_entityCount, NumberStyles.Integer, CultureInfo.InvariantCulture, out int c)
+                ? Math.Max(1, Math.Min(SpawnRules.MaxEntityCount, c)) : 1;
+            bool isThisArmed = string.Equals(_getArmedId?.Invoke(), e.Id, StringComparison.OrdinalIgnoreCase)
+                && (_getArmedCount?.Invoke() ?? 1) == parsedCount;
+            if (isThisArmed)
+            {
+                if (DdenUI.Button(new Rect(0, y, width, 34), T($"已武装 · 点击恢复 {UnitListPlugin.QuickKeyLabel} 轮盘", $"Armed · Click to restore {UnitListPlugin.QuickKeyLabel} wheel"), true))
+                    _clearArmed?.Invoke();
+            }
+            else
+            {
+                if (DdenUI.Button(new Rect(0, y, width, 34), T($"设为 {UnitListPlugin.QuickKeyLabel} 鼠标生成目标", $"Arm for {UnitListPlugin.QuickKeyLabel} cursor spawn"), true))
+                    _armEntity?.Invoke(e.Id, parsedCount);
+            }
+            y += 40;
+            Label(T($"关闭面板后直接按 {UnitListPlugin.QuickKeyLabel} 在鼠标处生成；按 Ctrl+{UnitListPlugin.QuickKeyLabel} 可随时切回九宫格轮盘。",
+                $"After closing, press {UnitListPlugin.QuickKeyLabel} to spawn at cursor; press Ctrl+{UnitListPlugin.QuickKeyLabel} anytime to restore the wheel."), DdenUI.Sub, 44);
+            if (Mp.IsRunning)
+                Label(T("多人：须开启主机作弊；客机另须允许客机作弊。", "MP: host cheats required; guests also need client cheats."), DdenUI.Sub, 38);
+
+            Label(T("也可加入快捷轮盘 · 按住 ", "Or assign to quick wheel · hold ") + UnitListPlugin.QuickKeyLabel, DdenUI.Title, 27);
+            for (int i = 0; i < 8; i++)
+            {
+                if (DdenUI.Button(new Rect(0, y, width - 33, 25), FormatSlotLabel(i))) { _slots[i] = SpawnRules.EncodeSlot(e.Id, true); _saveSlots(); }
+                if (DdenUI.Button(new Rect(width - 28, y, 28, 25), "×")) { _slots[i] = ""; _saveSlots(); }
+                y += 31;
+            }
+            _entityDetailHeight = y + 10;
         }
         private void DrawPicker(float width, ref float y)
         {
@@ -339,10 +533,10 @@ namespace DDEN.UnitListMgr
             try { DdenUI.Label(new Rect(4, 0, details.width - 28, height), text, style); }
             finally { DdenUI.EndScrollView(); }
         }
-        private void Generate()
+        private void Generate(bool giveToSelf)
         {
             _error = "";
-            var request = new SpawnRequest { RequestId = Guid.NewGuid().ToString("N"), ItemId = _selected };
+            var request = new SpawnRequest { RequestId = Guid.NewGuid().ToString("N"), ItemId = _selected, GiveToSelf = giveToSelf };
             if (!int.TryParse(_count, NumberStyles.Integer, CultureInfo.InvariantCulture, out request.Count)) { _error = T("数量需要整数。", "Count must be an integer."); _service.ShowFailure(_error); return; }
             if (_spec.Capacity <= 0)
             {
