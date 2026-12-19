@@ -1,5 +1,20 @@
 # ShrapnelVariants 变更记录
 
+## v1.2.0 · 2026-12-19
+
+**实机反馈（客机）**：踩玻璃渣出现混合材质、无法叠加。根因：1.1.0 沿用的旧版 IL 转译器（`Transpiler`/`CodeInstruction`）在当前 HarmonyX 下没有命中——原版仍执行 `limb.shrapnel = 5`（不叠加），而空种类表经 `ShrapnelState.GetVisuals` 的 `ChooseFallbackCategory` 随机回填（混扎）。旧的两个 `ShrapnelMinigameStart/UpdatePatch` 普通 Postfix 能跑。
+
+**重置：弃用旧转译器，全部注入点改为现代 HarmonyX Prefix/Postfix（新文件 `ShrapnelPatches.cs`）**
+- `GroundGlassPatch` Prefix 整段接管 `GroundGlass.OnCollisionEnter2D`，唯一改动：`shrapnel = 5` → `ShrapnelNetwork.Gain(limb, GroundGlass)`。
+- `CustomItemBehaviourUpdatePatch` Prefix/Postfix：只针对 `lightbulb`，哨兵检测灯泡爆裂 → `Gain(Lightbulb)`。
+- `TurretShootPatch` Prefix/Postfix：所有肢体哨兵 → 命中的还原后 `Gain(Bullet)`。
+- `SyringeMinigamePatch` Prefix/Postfix：目标肢体哨兵 → 注射事故还原后 `Gain(Syringe)`。
+- `WorldGenerationCreateExplosionPatch` Prefix/Postfix：快照比较 → 变值肢体还原并按调用栈判来源 → `Gain(该来源)`。
+- `ShardPatchRecover.RecoverPending`：每帧由 `ShrapnelNetwork.Tick` 兜底还原未配对的前缀哨兵。
+- 删除旧 `ShrapnelTranspilers`（含旧 `FieldRef`/Label 适配）与旧五个 transpiler 补丁类，以及不再使用的 `ShrapnelHooks`。`ShrapnelVariants.cs` 现保留 `Plugin`、Profile(s)、State 与两个 Minigame 视觉 Postfix 类。
+- 版本 1.2.0（程序集 1.2.0 / Assembly 1.2.0.0 / File 1.2.0.0）。
+- 验证边界：Release 编译 0 警告 0 错误；类型表确认现代补丁类齐全、旧转译器类消失；未实机（见 README）。
+
 ## v1.1.0 · 2026-12-18
 
 从七个月前的试用版 DLL `E:\临时\更多破片-ShrapnelVariants.dll`（程序集 `ShrapnelVariants` 1.0.0，GUID `local.casualtiesunknown.randomshrapnelpieces`）重置为可维护的独立外部模组，并增加多人同步。原作者授权说明：由 AI 制作，无需授权。

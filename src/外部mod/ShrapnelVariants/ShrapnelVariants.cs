@@ -13,7 +13,7 @@ using UnityEngine.UI;
 
 namespace ShrapnelVariants;
 
-[BepInPlugin("local.casualtiesunknown.randomshrapnelpieces", "ShrapnelVariants", "1.1.0")]
+[BepInPlugin("local.casualtiesunknown.randomshrapnelpieces", "ShrapnelVariants", "1.2.0")]
 [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
 public sealed class Plugin : BaseUnityPlugin
 {
@@ -21,7 +21,7 @@ public sealed class Plugin : BaseUnityPlugin
 
 	public const string PluginName = "ShrapnelVariants";
 
-	public const string PluginVersion = "1.1.0";
+	public const string PluginVersion = "1.2.0";
 
 	internal static Sprite MetalSprite { get; private set; }
 
@@ -44,7 +44,12 @@ public sealed class Plugin : BaseUnityPlugin
 		//IL_002f: Unknown result type (might be due to invalid IL or missing references)
 		MetalSprite = LoadEmbeddedSprite("metalSplinter.png", "Random Shrapnel Metal Splinter");
 		GlassSprite = LoadEmbeddedSprite("glassSplinter.png", "Random Shrapnel Glass Splinter");
-		new Harmony("local.casualtiesunknown.randomshrapnelpieces").PatchAll(typeof(Plugin).Assembly);
+		var harmony = new Harmony("local.casualtiesunknown.randomshrapnelpieces");
+		harmony.PatchAll(typeof(Plugin).Assembly);
+		foreach (var patchedMethod in harmony.GetPatchedMethods())
+		{
+			Logger.LogInfo((object)("[ShrapnelVariants] patched: " + (patchedMethod.DeclaringType != null ? patchedMethod.DeclaringType.Name : "?") + "." + patchedMethod.Name));
+		}
 		Logger.LogInfo((object)"Random shrapnel source patch applied.");
 	}
 
@@ -279,298 +284,6 @@ internal static class ShrapnelState
 			2 => ShrapnelVisualCategory.Glass, 
 			_ => ShrapnelVisualCategory.Wood, 
 		};
-	}
-}
-internal static class ShrapnelHooks
-{
-	public static void AddGroundGlass(Limb limb)
-	{
-		ShrapnelNetwork.Gain(limb, ShardSource.GroundGlass);
-	}
-
-	public static void AddLightbulb(Limb limb)
-	{
-		ShrapnelNetwork.Gain(limb, ShardSource.Lightbulb);
-	}
-
-	public static void AddBullet(Limb limb)
-	{
-		ShrapnelNetwork.Gain(limb, ShardSource.Bullet);
-	}
-
-	public static void AddSyringe(Limb limb)
-	{
-		ShrapnelNetwork.Gain(limb, ShardSource.Syringe);
-	}
-
-	public static void AddExplosion(Limb limb, int ignoredOriginalAssignment, ExplosionParams param)
-	{
-		if (limb != null && param != null && !(param.shrapnelChance <= 0f) && !(UnityEngine.Random.value >= param.shrapnelChance))
-		{
-			ShrapnelNetwork.Gain(limb, ResolveExplosionSource());
-		}
-	}
-
-	private static ShardSource ResolveExplosionSource()
-	{
-		StackTrace stackTrace = new StackTrace();
-		for (int i = 0; i < stackTrace.FrameCount; i++)
-		{
-			MethodBase methodBase = stackTrace.GetFrame(i)?.GetMethod();
-			if (!(methodBase == null))
-			{
-				string text = methodBase.DeclaringType?.Name;
-				string name = methodBase.Name;
-				if (text == "MineScript" && (name == "Update" || name == "OnDestroy")) return ShardSource.MineExplosion;
-				if (text == "CustomItemBehaviour" && name == "DynamiteExplode") return ShardSource.DynamiteExplosion;
-				if (text == "TurretScript" && name == "Update") return ShardSource.TurretExplosion;
-			}
-		}
-		return ShardSource.GenericExplosion;
-	}
-}
-
-[HarmonyPatch(typeof(GroundGlass), "OnCollisionEnter2D")]
-internal static class GroundGlassPatch
-{
-	private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-	{
-		return ShrapnelTranspilers.ReplaceFixedAssignment(instructions, "AddGroundGlass");
-	}
-}
-[HarmonyPatch(typeof(CustomItemBehaviour), "Update")]
-internal static class CustomItemBehaviourUpdatePatch
-{
-	private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-	{
-		return ShrapnelTranspilers.ReplaceSequentialAssignments(instructions, "AddLightbulb", "AddExplosion");
-	}
-}
-[HarmonyPatch(typeof(TurretScript), "Shoot")]
-internal static class TurretShootPatch
-{
-	private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-	{
-		return ShrapnelTranspilers.ReplaceFixedAssignment(instructions, "AddBullet");
-	}
-}
-[HarmonyPatch(typeof(SyringeMinigame), "Update")]
-internal static class SyringeMinigamePatch
-{
-	private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-	{
-		return ShrapnelTranspilers.ReplaceSyringeAssignment(instructions);
-	}
-}
-[HarmonyPatch(typeof(WorldGeneration), "CreateExplosion")]
-internal static class WorldGenerationCreateExplosionPatch
-{
-	private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-	{
-		return ShrapnelTranspilers.ReplaceExplosionBlock(instructions);
-	}
-}
-internal static class ShrapnelTranspilers
-{
-	private static readonly FieldInfo LimbShrapnelField = AccessTools.Field(typeof(Limb), "shrapnel");
-
-	private static readonly MethodInfo LimbHasShrapnelGetter = AccessTools.PropertyGetter(typeof(Limb), "hasShrapnel");
-
-	private static readonly MethodInfo MathMaxMethod = AccessTools.Method(typeof(Math), "Max", new Type[2]
-	{
-		typeof(int),
-		typeof(int)
-	}, (Type[])null);
-
-	public static IEnumerable<CodeInstruction> ReplaceFixedAssignment(IEnumerable<CodeInstruction> instructions, string helperName)
-	{
-		List<CodeInstruction> list = new List<CodeInstruction>(instructions);
-		MethodInfo operand = AccessTools.Method(typeof(ShrapnelHooks), helperName, (Type[])null, (Type[])null);
-		for (int i = 1; i < list.Count; i++)
-		{
-			if (IsShrapnelStore(list[i]) && LoadsInt(list[i - 1], 5))
-			{
-				list[i - 1].opcode = OpCodes.Nop;
-				list[i - 1].operand = null;
-				list[i].opcode = OpCodes.Call;
-				list[i].operand = operand;
-				break;
-			}
-		}
-		return list;
-	}
-
-	public static IEnumerable<CodeInstruction> ReplaceSequentialAssignments(IEnumerable<CodeInstruction> instructions, string firstHelperName, string secondHelperName)
-	{
-		List<CodeInstruction> list = new List<CodeInstruction>(instructions);
-		MethodInfo operand = AccessTools.Method(typeof(ShrapnelHooks), firstHelperName, (Type[])null, (Type[])null);
-		MethodInfo operand2 = AccessTools.Method(typeof(ShrapnelHooks), secondHelperName, (Type[])null, (Type[])null);
-		bool flag = false;
-		for (int i = 1; i < list.Count; i++)
-		{
-			if (IsShrapnelStore(list[i]))
-			{
-				if (LoadsInt(list[i - 1], 5) && !flag)
-				{
-					list[i - 1].opcode = OpCodes.Nop;
-					list[i - 1].operand = null;
-					list[i].opcode = OpCodes.Call;
-					list[i].operand = operand;
-					flag = true;
-				}
-				else if (LoadsInt(list[i - 1], 5))
-				{
-					list[i - 1].opcode = OpCodes.Ldarg_0;
-					list[i - 1].operand = null;
-					list[i].opcode = OpCodes.Call;
-					list[i].operand = operand2;
-					break;
-				}
-			}
-		}
-		return list;
-	}
-
-	public static IEnumerable<CodeInstruction> ReplaceSyringeAssignment(IEnumerable<CodeInstruction> instructions)
-	{
-		//IL_006d: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0077: Expected O, but got Unknown
-		List<CodeInstruction> list = new List<CodeInstruction>(instructions);
-		MethodInfo operand = AccessTools.Method(typeof(ShrapnelHooks), "AddSyringe", (Type[])null, (Type[])null);
-		for (int i = 0; i < list.Count - 1; i++)
-		{
-			if (CallsMethod(list[i], MathMaxMethod) && IsShrapnelStore(list[i + 1]))
-			{
-				list[i].opcode = OpCodes.Pop;
-				list[i].operand = null;
-				list.Insert(i + 1, new CodeInstruction(OpCodes.Pop, (object)null));
-				list[i + 2].opcode = OpCodes.Call;
-				list[i + 2].operand = operand;
-				break;
-			}
-		}
-		return list;
-	}
-
-	public static IEnumerable<CodeInstruction> ReplaceExplosionBlock(IEnumerable<CodeInstruction> instructions)
-	{
-		//IL_0094: Unknown result type (might be due to invalid IL or missing references)
-		//IL_009e: Expected O, but got Unknown
-		//IL_00a5: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00af: Expected O, but got Unknown
-		//IL_00b6: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00c0: Expected O, but got Unknown
-		List<CodeInstruction> list = new List<CodeInstruction>(instructions);
-		MethodInfo methodInfo = AccessTools.Method(typeof(ShrapnelHooks), "AddExplosion", (Type[])null, (Type[])null);
-		for (int i = 1; i < list.Count; i++)
-		{
-			if (!CallsMethod(list[i], LimbHasShrapnelGetter))
-			{
-				continue;
-			}
-			int num = i - 1;
-			int num2 = -1;
-			for (int j = i + 1; j < list.Count; j++)
-			{
-				if (IsShrapnelStore(list[j]))
-				{
-					num2 = j;
-					break;
-				}
-			}
-			if (num2 >= 0)
-			{
-				List<CodeInstruction> list2 = new List<CodeInstruction>
-				{
-					CloneWithoutLabels(list[num]),
-					new CodeInstruction(OpCodes.Ldc_I4_0, (object)null),
-					new CodeInstruction(OpCodes.Ldarg_0, (object)null),
-					new CodeInstruction(OpCodes.Call, (object)methodInfo)
-				};
-				list.RemoveRange(num, num2 - num + 1);
-				list.InsertRange(num, list2);
-			}
-			break;
-		}
-		return list;
-	}
-
-	private static CodeInstruction CloneWithoutLabels(CodeInstruction instruction)
-	{
-		//IL_000c: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0012: Expected O, but got Unknown
-		return new CodeInstruction(instruction.opcode, instruction.operand);
-	}
-
-	private static bool CallsMethod(CodeInstruction instruction, MethodInfo method)
-	{
-		if (!(instruction.opcode == OpCodes.Callvirt) && !(instruction.opcode == OpCodes.Call))
-		{
-			return false;
-		}
-		return object.Equals(instruction.operand, method);
-	}
-
-	private static bool IsShrapnelStore(CodeInstruction instruction)
-	{
-		if (instruction.opcode == OpCodes.Stfld)
-		{
-			return object.Equals(instruction.operand, LimbShrapnelField);
-		}
-		return false;
-	}
-
-	private static bool LoadsInt(CodeInstruction instruction, int value)
-	{
-		if (instruction.opcode == OpCodes.Ldc_I4_M1)
-		{
-			return value == -1;
-		}
-		if (instruction.opcode == OpCodes.Ldc_I4_0)
-		{
-			return value == 0;
-		}
-		if (instruction.opcode == OpCodes.Ldc_I4_1)
-		{
-			return value == 1;
-		}
-		if (instruction.opcode == OpCodes.Ldc_I4_2)
-		{
-			return value == 2;
-		}
-		if (instruction.opcode == OpCodes.Ldc_I4_3)
-		{
-			return value == 3;
-		}
-		if (instruction.opcode == OpCodes.Ldc_I4_4)
-		{
-			return value == 4;
-		}
-		if (instruction.opcode == OpCodes.Ldc_I4_5)
-		{
-			return value == 5;
-		}
-		if (instruction.opcode == OpCodes.Ldc_I4_6)
-		{
-			return value == 6;
-		}
-		if (instruction.opcode == OpCodes.Ldc_I4_7)
-		{
-			return value == 7;
-		}
-		if (instruction.opcode == OpCodes.Ldc_I4_8)
-		{
-			return value == 8;
-		}
-		if (instruction.opcode == OpCodes.Ldc_I4_S)
-		{
-			return (sbyte)instruction.operand == value;
-		}
-		if (instruction.opcode == OpCodes.Ldc_I4)
-		{
-			return (int)instruction.operand == value;
-		}
-		return false;
 	}
 }
 [HarmonyPatch(typeof(ShrapnelMinigame), "Start")]

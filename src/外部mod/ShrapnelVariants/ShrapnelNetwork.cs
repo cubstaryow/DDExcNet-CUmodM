@@ -180,6 +180,12 @@ namespace ShrapnelVariants
         /// <summary>Host retry / registration + low-rate authority sweeper for limb changes made outside the hooks (pulling shards).</summary>
         internal static void Tick()
         {
+            try
+            {
+                ShardPatchRecover.RecoverPending();
+            }
+            catch { }
+
             if ((!_serverRegistered || !_clientRegistered) && Available)
             {
                 float now = Time.unscaledTime;
