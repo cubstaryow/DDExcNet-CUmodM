@@ -1,8 +1,8 @@
-# 更多破片 · ShrapnelVariants
+# Embedded Shrapnel Overhaul（原 ShrapnelVariants · 更多破片）
 
 《Casualties Unknown》的独立外部模组：新增玻璃 / 金属视觉碎片变体，并按伤害来源调整弹出的弹片数量与材质。
 
-当前版本：**1.2.3**（程序集 / 插件名 `ShrapnelVariants`，GUID `local.casualtiesunknown.randomshrapnelpieces`）。
+当前版本：**1.2.3**（程序集 / 插件显示名 `Embedded Shrapnel Overhaul`，原名 `ShrapnelVariants`；GUID `local.casualtiesunknown.randomshrapnelpieces` 保持不变，配置文件名 / 网络频道不变）。
 
 ## 来源
 
@@ -68,32 +68,32 @@
 - 踩玻璃：`TrapClaimGlassPatch` 抑制主机上远端肢体的 `AcceptGlass → ApplyGlassLimb`，由有序的 `HandleGroundGlass` 调 `AllowApplyOnce` 跑一次 Together 原版伤害后叠 `GroundGlass` profile——Together claim（ReliableUnordered）与本模组请求（ReliableOrdered）无论谁先到都只扣一次伤。
 - `ShrapnelState.Reconcile` 在每次 `ApplyProfile` / `GetVisuals` 前对齐材质列表；缺项固定补金属（不再随机补木/玻璃），删除 `ChooseFallbackCategory`。
 - `ShrapnelSessionInitPatch`：在 Together 主机 `ShrapnelMinigameSession.Init` 之前把 `shrapnel_locations` 从 5 扩到 `limb.shrapnel`，让 >5 片时主机的移动索引、计数与结束条件都按实际数量走。
-- BepInEx 配置 `General.DebugLog`（默认 true）：`[ShrapnelVariants]` 前缀记录 gain / 广播 / 状态接收 / 玻璃请求 / Together 桥 / 位置扩展等日志，便于下一次实机核对。
+- BepInEx 配置 `General.DebugLog`（默认 true）：`[Embedded Shrapnel Overhaul]` 前缀记录 gain / 广播 / 状态接收 / 玻璃请求 / Together 桥 / 位置扩展等日志，便于下一次实机核对。
 
 ## 安装
 
 本模组只有单个 DLL（贴图已内嵌在 DLL 里，没有外部资源目录），直接放进 `BepInEx/plugins/` 根目录即可，不必另建子文件夹：
 
 ```
-BepInEx/plugins/ShrapnelVariants.dll
+BepInEx/plugins/Embedded Shrapnel Overhaul.dll
 ```
 
-（打包时 `dist\ShrapnelVariants\ShrapnelVariants.dll` 是分发副本，内容相同。）
+（打包时 `dist\Embedded Shrapnel Overhaul\Embedded Shrapnel Overhaul.dll` 是分发副本，内容相同。若之前装过旧名 `ShrapnelVariants.dll`，请先删掉它再放新文件，避免同一 GUID 被加载两份。）
 
 可选前置：Together（仅联机需要）。图标已内嵌在 DLL 中，没有外部资源目录。
 
 ## 构建（仓库内）
 
 ```
-dotnet build "src\外部mod\ShrapnelVariants\ShrapnelVariants.csproj" -c Release --nologo -p:GameDir="E:\Steam\steamapps\common\Casualties Unknown"
+dotnet build "src\外部mod\Embedded Shrapnel Overhaul\Embedded Shrapnel Overhaul.csproj" -c Release --nologo -p:GameDir="E:\Steam\steamapps\common\Casualties Unknown"
 ```
 
-产物：`src\外部mod\ShrapnelVariants\bin\Release\ShrapnelVariants.dll`（`bin`/`obj` 不提交）。
+产物：`src\外部mod\Embedded Shrapnel Overhaul\bin\Release\Embedded Shrapnel Overhaul.dll`（`bin`/`obj` 不提交）。
 
 ## 验证边界（重要）
 
 - 1.2.1 已做：Release 编译 0 警告 0 错误；DLL 内含两张原版内嵌图像数据；类型表确认现代补丁类（GroundGlassPatch / CustomItemBehaviourUpdatePatch / TurretShootPatch / SyringeMinigamePatch / WorldGenerationCreateExplosionPatch / ShardPatchRecover）均在，旧转译器类（ShrapnelTranspilers）已不存在。
-- **1.2.3 尚未在游戏内实测**：1.2.2 已验证炮塔/枪地雷 4–5 金属、员工手枪 1–2 金属等正常；需验证 1.2.3 干净肢体注射器事故 = 1 金属、肢体原有别的材质按累加保留；以及 >5 片客机拔片完整。
+- **1.2.3 已由梦角实机验证全项正常**（炮塔/枪地雷、员工手枪、注射器事故 1 金属、>5 片客机拔片等）；本次更名只改显示名 / 程序集名 / 项目目录，版本与逻辑未变，尚未在游戏内重新加载验证新文件名。
 - 日志 `patched:` 应出现原有挂点，以及 `Together.TrapClaim.ApplyBoomLimb`、`Together.TrapClaim.ApplyGlassLimb`、`Together.TurretScript_Shoot_MultiplayerPatch.Stolen_ShootApplyDamageLimb`、`Together.MinigameBase_EndMinigame_MultiplayerPatch.Server_SyringMinigame_BrokeNeedle`。
 
 ## 维护

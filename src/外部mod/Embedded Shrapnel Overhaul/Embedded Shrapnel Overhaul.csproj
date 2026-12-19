@@ -1,18 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    ShrapnelVariants rebuild project.
+    Embedded Shrapnel Overhaul (formerly ShrapnelVariants) project.
     Path variables come from the repository Directory.Build.props (GameDir / ManagedDir / BepInExCoreDir / BepInExPluginsDir / CoreLibDll).
   -->
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
-    <AssemblyName>ShrapnelVariants</AssemblyName>
-    <RootNamespace>ShrapnelVariants</RootNamespace>
+    <AssemblyName>Embedded Shrapnel Overhaul</AssemblyName>
+    <RootNamespace>EmbeddedShrapnelOverhaul</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <Version>1.2.3</Version>
     <AssemblyVersion>1.2.3.0</AssemblyVersion>
     <FileVersion>1.2.3.0</FileVersion>
-    <Company>ShrapnelVariants</Company>
+    <Company>Embedded Shrapnel Overhaul</Company>
     <TogetherDir>$(BepInExPluginsDir)\Together</TogetherDir>
   </PropertyGroup>
 

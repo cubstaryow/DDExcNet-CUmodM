@@ -12,15 +12,15 @@ using Together;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace ShrapnelVariants;
+namespace EmbeddedShrapnelOverhaul;
 
-[BepInPlugin("local.casualtiesunknown.randomshrapnelpieces", "ShrapnelVariants", "1.2.3")]
+[BepInPlugin("local.casualtiesunknown.randomshrapnelpieces", "Embedded Shrapnel Overhaul", "1.2.3")]
 [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
 public sealed class Plugin : BaseUnityPlugin
 {
 	public const string PluginGuid = "local.casualtiesunknown.randomshrapnelpieces";
 
-	public const string PluginName = "ShrapnelVariants";
+	public const string PluginName = "Embedded Shrapnel Overhaul";
 
 	public const string PluginVersion = "1.2.3";
 
@@ -52,7 +52,7 @@ public sealed class Plugin : BaseUnityPlugin
 		harmony.PatchAll(typeof(Plugin).Assembly);
 		foreach (var patchedMethod in harmony.GetPatchedMethods())
 		{
-			Logger.LogInfo((object)("[ShrapnelVariants] patched: " + (patchedMethod.DeclaringType != null ? patchedMethod.DeclaringType.Name : "?") + "." + patchedMethod.Name));
+			Logger.LogInfo((object)("[Embedded Shrapnel Overhaul] patched: " + (patchedMethod.DeclaringType != null ? patchedMethod.DeclaringType.Name : "?") + "." + patchedMethod.Name));
 		}
 		TogetherShrapnelPatches.Install(harmony);
 		Logger.LogInfo((object)"Random shrapnel source patch applied.");
@@ -347,11 +347,11 @@ internal static class ShrapnelSessionInitPatch
 				locations.Add(pos);
 			}
 			if (Plugin.DebugLog)
-				Plugin.LogInfo("[ShrapnelVariants] shrapnel session locations extended: " + baseCount + " -> " + locations.Count);
+				Plugin.LogInfo("[Embedded Shrapnel Overhaul] shrapnel session locations extended: " + baseCount + " -> " + locations.Count);
 		}
 		catch (Exception ex)
 		{
-			Plugin.LogWarning("[ShrapnelVariants] shrapnel session init failed: " + ex.Message);
+			Plugin.LogWarning("[Embedded Shrapnel Overhaul] shrapnel session init failed: " + ex.Message);
 		}
 	}
 }
@@ -378,7 +378,7 @@ internal static class ShrapnelMinigameStartPatch
 		}
 		int count = list.Count;
 		if (Plugin.DebugLog)
-			Plugin.LogInfo("[ShrapnelVariants] minigame start limb.shrapnel=" + val.shrapnel + " objects=" + count);
+			Plugin.LogInfo("[Embedded Shrapnel Overhaul] minigame start limb.shrapnel=" + val.shrapnel + " objects=" + count);
 		int num = Math.Min(count, val.shrapnel);
 		int templateHiddenCount = Math.Max(0, count - num);
 		EnsureAllPiecesExist(list, val.shrapnel);

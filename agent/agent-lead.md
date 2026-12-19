@@ -35,3 +35,10 @@
 - 日志：主机 `request source=Syringe ... before=1` → `broadcast count=2`。Together 的 `MinigameBase_EndMinigame_MultiplayerPatch.Server_SyringMinigame_BrokeNeedle` 先写 `shrapnel = Math.Max(shrapnel, 1)`（0→1），本模组请求再 +1。
 - 修复：新增 `SyringeBrokePatch` 主机侧快照/还原 Together 断针处理器的 shrapnel 写值（保留 `pain += 20` 与音效），金属片只由本模组 Syringe 请求产生；版本 1.2.3。
 - 验证：Release 0 警告 0 错误；DLL 1.2.3.0（36352 B，hash 27E9696F…05F480EC）；已部署客机 + 专服 + dist；1.2.2 备份在 `E:\临时\临时文件\_backup_ShrapnelVariants_1.2.2.dll`；未实机。
+
+## 2026-12-19 · Embedded Shrapnel Overhaul（原 ShrapnelVariants）更名
+
+- 梦角反馈 1.2.3 全部实机正常；要求改名 Embedded Shrapnel Overhaul、版本不变、提交并推送。
+- 显示名 / 程序集名 / 项目目录 / csproj / 命名空间改为 Embedded Shrapnel Overhaul（EmbeddedShrapnelOverhaul）；日志前缀 `[Embedded Shrapnel Overhaul]`；版本保持 1.2.3（程序集 1.2.3.0）；GUID、配置、网络频道不变。
+- 同步更新 `CUmod.slnx`、README/CHANGE/AGENTS、工作区镜像（`E:\临时\Embedded Shrapnel Overhaul`）与 dist。
+- 验证：两工程 Release 0 警告 0 错误；新 DLL 37376 B，hash E29E93F5…A062DA307；已删客机/专服旧 `ShrapnelVariants.dll` 并部署新 `Embedded Shrapnel Overhaul.dll`；旧 1.2.3 备份 `E:\临时\临时文件\_backup_ShrapnelVariants_1.2.3.dll`；反编译临时目录已移入 `E:\临时\临时文件\`。已提交并推送 GitHub（dev）。

@@ -1,11 +1,11 @@
-# ShrapnelVariants 维护说明
+# Embedded Shrapnel Overhaul 维护说明
 
-独立外部模组：重置自旧 `更多破片-ShrapnelVariants.dll` 并补多人同步。保持程序集 / 插件名 `ShrapnelVariants`、GUID `local.casualtiesunknown.randomshrapnelpieces`、版本 **1.2.3**。
+独立外部模组：重置自旧 `更多破片-ShrapnelVariants.dll` 并补多人同步。显示名 / 程序集名 `Embedded Shrapnel Overhaul`（原名 `ShrapnelVariants`）；GUID `local.casualtiesunknown.randomshrapnelpieces` 与网络频道保持不变；版本 **1.2.3**。
 
 ## 文件入口
 
 - `ShrapnelVariants.cs`：核心数据。
-  - `Plugin`：加载内嵌 `metalSplinter.png` / `glassSplinter.png`，`new Harmony(Guid).PatchAll(typeof(Plugin).Assembly)` 后调 `TogetherShrapnelPatches.Install(harmony)`，`Update()` 驱动 `ShrapnelNetwork.Tick()`。BepInEx 配置 `General.DebugLog`（默认 true）控制 `[ShrapnelVariants]` 日志。
+  - `Plugin`：加载内嵌 `metalSplinter.png` / `glassSplinter.png`，`new Harmony(Guid).PatchAll(typeof(Plugin).Assembly)` 后调 `TogetherShrapnelPatches.Install(harmony)`，`Update()` 驱动 `ShrapnelNetwork.Tick()`。BepInEx 配置 `General.DebugLog`（默认 true）控制 `[Embedded Shrapnel Overhaul]` 日志。
   - `ShrapnelProfile` / `ShrapnelProfiles`：各来源数量/材质分布。
   - `ShrapnelState`：按 `Limb` 记录材质列表；`Reconcile`（把材质列表对齐 `limb.shrapnel`，缺项补金属）、`ApplyProfile`（先 Reconcile 再累加）、`TrimToCount`、`GetVisuals`、`SetRemote`、`ResolveSprite`（金属/玻璃换内嵌贴图、木保留原版）。已无 `ChooseFallbackCategory` 随机回填。
   - `ShrapnelSessionInitPatch`：`MinigameMPManager.ShrapnelMinigameSession.Init` 的 `[HarmonyPriority(Priority.First)]` Prefix；主机侧在 `Init` 算 `5 - shrapnel` 前把 `shrapnel_locations` 扩到 `limb.shrapnel`（>5 片拔片同步的关键）。
@@ -21,7 +21,7 @@
 - `ShrapnelNetwork.cs`：多人桥（`Gain`、频道 `shrapnelvariants.shard.sync.v1`、消息 1=请求 / 2=状态、主机广播、`Tick` 注册与巡扫）。
 - `ShrapnelTogetherPatches.cs`：主机侧 Together 5.5.9 桥（`AccessTools.TypeByName("Together.TrapClaim")` + `Harmony.Patch`）：`Stolen_ShootApplyDamageLimb`（炮塔/枪地雷/PvP 枪击）、`ApplyBoomLimb`（爆炸 claim）、`ApplyGlassLimb`（踩玻璃 claim，远端肢体抑制后由 `HandleGroundGlass` 调 `AllowApplyOnce` 跑一次原版伤害）、`MinigameBase_EndMinigame_MultiplayerPatch.Server_SyringMinigame_BrokeNeedle`（注射器断针：快照/还原 Together 的 `Math.Max(shrapnel,1)` 写值，保留 `pain += 20`，`SyringeBrokePatch`）。`RecoverPending` 由 `ShardPatchRecover` 调用。
 - `Resources/Embedded/`：从旧 DLL 提取的两张内嵌贴图数据（游戏自订 PGN/IHDR 数据块，不是普通 PNG，不要用图片编辑器改写）。
-- `ShrapnelVariants.csproj`、[README.md](README.md)、[CHANGE.md](CHANGE.md)。
+- `Embedded Shrapnel Overhaul.csproj`、[README.md](README.md)、[CHANGE.md](CHANGE.md)。
 
 ## 不变量
 
@@ -36,10 +36,10 @@
 仓库根目录下：
 
 ```powershell
-dotnet build "src\外部mod\ShrapnelVariants\ShrapnelVariants.csproj" -c Release --nologo -m:1 -nodeReuse:false -p:GameDir="E:\Steam\steamapps\common\Casualties Unknown" -p:DeployOnBuild=false
+dotnet build "src\外部mod\Embedded Shrapnel Overhaul\Embedded Shrapnel Overhaul.csproj" -c Release --nologo -m:1 -nodeReuse:false -p:GameDir="E:\Steam\steamapps\common\Casualties Unknown" -p:DeployOnBuild=false
 ```
 
-工作区副本 `E:\临时\ShrapnelVariants\src\ShrapnelVariants.csproj` 用自己的绝对路径引用（额外含 UI/ImageConversion 等引用），同样可独立编译。
+工作区副本 `E:\临时\Embedded Shrapnel Overhaul\src\Embedded Shrapnel Overhaul.csproj` 用自己的绝对路径引用（额外含 UI/ImageConversion 等引用），同样可独立编译。
 
 ## 检查要点
 

@@ -1,4 +1,11 @@
-# ShrapnelVariants 变更记录
+# Embedded Shrapnel Overhaul 变更记录（原 ShrapnelVariants）
+
+## 更名 · 2026-12-19（版本仍为 1.2.3）
+
+- 模组显示名 / 程序集名 / 项目目录 / csproj 文件名改为 **Embedded Shrapnel Overhaul**（原 `ShrapnelVariants`）；C# 命名空间 `EmbeddedShrapnelOverhaul`，日志前缀 `[Embedded Shrapnel Overhaul]`。
+- **版本保持 1.2.3**；GUID `local.casualtiesunknown.randomshrapnelpieces`、BepInEx 配置文件名 / 配置键、网络频道 `shrapnelvariants.shard.sync.v1`、消息字节、枚举值与玩法逻辑均未改。
+- 部署文件改为 `BepInEx/plugins/Embedded Shrapnel Overhaul.dll`；旧的 `ShrapnelVariants.dll` 必须删除，避免同 GUID 双份加载。
+- 1.2.3 实机验收：梦角反馈炮塔/枪地雷、员工手枪、注射器事故 1 金属、>5 片客机拔片等全部正常。
 
 ## v1.2.3 · 2026-12-19
 

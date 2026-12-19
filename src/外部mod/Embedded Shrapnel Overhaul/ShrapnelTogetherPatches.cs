@@ -5,7 +5,7 @@ using HarmonyLib;
 using Together;
 using UnityEngine;
 
-namespace ShrapnelVariants
+namespace EmbeddedShrapnelOverhaul
 {
     /// <summary>
     /// Together 5.5.9 re-implements several damage paths and writes Limb.shrapnel directly
@@ -25,7 +25,7 @@ namespace ShrapnelVariants
             Type trapClaim = FindTrapClaim();
             if (trapClaim == null)
             {
-                Plugin.LogWarning("[ShrapnelVariants] Together TrapClaim type not found; host-side shrapnel bridge disabled.");
+                Plugin.LogWarning("[Embedded Shrapnel Overhaul] Together TrapClaim type not found; host-side shrapnel bridge disabled.");
                 return;
             }
 
@@ -41,12 +41,12 @@ namespace ShrapnelVariants
                 harmony.Patch(shoot,
                     prefix: new HarmonyMethod(typeof(TrapClaimBulletPatch), nameof(TrapClaimBulletPatch.Prefix)),
                     postfix: new HarmonyMethod(typeof(TrapClaimBulletPatch), nameof(TrapClaimBulletPatch.Postfix)));
-                Plugin.LogInfo("[ShrapnelVariants] patched: Together.TurretScript_Shoot_MultiplayerPatch.Stolen_ShootApplyDamageLimb");
+                Plugin.LogInfo("[Embedded Shrapnel Overhaul] patched: Together.TurretScript_Shoot_MultiplayerPatch.Stolen_ShootApplyDamageLimb");
                 any = true;
             }
             else
             {
-                Plugin.LogWarning("[ShrapnelVariants] Together Stolen_ShootApplyDamageLimb not found.");
+                Plugin.LogWarning("[Embedded Shrapnel Overhaul] Together Stolen_ShootApplyDamageLimb not found.");
             }
 
             MethodInfo brokeNeedle = AccessTools.Method(typeof(MinigameBase_EndMinigame_MultiplayerPatch), "Server_SyringMinigame_BrokeNeedle");
@@ -55,12 +55,12 @@ namespace ShrapnelVariants
                 harmony.Patch(brokeNeedle,
                     prefix: new HarmonyMethod(typeof(SyringeBrokePatch), nameof(SyringeBrokePatch.Prefix)),
                     postfix: new HarmonyMethod(typeof(SyringeBrokePatch), nameof(SyringeBrokePatch.Postfix)));
-                Plugin.LogInfo("[ShrapnelVariants] patched: Together.MinigameBase_EndMinigame_MultiplayerPatch.Server_SyringMinigame_BrokeNeedle");
+                Plugin.LogInfo("[Embedded Shrapnel Overhaul] patched: Together.MinigameBase_EndMinigame_MultiplayerPatch.Server_SyringMinigame_BrokeNeedle");
                 any = true;
             }
             else
             {
-                Plugin.LogWarning("[ShrapnelVariants] Together Server_SyringMinigame_BrokeNeedle not found.");
+                Plugin.LogWarning("[Embedded Shrapnel Overhaul] Together Server_SyringMinigame_BrokeNeedle not found.");
             }
             Installed = any;
         }
@@ -89,13 +89,13 @@ namespace ShrapnelVariants
             MethodInfo method = AccessTools.Method(type, name, args);
             if (method == null)
             {
-                Plugin.LogWarning("[ShrapnelVariants] Together." + type.Name + "." + name + " not found.");
+                Plugin.LogWarning("[Embedded Shrapnel Overhaul] Together." + type.Name + "." + name + " not found.");
                 return false;
             }
             harmony.Patch(method,
                 prefix: new HarmonyMethod(patchType, prefix),
                 postfix: new HarmonyMethod(patchType, postfix));
-            Plugin.LogInfo("[ShrapnelVariants] patched: Together." + type.Name + "." + name);
+            Plugin.LogInfo("[Embedded Shrapnel Overhaul] patched: Together." + type.Name + "." + name);
             return true;
         }
     }
@@ -129,7 +129,7 @@ namespace ShrapnelVariants
             if (now <= 0) return; // -1: Together did not write; 0: its roll gave no shrapnel
             ShardSource source = now <= 2 ? ShardSource.SmallBullet : ShardSource.Bullet;
             if (Plugin.DebugLog)
-                Plugin.LogInfo("[ShrapnelVariants] together bullet: prev=" + _prev + " rolled=" + now + " source=" + source);
+                Plugin.LogInfo("[Embedded Shrapnel Overhaul] together bullet: prev=" + _prev + " rolled=" + now + " source=" + source);
             ShrapnelNetwork.Gain(limb, source);
         }
 
@@ -170,7 +170,7 @@ namespace ShrapnelVariants
             if (now <= 0) return;
             ShardSource source = WorldGenerationCreateExplosionPatch.SourceFor(param);
             if (Plugin.DebugLog)
-                Plugin.LogInfo("[ShrapnelVariants] together boom: prev=" + _prev + " rolled=" + now + " source=" + source);
+                Plugin.LogInfo("[Embedded Shrapnel Overhaul] together boom: prev=" + _prev + " rolled=" + now + " source=" + source);
             ShrapnelNetwork.Gain(limb, source);
         }
 
@@ -242,7 +242,7 @@ namespace ShrapnelVariants
             }
             catch (Exception ex)
             {
-                Plugin.LogWarning("[ShrapnelVariants] ApplyGlassLimb call failed: " + ex.Message);
+                Plugin.LogWarning("[Embedded Shrapnel Overhaul] ApplyGlassLimb call failed: " + ex.Message);
             }
             finally
             {
@@ -303,7 +303,7 @@ namespace ShrapnelVariants
                 int prev = pair.Value;
                 if (limb.shrapnel == prev) continue;
                 if (Plugin.DebugLog)
-                    Plugin.LogInfo("[ShrapnelVariants] together broke-needle shrapnel write suppressed: " + prev + " -> " + limb.shrapnel);
+                    Plugin.LogInfo("[Embedded Shrapnel Overhaul] together broke-needle shrapnel write suppressed: " + prev + " -> " + limb.shrapnel);
                 limb.shrapnel = prev;
             }
             Prevs.Clear();

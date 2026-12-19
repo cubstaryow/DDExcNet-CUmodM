@@ -15,7 +15,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-namespace ShrapnelVariants
+namespace EmbeddedShrapnelOverhaul
 {
     /// <summary>Helpers shared by the modern HarmonyX patches (no IL transpilers).</summary>
     internal static class ShardPatchUtil
@@ -233,7 +233,7 @@ namespace ShrapnelVariants
                 if (togetherOwnsClientShot) continue;
                 ShardSource source = now <= 2 ? ShardSource.SmallBullet : ShardSource.Bullet;
                 if (Plugin.DebugLog)
-                    Plugin.LogInfo("[ShrapnelVariants] turret write: prev=" + prev + " rolled=" + now + " source=" + source);
+                    Plugin.LogInfo("[Embedded Shrapnel Overhaul] turret write: prev=" + prev + " rolled=" + now + " source=" + source);
                 ShrapnelNetwork.Gain(limb, source);
             }
             Prevs.Clear();

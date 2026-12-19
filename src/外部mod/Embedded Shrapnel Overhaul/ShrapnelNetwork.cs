@@ -6,7 +6,7 @@ using LiteNetLib.Utils;
 using Together;
 using UnityEngine;
 
-namespace ShrapnelVariants
+namespace EmbeddedShrapnelOverhaul
 {
     /// <summary>
     /// Where a shrapnel gain comes from. Sent over the wire as a byte; keep existing values stable.
@@ -98,7 +98,7 @@ namespace ShrapnelVariants
         private static void DebugGain(ShardSource source, int before, Limb limb)
         {
             if (!Plugin.DebugLog || limb == null) return;
-            Plugin.LogInfo("[ShrapnelVariants] gain source=" + source + " limb=" + LimbLabel(limb) + " before=" + before + " after=" + limb.shrapnel);
+            Plugin.LogInfo("[Embedded Shrapnel Overhaul] gain source=" + source + " limb=" + LimbLabel(limb) + " before=" + before + " after=" + limb.shrapnel);
         }
 
         private static string LimbLabel(Limb limb)
@@ -120,11 +120,11 @@ namespace ShrapnelVariants
                 writer.Put(target);
                 Net.Client_Send(DeliveryMethod.ReliableOrdered, writer);
                 if (Plugin.DebugLog)
-                    Plugin.LogInfo("[ShrapnelVariants] sent shard request source=" + source);
+                    Plugin.LogInfo("[Embedded Shrapnel Overhaul] sent shard request source=" + source);
             }
             catch (Exception ex)
             {
-                Plugin.LogWarning("[ShrapnelVariants] shard request failed: " + ex.Message);
+                Plugin.LogWarning("[Embedded Shrapnel Overhaul] shard request failed: " + ex.Message);
             }
         }
 
@@ -139,7 +139,7 @@ namespace ShrapnelVariants
             int recorded = ShrapnelState.RecordedCount(limb);
             int actual = limb.shrapnel;
             if (Plugin.DebugLog)
-                Plugin.LogInfo("[ShrapnelVariants] glass request: recorded=" + recorded + " actual=" + actual);
+                Plugin.LogInfo("[Embedded Shrapnel Overhaul] glass request: recorded=" + recorded + " actual=" + actual);
             if (limb.prostheticInfo.hasProsthetic) return;
             TrapClaimGlassPatch.AllowApplyOnce(limb);
             ShrapnelState.Reconcile(limb);
@@ -162,7 +162,7 @@ namespace ShrapnelVariants
             Net.Server_SendToClients(DeliveryMethod.ReliableOrdered, writer, ServerMain.AllClientIdsExceptHost);
             LastBroadcast[limb] = limb.shrapnel;
             if (Plugin.DebugLog)
-                Plugin.LogInfo("[ShrapnelVariants] broadcast limb=" + LimbLabel(limb) + " count=" + count + " cats=" + cats.Count);
+                Plugin.LogInfo("[Embedded Shrapnel Overhaul] broadcast limb=" + LimbLabel(limb) + " count=" + count + " cats=" + cats.Count);
         }
 
         private static void ServerLoad(ScavPlayer plr, NetDataReader reader)
@@ -178,7 +178,7 @@ namespace ShrapnelVariants
                 if (source < ShardSource.GroundGlass || source > ShardSource.SmallBullet) return;
                 if (!target.TryGetLimb(out Limb limb) || limb == null || limb.body == null) return;
                 if (Plugin.DebugLog)
-                    Plugin.LogInfo("[ShrapnelVariants] request source=" + source + " limb=" + LimbLabel(limb) + " before=" + limb.shrapnel);
+                    Plugin.LogInfo("[Embedded Shrapnel Overhaul] request source=" + source + " limb=" + LimbLabel(limb) + " before=" + limb.shrapnel);
 
                 // The client never rolls. The host is the only place a shard list grows.
                 if (source == ShardSource.GroundGlass)
@@ -191,7 +191,7 @@ namespace ShrapnelVariants
             }
             catch (Exception ex)
             {
-                Plugin.LogWarning("[ShrapnelVariants] shard server handler failed: " + ex.Message);
+                Plugin.LogWarning("[Embedded Shrapnel Overhaul] shard server handler failed: " + ex.Message);
             }
         }
 
@@ -214,11 +214,11 @@ namespace ShrapnelVariants
                 if (!target.TryGetLimb(out Limb limb) || limb == null) return;
                 ShrapnelState.SetRemote(limb, count, cats);
                 if (Plugin.DebugLog)
-                    Plugin.LogInfo("[ShrapnelVariants] client state limb=" + LimbLabel(limb) + " count=" + count + " cats=" + cats.Count);
+                    Plugin.LogInfo("[Embedded Shrapnel Overhaul] client state limb=" + LimbLabel(limb) + " count=" + count + " cats=" + cats.Count);
             }
             catch (Exception ex)
             {
-                Plugin.LogWarning("[ShrapnelVariants] shard client handler failed: " + ex.Message);
+                Plugin.LogWarning("[Embedded Shrapnel Overhaul] shard client handler failed: " + ex.Message);
             }
         }
 
@@ -246,7 +246,7 @@ namespace ShrapnelVariants
                         }
                         catch (Exception ex)
                         {
-                            Plugin.LogWarning("[ShrapnelVariants] shard server channel failed: " + ex.Message);
+                            Plugin.LogWarning("[Embedded Shrapnel Overhaul] shard server channel failed: " + ex.Message);
                         }
                     }
                     if (!_clientRegistered)
@@ -258,13 +258,13 @@ namespace ShrapnelVariants
                         }
                         catch (Exception ex)
                         {
-                            Plugin.LogWarning("[ShrapnelVariants] shard client channel failed: " + ex.Message);
+                            Plugin.LogWarning("[Embedded Shrapnel Overhaul] shard client channel failed: " + ex.Message);
                         }
                     }
                     if (_serverRegistered && _clientRegistered && !_registerAnnounced)
                     {
                         _registerAnnounced = true;
-                        Plugin.LogInfo("[ShrapnelVariants] shard sync channel registered.");
+                        Plugin.LogInfo("[Embedded Shrapnel Overhaul] shard sync channel registered.");
                     }
                 }
             }
@@ -279,7 +279,7 @@ namespace ShrapnelVariants
             }
             catch (Exception ex)
             {
-                Plugin.LogWarning("[ShrapnelVariants] shard sweeper failed: " + ex.Message);
+                Plugin.LogWarning("[Embedded Shrapnel Overhaul] shard sweeper failed: " + ex.Message);
             }
         }
 
@@ -311,7 +311,7 @@ namespace ShrapnelVariants
                     if (ShrapnelState.RecordedCount(limb) != now)
                     {
                         if (Plugin.DebugLog)
-                            Plugin.LogInfo("[ShrapnelVariants] sweep initial mismatch limb=" + LimbLabel(limb) + " count=" + now + " recorded=" + ShrapnelState.RecordedCount(limb));
+                            Plugin.LogInfo("[Embedded Shrapnel Overhaul] sweep initial mismatch limb=" + LimbLabel(limb) + " count=" + now + " recorded=" + ShrapnelState.RecordedCount(limb));
                         BroadcastState(limb);
                     }
                     continue;
@@ -320,7 +320,7 @@ namespace ShrapnelVariants
                 // A shrink normally comes from pulling shards out in ShrapnelMinigame; trim the recorded kinds to match.
                 if (now < last) ShrapnelState.TrimToCount(limb, now);
                 if (Plugin.DebugLog)
-                    Plugin.LogInfo("[ShrapnelVariants] sweep limb=" + LimbLabel(limb) + " " + last + " -> " + now);
+                    Plugin.LogInfo("[Embedded Shrapnel Overhaul] sweep limb=" + LimbLabel(limb) + " " + last + " -> " + now);
                 BroadcastState(limb);
             }
         }
