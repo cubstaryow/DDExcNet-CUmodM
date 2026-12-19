@@ -61,11 +61,13 @@
 
 ## 安装
 
-把 `ShrapnelVariants.dll` 放到独立文件夹：
+本模组只有单个 DLL（贴图已内嵌在 DLL 里，没有外部资源目录），直接放进 `BepInEx/plugins/` 根目录即可，不必另建子文件夹：
 
 ```
-BepInEx/plugins/ShrapnelVariants/ShrapnelVariants.dll
+BepInEx/plugins/ShrapnelVariants.dll
 ```
+
+（打包时 `dist\ShrapnelVariants\ShrapnelVariants.dll` 是分发副本，内容相同。）
 
 可选前置：Together（仅联机需要）。图标已内嵌在 DLL 中，没有外部资源目录。
 

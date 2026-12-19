@@ -15,7 +15,8 @@
   - 主机后续命中：Together 因 `hasShrapnel` 跳过加伤 → 主机副本补扣同款裸足玻璃伤（`skinHealth -= 25..40; muscleHealth -= 20; bleedAmount += 5..20; pain += 80`），把 `limb.shrapnel` 归一为本模组记录数后 `ApplyProfile` 并广播；主机定期健康同步（Together MedicalSync）会带上累计后的 health/pain，使每次踩玻璃都实际扣血并持久。
 - `ShrapnelMinigameStartPatch.Postfix`：联机时在克隆额外碎片对象前，把 Together 的 `MinigameMPManager.ShrapnelMinigameSession.client_shrapnel_owners` 动态扩到 `max(list.Count, val.shrapnel)` 个 null 槽，避免抓第 6–N 片时 `Pref​ix` 越界。Together 的联机位置同步只覆盖前 5 个；多出来的碎片由本机照旧模组方式拖动，最终数量/材质由主机巡扫广播统辖。
 - `ShardPatchRecover` 登记 `GroundGlassPatch.RecoverPending()`，异常时安全还原快照。
-- 版本 1.2.1。验证边界：Release 编译 0 警告 0 错误；**尚未实机**，需再验客机每次踩玻璃均扣生命/疼痛、碎片仍只玻璃且累加、超过 5 片能拔出、主机与客机数值一致。
+- 版本 1.2.1。
+- 部署说明：本模组是单 DLL（贴图内嵌），直接放 `BepInEx/plugins/ShrapnelVariants.dll` 根目录，与游戏内实际布局一致；不再使用 `plugins\ShrapnelVariants\` 子文件夹，避免同 GUID 双份加载。验证边界：Release 编译 0 警告 0 错误；**尚未实机**，需再验客机每次踩玻璃均扣生命/疼痛、碎片仍只玻璃且累加、超过 5 片能拔出、主机与客机数值一致。
 
 ## v1.2.0 · 2026-12-19
 
