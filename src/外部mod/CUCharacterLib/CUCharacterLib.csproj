@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    CUCharacterLib · 独立外部角色库（位于 src/外部mod/，加入 CUmod.slnx，不随 DDEN 套件默认构建/发布）
+    基于 CUCoreLib 1.2.1：角色注册表 + 模板物种叠加 + CCL body provider 存档 + CCL 网络桥同步。
+  -->
+  <PropertyGroup>
+    <AssemblyName>CUCharacterLib</AssemblyName>
+    <RootNamespace>CUCharacterLib</RootNamespace>
+    <Version>0.2.0</Version>
+    <NoWarn>$(NoWarn);CS0649</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="Unity.TextMeshPro">
+      <HintPath>$(ManagedDir)\Unity.TextMeshPro.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>

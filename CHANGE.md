@@ -1,3 +1,19 @@
+## 2026-12-19 · CUCharacterLib 与 ExText 入库、API 文档
+
+- 将 `decomp/CUCharacterLib` 迁入 `src/外部mod/CUCharacterLib/`（版本 0.1.4、GUID `net.cucharacterlib` 不变），加入 `CUmod.slnx` 的 `/src/外部mod/` 与 `src/AGENTS.md` 目录表，并补充 `README.md` / `AGENTS.md`；不进入 `DDExcNet.slnf` / `DDEN.Build.slnf` 默认构建，也不随 DDEN 套件发布。`ExText` 仅为测试夹具，保留在本地 `decomp/ExText`，不纳入 src/解决方案/仓库。
+- 新增 [CUCharacterLib API 文档](docs/cucharacterlib-api.md)：注册 API、数据模型、图鉴 UI、配置与 DDEN L1 桥、运行时/存档/联机行为、限制与构建说明；`docs/README.md` 与 `docs/character-lib-plan.md` 已登记入口。
+- 验证：`CUCharacterLib` 从新位置 Release 构建 0 警告 0 错误；`dotnet build CUmod.slnx -c Release` 全解决方案构建成功（0 警告 0 错误）；新文档相对链接检查无缺失。未启动游戏、未重新部署游戏目录（游戏内继续使用已部署的 0.1.4 构建）。
+
+## 2026-12-19 · 自建角色库可行性调研（仅文档）
+
+- 新增 [自建角色库 CUCharacterLib 调研与架构方案](docs/character-lib-plan.md)：比较生态内已有通用库/物种框架（CUCoreLib、ScavLib、ScavSetLib、GSR 通用框架、Gunsaw Genetics、Sawian Constructor、CasUnkGetSomePersonality 等），记录“模板物种 + 身份叠加”架构、公开 API 草案、选角 UI 三方案、联机边界、CCL 依赖与存档风险、MVP 里程碑与待龙主拍板项。
+- 仅在 `docs/` 增补文档并更新索引；未改源码、未构建、未启动游戏、未部署。
+
+## 2026-12-19 · 自定义角色可行性调研（仅文档）
+
+- 新增 [自定义角色（第四角色）方案](docs/custom-character-plan.md)：核对游戏本体、Together 5.5.9、CUCoreLib 1.2.1、LoongNova 与 SkinSyncMod 的角色路径，结论为无现成角色注册接口、可用 Harmony 补丁实现；记录路线 A（原生第四角色）、路线 B（皮肤式复用）、联机适配清单、存档降级设计与未实测项。
+- 仅在 `docs/` 增补文档并更新索引；未改源码、未构建、未启动游戏、未部署。
+
 ## 2026-12-18 · 套件整理：文档校准、离线检查与本地化校对
 
 - **文档**：`README.md` 重排为 DDExcNet 套件主页，各组件平权介绍；`docs/README.md` 修正索引与死链；新增根 `AGENTS.md` 简短入口；`docs/workflow.md` 按现行套件发布流程重写（`DDExcNet.slnf` 8 项、`DDEN.Build.slnf` 14 项、`package-suite.ps1 -Version`，旧 `release.ps1` 不再作为套件流程）；`docs/features.md` 去掉历史版本流水与重复示例，修正当前组件范围；`docs/development.md` 改为全量离线检查清单（CoreCLR 与 Windows .NET Framework 分开）并更新目录／构建说明；`docs/component-versions.md`、`docs/perf-tracker.md`、`docs/release-page.md`、`docs/localization-plan.md` 修正过时表述；`docs/description-audit.md` 标注为历史记录。
@@ -664,4 +680,3 @@ ETR 配方等级兼容：原版读档后将高于配方定义的 ETR INT 恢复�
 - 新增计算芯片、能源组件、量子数据寄存器和电磁动力构件，已接入双语物品卡和调试生成。四件材料目前没有制造或掉落途径，也不参与交易。
 - 四张独立 PNG 放在 LoongNova 的 images 目录，使用原版电路板、项目现有心量卡与原版无标识罐头的原尺寸像素作为重绘底稿。dist/RecipeMap.md 汇总 32 种物品、24 条已注册配方和待讨论的材料用途。
 - Release 编译零警告、零错误，22,536 项离线检查通过。实机尚未验证。
-
