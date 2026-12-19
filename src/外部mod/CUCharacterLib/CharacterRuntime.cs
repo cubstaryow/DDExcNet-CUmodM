@@ -26,6 +26,13 @@ namespace CUCharacterLib
                    string.Equals(current, id, StringComparison.OrdinalIgnoreCase);
         }
 
+        /// <summary>Resolve the registered definition currently attached to a body.</summary>
+        public static bool TryGetDefinition(Body body, out CharacterDefinition definition)
+        {
+            definition = null;
+            return TryGetId(body, out var id) && CharacterRegistry.TryGet(id, out definition);
+        }
+
         public static List<Body> GetActiveBodies(string id)
         {
             return CharacterIdentity.SnapshotActiveBodies(id);
@@ -198,6 +205,8 @@ namespace CUCharacterLib
             bool fresh = identity == null || !string.Equals(identity.CharacterId, definition.Id, StringComparison.Ordinal);
             if (fresh && identity != null && !string.IsNullOrEmpty(identity.CharacterId))
             {
+                CharacterAbilities.Detach(body);
+                CharacterLoadout.Cancel(body);
                 CharacterBoundItems.RemoveAll(body);
                 CharacterStates.Clear(body);
             }
@@ -211,6 +220,9 @@ namespace CUCharacterLib
                 if (applyStats) ApplyStats(definition, body, reset: true);
                 ApplyAppearance(definition, body, identity);
                 InvokeHook(definition, body);
+                CharacterTalkerStyles.ApplyTo(body);
+                CharacterAbilities.Attach(body, definition);
+                if (applyStats) CharacterLoadout.QueueFor(body, definition);
             }
             else if (applyStats)
             {
@@ -230,6 +242,8 @@ namespace CUCharacterLib
             bool fresh = identity == null || !string.Equals(identity.CharacterId, definition.Id, StringComparison.Ordinal);
             if (fresh && identity != null && !string.IsNullOrEmpty(identity.CharacterId))
             {
+                CharacterAbilities.Detach(body);
+                CharacterLoadout.Cancel(body);
                 CharacterBoundItems.RemoveAll(body);
                 CharacterStates.Clear(body);
             }
@@ -243,6 +257,8 @@ namespace CUCharacterLib
             {
                 ApplyAppearance(definition, body, identity);
                 InvokeHook(definition, body);
+                CharacterTalkerStyles.ApplyTo(body);
+                CharacterAbilities.Attach(body, definition);
             }
         }
 
@@ -253,6 +269,8 @@ namespace CUCharacterLib
             CharacterDefinition definition = null;
             if (identity != null && !string.IsNullOrEmpty(identity.CharacterId))
                 CharacterRegistry.TryGet(identity.CharacterId, out definition);
+            CharacterAbilities.Detach(body);
+            CharacterLoadout.Cancel(body);
             CharacterBoundItems.RemoveAll(body);
             CharacterStates.Clear(body);
             if (identity != null)

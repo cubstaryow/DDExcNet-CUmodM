@@ -1,6 +1,6 @@
 # CUCharacterLib API 文档
 
-> 版本 **0.2.0** · API 代际 **v1**（0.2.0 为向后兼容增量） · 插件 GUID `net.cucharacterlib`
+> 版本 **0.3.2** · API 代际 **v1**（0.2/0.3 为向后兼容增量） · 插件 GUID `net.cucharacterlib`
 > 源码：[src/外部mod/CUCharacterLib](../src/外部mod/CUCharacterLib/README.md)
 > 演示夹具：本地 `decomp/ExText`（仅用于测试，不纳入仓库）
 > 对照环境：游戏 1.1.0、CUCoreLib 1.2.1（硬依赖）、Together 5.5.9 + QoL 1.1.9（可选，已由龙主在本机专服与 QoL 多人槽位实机验证）。
@@ -419,3 +419,67 @@ public static List<CharacterCapabilityInfo> GetAll();
 ### 13.6 静态角色定义快照
 
 库通过 CCL 公开的 `MultiplayerSyncRegistry.RegisterModule("cucharacterlib.characters.v1", ...)` 注册静态模块，主机快照携带 `id/template/名称/短名/描述/癖好/三项属性与成长`。未安装角色扩展的客户端可得到占位 `CharacterDefinition`（无行为 hook）；之后本地真正 `Register` 会替换占位定义。角色运行时代码、贴图/皮肤/台词等仍由角色模组本地提供。
+
+## 14. 种族开发扩展 API（0.3.0 新增）
+
+这些 API 面向“自定义角色/种族开发常用能力”，不包含完整自定义技能树/额外肢体/自定义骨架；这些仍由角色扩展实现。
+
+### 14.1 初始物品 `StartingItems`
+
+```csharp
+public sealed class CharacterStartItem { public string Id; public int Count = 1; public float Condition = 1f; }
+public List<CharacterStartItem> CharacterDefinition.StartingItems;
+```
+
+- 仅在**新档首次套用**（`CharacterRuntime.Apply(..., applyStats:true)` 且非读档）由权威端发放；`ApplyRestored`/读档不会重发。
+- `CharacterLoadout` 等 `Body.slots` 就绪后创建物品并 `AutoPickUpItem`，每个角色只发放一次；超时/创建失败记日志。`Count` 上限 50，`Condition` 0..1。随机池/`UsedOnSpawn` 暂未纳入（用扩展自行处理）。
+
+### 14.2 角色修正 `CharacterModifierProfile`
+
+```csharp
+public CharacterModifierProfile CharacterDefinition.Modifiers;
+// MoveSpeedMultiplier, JumpSpeedMultiplier, SkinHealMultiplier, ImmunityBonus,
+// BloodVolumeMax, HeatResistance, ColdResistance,
+// WeightCapacityBonus, HungerThirstRateMultiplier
+public static CharacterModifierProfile CharacterModifiers.Get(Body body);
+```
+
+- `MoveSpeedMultiplier` 与 `JumpSpeedMultiplier` 由库的 Harmony 后置自动乘到 `Body.actualMaxSpeed` / `actualJumpSpeed`（0.1..10 安全范围）。
+- **角色耐热/耐寒（0.3.2 边界）**：`HeatResistance` / `ColdResistance` 取 0..1（超出范围夹取），库在 `Body.HandleBodyTemperature` 后置按原版计算后的净变化做耐受缩放：37°C 以上的升温部分乘 `1 - HeatResistance`，37°C 以下的降温部分乘 `1 - ColdResistance`。100% 只抵消对应方向经过此方法的温度变化，**不是 37°C 死锁/全量温度免疫**；其他来源的直接体温写入、后续体温判定与专属“恒定 37°C”规则仍由角色扩展负责。其余生命/代谢字段仍是数据契约，由扩展规则读取应用。
+
+### 14.3 发声样式 `TalkerStyle`
+
+```csharp
+public sealed class CharacterTalkerStyle { public Color? Color; public float FontSize; public TMP_FontAsset Font; }
+public CharacterTalkerStyle CharacterDefinition.TalkerStyle;
+```
+
+- 身份套用后及 `Talker.Start` 后自动应用到本地/远端身体的气泡 `TextMeshPro`；`FontSize <= 0` 保持预制体默认。
+
+### 14.4 能力生命周期 `CharacterAbilities`
+
+```csharp
+public abstract class CharacterAbility {
+    public virtual void OnAttached(Body body);
+    public virtual void OnDetached(Body body);
+    public virtual void TickAuthority(Body body, float deltaTime);
+    public virtual void TickLocal(Body body, float deltaTime);
+}
+public static bool CharacterAbilities.Register(string characterId, string abilityId, Func<CharacterAbility> factory);
+public static IReadOnlyList<string> GetRegistered(string characterId);
+```
+
+- 库在角色身份首次套用/读档恢复时 `Attach`（每 body 每能力一个实例），清除/换角色时 `Detach`；`Tick` 只遍历已激活实例，`TickAuthority` 仅权威端、`TickLocal` 仅本地身体，异常按能力记日志一次。无能力注册时零开销。具体效果与输入绑定由扩展实现；状态/网络请用 `CharacterStates` / `CharacterAuthority`。能力会出现在 `CharacterCapabilities.GetAll()` 的 `ability:<id>` 条目。
+
+### 14.5 解锁与计数 `CharacterUnlock`
+
+```csharp
+public static bool CharacterUnlock.RegisterRule(string characterId, Func<CharacterUnlockContext, bool> rule);
+public static bool IsUnlocked(string characterId); // AlwaysUnlocked → true；PlayerPrefs 已解锁 → true；否则评估规则
+public static void MarkUnlocked(string characterId);
+public static void ResetUnlocked(string characterId);
+public static void Record(string category, string key, int amount = 1);
+public static int GetCount(string category, string key);
+```
+
+- 解锁标记和计数保存在 `PlayerPrefs`（`net.cucharacterlib.unlock.*` / `net.cucharacterlib.count.*`），跨存档全局；`Record` 由扩展/后续事件桥调用（库暂未自动挂击杀/制作等游戏事件）。图鉴/选角 UI 目前仍显示所有角色，解锁筛选待接线。

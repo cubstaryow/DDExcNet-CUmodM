@@ -131,6 +131,15 @@ namespace CUCharacterLib
         /// <summary>Reserved for the unlock UI; the demo currently treats every character as unlocked.</summary>
         public bool AlwaysUnlocked = true;
 
+        /// <summary>Items granted once on a fresh run (authority peer only; never re-granted on save load).</summary>
+        public List<CharacterStartItem> StartingItems = new List<CharacterStartItem>();
+
+        /// <summary>Standard character modifier profile shared by library/extension rules.</summary>
+        public CharacterModifierProfile Modifiers = new CharacterModifierProfile();
+
+        /// <summary>Optional Talker bubble color/font/size (applied to local and remote bodies of this character).</summary>
+        public CharacterTalkerStyle TalkerStyle = new CharacterTalkerStyle();
+
         /// <summary>True when this definition was learned from the host's CCL content snapshot and has no local mod hooks.</summary>
         public bool IsNetworkPlaceholder;
     }

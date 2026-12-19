@@ -1,6 +1,6 @@
 # CUCharacterLib 维护说明
 
-本目录是独立外部库（不属于 DDEN 内部模块），继承仓库操作与授权边界；不强制引用 `DDEN.Shared`。保持程序集/插件名 `CUCharacterLib`、GUID **`net.cucharacterlib`**、版本 **0.2.0**、公开 API 代际 `CharacterRegistry.ApiVersion = 1`；兼容性要求见 [API 文档](../../../docs/cucharacterlib-api.md)。
+本目录是独立外部库（不属于 DDEN 内部模块），继承仓库操作与授权边界；不强制引用 `DDEN.Shared`。保持程序集/插件名 `CUCharacterLib`、GUID **`net.cucharacterlib`**、版本 **0.3.2**、公开 API 代际 `CharacterRegistry.ApiVersion = 1`；兼容性要求见 [API 文档](../../../docs/cucharacterlib-api.md)。
 
 ## 文件入口
 
@@ -18,6 +18,7 @@
 - `CharacterStates.cs`：角色级键值状态，随角色存档保存并经 CCL 推送/快照同步。
 - `CharacterCapabilities.cs`：所有自定义角色的声明能力/操作/状态键/绑定物品总览。
 - `CharacterDefinitionSync.cs`：通过 CCL `MultiplayerSyncRegistry` 同步静态角色定义占位。
+- `CharacterProfile.cs` / `CharacterLoadout.cs` / `CharacterModifiers.cs` / `CharacterTalkerStyle.cs` / `CharacterAbilities.cs` / `CharacterUnlock.cs`：0.3.x 种族开发 API（初始物品、修正档、气泡样式、能力生命周期、解锁/计数）。`CharacterModifiers` 自动应用移速/跳跃，并按 `HeatResistance/ColdResistance`（0..1）缩减 `HandleBodyTemperature` 中 37°C 以上升温/以下降温；**不做 37°C 死锁/温度免疫**，恒定体温等专属规则归角色扩展；其余字段供扩展读取。
 - `DdenBridge.cs`：DDEN L1 反射桥（无 Shared 引用）。
 - `bin/`、`obj/` 为本地生成文件，不提交。
 

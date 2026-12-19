@@ -2,7 +2,7 @@
 
 面向《Casualties: Unknown》模组作者的**自定义角色库**，基于 CUCoreLib 1.2.1。角色模组只需在 `Awake` 里注册一个 `CharacterDefinition`，即可获得角色图鉴选角、原版预览文本/属性、角色身份存档、联机同步与读档恢复；**不改写游戏原生 `charType`**。
 
-> 版本 **0.2.0**，API v1（向后兼容增量），插件 GUID `net.cucharacterlib`。当前仍是实验性组件，不随 DDEN 套件默认构建/打包；接口与行为变动以 [API 文档](../../../docs/cucharacterlib-api.md) 为准。
+> 版本 **0.3.2**，API v1（向后兼容增量），插件 GUID `net.cucharacterlib`。当前仍是实验性组件，不随 DDEN 套件默认构建/打包；接口与行为变动以 [API 文档](../../../docs/cucharacterlib-api.md) 为准。
 
 ## 依赖
 
@@ -58,6 +58,16 @@
 - `CharacterDefinitionSync.cs`：通过 CCL `MultiplayerSyncRegistry.RegisterModule("cucharacterlib.characters.v1", ...)` 同步静态角色定义；客户端缺角色模组时得到 `IsNetworkPlaceholder` 占位定义，本地真正注册会替换占位。
 - `CharacterRuntime` 新增公开 `IsMultiplayerActive`、`TryGetBodyForClientId`、`TryGetClientIdForBody`、`GetPlayerBodies`、`TryGetLocalBody`；CCL 内部 mapper 反射只保留在 `CharacterNetwork.cs` 一处。
 - 修正 `CharacterRuntime.RefreshWoundView` 只改本地自己面板（前文）；0.2.0 未变。
+
+## 0.3.0：种族开发通用扩展面
+
+- `CharacterProfile.cs`：新增 `CharacterStartItem`、`CharacterModifierProfile`、`CharacterTalkerStyle`，`CharacterDefinition` 增加 `StartingItems`、`Modifiers`、`TalkerStyle`；`CharacterRuntime.TryGetDefinition` 公开。
+- `CharacterLoadout.cs`：新档首次套用角色时由权威端发放 `StartingItems`（等背包槽就绪；读档/重复应用不重发，最多 50 个/项，失败记日志）。
+- `CharacterModifiers.cs`：`Get(body)` 返回修正档；库自动应用移速/跳跃倍率到 `actualMaxSpeed`/`actualJumpSpeed`；`HeatResistance/ColdResistance`（0..1）作为角色耐受度，在 `HandleBodyTemperature` 后置按比例缩减 37°C 以上升温 / 以下降温（100% 表示对应方向的该来源变化全部抵消，不是 37°C 硬锁，也不修改其他直接温度来源或全部体温判定）；其余字段作为统一数据契约供扩展规则读取。0.3.2 修正边界。
+- `CharacterTalkerStyle.cs`：气泡颜色、字体/字号应用到本地与远端身份；`Talker.Start` 后置与身份套用后刷新。
+- `CharacterAbilities.cs`：`CharacterAbility` 生命周期（Attached/Detached/TickAuthority/TickLocal），`Register(characterId, abilityId, factory)`；只在激活实例上调度，无注册时零开销，并汇总进能力目录。
+- `CharacterUnlock.cs`：解锁规则/已解锁标记/事件计数（PlayerPrefs 持久化）；`Record/GetCount` 目前需扩展或后续事件桥调用，选角 UI 尚未按解锁过滤。
+- 边界：不含完整自定义技能系统、额外肢体、自定义骨架/prefab、随机 Loadout/UsedOnSpawn；这些仍由角色扩展或后续 API 负责。
 - 0.1.5 后续修正：`CharacterRuntime.RefreshWoundView` 现在只在该 `WoundView.view.body` 就是本地玩家 `Body` 时覆盖 `speciesText`；查看其他玩家（即使对方也是龙裔）的健康面板时不再改写对方名字/种族标签。切换查看目标后会重新应用本地面板标签。
 
 ## 构建

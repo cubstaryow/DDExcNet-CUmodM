@@ -1,0 +1,134 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using UnityEngine;
+
+namespace CUCharacterLib
+{
+    /// <summary>
+    /// Base class for a character ability instance attached to one Body. The library calls OnAttached/OnDetached,
+    /// TickAuthority on the authority peer and TickLocal on the owning client only. Actual game effects belong to
+    /// the character mod (usually a companion extension); persistent ability data can use CharacterStates.
+    /// </summary>
+    public abstract class CharacterAbility
+    {
+        public virtual void OnAttached(Body body) { }
+        public virtual void OnDetached(Body body) { }
+        public virtual void TickAuthority(Body body, float deltaTime) { }
+        public virtual void TickLocal(Body body, float deltaTime) { }
+    }
+
+    /// <summary>Registry/lifecycle for character abilities; only active instances are ticked, never a registry scan.</summary>
+    public static class CharacterAbilities
+    {
+        private sealed class Entry
+        {
+            internal string Id;
+            internal Func<CharacterAbility> Factory;
+        }
+
+        private sealed class Runtime
+        {
+            internal Body Body;
+            internal string CharacterId;
+            internal readonly List<KeyValuePair<string, CharacterAbility>> Instances = new List<KeyValuePair<string, CharacterAbility>>();
+        }
+
+        private static readonly Dictionary<string, List<Entry>> Registrations = new Dictionary<string, List<Entry>>(StringComparer.OrdinalIgnoreCase);
+        private static readonly ConditionalWeakTable<Body, Runtime> ByBody = new ConditionalWeakTable<Body, Runtime>();
+        private static readonly List<Runtime> Active = new List<Runtime>();
+        private static readonly HashSet<string> Logged = new HashSet<string>(StringComparer.Ordinal);
+
+        public static bool Register(string characterId, string abilityId, Func<CharacterAbility> factory)
+        {
+            if (string.IsNullOrWhiteSpace(characterId) || string.IsNullOrWhiteSpace(abilityId) || factory == null) return false;
+            characterId = characterId.Trim();
+            abilityId = abilityId.Trim();
+            if (!Registrations.TryGetValue(characterId, out var list))
+                Registrations[characterId] = list = new List<Entry>();
+            list.RemoveAll(e => string.Equals(e.Id, abilityId, StringComparison.OrdinalIgnoreCase));
+            list.Add(new Entry { Id = abilityId, Factory = factory });
+            return true;
+        }
+
+        public static IReadOnlyList<string> GetRegistered(string characterId)
+        {
+            var result = new List<string>();
+            if (string.IsNullOrWhiteSpace(characterId)) return result;
+            if (Registrations.TryGetValue(characterId.Trim(), out var list))
+                foreach (var entry in list) result.Add(entry.Id);
+            return result;
+        }
+
+        internal static void Attach(Body body, CharacterDefinition definition)
+        {
+            if (body == null || definition == null) return;
+            Detach(body);
+            if (!Registrations.TryGetValue(definition.Id ?? string.Empty, out var list) || list.Count == 0) return;
+            var runtime = new Runtime { Body = body, CharacterId = definition.Id };
+            foreach (var entry in list)
+            {
+                try
+                {
+                    var ability = entry.Factory();
+                    if (ability == null) continue;
+                    runtime.Instances.Add(new KeyValuePair<string, CharacterAbility>(entry.Id, ability));
+                    ability.OnAttached(body);
+                }
+                catch (Exception ex) { LogOnce("attach-" + definition.Id + "-" + entry.Id, "ability '" + entry.Id + "' OnAttached failed: " + ex.GetBaseException().Message); }
+            }
+            if (runtime.Instances.Count == 0) return;
+            ByBody.Remove(body);
+            ByBody.Add(body, runtime);
+            Active.Add(runtime);
+        }
+
+        internal static void Detach(Body body)
+        {
+            if (body == null) return;
+            if (!ByBody.TryGetValue(body, out var runtime)) return;
+            ByBody.Remove(body);
+            Active.Remove(runtime);
+            for (int i = runtime.Instances.Count - 1; i >= 0; i--)
+            {
+                try { runtime.Instances[i].Value.OnDetached(body); }
+                catch (Exception ex) { LogOnce("detach-" + runtime.CharacterId + "-" + runtime.Instances[i].Key, "ability '" + runtime.Instances[i].Key + "' OnDetached failed: " + ex.GetBaseException().Message); }
+            }
+            runtime.Instances.Clear();
+        }
+
+        internal static void Tick()
+        {
+            if (Active.Count == 0) return;
+            float dt = Time.deltaTime;
+            for (int i = Active.Count - 1; i >= 0; i--)
+            {
+                var runtime = Active[i];
+                var body = runtime.Body;
+                if (body == null || !CharacterRuntime.Is(body, runtime.CharacterId))
+                {
+                    Detach(body);
+                    if (i < Active.Count && ReferenceEquals(Active[i], runtime)) Active.RemoveAt(i);
+                    continue;
+                }
+                bool authority = CharacterRuntime.IsAuthoritative();
+                bool local = CharacterRuntime.IsLocalBody(body);
+                if (!authority && !local) continue;
+                foreach (var pair in runtime.Instances)
+                {
+                    try
+                    {
+                        if (authority) pair.Value.TickAuthority(body, dt);
+                        if (local) pair.Value.TickLocal(body, dt);
+                    }
+                    catch (Exception ex) { LogOnce("tick-" + runtime.CharacterId + "-" + pair.Key, "ability '" + pair.Key + "' Tick failed: " + ex.GetBaseException().Message); }
+                }
+            }
+        }
+
+        private static void LogOnce(string key, string message)
+        {
+            if (Logged.Add(key)) CharacterLibPlugin.Log?.LogWarning("[CUCharacterLib][Abilities] " + message);
+        }
+    }
+}

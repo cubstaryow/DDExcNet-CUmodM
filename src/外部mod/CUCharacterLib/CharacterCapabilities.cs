@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace CUCharacterLib
 {
@@ -79,6 +80,9 @@ namespace CUCharacterLib
                 foreach (var bound in CharacterBoundItems.GetRegistrations(definition.Id))
                     info.BoundItems.Add(bound.ItemId);
                 info.Abilities.AddRange(GetAbilities(definition.Id));
+                foreach (var abilityId in CharacterAbilities.GetRegistered(definition.Id))
+                    if (!info.Abilities.Any(a => string.Equals(a.Id, "ability:" + abilityId, StringComparison.OrdinalIgnoreCase)))
+                        info.Abilities.Add(new CharacterAbilityInfo { Id = "ability:" + abilityId, Description = "CharacterAbility lifecycle (library-ticked)" });
             }
             else
             {

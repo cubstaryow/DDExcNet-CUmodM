@@ -12,7 +12,7 @@ namespace CUCharacterLib
     public sealed class CharacterLibPlugin : BaseUnityPlugin
     {
         public const string Guid = "net.cucharacterlib";
-        public const string Version = "0.2.0";
+        public const string Version = "0.3.2";
 
         internal static ManualLogSource Log;
         internal static CharacterLibPlugin Instance;
@@ -61,6 +61,8 @@ namespace CUCharacterLib
         private void Update()
         {
             CharacterNetwork.Tick();
+            CharacterLoadout.Tick();
+            CharacterAbilities.Tick();
         }
 
         private void OnDestroy()
