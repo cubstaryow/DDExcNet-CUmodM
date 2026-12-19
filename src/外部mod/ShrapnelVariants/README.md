@@ -2,7 +2,7 @@
 
 《Casualties Unknown》的独立外部模组：新增玻璃 / 金属视觉碎片变体，并按伤害来源调整弹出的弹片数量与材质。
 
-当前版本：**1.2.2**（程序集 / 插件名 `ShrapnelVariants`，GUID `local.casualtiesunknown.randomshrapnelpieces`）。
+当前版本：**1.2.3**（程序集 / 插件名 `ShrapnelVariants`，GUID `local.casualtiesunknown.randomshrapnelpieces`）。
 
 ## 来源
 
@@ -63,6 +63,7 @@
 ## 1.2.2：与 Together 5.5.9 写值点的协作
 
 - `ShrapnelTogetherPatches.cs`（`Plugin.Awake` 里经 `AccessTools` + Harmony 手动挂载，主机侧生效）：`Together.TrapClaim.ApplyBoomLimb`、`Together.TrapClaim.ApplyGlassLimb`、`Together.TurretScript_Shoot_MultiplayerPatch.Stolen_ShootApplyDamageLimb` 这三处 Together 自己直接写 `limb.shrapnel` 的方法，先由本模组哨兵暂存原值，再把固定写值换成对应 profile 的随机（`SmallBullet` / `Bullet` / 各爆炸 profile / `GroundGlass`）。客机侧不动 Together 的本地预测，等主机广播覆盖。
+- 1.2.3 追加：`Together.MinigameBase_EndMinigame_MultiplayerPatch.Server_SyringMinigame_BrokeNeedle`（注射器断针）的 `limb.shrapnel = Math.Max(limb.shrapnel, 1)` 由 `SyringeBrokePatch` 在主机侧还原（保留 `pain += 20` 与音效），金属破片只由本模组的 `Syringe` 请求产生——修 1.2.2 注射器事故每次 2 个金属的问题。
 - `TurretShootPatch` 在联机客机不再额外发 `Gain(Bullet)` 请求：Together 的炮塔/枪地雷 claim 已经由主机 `Stolen_ShootApplyDamageLimb` 桥接，否则会 5 + 4–5 叠加成 9–10。
 - 踩玻璃：`TrapClaimGlassPatch` 抑制主机上远端肢体的 `AcceptGlass → ApplyGlassLimb`，由有序的 `HandleGroundGlass` 调 `AllowApplyOnce` 跑一次 Together 原版伤害后叠 `GroundGlass` profile——Together claim（ReliableUnordered）与本模组请求（ReliableOrdered）无论谁先到都只扣一次伤。
 - `ShrapnelState.Reconcile` 在每次 `ApplyProfile` / `GetVisuals` 前对齐材质列表；缺项固定补金属（不再随机补木/玻璃），删除 `ChooseFallbackCategory`。
@@ -92,8 +93,8 @@ dotnet build "src\外部mod\ShrapnelVariants\ShrapnelVariants.csproj" -c Release
 ## 验证边界（重要）
 
 - 1.2.1 已做：Release 编译 0 警告 0 错误；DLL 内含两张原版内嵌图像数据；类型表确认现代补丁类（GroundGlassPatch / CustomItemBehaviourUpdatePatch / TurretShootPatch / SyringeMinigamePatch / WorldGenerationCreateExplosionPatch / ShardPatchRecover）均在，旧转译器类（ShrapnelTranspilers）已不存在。
-- **1.2.2 尚未在游戏内实测**：日志 `patched:` 应出现原有挂点，以及 `Together.TrapClaim.ApplyBoomLimb`、`Together.TrapClaim.ApplyGlassLimb`、`Together.TurretScript_Shoot_MultiplayerPatch.Stolen_ShootApplyDamageLimb`；需验证炮塔/枪地雷 4–5 金属、员工手枪 1–2 金属、注射器事故 1 金属（肢体原有别的材质按累加保留）、>5 片客机拔片完整、踩玻璃仍扣伤。
-- 多人同步已由客机实机反馈迭代到 1.2.2（1.2.0 / 1.2.1 的客机实机日志确认补丁挂上、无异常）；1.2.2 新增的 Together 写值桥、拔片位置扩展与去随机回填尚未实机验证。
+- **1.2.3 尚未在游戏内实测**：1.2.2 已验证炮塔/枪地雷 4–5 金属、员工手枪 1–2 金属等正常；需验证 1.2.3 干净肢体注射器事故 = 1 金属、肢体原有别的材质按累加保留；以及 >5 片客机拔片完整。
+- 日志 `patched:` 应出现原有挂点，以及 `Together.TrapClaim.ApplyBoomLimb`、`Together.TrapClaim.ApplyGlassLimb`、`Together.TurretScript_Shoot_MultiplayerPatch.Stolen_ShootApplyDamageLimb`、`Together.MinigameBase_EndMinigame_MultiplayerPatch.Server_SyringMinigame_BrokeNeedle`。
 
 ## 维护
 

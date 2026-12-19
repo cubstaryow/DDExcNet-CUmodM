@@ -48,6 +48,20 @@ namespace ShrapnelVariants
             {
                 Plugin.LogWarning("[ShrapnelVariants] Together Stolen_ShootApplyDamageLimb not found.");
             }
+
+            MethodInfo brokeNeedle = AccessTools.Method(typeof(MinigameBase_EndMinigame_MultiplayerPatch), "Server_SyringMinigame_BrokeNeedle");
+            if (brokeNeedle != null)
+            {
+                harmony.Patch(brokeNeedle,
+                    prefix: new HarmonyMethod(typeof(SyringeBrokePatch), nameof(SyringeBrokePatch.Prefix)),
+                    postfix: new HarmonyMethod(typeof(SyringeBrokePatch), nameof(SyringeBrokePatch.Postfix)));
+                Plugin.LogInfo("[ShrapnelVariants] patched: Together.MinigameBase_EndMinigame_MultiplayerPatch.Server_SyringMinigame_BrokeNeedle");
+                any = true;
+            }
+            else
+            {
+                Plugin.LogWarning("[ShrapnelVariants] Together Server_SyringMinigame_BrokeNeedle not found.");
+            }
             Installed = any;
         }
 
@@ -251,6 +265,58 @@ namespace ShrapnelVariants
             if (_active && _limb != null) _limb.shrapnel = _prev;
             _active = false;
             _limb = null;
+        }
+    }
+
+    /// <summary>
+    /// Together 5.5.9's MinigameBase_EndMinigame_MultiplayerPatch.Server_SyringMinigame_BrokeNeedle
+    /// re-applies the needle-break shrapnel on the host with shrapnel = Max(shrapnel, 1). The client's
+    /// ordered Syringe request from this mod also adds the profile roll, so the host count became
+    /// 1 (Together) + 1 (mod) = 2 metal. This bridge snapshots every limb before that receiver and puts
+    /// back any shrapnel write it made; the mod request is the only source of the metal shard.
+    /// Pain (+20) and the sound are left untouched.
+    /// </summary>
+    internal static class SyringeBrokePatch
+    {
+        private static readonly Dictionary<Limb, int> Prevs = new Dictionary<Limb, int>();
+
+        internal static void Prefix()
+        {
+            Prevs.Clear();
+            if (!Net.IsRunning || !Net.IsServer) return;
+            ShardPatchUtil.CollectLimbs();
+            List<Limb> limbs = ShardPatchUtil.Limbs;
+            for (int i = 0; i < limbs.Count; i++)
+            {
+                Limb limb = limbs[i];
+                if (limb != null) Prevs[limb] = limb.shrapnel;
+            }
+        }
+
+        internal static void Postfix()
+        {
+            if (Prevs.Count == 0) return;
+            foreach (KeyValuePair<Limb, int> pair in Prevs)
+            {
+                Limb limb = pair.Key;
+                if (limb == null) continue;
+                int prev = pair.Value;
+                if (limb.shrapnel == prev) continue;
+                if (Plugin.DebugLog)
+                    Plugin.LogInfo("[ShrapnelVariants] together broke-needle shrapnel write suppressed: " + prev + " -> " + limb.shrapnel);
+                limb.shrapnel = prev;
+            }
+            Prevs.Clear();
+        }
+
+        internal static void RecoverPending()
+        {
+            if (Prevs.Count == 0) return;
+            foreach (KeyValuePair<Limb, int> pair in Prevs)
+            {
+                if (pair.Key != null && pair.Key.shrapnel != pair.Value) pair.Key.shrapnel = pair.Value;
+            }
+            Prevs.Clear();
         }
     }
 }

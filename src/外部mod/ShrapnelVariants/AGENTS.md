@@ -1,6 +1,6 @@
 # ShrapnelVariants 维护说明
 
-独立外部模组：重置自旧 `更多破片-ShrapnelVariants.dll` 并补多人同步。保持程序集 / 插件名 `ShrapnelVariants`、GUID `local.casualtiesunknown.randomshrapnelpieces`、版本 **1.2.2**。
+独立外部模组：重置自旧 `更多破片-ShrapnelVariants.dll` 并补多人同步。保持程序集 / 插件名 `ShrapnelVariants`、GUID `local.casualtiesunknown.randomshrapnelpieces`、版本 **1.2.3**。
 
 ## 文件入口
 
@@ -19,7 +19,7 @@
   - `ShardPatchRecover`：每帧由 `Tick` 调用，还原未配对前缀留下的哨兵值。
   - `ShardPatchUtil.CollectLimbs`：收集 `ScavPlayer.AllPlayers` 与本地 `PlayerCamera.main.body` 的所有肢体。
 - `ShrapnelNetwork.cs`：多人桥（`Gain`、频道 `shrapnelvariants.shard.sync.v1`、消息 1=请求 / 2=状态、主机广播、`Tick` 注册与巡扫）。
-- `ShrapnelTogetherPatches.cs`：主机侧 Together 5.5.9 桥（`AccessTools.TypeByName("Together.TrapClaim")` + `Harmony.Patch`）：`Stolen_ShootApplyDamageLimb`（炮塔/枪地雷/PvP 枪击）、`ApplyBoomLimb`（爆炸 claim）、`ApplyGlassLimb`（踩玻璃 claim，远端肢体抑制后由 `HandleGroundGlass` 调 `AllowApplyOnce` 跑一次原版伤害）。`RecoverPending` 由 `ShardPatchRecover` 调用。
+- `ShrapnelTogetherPatches.cs`：主机侧 Together 5.5.9 桥（`AccessTools.TypeByName("Together.TrapClaim")` + `Harmony.Patch`）：`Stolen_ShootApplyDamageLimb`（炮塔/枪地雷/PvP 枪击）、`ApplyBoomLimb`（爆炸 claim）、`ApplyGlassLimb`（踩玻璃 claim，远端肢体抑制后由 `HandleGroundGlass` 调 `AllowApplyOnce` 跑一次原版伤害）、`MinigameBase_EndMinigame_MultiplayerPatch.Server_SyringMinigame_BrokeNeedle`（注射器断针：快照/还原 Together 的 `Math.Max(shrapnel,1)` 写值，保留 `pain += 20`，`SyringeBrokePatch`）。`RecoverPending` 由 `ShardPatchRecover` 调用。
 - `Resources/Embedded/`：从旧 DLL 提取的两张内嵌贴图数据（游戏自订 PGN/IHDR 数据块，不是普通 PNG，不要用图片编辑器改写）。
 - `ShrapnelVariants.csproj`、[README.md](README.md)、[CHANGE.md](CHANGE.md)。
 
@@ -43,4 +43,4 @@ dotnet build "src\外部mod\ShrapnelVariants\ShrapnelVariants.csproj" -c Release
 
 ## 检查要点
 
-Release 编译 0 警告 0 错误；产物含两个 PGN/IHDR 图像块与 `metalSplinter.png` / `glassSplinter.png` 资源名。游戏内重点看日志 `patched:` 是否列出上面五个现代挂点以及 `Together.TrapClaim.ApplyBoomLimb`、`Together.TrapClaim.ApplyGlassLimb`、`Together.TurretScript_Shoot_MultiplayerPatch.Stolen_ShootApplyDamageLimb`；再验踩玻璃只出玻璃且能累加、各爆炸来源分布、拔出、联机两端同步。中文字符的 C# 文件只能经 Python 读写；当前 `.cs` 为纯英文标识与注释。
+Release 编译 0 警告 0 错误；产物含两个 PGN/IHDR 图像块与 `metalSplinter.png` / `glassSplinter.png` 资源名。游戏内重点看日志 `patched:` 是否列出上面五个现代挂点以及 `Together.TrapClaim.ApplyBoomLimb`、`Together.TrapClaim.ApplyGlassLimb`、`Together.TurretScript_Shoot_MultiplayerPatch.Stolen_ShootApplyDamageLimb`、`Together.MinigameBase_EndMinigame_MultiplayerPatch.Server_SyringMinigame_BrokeNeedle`；再验踩玻璃只出玻璃且能累加、各爆炸来源分布、拔出、联机两端同步。中文字符的 C# 文件只能经 Python 读写；当前 `.cs` 为纯英文标识与注释。

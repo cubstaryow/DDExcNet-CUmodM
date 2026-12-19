@@ -28,3 +28,10 @@
 - 根因：Together 5.5.9 自己也在 `Stolen_ShootApplyDamageLimb` / `ApplyBoomLimb` / `ApplyGlassLimb` 写 `Limb.shrapnel`，客机本地 `TurretScript.Shoot` 又触发本模组额外请求；`GetVisuals` 缺材质时随机回填；主机 `ShrapnelMinigameSession.shrapnel_locations` 只有 5 个位置。
 - 改动：新增 `ShrapnelTogetherPatches.cs`（主机侧桥接 Together 三个写值方法）、`ShrapnelSessionInitPatch`（Init 前把位置扩到 `limb.shrapnel`）、`TurretShootPatch` 按原版写值选 `SmallBullet` 1–2 金属 / `Bullet` 4–5 金属并在联机客机跳过、`ShrapnelState.Reconcile` 去随机回填、BepInEx 配置 `General.DebugLog`（默认 true）；版本 1.2.2。
 - 验证：Release 0 警告 0 错误；DLL 1.2.2.0 含新类型/字符串；已部署到客机与专服 `BepInEx/plugins/ShrapnelVariants.dll` 根目录（1.2.1 备份在 `E:\临时\临时文件\_backup_ShrapnelVariants_1.2.1.dll`）；未实机，待梦角测试日志。
+
+## 2026-12-19 · ShrapnelVariants 1.2.3
+
+- 1.2.2 实机：炮塔/枪地雷 4–5 金属、员工手枪 1–2 金属等正常；注射器事故每次 2 金属（期望 1）。
+- 日志：主机 `request source=Syringe ... before=1` → `broadcast count=2`。Together 的 `MinigameBase_EndMinigame_MultiplayerPatch.Server_SyringMinigame_BrokeNeedle` 先写 `shrapnel = Math.Max(shrapnel, 1)`（0→1），本模组请求再 +1。
+- 修复：新增 `SyringeBrokePatch` 主机侧快照/还原 Together 断针处理器的 shrapnel 写值（保留 `pain += 20` 与音效），金属片只由本模组 Syringe 请求产生；版本 1.2.3。
+- 验证：Release 0 警告 0 错误；DLL 1.2.3.0（36352 B，hash 27E9696F…05F480EC）；已部署客机 + 专服 + dist；1.2.2 备份在 `E:\临时\临时文件\_backup_ShrapnelVariants_1.2.2.dll`；未实机。

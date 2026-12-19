@@ -401,6 +401,7 @@ namespace ShrapnelVariants
             TrapClaimBulletPatch.RecoverPending();
             TrapClaimBoomPatch.RecoverPending();
             TrapClaimGlassPatch.RecoverPending();
+            SyringeBrokePatch.RecoverPending();
         }
     }
 }

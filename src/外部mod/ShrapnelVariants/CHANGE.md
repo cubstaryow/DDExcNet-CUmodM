@@ -1,5 +1,27 @@
 # ShrapnelVariants 变更记录
 
+## v1.2.3 · 2026-12-19
+
+**1.2.2 实机反馈**：炮塔/枪地雷 4–5 金属、员工手枪 1–2 金属等已验证正常；客机拔片尚未测。**注射器事故连续触发很多次，每次都是 2 个金属破片**（期望 1 个）。
+
+**日志证据**（主机 `BepInEx/LogOutput.log` 的 `[ShrapnelVariants]` 行）：
+```
+request source=Syringe limb=Body_DeSedro_M#1 before=1
+broadcast limb=Body_DeSedro_M#1 count=2 cats=2
+```
+即主机的 `limb.shrapnel` 在收到本模组请求之前已经被写成 1，本模组再 `+1` → 2。
+
+**根因：Together 5.5.9 自己还有一条注射器断针的服务端写值**
+- 客户端事故时 `SyringeMinigame.Update` 先写 `shrapnel = 1`、`pain += 20` 并调用 `EndMinigame()`；Together 的 `MinigameBase_EndMinigame_MultiplayerPatch.Prefix` 在 `EndMinigame` 里检测 `listen_to_limb.shrapnel == 1 && pain > 20`，发 `SERVER_SyringMinigame_BrokeNeedle` 给主机。
+- 主机 `MinigameBase_EndMinigame_MultiplayerPatch.Server_SyringMinigame_BrokeNeedle` 在 `!healersci.IsLocal` 时执行 `limb.shrapnel = Math.Max(limb.shrapnel, 1)`（另有 `pain += 20`、音效）。
+- 这条断针消息比本模组的 `Gain(Syringe)` 请求先到：主机 0 → 1（Together）→ 本模组 `+1` → **2**。所以“每次都是两个”，不是第一次定了数量。
+
+**修复**
+- `ShrapnelTogetherPatches` 新增主机侧桥 `SyringeBrokePatch`：在 `Together.MinigameBase_EndMinigame_MultiplayerPatch.Server_SyringMinigame_BrokeNeedle` 前后快照所有肢体 `shrapnel`，后置把该处理器写出的 `shrapnel = Max(shrapnel, 1)` 还原（不额外 `Gain`）；`pain += 20` 与音效保持 Together 原样。金属破片只由本模组的 `Syringe` 请求（1 金属）产生，谁先到都只有 1 个。
+- `ShardPatchRecover` 增加 `SyringeBrokePatch.RecoverPending()` 兜底。
+- 版本 1.2.3（程序集 / 文件 1.2.3.0）。
+- 验证边界：Release 编译 0 警告 0 错误；DLL 1.2.3.0 含新桥；已部署客机 + 专服；**尚未实机**，待验证：干净肢体注射器事故 = 1 金属；肢体原有别的材质仍按累加保留。
+
 ## v1.2.2 · 2026-12-19
 
 **1.2.1 实机反馈（客机）**：炮塔 / 枪地雷命中出 7–10 片且混材质；注射器事故有时 1 金属 + 1 其他；正式版员工手枪命中变 5 金属（原版 1–2）；其他客机拔片没拔完就判定拔完、剩下的自己消失。主机日志（`E:\DDEN\DDEN-Server\server\BepInEx\LogOutput.log`）与客机日志只有 1.2.1 的全部 `patched:` 与频道注册，没有异常——问题在补丁叠加与 Together 5.5.9 的内部写值，不是加载失败。
