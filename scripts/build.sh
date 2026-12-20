@@ -60,7 +60,7 @@ if [[ "$DEPLOY" == 1 ]]; then
   if [[ "${tasks,,}" == *'"casualtiesunknown.exe"'* ]]; then echo 'Exit the game before deploying.' >&2; exit 1; fi
   DDEN_DIR="$GAME_DIR/BepInEx/plugins/DDEN"
   [[ -d "$GAME_DIR/BepInEx/core" ]] || { echo 'BepInEx game directory not found.' >&2; exit 1; }
-  projects=(DDEN.Shared DDExcNet.CUmodM DDEN.MPfix DDEN.NetPerfTracker)
+  projects=(DDEN.Shared DDExcNet.CUmodM DDEN.MPfix DDEN.tools/DDEN.NetPerfTracker)
   files=(DDEN.Shared.dll DDExcNet-CUmodM.dll DDEN.MPfix.dll DDEN.NetPerfTracker.dll)
   if [[ "$WITH_SAVEEDITOR" == 1 ]]; then projects+=(DDEN.SaveEditor); files+=(DDEN.SaveEditor.dll); fi
   for i in "${!files[@]}"; do [[ -f "$ROOT/src/${projects[$i]}/bin/$CONFIG/${files[$i]}" ]] || { echo "Missing ${files[$i]}" >&2; exit 1; }; done

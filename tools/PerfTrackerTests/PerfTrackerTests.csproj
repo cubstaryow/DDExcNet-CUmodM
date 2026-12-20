@@ -9,14 +9,14 @@
     <Reference Include="Mono.Cecil"><HintPath>$(BepInExCoreDir)/Mono.Cecil.dll</HintPath><Private>true</Private></Reference>
     <Reference Update="BepInEx;Newtonsoft.Json;UnityEngine;UnityEngine.CoreModule"><Private>true</Private></Reference>
     <Compile Include="../../src/DDEN.Shared/DdenLocalization.cs" Link="DdenLocalization.cs" />
-    <Compile Include="../../src/DDEN.NetPerfTracker/ModuleText.cs" Link="ModuleText.cs" />
-    <EmbeddedResource Include="../../src/DDEN.NetPerfTracker/Resources/localization.en.json" LogicalName="DDEN.NetPerfTracker.Resources.localization.en.json"><WithCulture>false</WithCulture></EmbeddedResource>
-    <Compile Include="../../src/DDEN.NetPerfTracker/PerfData.cs" Link="PerfData.cs" />
-    <Compile Include="../../src/DDEN.NetPerfTracker/PerfAlerts.cs" Link="PerfAlerts.cs" />
-    <Compile Include="../../src/DDEN.NetPerfTracker/PerfLog.cs" Link="PerfLog.cs" />
-    <Compile Include="../../src/DDEN.NetPerfTracker/TogetherEvidence.cs" Link="TogetherEvidence.cs" />
-    <Compile Include="../../src/DDEN.NetPerfTracker/ProbeReport.cs" Link="ProbeReport.cs" />
-    <Compile Include="../../src/DDEN.NetPerfTracker/DeepTimingData.cs" Link="DeepTimingData.cs" />
-    <Compile Include="../../src/DDEN.NetPerfTracker/DeepTimingReport.cs" Link="DeepTimingReport.cs" />
+    <Compile Include="../../src/DDEN.tools/DDEN.NetPerfTracker/ModuleText.cs" Link="ModuleText.cs" />
+    <EmbeddedResource Include="../../src/DDEN.tools/DDEN.NetPerfTracker/Resources/localization.en.json" LogicalName="DDEN.NetPerfTracker.Resources.localization.en.json"><WithCulture>false</WithCulture></EmbeddedResource>
+    <Compile Include="../../src/DDEN.tools/DDEN.NetPerfTracker/PerfData.cs" Link="PerfData.cs" />
+    <Compile Include="../../src/DDEN.tools/DDEN.NetPerfTracker/PerfAlerts.cs" Link="PerfAlerts.cs" />
+    <Compile Include="../../src/DDEN.tools/DDEN.NetPerfTracker/PerfLog.cs" Link="PerfLog.cs" />
+    <Compile Include="../../src/DDEN.tools/DDEN.NetPerfTracker/TogetherEvidence.cs" Link="TogetherEvidence.cs" />
+    <Compile Include="../../src/DDEN.tools/DDEN.NetPerfTracker/ProbeReport.cs" Link="ProbeReport.cs" />
+    <Compile Include="../../src/DDEN.tools/DDEN.NetPerfTracker/DeepTimingData.cs" Link="DeepTimingData.cs" />
+    <Compile Include="../../src/DDEN.tools/DDEN.NetPerfTracker/DeepTimingReport.cs" Link="DeepTimingReport.cs" />
   </ItemGroup>
 </Project>

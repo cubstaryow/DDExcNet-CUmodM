@@ -18,7 +18,7 @@ internal static partial class Program
     private static void Main(string[] args)
     {
         Heatmap(); Observation();
-        using var binary = ModuleDefinition.ReadModule(Path.Combine(FindRepository(), "src/DDEN.reducer/bin/Release/DDEN.reducer.dll"));
+        using var binary = ModuleDefinition.ReadModule(Path.Combine(FindRepository(), "src/DDEN.tools/DDEN.reducer/bin/Release/DDEN.reducer.dll"));
         Check(binary.Assembly.Name.Name == "DDEN.reducer", "renamed assembly");
         Check(!binary.AssemblyReferences.Any(a => a.Name == "CasualtiesMP" || a.Name == "0Harmony"), "viewer has no MP or Harmony dependency");
         Check(!binary.Types.Any(t => t.Name.Contains("Checkpoint") || t.Name.Contains("Regression") || t.Name.Contains("Coordination") || t.Name.Contains("BuildingScan")), "removed gameplay adapters are absent");
@@ -31,7 +31,7 @@ internal static partial class Program
     private static string FindRepository()
     {
         for (var directory = new DirectoryInfo(Environment.CurrentDirectory); directory != null; directory = directory.Parent)
-            if (File.Exists(Path.Combine(directory.FullName, "src/DDEN.reducer/DDEN.reducer.csproj"))) return directory.FullName;
+            if (File.Exists(Path.Combine(directory.FullName, "src/DDEN.tools/DDEN.reducer/DDEN.reducer.csproj"))) return directory.FullName;
         throw new DirectoryNotFoundException("Run from within the CUmod repository.");
     }
     private static void Observation()

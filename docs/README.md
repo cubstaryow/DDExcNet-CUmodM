@@ -14,6 +14,7 @@
 | 外部模组接入约定 | [cumodm-integration.md](cumodm-integration.md) |
 | 当前使用的 CUCoreLib 接口与信任边界 | [cucorelib-api.md](cucorelib-api.md) |
 | 自定义角色库 CUCharacterLib API 文档 | [cucharacterlib-api.md](cucharacterlib-api.md) |
+| 龙裔扩展角色工程 | [DDEN.LoongNovaCharacter README](../src/DDEN.LoongNovaCharacter/README.md) |
 | 自定义角色 Mod 交接状态单 | [character-mod-handoff.md](character-mod-handoff.md) |
 | 随发布脚本使用的玩家说明 | [release-page.md](release-page.md) |
 | 专服包安装说明 | [release/INSTALL.md](release/INSTALL.md) |

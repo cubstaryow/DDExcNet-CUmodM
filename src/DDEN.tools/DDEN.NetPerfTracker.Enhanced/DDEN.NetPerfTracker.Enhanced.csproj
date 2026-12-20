@@ -5,7 +5,7 @@
 <Version>0.2.3-alpha</Version>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../DDEN.Shared/DDEN.Shared.csproj"><Private>true</Private></ProjectReference>
+    <ProjectReference Include="../../DDEN.Shared/DDEN.Shared.csproj"><Private>true</Private></ProjectReference>
     <Compile Include="../DDEN.NetPerfTracker/DeepTimingData.cs" Link="DeepTimingData.cs" />
     <EmbeddedResource Include="Resources/localization.en.json"><WithCulture>false</WithCulture></EmbeddedResource>
   </ItemGroup>

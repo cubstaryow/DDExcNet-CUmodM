@@ -31,8 +31,8 @@ try {
     }
     $nova = [ordered]@{ 'DDEN.LoongNova.dll' = $suite['DDEN.LoongNova.dll'] }
     $perf = [ordered]@{
-        'DDEN.NetPerfTracker.dll'          = 'src/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll'
-        'DDEN.NetPerfTracker.Enhanced.dll' = 'src/DDEN.NetPerfTracker.Enhanced/bin/Release/DDEN.NetPerfTracker.Enhanced.dll'
+        'DDEN.NetPerfTracker.dll'          = 'src/DDEN.tools/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll'
+        'DDEN.NetPerfTracker.Enhanced.dll' = 'src/DDEN.tools/DDEN.NetPerfTracker.Enhanced/bin/Release/DDEN.NetPerfTracker.Enhanced.dll'
     }
 
     # ---------- 构建 ----------
@@ -44,8 +44,8 @@ try {
             'src/DDEN.UnitListMgr/DDEN.UnitListMgr.csproj',
             'src/DDEN.SaveEditor/DDEN.SaveEditor.csproj',
             'src/DDEN.LoongNova/DDEN.LoongNova.csproj',
-            'src/DDEN.NetPerfTracker/DDEN.NetPerfTracker.csproj',
-            'src/DDEN.NetPerfTracker.Enhanced/DDEN.NetPerfTracker.Enhanced.csproj',
+            'src/DDEN.tools/DDEN.NetPerfTracker/DDEN.NetPerfTracker.csproj',
+            'src/DDEN.tools/DDEN.NetPerfTracker.Enhanced/DDEN.NetPerfTracker.Enhanced.csproj',
             'src/DDEN.ExAPP/DDEN.ServerManager/DDEN.ServerManager.csproj'
         )
         foreach ($p in $projects) {

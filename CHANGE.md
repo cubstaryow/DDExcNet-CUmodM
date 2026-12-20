@@ -1,3 +1,10 @@
+## 2026-12-20 · 源码目录整理：DDEN.tools 与 DDEN.LoongNovaCharacter
+
+- **目录**：将 `src/DDEN.NetPerfTracker`、`src/DDEN.NetPerfTracker.Enhanced`、`src/DDEN.reducer`、`src/DDEN.ModLoader` 迁入 `src/DDEN.tools/`（项目名、程序集名不变）；`decomp/loongnovaCharacter` 正式迁入 `src/DDEN.LoongNovaCharacter/`，工程文件更名为 `DDEN.LoongNovaCharacter.csproj`，程序集名、根命名空间、源码命名空间、嵌入资源逻辑名与插件显示名统一为 `DDEN.LoongNovaCharacter`（插件 GUID `com.dden.loongnovacharacter`、角色 ID `dden.loongnova.character`、存档身份保持兼容），加入 `CUmod.slnx`，不进入 `DDEN.Build.slnf` / `DDExcNet.slnf`。
+- **构建与脚本**：`CUmod.slnx`、`DDEN.Build.slnf`、`DDExcNet.slnf`、`scripts/package-suite.ps1`、`scripts/release.ps1`、`scripts/build.sh` 及 `tools/` 中的源码／产物路径同步更新；移动后的项目对 `DDEN.Shared` 的相对引用、`DDEN.ModManager` 对 `DDEN.ModLoader` 的引用已修正；`release.ps1` 的组件版本校验改为从发布产物路径推导项目目录。
+- **文档**：`docs/development.md`、`docs/features.md`、`docs/README.md`、`src/AGENTS.md` 与角色 README 同步新路径与新名称。
+- **验证**：`DDExcNet.slnf` 与 `src/DDEN.LoongNovaCharacter/DDEN.LoongNovaCharacter.csproj` Release 构建 0 警告 0 错误；`DDEN.Build.slnf` 因本机正在运行的 `DDEN.ServerManager` 锁定 `dist/ServerManager-v1.0.3-beta` 无法原位复制，改用临时 `ServerManagerDistDir` 验证 0 警告 0 错误；离线检查通过：`BootstrapClientTests` 53、`ManagerLocalizationTests` 1479、`ManagerPolicyTests` 75、`ModInterceptionTests` 182（netfx 221）、`ModManagerTests` 91、`PerfEnhancerTests` 409（本机 artifacts 缺少 5.5.3～5.5.5 发布 DLL，版本专项跳过）、`PerfEnhancerHookTests/run-netfx.ps1` 78、`PerfTrackerTests` 165570、`ReducerTests` 78。未发布、未打包、未推送。
+
 ## 2026-12-19 · CUCharacterLib 与 ExText 入库、API 文档
 
 - 将 `decomp/CUCharacterLib` 迁入 `src/外部mod/CUCharacterLib/`（版本 0.1.4、GUID `net.cucharacterlib` 不变），加入 `CUmod.slnx` 的 `/src/外部mod/` 与 `src/AGENTS.md` 目录表，并补充 `README.md` / `AGENTS.md`；不进入 `DDExcNet.slnf` / `DDEN.Build.slnf` 默认构建，也不随 DDEN 套件发布。`ExText` 仅为测试夹具，保留在本地 `decomp/ExText`，不纳入 src/解决方案/仓库。
@@ -52,4 +59,3 @@
   - **A · 精密工业导轨仪（`RailGauge`）**：左侧「膛内 + 备弹」双联切角弹槽 + 纯矢量 7 弹种/空壳图标，右侧 24 格蓄力光栅（`0.7s` / `1.0s` 刻度、实时游标、纯矢量倍率格与功能弹恒定样式）。
   - **B · 准星伴随双弧仪（`ReticleArc`）**：跟随鼠标准星的左右对称收束双弧、动态 4 向准星与微距双弹壳轮廓指示（主菜单/UI 悬停时自动隐藏）。
   - **C · 龙域棱晶核心翼（`HexCore`）**：六边形主膛核 + 右上备弹副六边形 + 对称展开能量翼（超过 `1.0s` 点亮二次增幅翼、满蓄外扩脉冲六边环）。
-

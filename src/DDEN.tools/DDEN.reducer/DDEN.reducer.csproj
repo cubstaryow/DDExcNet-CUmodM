@@ -7,7 +7,7 @@
     <Description>让超速的接口减速</Description>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../DDEN.Shared/DDEN.Shared.csproj" />
+    <ProjectReference Include="../../DDEN.Shared/DDEN.Shared.csproj" />
     <EmbeddedResource Include="Resources/localization.en.json"><WithCulture>false</WithCulture></EmbeddedResource>
   </ItemGroup>
 </Project>

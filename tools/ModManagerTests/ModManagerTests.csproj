@@ -15,8 +15,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\DDEN.ExAPP\DDEN.ModManager\DDEN.ModManager.csproj" />
-    <Compile Include="..\..\src\DDEN.ModLoader\LoadingProgress.cs" Link="ModLoader\LoadingProgress.cs" />
-    <Compile Include="..\..\src\DDEN.ModLoader\LoaderTelemetry.cs" Link="ModLoader\LoaderTelemetry.cs" />
+    <Compile Include="..\..\src\DDEN.tools\DDEN.ModLoader\LoadingProgress.cs" Link="ModLoader\LoadingProgress.cs" />
+    <Compile Include="..\..\src\DDEN.tools\DDEN.ModLoader\LoaderTelemetry.cs" Link="ModLoader\LoaderTelemetry.cs" />
     <Compile Include="..\ModInterceptionTests\LoadingUiStub.cs" Link="ModLoader\LoadingUiStub.cs" />
   </ItemGroup>
 </Project>

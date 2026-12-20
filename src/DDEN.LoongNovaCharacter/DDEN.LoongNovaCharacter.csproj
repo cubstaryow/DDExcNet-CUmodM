@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    DDEN.LoongNovaCharacter · LoongNova 龙裔扩展角色工程（src/，纳入 CUmod.slnx）
+    依赖 CUCharacterLib（角色注册/图鉴/存档/联机）与 DDEN.LoongNova（运行时反射挂接，无编译期引用）。
+    插件 GUID、角色 ID 与存档身份保持不变。
+  -->
+  <PropertyGroup>
+    <AssemblyName>DDEN.LoongNovaCharacter</AssemblyName>
+    <RootNamespace>DDEN.LoongNovaCharacter</RootNamespace>
+    <Version>0.1.20</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\外部mod\CUCharacterLib\CUCharacterLib.csproj">
+      <Private>false</Private>
+    </ProjectReference>
+    <EmbeddedResource Include="assets\portrait.png" LogicalName="DDEN.LoongNovaCharacter.assets.portrait.png" />
+    <EmbeddedResource Include="assets\dragon_cloud.png" LogicalName="DDEN.LoongNovaCharacter.assets.dragon_cloud.png" />
+    <EmbeddedResource Include="assets\skin\**\*.png" />
+  </ItemGroup>
+
+</Project>

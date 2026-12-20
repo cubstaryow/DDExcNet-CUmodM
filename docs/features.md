@@ -103,7 +103,7 @@ Together 主机的原合成结果经 `Utils.Create` 生成；CCL 已有正常模
 
 ## 减速器（reducer 0.4.1-alpha）
 
-描述：**让超速的接口减速**。产物 `DDEN.reducer.dll`，源码 `src/DDEN.reducer/`。只保留 ModLoader 目录查看／观察与调度控制，以及 CPU 线程状态；保留旧 GUID 和配置身份。移除了所有自有扫描、模拟范围、检查点保存及清点协调功能，不依赖 MP，也不参与 MP 版本检查。
+描述：**让超速的接口减速**。产物 `DDEN.reducer.dll`，源码 `src/DDEN.tools/DDEN.reducer/`。只保留 ModLoader 目录查看／观察与调度控制，以及 CPU 线程状态；保留旧 GUID 和配置身份。移除了所有自有扫描、模拟范围、检查点保存及清点协调功能，不依赖 MP，也不参与 MP 版本检查。
 
 ModLoader 的观察与调度默认关闭。调度仍需逐入口许可；物理、网络、输入等关键入口不允许延期。线程观察只读本进程 CPU 时间，不设置线程亲和性或修改游戏业务。安装时不要与旧 MPreducer／MoreThreadOnMP DLL 并存。
 

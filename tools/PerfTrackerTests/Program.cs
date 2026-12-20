@@ -220,7 +220,7 @@ internal static class Program
         DDEN.Shared.DdenLocalization.Language = DDEN.Shared.DdenLanguage.Chinese;
 
         string root = Path.GetFullPath(".");
-        using var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll"));
+        using var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.tools/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll"));
         Check(assembly.Name.Version == new Version(2, 3, 3, 0), "tracker has an independent 2.3.3 component version");
         Check(!assembly.MainModule.AssemblyReferences.Any(reference => reference.Name == "CasualtiesMP" || reference.Name == "LiteEntitySystem" || reference.Name == "LiteNetLib"), "optional probe never hard-references Together or its network libraries");
         foreach (var type in AllTypes(assembly.MainModule.Types))
@@ -289,7 +289,7 @@ internal static class Program
         DDEN.Shared.DdenLocalization.Language = DDEN.Shared.DdenLanguage.English;
         Check(DeepTimingReport.Header(data).Contains("Completed frames"), "deep diagnostics UI is localized");
         DDEN.Shared.DdenLocalization.Language = DDEN.Shared.DdenLanguage.Chinese;
-        using var binary = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(Path.GetFullPath("."), "src/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll"));
+        using var binary = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(Path.GetFullPath("."), "src/DDEN.tools/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll"));
         var probe = binary.MainModule.Types.Single(type => type.Name == "TogetherProbe");
         Check(probe.Methods.Single(method => method.Name == "Start").Body.Instructions.Any(instruction => instruction.Operand is Mono.Cecil.MethodReference method && method.Name == "add_logMessageReceivedThreaded")
             && probe.Methods.Single(method => method.Name == "Stop").Body.Instructions.Any(instruction => instruction.Operand is Mono.Cecil.MethodReference method && method.Name == "remove_logMessageReceivedThreaded"), "Unity callback lifetime follows explicit probe start and stop");

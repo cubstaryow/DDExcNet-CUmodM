@@ -13,10 +13,11 @@
 | `DDEN.LoongNova` | 龙域武库（LoongNova，龙化装备包）：龙灼线束、龙源心量卡、重力腰带、龙化工具／配方与CCL联机适配 |
 | `DDEN.MPfix` | 多人修复、可选主机配置与娱乐分支 |
 | `DDEN.SaveEditor` | 存档工作副本、图形化编辑与保存 |
-| `DDEN.NetPerfTracker` | 只读性能采样／图表／日志，无Harmony补丁 |
-| `DDEN.NetPerfTracker.Enhanced` | 独立可选深层诊断，承载Together／LES／物体更新的纯计时Harmony钩子，默认关闭 |
-| `DDEN.reducer` | 减速器：只保留 ModLoader 查看／控制与 CPU 线程状态；无 MP 依赖或游戏逻辑补丁；旧 GUID／配置身份保留 |
-| `DDEN.ModLoader` | 独立BepInEx 5.x前置组件，安装到patchers；在普通插件创建前自动登记托管更新入口，观察及有界调度默认关闭。无Shared／Together硬引用，不作为普通插件加载，不修改磁盘DLL |
+| `DDEN.LoongNovaCharacter` | 龙域武库龙裔扩展角色：依赖 CUCharacterLib（角色注册/图鉴/存档/联机）与 DDEN.LoongNova（运行时反射），GUID／角色 ID／存档身份保持不变 |
+| `DDEN.tools/DDEN.NetPerfTracker` | 只读性能采样／图表／日志，无Harmony补丁 |
+| `DDEN.tools/DDEN.NetPerfTracker.Enhanced` | 独立可选深层诊断，承载Together／LES／物体更新的纯计时Harmony钩子，默认关闭 |
+| `DDEN.tools/DDEN.reducer` | 减速器：只保留 ModLoader 查看／控制与 CPU 线程状态；无 MP 依赖或游戏逻辑补丁；旧 GUID／配置身份保留 |
+| `DDEN.tools/DDEN.ModLoader` | 独立BepInEx 5.x前置组件，安装到patchers；在普通插件创建前自动登记托管更新入口，观察及有界调度默认关闭。无Shared／Together硬引用，不作为普通插件加载，不修改磁盘DLL |
 | `外部mod/ET-Fix` | 独立ET加热笼修复，专属文档及检查在其目录内 |
 | `外部mod/JDI-DDEN` | 独立工具撬石果修复，专属文档及检查在其目录内 |
 | `外部mod/DS Tool Extension` | 独立工具扩展（CCL 物品），专属文档在其目录内 |

@@ -39,7 +39,7 @@ internal static class MetadataTests
                 && harmony.MainModule.Mvid.ToString("D") == "474744d6-5d8e-460f-a08c-d5fd82b5d65f",
                 "runtime harness uses the reviewed actual HarmonyX 2.9 binary");
         string root = Path.GetFullPath(".");
-        using (var patcher = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.ModLoader/bin/Release/DDEN.ModLoader.dll")))
+        using (var patcher = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.tools/DDEN.ModLoader/bin/Release/DDEN.ModLoader.dll")))
         {
             Program.Check(!patcher.MainModule.AssemblyReferences.Any(reference => reference.Name == "DDEN.Shared" || reference.Name == "Assembly-CSharp"
                     || reference.Name == "DDEN.reducer" || reference.Name == "CasualtiesMP"),

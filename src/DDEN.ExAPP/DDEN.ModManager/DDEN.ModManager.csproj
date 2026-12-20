@@ -26,9 +26,9 @@
 
   <ItemGroup>
     <Resource Include="Assets\app.ico" />
-    <ProjectReference Include="..\..\DDEN.ModLoader\DDEN.ModLoader.csproj" ReferenceOutputAssembly="false" Private="false" />
-    <EmbeddedResource Include="..\..\DDEN.ModLoader\bin\Release\DDEN.ModLoader.dll"
+    <ProjectReference Include="..\..\DDEN.tools\DDEN.ModLoader\DDEN.ModLoader.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <EmbeddedResource Include="..\..\DDEN.tools\DDEN.ModLoader\bin\Release\DDEN.ModLoader.dll"
                       LogicalName="DDEN.ModLoader.dll"
-                      Condition="Exists('..\..\DDEN.ModLoader\bin\Release\DDEN.ModLoader.dll')" />
+                      Condition="Exists('..\..\DDEN.tools\DDEN.ModLoader\bin\Release\DDEN.ModLoader.dll')" />
   </ItemGroup>
 </Project>

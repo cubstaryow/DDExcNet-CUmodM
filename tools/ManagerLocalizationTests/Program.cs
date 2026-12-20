@@ -34,6 +34,7 @@ Check(ManagerText.CompatibilityVersion("4 个模组同时改它") == "4 mods pat
 Check(ManagerText.ModuleName("mpfix", "多人修复") == "Multiplayer fixes" && ManagerText.ModuleName("other", "自定义名称") == "自定义名称", "module titles use stable IDs without translating unknown names");
 
 string root = args.Length > 0 ? Path.GetFullPath(args[0]) : Path.GetFullPath(".");
+string ProjectDir(string binary) => binary is "DDEN.NetPerfTracker" or "DDEN.NetPerfTracker.Enhanced" ? "src/DDEN.tools/" + binary : "src/" + binary;
 string temp = Path.Combine(Path.GetTempPath(), "DDEN-manager-language-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(temp);
 try
@@ -142,7 +143,7 @@ Check(typeof(DdenDocs).GetMethod("Add", new[] { typeof(string), typeof(string), 
     "legacy L1 reflection signature remains available");
 foreach (var catalogFile in new[] { "DDEN.MPfix", "DDEN.NetPerfTracker" })
 {
-    var dictionary = Newtonsoft.Json.JsonConvert.DeserializeObject<Dictionary<string,string>>(File.ReadAllText(Path.Combine(root, "src", catalogFile, "Resources/localization.en.json")));
+    var dictionary = Newtonsoft.Json.JsonConvert.DeserializeObject<Dictionary<string,string>>(File.ReadAllText(Path.Combine(root, ProjectDir(catalogFile), "Resources/localization.en.json")));
     foreach (var pair in dictionary)
     {
         string[] Slots(string s) => Regex.Matches(s, @"\{(\d+)(?:[^}]*)\}").Select(m => m.Groups[1].Value).OrderBy(x => x).ToArray();
@@ -245,7 +246,7 @@ Check(DdenVersionPolicy.Evaluate("3.0", null, "2.0", declaration, 1).ReleaseStat
 foreach (DdenReleaseStatus state in Enum.GetValues<DdenReleaseStatus>()) Check(ManagerText.Has("versions.release." + state), "release status translation exists: " + state);
 using (var mp = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.MPfix/bin/Release/DDEN.MPfix.dll")))
     Check(mp.Name.Version == new Version(1,9,5,0), "MPfix independent assembly version");
-using (var perf = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll")))
+using (var perf = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.tools/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll")))
     Check(perf.Name.Version == new Version(2,3,3,0), "tracker independent assembly version");
 using (var editor = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.SaveEditor/bin/Release/DDEN.SaveEditor.dll")))
 {
@@ -256,7 +257,7 @@ using (var editor = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN
     Check((string)editorPlugin.Fields.Single(f => f.Name == "ReleaseVersion").Constant == "2.0.3-beta", "editor module display preserves alpha");
 }
 Check(shared.MainModule.Types.Single(t => t.Name == "DdenApi").Fields.Single(f => f.Name == "Version").Constant.Equals(1), "Shared v2 exports API generation 1");
-foreach (string file in new[] { "src/DDEN.MPfix/bin/Release/DDEN.MPfix.dll", "src/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll", "src/DDEN.SaveEditor/bin/Release/DDEN.SaveEditor.dll" })
+foreach (string file in new[] { "src/DDEN.MPfix/bin/Release/DDEN.MPfix.dll", "src/DDEN.tools/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll", "src/DDEN.SaveEditor/bin/Release/DDEN.SaveEditor.dll" })
 {
     using var assembly = AssemblyDefinition.ReadAssembly(Path.Combine(root, file));
     var module = assembly.MainModule.Types.Single(t => t.Interfaces.Any(i => i.InterfaceType.Name == "IDdenModule"));
@@ -272,7 +273,7 @@ Check(new BepInEx.BepInPlugin("test.dden.version", "fixture", "2.0.0-alpha").Ver
 Check(plugin.Methods.Single(m => m.Name == "OnGUI").Body.Instructions.Any(i => i.Operand is MethodReference m && m.Name == "DrawModuleVersionWarning"), "module requirements warn even with the manager panel closed");
 foreach (string binary in new[] { "DDEN.MPfix", "DDEN.NetPerfTracker", "DDEN.SaveEditor", "DDEN.NetPerfTracker.Enhanced", "DDEN.LoongNova", "DDEN.UnitListMgr" })
 {
-    using var component = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src", binary, "bin/Release", binary + ".dll"));
+    using var component = AssemblyDefinition.ReadAssembly(Path.Combine(root, ProjectDir(binary), "bin/Release", binary + ".dll"));
     var moduleType = component.MainModule.Types.Single(t => t.Interfaces.Any(i => i.InterfaceType.Name == "IDdenModule"));
     string id = moduleType.Methods.Single(m => m.Name == "get_Id").Body.Instructions.Select(i => i.Operand).OfType<string>().Single();
     string release = ((string)component.CustomAttributes.Single(a => a.AttributeType.Name == "AssemblyInformationalVersionAttribute").ConstructorArguments[0].Value).Split('+')[0];
@@ -291,7 +292,7 @@ declaration.MinimumSharedVersion = "invalid";
 Check(DdenVersionPolicy.Evaluate("1.7.4", "1.7.4", "2.0", "2.0", declaration, 1).InvalidDeclaration, "invalid Shared requirement is explicit");
 foreach (string binary in new[] { "DDEN.MPfix", "DDEN.NetPerfTracker", "DDEN.SaveEditor", "DDEN.NetPerfTracker.Enhanced", "DDEN.LoongNova", "DDEN.UnitListMgr" })
 {
-    using var component = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src", binary, "bin/Release", binary + ".dll"));
+    using var component = AssemblyDefinition.ReadAssembly(Path.Combine(root, ProjectDir(binary), "bin/Release", binary + ".dll"));
     var moduleType = component.MainModule.Types.Single(t => t.Interfaces.Any(i => i.InterfaceType.Name == "IDdenModule"));
     Check(moduleType.Methods.Single(m => m.Name == "get_MinimumSharedVersion").Body.Instructions.Any(i => i.Operand is string v && v == (binary == "DDEN.MPfix" ? "2.0.2" : "2.0.1")), "module independently declares Shared ≥2.0.1");
 }
@@ -324,7 +325,7 @@ var drawStripe = plugin.Methods.Single(m => m.Name == "DrawCardLine").Body.Instr
 Check(drawStripe.Any(i => i.Operand is MethodReference m && m.Name == "get_height"), "stripe uses the entire card height");
 foreach (string binary in new[] { "DDEN.MPfix", "DDEN.NetPerfTracker" })
 {
-    using var component = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src", binary, "bin/Release", binary + ".dll"));
+    using var component = AssemblyDefinition.ReadAssembly(Path.Combine(root, ProjectDir(binary), "bin/Release", binary + ".dll"));
     var moduleType = component.MainModule.Types.Single(t => t.Interfaces.Any(i => i.InterfaceType.Name == "IDdenModule"));
     Check(moduleType.Interfaces.Any(i => i.InterfaceType.Name == "IDdenModuleActivity"), "explicit activity contract: " + binary);
     var getter = moduleType.Methods.Single(m => m.Name == "get_IsRunning").Body.Instructions;

@@ -11,11 +11,11 @@
     <Reference Include="Newtonsoft.Json"><HintPath>$(ManagedDir)/Newtonsoft.Json.dll</HintPath><Private>true</Private></Reference>
     <ProjectReference Include="Fixture/Fixture.csproj" />
     <Compile Remove="Fixture/**/*.cs" />
-    <Compile Include="../../src/DDEN.NetPerfTracker.Enhanced/DeepHooks.cs" Link="DeepHooks.cs" />
-    <Compile Include="../../src/DDEN.NetPerfTracker.Enhanced/TimingLedger.cs" Link="TimingLedger.cs" />
-    <Compile Include="../../src/DDEN.NetPerfTracker.Enhanced/FrameTrace.cs" Link="FrameTrace.cs" />
-    <Compile Include="../../src/DDEN.NetPerfTracker.Enhanced/RenderedFrameLoop.cs" Link="RenderedFrameLoop.cs" />
-    <Compile Include="../../src/DDEN.NetPerfTracker.Enhanced/DeepPatchEvidence.cs" Link="DeepPatchEvidence.cs" />
-    <Compile Include="../../src/DDEN.NetPerfTracker/DeepTimingData.cs" Link="DeepTimingData.cs" />
+    <Compile Include="../../src/DDEN.tools/DDEN.NetPerfTracker.Enhanced/DeepHooks.cs" Link="DeepHooks.cs" />
+    <Compile Include="../../src/DDEN.tools/DDEN.NetPerfTracker.Enhanced/TimingLedger.cs" Link="TimingLedger.cs" />
+    <Compile Include="../../src/DDEN.tools/DDEN.NetPerfTracker.Enhanced/FrameTrace.cs" Link="FrameTrace.cs" />
+    <Compile Include="../../src/DDEN.tools/DDEN.NetPerfTracker.Enhanced/RenderedFrameLoop.cs" Link="RenderedFrameLoop.cs" />
+    <Compile Include="../../src/DDEN.tools/DDEN.NetPerfTracker.Enhanced/DeepPatchEvidence.cs" Link="DeepPatchEvidence.cs" />
+    <Compile Include="../../src/DDEN.tools/DDEN.NetPerfTracker/DeepTimingData.cs" Link="DeepTimingData.cs" />
   </ItemGroup>
 </Project>

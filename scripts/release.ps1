@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
   把当前代码打成可发布的包（dist/DDExcNet-v<版本>.zip），可选直接创建 GitHub Release 并上传。
 
@@ -61,8 +61,8 @@ try {
         'DDEN.Shared.dll'           = 'src/DDEN.Shared/bin/Release/DDEN.Shared.dll'
         'DDExcNet-CUmodM.dll'       = 'src/DDExcNet.CUmodM/bin/Release/DDExcNet-CUmodM.dll'
         'DDEN.MPfix.dll'            = 'src/DDEN.MPfix/bin/Release/DDEN.MPfix.dll'
-        'DDEN.NetPerfTracker.dll'   = 'src/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll'
-        'DDEN.NetPerfTracker.Enhanced.dll' = 'src/DDEN.NetPerfTracker.Enhanced/bin/Release/DDEN.NetPerfTracker.Enhanced.dll'
+        'DDEN.NetPerfTracker.dll'   = 'src/DDEN.tools/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll'
+        'DDEN.NetPerfTracker.Enhanced.dll' = 'src/DDEN.tools/DDEN.NetPerfTracker.Enhanced/bin/Release/DDEN.NetPerfTracker.Enhanced.dll'
         'DDEN.SaveEditor.dll'       = 'src/DDEN.SaveEditor/bin/Release/DDEN.SaveEditor.dll'
         'DDEN.UnitListMgr.dll'      = 'src/DDEN.UnitListMgr/bin/Release/DDEN.UnitListMgr.dll'
         'DDEN.LoongNova.dll'       = 'src/DDEN.LoongNova/bin/Release/DDEN.LoongNova.dll'
@@ -73,7 +73,8 @@ try {
     foreach ($pair in $releaseBin.GetEnumerator()) {
         if (-not (Test-Path -LiteralPath $pair.Value -PathType Leaf)) { throw "缺少产物：$($pair.Value)（先构建 Release）" }
         $projectName = if ($pair.Key -eq 'DDExcNet-CUmodM.dll') { 'DDExcNet.CUmodM' } else { [IO.Path]::GetFileNameWithoutExtension($pair.Key) }
-        $componentVersion = Read-ProjectVersion "src/$projectName/$projectName.csproj"
+        $projectDir = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $pair.Value))
+        $componentVersion = Read-ProjectVersion "$projectDir/$projectName.csproj"
         $expectedAssemblyVersion = ($componentVersion -split '-')[0] + '.0'
         $assemblyVersion = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $Root $pair.Value)).Version.ToString()
         $productVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $Root $pair.Value)).ProductVersion
