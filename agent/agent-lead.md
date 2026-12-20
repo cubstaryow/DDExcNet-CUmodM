@@ -50,3 +50,11 @@
 - 升版 1.2.4：`ShrapnelVariants.cs` 的 `[BepInPlugin]`/`PluginVersion`，两个 csproj 的 Version/AssemblyVersion/FileVersion=1.2.4.0；README/CHANGE/AGENTS 同步。玩法逻辑、补丁、GUID、频道均未动。
 - 验证：仓库与工作区 Release 0 警告 0 错误；DLL 37888 B，FileVersion 1.2.4.0，哈希 D6A28FFE…360ECD54F；DLL 内直接匹配到新金属/新玻璃完整字节，旧两张字节不存在。已部署客机 + 专服 + dist；旧 1.2.3（更名后）DLL 备份 `E:\临时\临时文件\_backup_Embedded Shrapnel Overhaul_1.2.3.dll`，旧贴图备份 `_backup_ESO_1.2.3_metalSplinter.png` / `_backup_ESO_1.2.3_glassSplinter.png`。
 - 尚未实机验证新外观；未推送（未要求）。
+
+## 2026-12-20 · Embedded Shrapnel Overhaul 1.2.5
+
+- 按梦角要求：Together 改为真正软依赖；每肢体上限 15；代码审计的高/中优先级全部修掉。
+- 新增 `TogetherBridge.cs`（唯一引用 Together/LiteNetLib 类型的文件，全部 `[MethodImpl(MethodImplOptions.NoInlining)]`，仅 Available 后调用）；四个原文件去掉 Together/LiteNetLib 直接引用与 using；`ShrapnelSessionInitPatch` 去类级 Together typeof 属性，改由 `TogetherShrapnelPatches.Install` 在 Available 时反射查找并手动 Patch；`Install` 按名查找类型，分 `BulletInstalled/BoomInstalled/GlassInstalled/BrokeInstalled/SessionInitInstalled`。
+- `ShrapnelState.MaxShrapnel = 15` 统一钳制；`Reconcile`/`GetVisuals` 重写（只读不写、-1 不动）；`ShrapnelMinigameStartPatch` 联机预备 15 对象/owner、保持原版可见顺序、假肢贴图不覆盖；`Update` 联机阈值 34；新增 `ShrapnelMinigameEndPatch`；`PruneStale` 清理字典。
+- `ShrapnelNetwork`：令牌桶 30/s、来源白名单、距离 20、已满 15 忽略、状态钳 15；每 5 秒 FullSync 重发；爆炸来源 FIFO 256、只算主机/单机 StackTrace、只认 now>prev；`TurretShootPatch` 只哨兵射线候选肢体；PvP 用 `use_pvp_damage_model` 语义。
+- 验证：清 bin/obj 全量重编仓库 + 工作区均 0 警告 0 错误；DLL 1.2.5.0，46592 B，hash 5B63BE55…4A40249FF6；已部署客机/专服 `破片大修-Embedded Shrapnel Overhaul.dll` 与 dist；旧 1.2.4 备份 `E:\临时\临时文件\_backup_破片大修-Embedded Shrapnel Overhaul_1.2.4.dll`。未实机，未推送。

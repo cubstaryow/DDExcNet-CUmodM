@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -8,13 +9,12 @@ using System.Runtime.CompilerServices;
 using System.Runtime.Versioning;
 using BepInEx;
 using HarmonyLib;
-using Together;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace EmbeddedShrapnelOverhaul;
 
-[BepInPlugin("local.casualtiesunknown.randomshrapnelpieces", "Embedded Shrapnel Overhaul", "1.2.4")]
+[BepInPlugin("local.casualtiesunknown.randomshrapnelpieces", "Embedded Shrapnel Overhaul", "1.2.5")]
 [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
 public sealed class Plugin : BaseUnityPlugin
 {
@@ -22,7 +22,7 @@ public sealed class Plugin : BaseUnityPlugin
 
 	public const string PluginName = "Embedded Shrapnel Overhaul";
 
-	public const string PluginVersion = "1.2.4";
+	public const string PluginVersion = "1.2.5";
 
 	internal static Sprite MetalSprite { get; private set; }
 
@@ -45,16 +45,29 @@ public sealed class Plugin : BaseUnityPlugin
 		Instance = this;
 		_debugLog = Config.Bind("General", "DebugLog", true, "Log shrapnel gains and sync state changes.");
 		DebugLog = _debugLog.Value;
-		//IL_002f: Unknown result type (might be due to invalid IL or missing references)
 		MetalSprite = LoadEmbeddedSprite("metalSplinter.png", "Random Shrapnel Metal Splinter");
 		GlassSprite = LoadEmbeddedSprite("glassSplinter.png", "Random Shrapnel Glass Splinter");
 		var harmony = new Harmony("local.casualtiesunknown.randomshrapnelpieces");
-		harmony.PatchAll(typeof(Plugin).Assembly);
-		foreach (var patchedMethod in harmony.GetPatchedMethods())
+		try
 		{
-			Logger.LogInfo((object)("[Embedded Shrapnel Overhaul] patched: " + (patchedMethod.DeclaringType != null ? patchedMethod.DeclaringType.Name : "?") + "." + patchedMethod.Name));
+			harmony.PatchAll(typeof(Plugin).Assembly);
+			foreach (var patchedMethod in harmony.GetPatchedMethods())
+			{
+				Logger.LogInfo((object)("[Embedded Shrapnel Overhaul] patched: " + (patchedMethod.DeclaringType != null ? patchedMethod.DeclaringType.Name : "?") + "." + patchedMethod.Name));
+			}
 		}
-		TogetherShrapnelPatches.Install(harmony);
+		catch (Exception ex)
+		{
+			Logger.LogError((object)("[Embedded Shrapnel Overhaul] base patch pass failed: " + ex));
+		}
+		try
+		{
+			TogetherShrapnelPatches.Install(harmony);
+		}
+		catch (Exception ex)
+		{
+			Logger.LogError((object)("[Embedded Shrapnel Overhaul] Together bridge install failed: " + ex));
+		}
 		Logger.LogInfo((object)"Random shrapnel source patch applied.");
 	}
 
@@ -166,6 +179,9 @@ internal static class ShrapnelProfiles
 }
 internal static class ShrapnelState
 {
+	/// <summary>Hard cap per limb. Also keeps the count inside the byte-sized wire field.</summary>
+	public const int MaxShrapnel = 15;
+
 	private static readonly Dictionary<Limb, List<ShrapnelVisualCategory>> CategoriesByLimb = new Dictionary<Limb, List<ShrapnelVisualCategory>>();
 
 	/// <summary>
@@ -177,7 +193,9 @@ internal static class ShrapnelState
 	public static void Reconcile(Limb limb)
 	{
 		if (limb == null) return;
-		int count = Math.Max(0, limb.shrapnel);
+		if (limb.shrapnel < 0) return; // parked sentinel value; leave the recorded categories alone
+		int count = Math.Min(MaxShrapnel, limb.shrapnel);
+		if (count != limb.shrapnel) limb.shrapnel = count;
 		List<ShrapnelVisualCategory> list;
 		if (!CategoriesByLimb.TryGetValue(limb, out list) || list == null)
 		{
@@ -196,16 +214,18 @@ internal static class ShrapnelState
 
 	public static void ApplyProfile(Limb limb, ShrapnelProfile profile)
 	{
-		if (limb != null && profile != null)
+		if (limb == null || profile == null) return;
+		if (limb.shrapnel < 0) return;
+		Reconcile(limb);
+		int before = limb.shrapnel;
+		int after = Math.Min(MaxShrapnel, before + profile.RollCount());
+		int added = after - before;
+		limb.shrapnel = after;
+		if (added <= 0) return;
+		List<ShrapnelVisualCategory> orCreateList = GetOrCreateList(limb);
+		for (int i = 0; i < added; i++)
 		{
-			Reconcile(limb);
-			int num = profile.RollCount();
-			limb.shrapnel += num;
-			List<ShrapnelVisualCategory> orCreateList = GetOrCreateList(limb);
-			for (int i = 0; i < num; i++)
-			{
-				orCreateList.Add(profile.RollCategory());
-			}
+			orCreateList.Add(profile.RollCategory());
 		}
 	}
 
@@ -215,6 +235,7 @@ internal static class ShrapnelState
 		{
 			return;
 		}
+		if (count > MaxShrapnel) count = MaxShrapnel;
 		List<ShrapnelVisualCategory> value;
 		if (count <= 0)
 		{
@@ -258,6 +279,7 @@ internal static class ShrapnelState
 	public static void SetRemote(Limb limb, int count, List<ShrapnelVisualCategory> categories)
 	{
 		if (limb == null) return;
+		count = Math.Max(0, Math.Min(count, MaxShrapnel));
 		limb.shrapnel = count;
 		List<ShrapnelVisualCategory> list = new List<ShrapnelVisualCategory>(count);
 		for (int i = 0; i < count; i++)
@@ -270,21 +292,21 @@ internal static class ShrapnelState
 
 	public static List<ShrapnelVisualCategory> GetVisuals(Limb limb, int count)
 	{
+		count = Math.Max(0, Math.Min(count, MaxShrapnel));
 		if (limb == null)
 		{
 			return new List<ShrapnelVisualCategory>(count);
 		}
 		Reconcile(limb);
-		List<ShrapnelVisualCategory> orCreateList = GetOrCreateList(limb);
-		while (orCreateList.Count < count)
+		// Non-mutating view: never trim or pad the stored list from a read path.
+		List<ShrapnelVisualCategory> stored;
+		CategoriesByLimb.TryGetValue(limb, out stored);
+		List<ShrapnelVisualCategory> result = new List<ShrapnelVisualCategory>(count);
+		for (int i = 0; i < count; i++)
 		{
-			orCreateList.Add(ShrapnelVisualCategory.Metal);
+			result.Add(stored != null && i < stored.Count ? stored[i] : ShrapnelVisualCategory.Metal);
 		}
-		if (orCreateList.Count > count)
-		{
-			orCreateList.RemoveRange(count, orCreateList.Count - count);
-		}
-		return new List<ShrapnelVisualCategory>(orCreateList);
+		return result;
 	}
 
 	public static Sprite ResolveSprite(ShrapnelVisualCategory category, Sprite original)
@@ -320,30 +342,54 @@ internal static class ShrapnelState
 		return value;
 	}
 
+	/// <summary>Drops entries whose Unity Limb object was destroyed (world regen, player left, ...).</summary>
+	public static void PruneStale()
+	{
+		if (CategoriesByLimb.Count == 0) return;
+		List<Limb> dead = null;
+		foreach (KeyValuePair<Limb, List<ShrapnelVisualCategory>> pair in CategoriesByLimb)
+		{
+			if (pair.Key == null)
+			{
+				if (dead == null) dead = new List<Limb>();
+				dead.Add(pair.Key);
+			}
+		}
+		if (dead == null) return;
+		for (int i = 0; i < dead.Count; i++) CategoriesByLimb.Remove(dead[i]);
+	}
 }
 // Together's host-side ShrapnelMinigameSession only tracks the five vanilla shard positions.
 // This mod lets a limb carry more than five, so the host session's location list is grown to
 // limb.shrapnel before Init() computes how many positions to hide (5 - shrapnel). Without this,
 // the host counts only five pieces: pulling those five ends the minigame and the rest vanish.
-[HarmonyPatch(typeof(MinigameMPManager.ShrapnelMinigameSession), nameof(MinigameMPManager.ShrapnelMinigameSession.Init))]
+// Patched manually from TogetherShrapnelPatches.Install: no class-level HarmonyPatch attribute, so the
+// attribute scan never has to resolve a Together type when Together is not installed.
 internal static class ShrapnelSessionInitPatch
 {
+	private static PropertyInfo _limbProp;
+	private static FieldInfo _locationsField;
+
 	[HarmonyPriority(Priority.First)]
-	private static void Prefix(MinigameMPManager.ShrapnelMinigameSession __instance)
+	internal static void Prefix(object __instance)
 	{
 		try
 		{
-			if (!Net.IsRunning || !Net.IsServer) return;
-			Limb limb = __instance.limb;
+			if (__instance == null) return;
+			if (!ShrapnelNetwork.IsOnline || !TogetherBridge.IsServer()) return;
+			Type type = __instance.GetType();
+			if (_limbProp == null) _limbProp = type.GetProperty("limb");
+			if (_locationsField == null) _locationsField = type.GetField("shrapnel_locations");
+			Limb limb = _limbProp != null ? _limbProp.GetValue(__instance) as Limb : null;
 			if (limb == null) return;
-			List<Vector2> locations = __instance.shrapnel_locations;
+			IList locations = _locationsField != null ? _locationsField.GetValue(__instance) as IList : null;
 			if (locations == null || locations.Count == 0) return;
-			int need = limb.shrapnel;
+			int need = Math.Min(limb.shrapnel, ShrapnelState.MaxShrapnel);
 			if (need <= locations.Count) return;
 			int baseCount = locations.Count;
 			for (int i = locations.Count; i < need; i++)
 			{
-				Vector2 pos = locations[i % baseCount] + UnityEngine.Random.insideUnitCircle * 20f;
+				Vector2 pos = (Vector2)locations[i % baseCount] + UnityEngine.Random.insideUnitCircle * 20f;
 				locations.Add(pos);
 			}
 			if (Plugin.DebugLog)
@@ -377,38 +423,81 @@ internal static class ShrapnelMinigameStartPatch
 			return;
 		}
 		int count = list.Count;
+		int initialCount = count;
+		int target = Math.Max(0, Math.Min(val.shrapnel, ShrapnelState.MaxShrapnel));
 		if (Plugin.DebugLog)
 			Plugin.LogInfo("[Embedded Shrapnel Overhaul] minigame start limb.shrapnel=" + val.shrapnel + " objects=" + count);
-		int num = Math.Min(count, val.shrapnel);
-		int templateHiddenCount = Math.Max(0, count - num);
-		EnsureAllPiecesExist(list, val.shrapnel);
-		if (Net.IsRunning)
+		int templateVisibleCount = Math.Min(initialCount, target);
+		int templateHiddenCount = Math.Max(0, initialCount - templateVisibleCount);
+		// Canonical layout (same as the vanilla Start / Together host session): for up to 5 pieces the
+		// visible ones are the tail [5 - target, 5); for more than 5 all [0, target) are visible.
+		// Together's host locations are indexed in that same order, so the sprites must follow it.
+		int visibleStart = templateHiddenCount;
+		// Online always keep MaxShrapnel objects / owner slots around so a host that is one state
+		// message ahead (or behind) can never index past the lists in Together's location receiver.
+		// Singleplayer keeps the old behaviour (only as many objects as pieces).
+		bool online = ShrapnelNetwork.IsOnline;
+		EnsureAllPiecesExist(list, online ? ShrapnelState.MaxShrapnel : target);
+		if (ShrapnelNetwork.IsOnline)
 		{
-			// Together 5.5.9 only knows 5 shrapnel owner slots / 5 synced locations. Make room for the extra pieces this mod allows.
 			try
 			{
-				var owners = MinigameMPManager.ShrapnelMinigameSession.client_shrapnel_owners;
-				int need = Math.Max(list.Count, val.shrapnel);
-				while (owners.Count < need) owners.Add(null);
+				TogetherBridge.ExtendShrapnelSessionOwners(Math.Max(list.Count, ShrapnelState.MaxShrapnel));
 			}
-			catch { }
+			catch (Exception ex)
+			{
+				Plugin.LogWarning("[Embedded Shrapnel Overhaul] shrapnel owner slots extend failed: " + ex.Message);
+			}
 		}
-		int num2 = Math.Min(list.Count, val.shrapnel);
-		int num3 = Math.Max(0, list.Count - num2);
-		RedistributeVisiblePieces(list, num3, num2, templateHiddenCount, num);
-		List<ShrapnelVisualCategory> visuals = ShrapnelState.GetVisuals(val, num2);
-		List<(RectTransform, ShrapnelVisualCategory)> list2 = new List<(RectTransform, ShrapnelVisualCategory)>(num2);
-		for (int i = num3; i < list.Count; i++)
+		// Re-randomise the visible pieces inside the template visible bounding box; the rest is parked far above the screen.
+		RedistributeVisiblePieces(list, visibleStart, target, templateHiddenCount, templateVisibleCount);
+		HideOutsideVisible(list, visibleStart, visibleStart + target);
+		List<ShrapnelVisualCategory> visuals = ShrapnelState.GetVisuals(val, target);
+		List<(RectTransform, ShrapnelVisualCategory)> list2 = new List<(RectTransform, ShrapnelVisualCategory)>(target);
+		bool prosthetic = val.prostheticInfo.hasProsthetic;
+		for (int i = visibleStart; i < visibleStart + target && i < list.Count; i++)
 		{
 			Image component = ((Component)list[i]).GetComponent<Image>();
-			if (component != null)
-			{
-				ShrapnelVisualCategory shrapnelVisualCategory = visuals[i - num3];
-				component.sprite = ShrapnelState.ResolveSprite(shrapnelVisualCategory, component.sprite);
-				list2.Add((list[i], shrapnelVisualCategory));
-			}
+			if (component == null) continue;
+			int visualIndex = i - visibleStart;
+			ShrapnelVisualCategory category = visualIndex < visuals.Count ? visuals[visualIndex] : ShrapnelVisualCategory.Metal;
+			// Prosthetic limbs keep the vanilla shrapnelprosthesis sprite set by ShrapnelMinigame.Start.
+			if (!prosthetic)
+				component.sprite = ShrapnelState.ResolveSprite(category, component.sprite);
+			list2.Add((list[i], category));
 		}
 		SessionVisuals[__instance] = list2;
+	}
+
+	private static void HideOutsideVisible(List<RectTransform> objects, int visibleStart, int visibleEnd)
+	{
+		for (int i = 0; i < objects.Count; i++)
+		{
+			if (i >= visibleStart && i < visibleEnd) continue;
+			RectTransform rt = objects[i];
+			if (rt == null) continue;
+			Vector2 p = rt.anchoredPosition;
+			rt.anchoredPosition = new Vector2(p.x, 9000f);
+		}
+	}
+
+	/// <summary>Drops session visual entries for destroyed minigames (fallback; normal end is handled by ShrapnelMinigameEndPatch).</summary>
+	internal static void PruneStale()
+	{
+		if (SessionVisuals.Count == 0) return;
+		MinigameBase gameBase = Minigame.game;
+		ShrapnelMinigame current = gameBase != null ? gameBase.currentMinigame as ShrapnelMinigame : null;
+		List<ShrapnelMinigame> dead = null;
+		foreach (KeyValuePair<ShrapnelMinigame, List<(RectTransform piece, ShrapnelVisualCategory category)>> pair in SessionVisuals)
+		{
+			if (pair.Key == null || pair.Key != current)
+			{
+				if (dead == null) dead = new List<ShrapnelMinigame>();
+				dead.Add(pair.Key);
+			}
+		}
+		if (dead == null) return;
+		for (int i = 0; i < dead.Count; i++) SessionVisuals.Remove(dead[i]);
 	}
 
 	private static void EnsureAllPiecesExist(List<RectTransform> objects, int targetCount)
@@ -481,7 +570,6 @@ internal static class ShrapnelMinigameUpdatePatch
 
 	private static void Postfix(ShrapnelMinigame __instance)
 	{
-		//IL_0060: Unknown result type (might be due to invalid IL or missing references)
 		Limb val = (Limb)LimbRef.GetValue(__instance);
 		List<RectTransform> list = (List<RectTransform>)ObjectsRef.GetValue(__instance);
 		List<(RectTransform, ShrapnelVisualCategory)> value = null;
@@ -489,19 +577,40 @@ internal static class ShrapnelMinigameUpdatePatch
 		{
 			return;
 		}
-		List<ShrapnelVisualCategory> list2 = new List<ShrapnelVisualCategory>(val.shrapnel);
+		bool online = ShrapnelNetwork.IsOnline;
+		// Together's host counts remaining pieces with y < 34; the vanilla Update uses y < 35.
+		// Online we follow the host rule and store that count, so both sides agree on when the minigame ends.
+		float threshold = online ? 34f : 35f;
+		List<ShrapnelVisualCategory> list2 = new List<ShrapnelVisualCategory>(value.Count);
 		for (int i = 0; i < value.Count; i++)
 		{
 			RectTransform item = value[i].Item1;
-			if (item != null && item.anchoredPosition.y < 35f)
+			if (item != null && item.anchoredPosition.y < threshold)
 			{
 				list2.Add(value[i].Item2);
 			}
 		}
+		if (online) val.shrapnel = Math.Min(list2.Count, ShrapnelState.MaxShrapnel);
 		ShrapnelState.SetVisuals(val, list2);
 		if (val.shrapnel == 0)
 		{
 			ShrapnelMinigameStartPatch.SessionVisuals.Remove(__instance);
 		}
+	}
+}
+
+/// <summary>Removes the per-session visual record when any minigame ends (item gone, limb dismembered, ...).</summary>
+[HarmonyPatch(typeof(MinigameBase), nameof(MinigameBase.EndMinigame))]
+internal static class ShrapnelMinigameEndPatch
+{
+	[HarmonyPrefix]
+	private static void Prefix(MinigameBase __instance)
+	{
+		try
+		{
+			Minigame current = __instance != null ? __instance.currentMinigame : null;
+			if (current is ShrapnelMinigame sm) ShrapnelMinigameStartPatch.SessionVisuals.Remove(sm);
+		}
+		catch { }
 	}
 }

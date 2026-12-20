@@ -8,9 +8,6 @@ using System.Runtime.CompilerServices;
 using System.Runtime.Versioning;
 using BepInEx;
 using HarmonyLib;
-using LiteNetLib;
-using LiteNetLib.Utils;
-using Together;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -27,20 +24,11 @@ namespace EmbeddedShrapnelOverhaul
         {
             Limbs.Clear();
             HashSet<Limb> seen = new HashSet<Limb>();
-            try
+            if (ShrapnelNetwork.Available)
             {
-                foreach (ScavPlayer plr in ScavPlayer.AllPlayers)
-                {
-                    Body body = plr != null ? plr.body : null;
-                    if (body == null || body.limbs == null) continue;
-                    for (int i = 0; i < body.limbs.Length; i++)
-                    {
-                        Limb limb = body.limbs[i];
-                        if (limb != null && seen.Add(limb)) Limbs.Add(limb);
-                    }
-                }
+                try { TogetherBridge.CollectPlayerLimbs(Limbs, seen); }
+                catch (Exception ex) { if (Plugin.DebugLog) Plugin.LogWarning("[Embedded Shrapnel Overhaul] CollectLimbs (players) failed: " + ex.Message); }
             }
-            catch { }
             try
             {
                 Body local = PlayerCamera.main != null ? PlayerCamera.main.body : null;
@@ -53,7 +41,7 @@ namespace EmbeddedShrapnelOverhaul
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { if (Plugin.DebugLog) Plugin.LogWarning("[Embedded Shrapnel Overhaul] CollectLimbs (local) failed: " + ex.Message); }
         }
     }
 
@@ -198,16 +186,17 @@ namespace EmbeddedShrapnelOverhaul
     internal static class TurretShootPatch
     {
         private static readonly Dictionary<Limb, int> Prevs = new Dictionary<Limb, int>();
+        private static readonly List<Limb> Candidates = new List<Limb>();
 
         [HarmonyPrefix]
         private static bool Prefix(FireInfo info)
         {
             Prevs.Clear();
-            ShardPatchUtil.CollectLimbs();
-            List<Limb> limbs = ShardPatchUtil.Limbs;
-            for (int i = 0; i < limbs.Count; i++)
+            Candidates.Clear();
+            CollectCandidateLimbs(info);
+            for (int i = 0; i < Candidates.Count; i++)
             {
-                Limb limb = limbs[i];
+                Limb limb = Candidates[i];
                 if (limb == null) continue;
                 Prevs[limb] = limb.shrapnel;
                 limb.shrapnel = -1;
@@ -219,7 +208,7 @@ namespace EmbeddedShrapnelOverhaul
         private static void Postfix(FireInfo info)
         {
             if (Prevs.Count == 0) return;
-            bool togetherOwnsClientShot = Net.IsRunning && Net.IsClient && TogetherShrapnelPatches.Installed;
+            bool togetherOwnsClientShot = ShrapnelNetwork.IsOnline && TogetherBridge.IsClient() && TogetherShrapnelPatches.BulletInstalled;
             List<Limb> limbs = new List<Limb>(Prevs.Keys);
             for (int i = 0; i < limbs.Count; i++)
             {
@@ -237,6 +226,30 @@ namespace EmbeddedShrapnelOverhaul
                 ShrapnelNetwork.Gain(limb, source);
             }
             Prevs.Clear();
+        }
+
+        /// <summary>
+        /// Parks only the limbs this shot can actually write: replicate the raycast TurretScript.Shoot
+        /// does and take the closest limb (or the head when forceHead) per hit body. Other players'
+        /// limbs keep their real shrapnel value while the shot is being resolved.
+        /// </summary>
+        private static void CollectCandidateLimbs(FireInfo info)
+        {
+            if (info == null) return;
+            RaycastHit2D[] hits = Physics2D.RaycastAll(info.pos, info.dir, 200f, LayerMask.GetMask("Ground", "Body", "Limb", "Descriptor"));
+            for (int i = 0; i < hits.Length; i++)
+            {
+                RaycastHit2D hit = hits[i];
+                if (hit.collider == null) continue;
+                if (info.ignoreTrans != null && hit.transform == info.ignoreTrans) continue;
+                Body body = null;
+                Limb limbComponent = hit.collider.GetComponent<Limb>();
+                if (limbComponent != null) body = limbComponent.body;
+                if (body == null) body = hit.collider.GetComponent<Body>();
+                if (body == null || body.limbs == null || body.limbs.Length == 0) continue;
+                Limb limb = info.forceHead ? body.limbs[0] : body.GetClosestLimb(hit.point);
+                if (limb != null && !Candidates.Contains(limb)) Candidates.Add(limb);
+            }
         }
 
         internal static void RecoverPending()
@@ -307,26 +320,47 @@ namespace EmbeddedShrapnelOverhaul
     [HarmonyPatch(typeof(WorldGeneration), nameof(WorldGeneration.CreateExplosion))]
     internal static class WorldGenerationCreateExplosionPatch
     {
+        private const int MaxRememberedSources = 256;
         private static readonly Dictionary<Limb, int> Prevs = new Dictionary<Limb, int>();
+        // FIFO table: never Clear() the whole map (that could drop a source whose Together boom claim
+        // is still in flight); only the oldest entries are evicted once the cap is exceeded.
         private static readonly Dictionary<ExplosionParams, ShardSource> Sources = new Dictionary<ExplosionParams, ShardSource>();
+        private static readonly List<ExplosionParams> SourcesOrder = new List<ExplosionParams>();
 
         /// <summary>Source remembered for an ExplosionParams instance (Together's boom claims reuse the same instance).</summary>
         internal static ShardSource SourceFor(ExplosionParams param)
         {
+            if (param == null) return ShardSource.GenericExplosion;
             ShardSource source;
-            if (param != null && Sources.TryGetValue(param, out source)) return source;
+            if (Sources.TryGetValue(param, out source)) return source;
             return ShardSource.GenericExplosion;
+        }
+
+        private static void RememberSource(ExplosionParams param, ShardSource source)
+        {
+            if (param == null) return;
+            if (!Sources.ContainsKey(param))
+            {
+                SourcesOrder.Add(param);
+                if (SourcesOrder.Count > MaxRememberedSources)
+                {
+                    int drop = SourcesOrder.Count - MaxRememberedSources;
+                    for (int i = 0; i < drop; i++)
+                        if (SourcesOrder[i] != null) Sources.Remove(SourcesOrder[i]);
+                    SourcesOrder.RemoveRange(0, drop);
+                }
+            }
+            Sources[param] = source;
         }
 
         [HarmonyPrefix]
         private static bool Prefix(ExplosionParams param)
         {
             Prevs.Clear();
-            if (param != null)
-            {
-                if (Sources.Count > 256) Sources.Clear();
-                Sources[param] = ResolveExplosionSource();
-            }
+            // Stack trace resolution is only needed where a profile is picked (singleplayer / host).
+            bool needSource = !ShrapnelNetwork.IsOnline || TogetherBridge.IsServer();
+            if (param != null && needSource)
+                RememberSource(param, ResolveExplosionSource());
             ShardPatchUtil.CollectLimbs();
             List<Limb> limbs = ShardPatchUtil.Limbs;
             for (int i = 0; i < limbs.Count; i++)
@@ -351,7 +385,7 @@ namespace EmbeddedShrapnelOverhaul
                 if (!Prevs.TryGetValue(limb, out prev)) continue;
                 if (limb == null) continue;
                 int now = limb.shrapnel;
-                if (now == prev) continue;
+                if (now <= prev) continue; // no hit (or a decrease made by something else)
                 limb.shrapnel = prev;
                 ShrapnelNetwork.Gain(limb, source);
             }

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
-using Together;
 using UnityEngine;
 
 namespace EmbeddedShrapnelOverhaul
@@ -17,57 +16,106 @@ namespace EmbeddedShrapnelOverhaul
     /// </summary>
     internal static class TogetherShrapnelPatches
     {
-        internal static bool Installed { get; private set; }
+        internal static bool BulletInstalled { get; private set; }
+        internal static bool BoomInstalled { get; private set; }
+        internal static bool GlassInstalled { get; private set; }
+        internal static bool BrokeInstalled { get; private set; }
+        internal static bool SessionInitInstalled { get; private set; }
+
+        internal static bool Installed => BulletInstalled || BoomInstalled || GlassInstalled || BrokeInstalled || SessionInitInstalled;
 
         internal static void Install(Harmony harmony)
         {
             if (harmony == null) return;
+            if (!ShrapnelNetwork.Available) return; // Together is not installed: keep running as a singleplayer mod.
+
             Type trapClaim = FindTrapClaim();
             if (trapClaim == null)
             {
                 Plugin.LogWarning("[Embedded Shrapnel Overhaul] Together TrapClaim type not found; host-side shrapnel bridge disabled.");
-                return;
+            }
+            else
+            {
+                BoomInstalled = Patch(harmony, trapClaim, "ApplyBoomLimb", new[] { typeof(Limb), typeof(ExplosionParams), typeof(bool) },
+                    typeof(TrapClaimBoomPatch), nameof(TrapClaimBoomPatch.Prefix), nameof(TrapClaimBoomPatch.Postfix));
+                GlassInstalled = Patch(harmony, trapClaim, "ApplyGlassLimb", new[] { typeof(Limb) },
+                    typeof(TrapClaimGlassPatch), nameof(TrapClaimGlassPatch.Prefix), nameof(TrapClaimGlassPatch.Postfix));
             }
 
-            bool any = false;
-            any |= Patch(harmony, trapClaim, "ApplyBoomLimb", new[] { typeof(Limb), typeof(ExplosionParams), typeof(bool) },
-                typeof(TrapClaimBoomPatch), nameof(TrapClaimBoomPatch.Prefix), nameof(TrapClaimBoomPatch.Postfix));
-            any |= Patch(harmony, trapClaim, "ApplyGlassLimb", new[] { typeof(Limb) },
-                typeof(TrapClaimGlassPatch), nameof(TrapClaimGlassPatch.Prefix), nameof(TrapClaimGlassPatch.Postfix));
-
-            MethodInfo shoot = AccessTools.Method(typeof(TurretScript_Shoot_MultiplayerPatch), "Stolen_ShootApplyDamageLimb");
+            Type shootType = FindNamedType("Together", "TurretScript_Shoot_MultiplayerPatch");
+            MethodInfo shoot = shootType != null ? AccessTools.Method(shootType, "Stolen_ShootApplyDamageLimb") : null;
             if (shoot != null)
             {
                 harmony.Patch(shoot,
                     prefix: new HarmonyMethod(typeof(TrapClaimBulletPatch), nameof(TrapClaimBulletPatch.Prefix)),
                     postfix: new HarmonyMethod(typeof(TrapClaimBulletPatch), nameof(TrapClaimBulletPatch.Postfix)));
                 Plugin.LogInfo("[Embedded Shrapnel Overhaul] patched: Together.TurretScript_Shoot_MultiplayerPatch.Stolen_ShootApplyDamageLimb");
-                any = true;
+                BulletInstalled = true;
             }
             else
             {
                 Plugin.LogWarning("[Embedded Shrapnel Overhaul] Together Stolen_ShootApplyDamageLimb not found.");
             }
 
-            MethodInfo brokeNeedle = AccessTools.Method(typeof(MinigameBase_EndMinigame_MultiplayerPatch), "Server_SyringMinigame_BrokeNeedle");
+            Type endType = FindNamedType("Together", "MinigameBase_EndMinigame_MultiplayerPatch");
+            MethodInfo brokeNeedle = endType != null ? AccessTools.Method(endType, "Server_SyringMinigame_BrokeNeedle") : null;
             if (brokeNeedle != null)
             {
                 harmony.Patch(brokeNeedle,
                     prefix: new HarmonyMethod(typeof(SyringeBrokePatch), nameof(SyringeBrokePatch.Prefix)),
                     postfix: new HarmonyMethod(typeof(SyringeBrokePatch), nameof(SyringeBrokePatch.Postfix)));
                 Plugin.LogInfo("[Embedded Shrapnel Overhaul] patched: Together.MinigameBase_EndMinigame_MultiplayerPatch.Server_SyringMinigame_BrokeNeedle");
-                any = true;
+                BrokeInstalled = true;
             }
             else
             {
                 Plugin.LogWarning("[Embedded Shrapnel Overhaul] Together Server_SyringMinigame_BrokeNeedle not found.");
             }
-            Installed = any;
+
+            // ShrapnelMinigameSession.Init: host-side extension of the 5 vanilla shard locations.
+            Type sessionType = FindShrapnelSessionType();
+            MethodInfo init = sessionType != null ? AccessTools.Method(sessionType, "Init") : null;
+            if (init != null)
+            {
+                harmony.Patch(init, prefix: new HarmonyMethod(typeof(ShrapnelSessionInitPatch), nameof(ShrapnelSessionInitPatch.Prefix)));
+                Plugin.LogInfo("[Embedded Shrapnel Overhaul] patched: Together.MinigameMPManager+ShrapnelMinigameSession.Init");
+                SessionInitInstalled = true;
+            }
+            else
+            {
+                Plugin.LogWarning("[Embedded Shrapnel Overhaul] Together ShrapnelMinigameSession.Init not found.");
+            }
+        }
+
+        private static Type FindShrapnelSessionType()
+        {
+            try
+            {
+                Assembly[] assemblies = AppDomain.CurrentDomain.GetAssemblies();
+                for (int i = 0; i < assemblies.Length; i++)
+                {
+                    Type[] types;
+                    try { types = assemblies[i].GetTypes(); } catch { continue; }
+                    for (int j = 0; j < types.Length; j++)
+                    {
+                        Type type = types[j];
+                        if (type.Name == "ShrapnelMinigameSession" && type.DeclaringType != null && type.DeclaringType.Name == "MinigameMPManager")
+                            return type;
+                    }
+                }
+            }
+            catch { }
+            return null;
         }
 
         internal static Type FindTrapClaim()
         {
-            Type type = AccessTools.TypeByName("Together.TrapClaim");
+            return FindNamedType("Together", "TrapClaim");
+        }
+
+        private static Type FindNamedType(string ns, string name)
+        {
+            Type type = AccessTools.TypeByName(ns + "." + name);
             if (type != null) return type;
             try
             {
@@ -77,7 +125,7 @@ namespace EmbeddedShrapnelOverhaul
                     Type[] types;
                     try { types = assemblies[i].GetTypes(); } catch { continue; }
                     for (int j = 0; j < types.Length; j++)
-                        if (types[j].Name == "TrapClaim" && types[j].Namespace == "Together") return types[j];
+                        if (types[j].Name == name && types[j].Namespace == ns) return types[j];
                 }
             }
             catch { }
@@ -107,18 +155,18 @@ namespace EmbeddedShrapnelOverhaul
         private static int _prev;
         private static bool _active;
 
-        internal static void Prefix(Limb limb)
+        internal static void Prefix(Limb limb, bool use_pvp_damage_model)
         {
             _active = false;
             _limb = null;
-            if (!Net.IsRunning || !Net.IsServer || limb == null) return;
+            if (!TogetherBridge.IsHostOnline() || limb == null) return;
             _limb = limb;
             _prev = limb.shrapnel;
             _active = true;
             limb.shrapnel = -1;
         }
 
-        internal static void Postfix(Limb limb)
+        internal static void Postfix(Limb limb, bool use_pvp_damage_model)
         {
             if (!_active) return;
             _active = false;
@@ -127,6 +175,9 @@ namespace EmbeddedShrapnelOverhaul
             int now = limb.shrapnel;
             limb.shrapnel = _prev;
             if (now <= 0) return; // -1: Together did not write; 0: its roll gave no shrapnel
+            // Together's PvP branch is Math.Max(shrapnel, Random.Range(0, N)): it never lowers the value
+            // and adds nothing when the roll does not beat the current count. Respect that.
+            if (use_pvp_damage_model && now <= _prev) return;
             ShardSource source = now <= 2 ? ShardSource.SmallBullet : ShardSource.Bullet;
             if (Plugin.DebugLog)
                 Plugin.LogInfo("[Embedded Shrapnel Overhaul] together bullet: prev=" + _prev + " rolled=" + now + " source=" + source);
@@ -152,7 +203,7 @@ namespace EmbeddedShrapnelOverhaul
         {
             _active = false;
             _limb = null;
-            if (!Net.IsRunning || !Net.IsServer || limb == null) return;
+            if (!TogetherBridge.IsHostOnline() || limb == null) return;
             _limb = limb;
             _prev = limb.shrapnel;
             _active = true;
@@ -208,7 +259,7 @@ namespace EmbeddedShrapnelOverhaul
         {
             _active = false;
             _limb = null;
-            if (!Net.IsRunning || !Net.IsServer || limb == null) return true;
+            if (!TogetherBridge.IsHostOnline() || limb == null) return true;
             if (!_allowApply && !IsLocalBody(limb.body))
             {
                 // Together's AcceptGlass claim for a remote limb: leave the damage to HandleGroundGlass.
@@ -283,7 +334,7 @@ namespace EmbeddedShrapnelOverhaul
         internal static void Prefix()
         {
             Prevs.Clear();
-            if (!Net.IsRunning || !Net.IsServer) return;
+            if (!TogetherBridge.IsHostOnline()) return;
             ShardPatchUtil.CollectLimbs();
             List<Limb> limbs = ShardPatchUtil.Limbs;
             for (int i = 0; i < limbs.Count; i++)

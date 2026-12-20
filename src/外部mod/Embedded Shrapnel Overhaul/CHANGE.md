@@ -1,5 +1,38 @@
 # Embedded Shrapnel Overhaul 变更记录（原 ShrapnelVariants）
 
+## v1.2.5 · 2026-12-20
+
+按梦角要求：模组**改为真正的软依赖**（不装 Together 单机也能用），并把上轮代码审计列出的高 / 中优先级问题全部修掉；**每肢体碎片上限 = 15**。
+
+**软依赖隔离**
+- 新增 `TogetherBridge.cs`：所有 `Together` / `LiteNetLib` 的直接引用（`Net`、`ScavPlayer`、`AnyObjectNetId`、`NetDataReader`、`NetDataWriter`、`Multiplayer.CreateNamedWriter`、`RegisterCustomServer/ClientReceiver`、`MinigameMPManager.ShrapnelMinigameSession.client_shrapnel_owners` 等）只出现在这个类的 `[MethodImpl(MethodImplOptions.NoInlining)]` 方法里，只有 `ShrapnelNetwork.Available`（CasualtiesMP 已加载）后才被调用。
+- `ShrapnelVariants.cs` / `ShrapnelPatches.cs` / `ShrapnelNetwork.cs` 不再 `using Together`；`ShrapnelVariants.cs` 的类级 `[HarmonyPatch]` 只引用游戏类型。`ShrapnelSessionInitPatch` 去掉 `[HarmonyPatch(typeof(MinigameMPManager.ShrapnelMinigameSession), ...)]`，改由 `TogetherShrapnelPatches.Install` 在 Together 存在时用反射找到类型并手动挂载（前缀参数为 `object`，经 `PropertyInfo`/`FieldInfo` 取 `limb` / `shrapnel_locations`）。
+- `TogetherShrapnelPatches.Install` 第一行改为 `if (!ShrapnelNetwork.Available) return;`；桥内其它类型（炮塔 / 断针 / 会话）都按名字 `AccessTools.TypeByName` + 程序集扫描查找；任何一个查不到只记警告，不再影响加载。
+- 未安装 Together 时的实际行为：`Available == false` → 不 patch Together 类型、不调任何桥方法、不注册频道；`Gain` 全程走单机本地 profile。`Plugin.Awake` 的 `PatchAll` 与 `Install` 各自 try/catch，一个失败不会中断另一个。
+
+**数量上限 15**
+- `ShrapnelState.MaxShrapnel = 15`：`ApplyProfile`（只加 `min(15, before + roll)`，材质也只加实际增加的片数）、`Reconcile`（把外部写入的 `shrapnel` 钳到 15；遇到 -1 哨兵值保持不动）、`GetVisuals`（参数钳 0..15）、`SetRemote`（0..15）、`TrimToCount`、`BroadcastState`、`HandleRequest`、`ShrapnelSessionInitPatch` 的位置扩展全部使用同一上限。达到 15 后不再累加也不再发请求。
+- 线上 `count` 字段仍是 1 字节（≤15），不会再出现 255 抖动或主机 300 / 客机 255 不一致。
+
+**高优先级其余四项**
+- 迟到 / 重连同步：主机 `Tick` 每 5 秒把全部 `shrapnel > 0`（或仍有材质记录）的肢体重发一次 State，新客机/重连客机不再缺材质表（`FullSync`）。原有 0.2 秒巡扫继续负责数量变化。
+- 开小游戏竞态：`ShrapnelMinigameStartPatch.Postfix` 在线时总是把碎片对象 `EnsureAllPiecesExist` 到 **15**，`client_shrapnel_owners` 也扩到 15；主机 `ShrapnelMinigameSession.Init` 的 `shrapnel_locations` 扩到 `min(shrapnel, 15)`。无论主机位置包比本地状态早/晚多少，`objects[i]` / `owners[i]` 都不会越界（先前会越界导致拔片中断）。可见对象/贴图/`SessionVisuals` 按原版顺序：≤5 片时可见的是尾部索引 `[5 - n, 5)`，>5 片时是 `[0, n)`（与 Together 主机位置顺序一致）。
+- 桥标志：拆成 `BulletInstalled` / `BoomInstalled` / `GlassInstalled` / `BrokeInstalled` / `SessionInitInstalled`。`TurretShootPatch` 只有 `BulletInstalled` 才在客机跳过本地 `Gain`（否则退回本模组请求）；`HandleGroundGlass` 只有 `GlassInstalled` 才抑制 Together claim 再 `AllowApplyOnce`，否则走旧启发式（按记录数归一 + Together 跳过的后续命中由主机补扣伤害），不会再双倍伤害。
+- **中优先级 6–15 全修**
+  - 6 请求校验：`TogetherBridge.OnServerMessage` 只收 `MsgRequest`，`ShrapnelNetwork.HandleRequest` 校验来源白名单（GroundGlass / Lightbulb / Bullet / SmallBullet / Syringe；爆炸 / 无来源不接客户端请求）、发送者 Body 与目标肢体距离 ≤ 20、每发送者 30 次/秒令牌桶、当前 count < 15；State 接收端也钳到 15 并过滤非法材质值。
+  - 7 泄漏：`ShrapnelNetwork.PruneStale` 每 5 秒清理 `CategoriesByLimb` / `LastBroadcast` / `SessionVisuals` / `RequestBudgets` 中的已销毁对象；新增 `[HarmonyPatch(typeof(MinigameBase), nameof(MinigameBase.EndMinigame))] ShrapnelMinigameEndPatch` 在任意小游戏结束时立刻移除该 `ShrapnelMinigame` 的 `SessionVisuals`，Prune 再按当前小游戏兜底。
+  - 8 阈值：联机时 `ShrapnelMinigameUpdatePatch` 按 Together 主机的 `y < 34f` 计数并写回 `limb.shrapnel`（单机保持原版 `< 35f`）。
+  - 9 `GetVisuals` 改为**只读不写**（不再裁剪 / 回写材质表，不足项在返回副本里补金属）；`Reconcile` 不再把 -1 当 0 清表。
+  - 10 `WorldGenerationCreateExplosionPatch.Sources` 改为普通字典 + FIFO 顺序表，上限 256，超出只丢最旧的，不再整表 `Clear()`；仅单机 / 主机需要时才算 `StackTrace`（客机不再白算）。
+  - 11 爆炸后置只认 `now > prev`（被外部改小不算命中）。
+  - 12 `TurretShootPatch.Prefix` 不再把全部玩家肢体写成 -1：用与 `TurretScript.Shoot` 相同的射线参数 `Physics2D.RaycastAll(info.pos, info.dir, 200f, LayerMask.GetMask("Ground","Body","Limb","Descriptor"))` 找出本次实际可能命中的最近肢体（仅去重候选，`forceHead` 取头），只对这些肢体做哨兵。未命中的肢体仍保持真实 `shrapnel`。
+  - 13 PvP 枪击：`TrapClaimBulletPatch` 前缀/后置加上原方法的 `use_pvp_damage_model` 参数；`true` 分支遵循 Together 原来的 `Math.Max(shrapnel, Random.Range(0, N))` 语义——`now`（释放哨兵后即 Together 的随机 roll）≤ 旧值时不再叠加，只在 roll 胜过旧值时才加。
+  - 14 假肢：`ShrapnelMinigameStartPatch` 对 `hasProsthetic` 的肢体不再覆盖贴图（保留原版 `Sprites/shrapnelprosthesis`）。
+  - 15 `Plugin.Awake` 两段各自 try/catch（记完整 `ex`）；`CollectLimbs`、owners 扩槽的 `catch {}` 改为可诊断（仅 DebugLog 时记 warning），`CollectLimbs` 在无 Together 时只收本地 camera body。
+- 其它清理：删除 `ShrapnelPatches.cs` / `ShrapnelNetwork.cs` 对 Together / LiteNetLib 的无用 using。
+- 版本 1.2.5（程序集 / 文件 1.2.5.0）；1.2.4 的贴图保留不变，GUID / 频道 / 配置键 / 分布表 / 消息字节不变。
+- **验证边界**：仓库与工作区清 `bin`/`obj` 全量 Release 重建，0 警告 0 错误；**尚未实机验证**。需要梦角测：① 不装 Together 的单机进游戏能加载、踩玻璃/中弹/开拔片正常；② 联机各来源（炮塔/枪地雷、员工手枪、爆炸、注射器、踩玻璃）与拔片（尤其 >5 片到 15 上限）；③ 日志 `patched:` 应列出 `MinigameBase.EndMinigame` 以及四条 `Together.*` 桥（`Together.MinigameMPManager+ShrapnelMinigameSession.Init` 为手动挂载日志）。
+
 ## v1.2.4 · 2026-12-19
 
 - 更换金属 / 玻璃碎片贴图：按梦角放在 `E:\临时\Embedded Shrapnel Overhaul\贴图\` 的新图替换内嵌资源。

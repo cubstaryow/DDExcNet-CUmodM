@@ -2,7 +2,7 @@
 
 《Casualties Unknown》的独立外部模组：新增玻璃 / 金属视觉碎片变体，并按伤害来源调整弹出的弹片数量与材质。
 
-当前版本：**1.2.4**（程序集 / 插件显示名 `Embedded Shrapnel Overhaul`，原名 `ShrapnelVariants`；GUID `local.casualtiesunknown.randomshrapnelpieces` 保持不变，配置文件名 / 网络频道不变）。
+当前版本：**1.2.5**（程序集 / 插件显示名 `Embedded Shrapnel Overhaul`，原名 `ShrapnelVariants`；GUID `local.casualtiesunknown.randomshrapnelpieces` 保持不变，配置文件名 / 网络频道不变）。
 
 ## 来源
 
@@ -24,7 +24,7 @@
 | 通用爆炸（其余 `CreateExplosion`，包括重力袋等；来源不归入上面三种爆炸时） | 4–5 | 木头 / 玻璃 / 金属各 1/3 |
 | 注射器事故（`SyringeMinigame.Update` 拔针过深） | 1 | 100% 金属 |
 
-分布与数量表在 `ShrapnelProfile` / `ShrapnelProfiles` 中（`GroundGlass`、`Lightbulb`、`Bullet`、`SmallBullet`、`MineExplosion`、`DynamiteExplosion`、`TurretExplosion`、`GenericExplosion`、`Syringe`）。`TurretScript.Shoot` 命中的数量由原版写下的值决定：≤2 走 `SmallBullet`，≥3 走 `Bullet`。
+分布与数量表在 `ShrapnelProfile` / `ShrapnelProfiles` 中（`GroundGlass`、`Lightbulb`、`Bullet`、`SmallBullet`、`MineExplosion`、`DynamiteExplosion`、`TurretExplosion`、`GenericExplosion`、`Syringe`）。`TurretScript.Shoot` 命中的数量由原版写下的值决定：≤2 走 `SmallBullet`，≥3 走 `Bullet`。**1.2.5 起每个肢体最多 15 片**（`ShrapnelState.MaxShrapnel = 15`）：达到上限后新的来源不再累加，材质表也不会超过 15；上限同时约束网络字段与拔出小游戏的对象数量。
 
 **视觉**
 - 每个受伤肢体记录一份材质列表（`ShrapnelState.CategoriesByLimb`，`Wood` / `Glass` / `Metal`），抽出弹片的迷你游戏（`ShrapnelMinigame`）按材质把碎片渲染为：
@@ -57,8 +57,18 @@
 - **肢体的联网身份**：复用 Together 5.5.9 的 `AnyObjectNetId(new Limb)`（内容为主机/客机都可解析的 `NetBody` 网络编号 + 肢体下标）；不用自定义索引，避免新增/移除玩家后错位。
 - **抽走弹片的同步**：主机的低频巡扫（`Tick`，每约 0.2 秒）会检查所有玩家肢体的 `shrapnel` 是否变化（例如在原版 `ShrapnelMinigame` 中拔出了碎片），变化时裁剪材质列表到新数量并再次广播；客机始终以主机广播为准。
 - 频道名：`shrapnelvariants.shard.sync.v1`；消息类型：`1 = Request(来源, 肢体)`（客机→主机），`2 = State(肢体, 数量, 材质列表)`（主机→其余客户端，`Net.Server_SendToClients(..., ServerMain.AllClientIdsExceptHost)`）。
-- 联机依赖 **Together / CasualtiesMP 5.5.9**（软依赖 `CasualtiesMP`）；未安装时不会注册任何频道，按单机运行。
+- **真正软依赖**（1.2.5）：联机依赖 **Together / CasualtiesMP 5.5.9**，但本程序集只有 `TogetherBridge.cs` 引用 Together / LiteNetLib 类型，并且这些方法只在 `ShrapnelNetwork.Available`（CasualtiesMP 已加载）后才会被调用；未安装 Together 时不 patch 任何 Together 类型、不注册频道、不触碰 Together 程序集，按单机本地 profile 运行。
 - 本模组只负责“弹片数量/材质/视觉”的同步；生命值、出血、真正拔出后的原版小游戏网络交互仍走 Together 5.5.9 自己的 `ShrapnelMinigame` 补丁。
+
+## 1.2.5：上限 15 与健壮性加固
+
+- **每肢体上限 15**：`ShrapnelState.MaxShrapnel = 15`，`ApplyProfile` / `Reconcile` / `GetVisuals` / `SetRemote` / `TrimToCount` / 广播 / 主机请求处理 / 主机小游戏位置扩展统一钳制；达到 15 不再累加也不再发请求。
+- **请求校验**：主机只接受 `GroundGlass`、`Lightbulb`、`Bullet`、`SmallBullet`、`Syringe` 这几类客户端来源；发送者 Body 与目标肢体距离不超过 20；每个发送者 30 次/秒令牌桶限流；当前已达 15 的肢体忽略请求。客户端收状态时也钳到 15 并过滤非法材质值。爆炸 / 无来源不从客户端请求进入（由主机自己判定）。
+- **迟到 / 重连同步**：主机每 5 秒把所有带片（或带材质记录）的肢体重发一次 State，新加入 / 重连客机不再缺材质表。
+- **拔片竞态**：联机时 `ShrapnelMinigameStartPatch` 总是把碎片对象准备到 15 个、`client_shrapnel_owners` 也扩到 15；主机 `ShrapnelMinigameSession.Init` 把 `shrapnel_locations` 扩到 `min(shrapnel, 15)`。主机位置包与本地状态早/晚一帧都不再越界或拔不动。可见对象与贴图保持原版顺序（≤5 片可见尾部 `[5-n, 5)`，>5 片可见 `[0, n)`）。
+- **分桥标志**：`BulletInstalled` / `BoomInstalled` / `GlassInstalled` / `BrokeInstalled` / `SessionInitInstalled` 各自独立；客机炮塔只在子弹桥装上时跳过本地 `Gain`；踩玻璃在玻璃桥没装时退回旧的启发式处理，不会双倍伤害。
+- **清理**：`PruneStale` 每 5 秒清掉已销毁肢体 / 会话 / 过期预算的字典项；新增 `ShrapnelMinigameEndPatch` 在 `MinigameBase.EndMinigame` 时立刻移除该会话的 `SessionVisuals`。爆炸来源表改 FIFO（上限 256，只丢最旧，不再整表 Clear）。`GetVisuals` 改为只读不写。
+- **其它行为修正**：联机时本模组 `Update` 后置按与 Together 主机相同的 `y < 34` 计剩余片；爆炸后置只认 `now > prev`；炮塔补丁只哨兵本次射线真正可能命中的最近肢体（不再把全部玩家肢体置 -1）；PvP 枪击遵循 Together 原来 `Math.Max(prev, roll)` 语义（roll 不超过旧值时不叠加）；假肢保留原版 `shrapnelprosthesis` 贴图；`Plugin.Awake` 两段各自 try/catch。
 
 ## 1.2.2：与 Together 5.5.9 写值点的协作
 
@@ -93,8 +103,8 @@ dotnet build "src\外部mod\Embedded Shrapnel Overhaul\Embedded Shrapnel Overhau
 ## 验证边界（重要）
 
 - 1.2.1 已做：Release 编译 0 警告 0 错误；DLL 内含两张原版内嵌图像数据；类型表确认现代补丁类（GroundGlassPatch / CustomItemBehaviourUpdatePatch / TurretShootPatch / SyringeMinigamePatch / WorldGenerationCreateExplosionPatch / ShardPatchRecover）均在，旧转译器类（ShrapnelTranspilers）已不存在。
-- 1.2.3 已由梦角实机验证全项正常（炮塔/枪地雷、员工手枪、注射器事故 1 金属、>5 片客机拔片等）；更名后版本与逻辑未变。
-- **1.2.4 尚未在游戏内实测**：只换了内嵌的金属/玻璃两张贴图并升版（同尺寸 26×138、同 RGBA 格式），玩法逻辑、补丁、GUID、频道、配置都没改；需重启游戏确认新碎片外观正确、旧贴图不再出现。
+- 1.2.3 已由梦角实机验证全项正常（炮塔/枪地雷、员工手枪、注射器事故 1 金属、>5 片客机拔片等）；更名后版本与逻辑未变。1.2.4 只换了内嵌的金属/玻璃两张贴图（26×138 RGBA）并升版，玩法逻辑未改。
+- **1.2.5 尚未在游戏内实测**：仓库与工作区清 `bin`/`obj` 后全量 Release 重建 0 警告 0 错误；需验证 ① 不装 Together 单机能加载并正常出片、拔片；② 联机炮塔/枪地雷 4–5 金属、员工手枪 1–2 金属、注射器 1 金属、踩玻璃 3–5 玻璃、爆炸各档与拔片（含 6–15 片）；③ 累计到 15 片后不再增加；④ 日志 `patched:` 出现 `MinigameBase.EndMinigame` 与四条 `Together.*` 桥（`Together.MinigameMPManager+ShrapnelMinigameSession.Init` 手动挂载日志）、`shard sync channel registered.`。
 - 日志 `patched:` 应出现原有挂点，以及 `Together.TrapClaim.ApplyBoomLimb`、`Together.TrapClaim.ApplyGlassLimb`、`Together.TurretScript_Shoot_MultiplayerPatch.Stolen_ShootApplyDamageLimb`、`Together.MinigameBase_EndMinigame_MultiplayerPatch.Server_SyringMinigame_BrokeNeedle`。
 
 ## 维护
