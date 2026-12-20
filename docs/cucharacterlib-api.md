@@ -112,7 +112,9 @@ public sealed class WandererPlugin : BaseUnityPlugin
 | `HungerThirstRateMultiplier`、`HungerRateMultiplier`、`ThirstRateMultiplier` | 公共倍率分别乘饥饿、口渴倍率，作用于基础速率。食物营养和饮用效果另算 |
 | `StaminaDrainMultiplier` | 缩放 HandleBody、Jump、Attack 内体力净消耗。单独改体力的物品和小游戏可能绕过 |
 | `StaminaRecoveryMultiplier`、`EnergyDrainMultiplier`、`EnergyRecoveryMultiplier`、`BloodLossMultiplier` | 权威端按 Body.Update 前后净变化缩放。体力只处理净恢复，能量分正负，血量仅处理仍大于零的净损失。无法逐笔拆分同帧事件 |
-| `WeightCapacityBonus`、`ImmunityBonus` | 原版周期检查后调整负重上限与超重比例、权威端免疫值与感染速度。免疫值限制在 0～200 |
+| `WeightCapacityBonus`、`WeightCapacityMultiplier` | 超重判定前按（原版负重上限 + 固定加值）× 独立倍率计算，倍率默认 1，正值限制在 0.1～10 |
+| `LimbBleedRateMultiplier` | 缩放肢体流血速率，默认 1。与 Body.Update 的 BloodLossMultiplier 分开结算。若满血为 6 L，可由能力设置 Body.bloodScale 为 6/5，并将两条失血倍率均设为 5/6。卸载能力时恢复原比例。直接扣血、抽血和输血需单独核对 |
+| `ImmunityBonus` | 周期检查后调整权威端免疫值与感染速度。免疫值限制在 0～200 |
 | `SkinRecovery`、`MuscleRecovery`、`BleedingRecovery`、`BoneRecovery`、`PainRecovery`、`InfectionRecovery` | 每模拟秒对每个有效肢体增加皮肤和肌肉健康，减少流血、骨愈计时、疼痛和感染。骨愈到零调用 MendBone，感染清零可清标记。跳过断肢和义肢 |
 | `BloodRecovery`、`BloodVolumeMax`、`OxygenRecovery`、`BrainRecovery` | 每秒恢复血容量、血氧和仍大于零的脑健康。BloodVolumeMax 默认 100，仅限制这条补血路径，其余恢复通常封顶 100。无复活或断肢再生 |
 | `InternalBleedingRecovery`、`SepsisRecovery`、`RadiationRecovery`、`VenomRecovery` | 每秒减少内出血、感染性休克、辐射和毒素，最低到零 |

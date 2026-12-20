@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Reflection.Emit;
 using HarmonyLib;
 using UnityEngine;
 
@@ -143,6 +145,34 @@ namespace CUCharacterLib
     [HarmonyPatch(typeof(Body), "HandlePeriodicChecks")]
     internal static class CharacterPeriodicModifiers
     {
+        // Adjust the freshly computed limit before vanilla checks overload and grants XP.
+        [HarmonyTranspiler]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var field = AccessTools.Field(typeof(Body), nameof(Body.maxEncumberance));
+            var adjust = AccessTools.Method(typeof(CharacterPeriodicModifiers), nameof(Capacity));
+            bool found = false;
+            foreach (var code in instructions)
+            {
+                if (code.opcode == OpCodes.Stfld && Equals(code.operand, field))
+                {
+                    found = true;
+                    yield return new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(code);
+                    yield return new CodeInstruction(OpCodes.Call, adjust);
+                }
+                yield return code;
+            }
+            if (!found) CharacterLibPlugin.Log?.LogWarning("[CUCharacterLib] maxEncumberance assignment missing");
+        }
+
+        private static float Capacity(float vanilla, Body body)
+        {
+            var profile = CharacterModifiers.Get(body);
+            float bonus = float.IsNaN(profile.WeightCapacityBonus) ? 0f : Mathf.Clamp(profile.WeightCapacityBonus, -1000f, 1000f);
+            float factor = CharacterModifiers.SafeMultiplier(profile.WeightCapacityMultiplier);
+            return bonus == 0f && factor == 1f ? vanilla : Mathf.Max(0.1f, (vanilla + bonus) * factor);
+        }
+
         [HarmonyPostfix]
         private static void After(Body __instance, float ___halfSecondCheckTime, bool __runOriginal)
         {
@@ -150,16 +180,22 @@ namespace CUCharacterLib
                 WorldGeneration.world.generatingWorld || WorldGeneration.world.cutsceneActive ||
                 !CharacterRuntime.TryGetId(__instance, out _)) return;
             var profile = CharacterModifiers.Get(__instance);
-            if (profile.WeightCapacityBonus != 0 && !float.IsNaN(profile.WeightCapacityBonus))
-            {
-                __instance.maxEncumberance = Mathf.Max(0.1f, __instance.maxEncumberance + Mathf.Clamp(profile.WeightCapacityBonus, -1000, 1000));
-                __instance.overEncumberance = Mathf.Clamp01(__instance.totalEncumberance / __instance.maxEncumberance - 1f);
-            }
             if (profile.ImmunityBonus != 0 && !float.IsNaN(profile.ImmunityBonus) && CharacterRuntime.IsAuthoritative())
             {
                 __instance.immunity = Mathf.Clamp(__instance.immunity + profile.ImmunityBonus, 0f, 200f);
                 __instance.curImmunityMult = __instance.immunityInfectionSpeed.Evaluate(__instance.immunity);
             }
+        }
+    }
+
+    // Limb.Update runs separately from Body.Update, including when Together sets the base bleed rate.
+    [HarmonyPatch(typeof(Limb), "get_bleedSpeedMult")]
+    internal static class CharacterLimbBleeding
+    {
+        private static void Postfix(Limb __instance, ref float __result)
+        {
+            if (__result > 0f)
+                __result *= CharacterModifiers.SafeFactor(CharacterModifiers.Get(__instance.body).LimbBleedRateMultiplier, 0f, 10f);
         }
     }
 

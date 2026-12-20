@@ -37,6 +37,8 @@ namespace CUCharacterLib
         public float HeatResistance = 0f;
         public float ColdResistance = 0f;
         public float WeightCapacityBonus = 0f;
+        public float WeightCapacityMultiplier = 1f;
+        public float LimbBleedRateMultiplier = 1f;
         public float HungerThirstRateMultiplier = 1f;
 
         // ---- 0.4.3 behavior knobs: consumed automatically by the library (neutral defaults keep vanilla). ----

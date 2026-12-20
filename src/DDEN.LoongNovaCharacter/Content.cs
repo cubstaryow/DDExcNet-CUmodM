@@ -48,6 +48,11 @@ namespace DDEN.LoongNovaCharacter
                 Modifiers = new CharacterModifierProfile
                 {
                     ArmorMultiplier = DragonTuning.BaseArmor,
+                    WeightCapacityMultiplier = 2f,
+                    MoveSpeedMultiplier = 1.2f,
+                    JumpSpeedMultiplier = 1.2f,
+                    BloodLossMultiplier = 1f / DragonTuning.BloodScale,
+                    LimbBleedRateMultiplier = 1f / DragonTuning.BloodScale,
                     StaminaDrainMultiplier = DragonTuning.StaminaDrainMultiplier,
                     HungerRateMultiplier = DragonTuning.HungerRateMultiplier,
                     ThirstRateMultiplier = DragonTuning.ThirstRateMultiplier,
