@@ -12,6 +12,7 @@ namespace CUCharacterLib
         public string SlotId;
         public int TemplateIndex;
         internal bool RestoredFromSave;
+        internal bool SelectionRecorded;
         internal CharacterEffects.Set Effects;
 
         internal sealed class RendererColorState

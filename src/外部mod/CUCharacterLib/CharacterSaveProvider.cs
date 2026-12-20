@@ -32,6 +32,7 @@ namespace CUCharacterLib
             var payload = new JObject
             {
                 ["id"] = identity.CharacterId,
+                ["selected"] = identity.SelectionRecorded,
                 ["instanceId"] = identity.InstanceId,
                 ["slotId"] = string.IsNullOrWhiteSpace(identity.SlotId) ? identity.CharacterId : identity.SlotId,
                 ["templateId"] = string.IsNullOrEmpty(definitionTemplateId) ? string.Empty : definitionTemplateId,
@@ -66,7 +67,8 @@ namespace CUCharacterLib
             try
             {
                 CharacterRuntime.ApplyRestored(definition, body, (payload as JObject)?["states"] as JObject,
-                    (payload as JObject)?.Value<string>("instanceId"));
+                    (payload as JObject)?.Value<string>("instanceId"),
+                    (payload as JObject)?["selected"]?.Type == JTokenType.Boolean && payload.Value<bool>("selected"));
                 if (IsLocalBody(body))
                 {
                     CharacterSession.LocalId = definition.Id;

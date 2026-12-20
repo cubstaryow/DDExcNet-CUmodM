@@ -93,7 +93,7 @@ namespace CUCharacterLib
                     template == chr)
                 {
                     CharacterSession.LocalId = definition.Id;
-                    bool fresh = CharacterRuntime.Apply(definition, body, applyStats: true);
+                    bool fresh = CharacterRuntime.Apply(definition, body, applyStats: true, selected: true);
                     CharacterRuntime.RefreshWoundView(definition, body);
                     CharacterLibPlugin.Log?.LogInfo(
                         "[CUCharacterLib] spawned custom character '" + definition.Id + "' (template #" + chr +

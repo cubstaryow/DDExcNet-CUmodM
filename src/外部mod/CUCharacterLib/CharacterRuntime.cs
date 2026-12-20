@@ -185,29 +185,6 @@ namespace CUCharacterLib
             }
         }
 
-        /// <summary>
-        /// Legacy-save rescue: older saves lack the character id but already contain the custom
-        /// skill values. Only accept an exact, unique match of STR/RES/INT and gain multipliers.
-        /// </summary>
-        internal static CharacterDefinition FindUniqueByStats(Body body)
-        {
-            if (body == null || body.skills == null) return null;
-            var skills = body.skills;
-            CharacterDefinition found = null;
-            foreach (var definition in CharacterRegistry.All)
-            {
-                if (definition == null || definition.IsNetworkPlaceholder || definition.Stats == null) continue;
-                var stats = definition.Stats;
-                if (skills.STR != stats.Strength || skills.RES != stats.Resilience || skills.INT != stats.Intelligence) continue;
-                if (!Mathf.Approximately(skills.STRGainMult, stats.StrengthGain)) continue;
-                if (!Mathf.Approximately(skills.RESGainMult, stats.ResilienceGain)) continue;
-                if (!Mathf.Approximately(skills.INTGainMult, stats.IntelligenceGain)) continue;
-                if (found != null) return null; // ambiguous
-                found = definition;
-            }
-            return found;
-        }
-
         internal static CharacterDefinition GetDefinition(Body body)
         {
             if (!CharacterIdentity.TryGetActiveId(body, out var id)) return null;
@@ -220,18 +197,18 @@ namespace CUCharacterLib
         }
 
         /// <summary>Apply a new character to a freshly spawned body.</summary>
-        internal static bool Apply(CharacterDefinition definition, Body body, bool applyStats)
+        internal static bool Apply(CharacterDefinition definition, Body body, bool applyStats, bool selected = false)
         {
-            return ApplyCore(definition, body, applyStats, restored: false);
+            return ApplyCore(definition, body, applyStats, restored: false, selected: selected);
         }
 
         /// <summary>Apply identity/appearance after a save was loaded; keeps saved skill levels.</summary>
-        internal static void ApplyRestored(CharacterDefinition definition, Body body, Newtonsoft.Json.Linq.JObject states = null, string instanceId = null)
+        internal static void ApplyRestored(CharacterDefinition definition, Body body, Newtonsoft.Json.Linq.JObject states = null, string instanceId = null, bool selected = false)
         {
-            ApplyCore(definition, body, applyStats: false, restored: true, states: states, instanceId: instanceId);
+            ApplyCore(definition, body, applyStats: false, restored: true, states: states, instanceId: instanceId, selected: selected);
         }
 
-        private static bool ApplyCore(CharacterDefinition definition, Body body, bool applyStats, bool restored, Newtonsoft.Json.Linq.JObject states = null, string instanceId = null)
+        private static bool ApplyCore(CharacterDefinition definition, Body body, bool applyStats, bool restored, Newtonsoft.Json.Linq.JObject states = null, string instanceId = null, bool selected = false)
         {
             if (definition == null || body == null) return false;
             if (!CharacterRegistry.TryGetTemplate(definition, out int template)) return false;
@@ -256,6 +233,7 @@ namespace CUCharacterLib
             if (fresh || restored)
             {
                 identity.RestoredFromSave = restored;
+                identity.SelectionRecorded = selected && (restored || IsAuthoritative());
                 identity.InstanceId = !string.IsNullOrWhiteSpace(instanceId) ? instanceId :
                     (IsAuthoritative() ? Guid.NewGuid().ToString("N") : null);
             }
@@ -305,6 +283,7 @@ namespace CUCharacterLib
             // destruction to the end of frame, so a same-frame Clear + Apply would otherwise reuse
             // a component that is already scheduled to disappear.
             identity.RestoredFromSave = false;
+            identity.SelectionRecorded = false;
             identity.InstanceId = null;
             identity.CharacterId = null;
             identity.SlotId = null;

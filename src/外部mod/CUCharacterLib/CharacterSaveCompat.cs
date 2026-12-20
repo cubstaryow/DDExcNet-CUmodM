@@ -15,7 +15,7 @@ namespace CUCharacterLib
     /// This compatibility layer writes our body provider into those files and restores it on load.
     /// Uses reflection only; Together is an optional dependency.
     /// </summary>
-    internal static class CharacterSaveCompat
+    internal static partial class CharacterSaveCompat
     {
         private const BindingFlags All = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
         private const string ProviderKey = CharacterLibPlugin.Guid + ".character.v1";
@@ -49,6 +49,8 @@ namespace CUCharacterLib
                 _usesSlotLayout = _savesystemPatchType?.GetProperty("UsesSlotLayout", All);
                 _lastLoadedFile = _savesystemPatchType?.GetField("LastLoadedFile", All);
                 _writeBodyFile = _savesystemPatchType?.GetMethod("WriteBodyFile", All);
+                try { InstallReconnect(harmony, mpAssembly); }
+                catch (Exception ex) { Warn("reconnect integration failed: " + ex.GetBaseException().Message); }
 
                 if (_writeBodyFile != null)
                 {
@@ -91,7 +93,7 @@ namespace CUCharacterLib
 
         private static void AfterWriteBodyFile(string dest, Body body)
         {
-            if (body == null || string.IsNullOrEmpty(dest) || !File.Exists(dest) || !IsFlatSlotActive()) return;
+            if (body == null || string.IsNullOrEmpty(dest) || !File.Exists(dest) || !GetBool(_netIsRunning)) return;
             try
             {
                 JToken payload = Provider.Capture(body);
@@ -138,8 +140,7 @@ namespace CUCharacterLib
                         File.Replace(temp, dest, null);
                     }
                     finally { if (File.Exists(temp)) File.Delete(temp); }
-                    Log("wrote character '" + (payload != null ? payload.Value<string>("id") : "<none>") +
-                        "' to flat-slot save '" + Path.GetFileName(dest) + "'.");
+                    Log("updated character payload in Together player save.");
                 }
             }
             catch (Exception ex)
@@ -152,9 +153,10 @@ namespace CUCharacterLib
         {
             try
             {
-                if (!SaveSystem.loadedRun || !IsFlatSlotActive()) return;
+                if (!SaveSystem.loadedRun || !GetBool(_netIsRunning)) return;
 
                 string path = GetString(_lastLoadedFile);
+                if (string.IsNullOrEmpty(path) && !IsFlatSlotActive()) return;
                 if (string.IsNullOrEmpty(path)) path = SaveSystem.runToLoad;
                 if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
 
@@ -169,23 +171,10 @@ namespace CUCharacterLib
                 if (wrapped == null)
                 {
                     CharacterSaveProvider.ForgetMissing(body);
-                    var inferred = CharacterRuntime.FindUniqueByStats(body);
-                    if (inferred == null)
-                    {
-                        if (CharacterRuntime.TryGetId(body, out _)) CharacterRuntime.Clear(body);
-                        if (CharacterSaveProvider.IsLocalBody(body)) CharacterSession.Clear();
-                        CharacterNetwork.NotifyBodyRestored(body);
-                        return;
-                    }
-                    CharacterRuntime.ApplyRestored(inferred, body);
-                    if (CharacterSaveProvider.IsLocalBody(body))
-                    {
-                        CharacterSession.LocalId = inferred.Id;
-                        CharacterRuntime.RefreshWoundView(inferred, body);
-                        CharacterNetwork.NotifyLocalSelectionChanged(inferred);
-                    }
+                    // Matching skills are not evidence of a saved character selection.
+                    if (CharacterRuntime.TryGetId(body, out _)) CharacterRuntime.Clear(body);
+                    if (CharacterSaveProvider.IsLocalBody(body)) CharacterSession.Clear();
                     CharacterNetwork.NotifyBodyRestored(body);
-                    Log("legacy save had no character payload; inferred '" + inferred.Id + "' from saved stats on '" + body.name + "'.");
                     return;
                 }
 

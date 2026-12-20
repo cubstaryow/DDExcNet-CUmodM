@@ -20,6 +20,7 @@ namespace CUCharacterLib
         private const string HelloChannel = "cucharacterlib.hello";
 
         private static readonly Dictionary<uint, string> Assignments = new Dictionary<uint, string>();
+        private static readonly Dictionary<uint, string> PendingChoices = new Dictionary<uint, string>();
         private static readonly Dictionary<uint, string> InstanceIds = new Dictionary<uint, string>();
         private sealed class PendingRestore
         {
@@ -36,6 +37,8 @@ namespace CUCharacterLib
         private static bool _hostAnnounced;
         private static string _lastHostId;
         private static bool _helloSent;
+        private static Body _helloBody;
+        private static int _ownerRetries;
         private static bool _explicitClear;
         private static float _nextTick;
         private static float _nextLocalTick;
@@ -201,11 +204,24 @@ namespace CUCharacterLib
                         }
                     }
 
-                    if (!_helloSent && Time.unscaledTime >= _nextHello)
+                    // A lobby hello often precedes both player creation and checkpoint restoration.
+                    if (!ReferenceEquals(localBody, _helloBody))
                     {
-                        if (MultiplayerBridge.SendToServer(HelloChannel, new JObject()))
+                        _helloBody = localBody;
+                        _ownerRetries = localBody != null ? 4 : 0;
+                        _nextHello = now;
+                    }
+                    bool ownerPending = localBody != null && _ownerRetries > 0 &&
+                        (!CharacterIdentity.TryGetActive(localBody, out var localIdentity) ||
+                         string.IsNullOrEmpty(localIdentity.InstanceId));
+                    if ((!_helloSent || ownerPending) && MultiplayerBridge.IsConnected && now >= _nextHello)
+                    {
+                        bool ownerOnly = _helloSent;
+                        if (MultiplayerBridge.SendToServer(HelloChannel, new JObject { ["ownerOnly"] = ownerOnly }))
                         {
                             _helloSent = true;
+                            if (ownerPending) _ownerRetries--;
+                            _nextHello = now + 2f;
                             Log("sent state request to host.");
                         }
                         else
@@ -251,6 +267,7 @@ namespace CUCharacterLib
         private static void ResetSession()
         {
             Assignments.Clear();
+            PendingChoices.Clear();
             InstanceIds.Clear();
             PendingRestoredBodies.Clear();
             CharacterStates.ResetSessionSync();
@@ -260,6 +277,8 @@ namespace CUCharacterLib
             _hostAnnounced = false;
             _lastHostId = null;
             _helloSent = false;
+            _helloBody = null;
+            _ownerRetries = 0;
             _nextHello = 0f;
             _nextDiscovery = 0f;
         }
@@ -280,11 +299,13 @@ namespace CUCharacterLib
                 // A vanilla slot also supersedes the previous assignment for this player.
                 string id = CharacterRuntime.GetIdentityId(body) ?? string.Empty;
                 uint clientId;
-                if (!TryGetClientId(body, out clientId)) continue;
+                if (!TryGetClientId(body, out clientId) || clientId == 0 ||
+                    !TryGetBody(clientId, out var mapped) || mapped != body) continue;
 
                 PendingRestoredBodies.RemoveAt(i);
                 if (CharacterRuntime.IsLocalBody(body)) CharacterSession.LocalId = id.Length == 0 ? null : id;
                 // Re-send even when the id is unchanged: the save may contain different ability state.
+                PendingChoices.Remove(clientId);
                 Assignments[clientId] = id;
                 BroadcastState(clientId, id, restored: true);
                 Log("host synced restored character '" + id + "' for client " + clientId + ".");
@@ -322,6 +343,7 @@ namespace CUCharacterLib
                     foreach (var key in StaleClients)
                     {
                         Assignments.Remove(key);
+                        PendingChoices.Remove(key);
                         Log("host pruned offline client " + key + " from character assignments.");
                     }
                 }
@@ -335,7 +357,11 @@ namespace CUCharacterLib
         private static bool SendSelectionToServer(string id, bool explicitClear)
         {
             if (!IsRunning || MultiplayerBridge.IsServer) return false;
-            bool ok = MultiplayerBridge.SendToServer(SelectChannel, new JObject { ["id"] = id ?? string.Empty, ["explicitClear"] = explicitClear });
+            bool ok = MultiplayerBridge.SendToServer(SelectChannel, new JObject
+            {
+                ["id"] = id ?? string.Empty, ["explicitClear"] = explicitClear,
+                ["menuChoice"] = !string.IsNullOrEmpty(id) && id == CharacterMenu.SelectedId
+            });
             if (ok) Log("sent selection to host: '" + id + "'" + (explicitClear ? " (explicit clear)" : "") + ".");
             else LogSendFailure("selection '" + id + "'");
             return ok;
@@ -379,6 +405,9 @@ namespace CUCharacterLib
                 Warn("client " + sender + " requested unknown character '" + id + "'; falling back to template species.");
                 id = string.Empty;
             }
+            PendingChoices.Remove(sender);
+            if (id.Length > 0 && (payload as JObject)?["menuChoice"]?.Type == JTokenType.Boolean &&
+                payload.Value<bool>("menuChoice")) PendingChoices[sender] = id;
             Assignments[sender] = id;
             ApplyAssignment(sender, id, applyStats: true);
             BroadcastState(sender, id);
@@ -389,6 +418,13 @@ namespace CUCharacterLib
         private static JToken OnHelloFromClient(uint sender, JToken payload)
         {
             if (!MultiplayerBridge.IsServer) return new JObject { ["ok"] = false };
+            ProcessPendingRestoredBodies();
+            if ((payload as JObject)?.Value<bool?>("ownerOnly") == true)
+            {
+                if (TryGetBody(sender, out var owner) && CharacterRuntime.TryGetId(owner, out var id))
+                    MultiplayerBridge.SendToClient(sender, StateChannel, MakeState(sender, id));
+                return new JObject { ["ok"] = true };
+            }
             foreach (var pair in SnapshotAssignments())
             {
                 MultiplayerBridge.SendToClient(sender, StateChannel, MakeState(pair.Key, pair.Value));
@@ -434,7 +470,12 @@ namespace CUCharacterLib
                 InstanceIds[clientId] = payload.Value<string>("instanceId");
                 ApplyAssignment(clientId, id, applyStats: false);
                 if (payload.Value<bool?>("restored") == true && TryGetBody(clientId, out var body) &&
-                    CharacterRuntime.IsLocalBody(body)) CharacterStates.InvalidateSnapshot(body);
+                    CharacterRuntime.IsLocalBody(body))
+                {
+                    CharacterStates.InvalidateSnapshot(body);
+                    CharacterBoundItems.QueueEnsure(body);
+                    if (CharacterRegistry.TryGet(id, out var definition)) CharacterRuntime.RefreshWoundView(definition, body);
+                }
             }
             catch (Exception ex)
             {
@@ -473,14 +514,19 @@ namespace CUCharacterLib
                 return;
             }
 
-            // RefreshLocalBody owns UI invalidation; repeated assignments only need an identity lookup.
+            // Consume a menu choice once, including when the body is already active.
+            bool selected = applyStats && (isLocal ? id == CharacterMenu.SelectedId :
+                PendingChoices.TryGetValue(clientId, out var choice) && choice == id);
+            if (applyStats && PendingChoices.Count != 0) PendingChoices.Remove(clientId);
             if (CharacterRuntime.Is(body, definition.Id))
             {
+                if (selected && CharacterIdentity.TryGetActive(body, out var existing) && !existing.RestoredFromSave)
+                    existing.SelectionRecorded = true;
                 ApplyRemoteInstance(clientId, body);
                 return;
             }
 
-            bool fresh = CharacterRuntime.Apply(definition, body, applyStats);
+            bool fresh = CharacterRuntime.Apply(definition, body, applyStats, selected);
             ApplyRemoteInstance(clientId, body);
             if (isLocal) CharacterRuntime.RefreshWoundView(definition, body);
             if (fresh)

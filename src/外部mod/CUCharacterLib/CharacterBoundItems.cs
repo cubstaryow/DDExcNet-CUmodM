@@ -172,7 +172,11 @@ namespace CUCharacterLib
                 }
                 p.NextTry = now + 1f;
                 if (!body.alive) continue;
-                if (Ensure(body)) Pending.Remove(p);
+                if (Ensure(body))
+                {
+                    Pending.Remove(p);
+                    if (CharacterRuntime.IsLocalBody(body)) RefreshLocalWearables();
+                }
             }
         }
 
