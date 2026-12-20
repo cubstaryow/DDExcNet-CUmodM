@@ -2,7 +2,7 @@
 
 面向《Casualties: Unknown》模组作者的**自定义角色库**，基于 CUCoreLib 1.2.1。角色模组只需在 `Awake` 里注册一个 `CharacterDefinition`，即可获得角色图鉴选角、原版预览文本/属性、角色身份存档、联机同步与读档恢复；**不改写游戏原生 `charType`**。
 
-> 版本 **0.3.2**，API v1（向后兼容增量），插件 GUID `net.cucharacterlib`。当前仍是实验性组件，不随 DDEN 套件默认构建/打包；接口与行为变动以 [API 文档](../../../docs/cucharacterlib-api.md) 为准。
+> 版本 **0.4.4**，API v1（向后兼容增量），插件 GUID `net.cucharacterlib`。当前仍是实验性组件，不随 DDEN 套件默认构建/打包；接口与行为变动以 [API 文档](../../../docs/cucharacterlib-api.md) 为准。
 
 ## 依赖
 
@@ -61,6 +61,10 @@
 
 ## 0.3.0：种族开发通用扩展面
 
+> **0.4.0 自定义模板槽位**：`CharacterDefinition.SlotId` 默认等于角色 Id；`CharacterTemplateSlots.Register(slotId, "experiment"|"milky"|"dune")` 可声明逻辑槽位的物理底模，`Template` 留空即按槽位解析（默认 experiment）。角色逻辑/存档/联机身份一律用 CharacterId/SlotId，不再用 `Body.charType` 识别种族；不把 charType 改成 3+（Together `ClampChar`/存档会夹回 0..2）。
+
+> **0.3.3 绑定物品发放时机**：`CharacterBoundItems.QueueEnsure` 在 `CharacterRuntime.Apply` / `ApplyRestored`（角色进图、换角色、读档恢复身份）时调度；权威端等身体槽位就绪后直接 `EnsureOnAuthority` 创建并佩戴，失败每 0.35s 重试至 20s；客机只对自己的本地身体每隔 1s 发权威请求，看到已佩戴即停止。`Plugin.Update` 调 `CharacterBoundItems.Tick`，无待发放队列时零开销；打开玩家面板仍保留兜底检查。
+
 - `CharacterProfile.cs`：新增 `CharacterStartItem`、`CharacterModifierProfile`、`CharacterTalkerStyle`，`CharacterDefinition` 增加 `StartingItems`、`Modifiers`、`TalkerStyle`；`CharacterRuntime.TryGetDefinition` 公开。
 - `CharacterLoadout.cs`：新档首次套用角色时由权威端发放 `StartingItems`（等背包槽就绪；读档/重复应用不重发，最多 50 个/项，失败记日志）。
 - `CharacterModifiers.cs`：`Get(body)` 返回修正档；库自动应用移速/跳跃倍率到 `actualMaxSpeed`/`actualJumpSpeed`；`HeatResistance/ColdResistance`（0..1）作为角色耐受度，在 `HandleBodyTemperature` 后置按比例缩减 37°C 以上升温 / 以下降温（100% 表示对应方向的该来源变化全部抵消，不是 37°C 硬锁，也不修改其他直接温度来源或全部体温判定）；其余字段作为统一数据契约供扩展规则读取。0.3.2 修正边界。
@@ -69,6 +73,18 @@
 - `CharacterUnlock.cs`：解锁规则/已解锁标记/事件计数（PlayerPrefs 持久化）；`Record/GetCount` 目前需扩展或后续事件桥调用，选角 UI 尚未按解锁过滤。
 - 边界：不含完整自定义技能系统、额外肢体、自定义骨架/prefab、随机 Loadout/UsedOnSpawn；这些仍由角色扩展或后续 API 负责。
 - 0.1.5 后续修正：`CharacterRuntime.RefreshWoundView` 现在只在该 `WoundView.view.body` 就是本地玩家 `Body` 时覆盖 `speciesText`；查看其他玩家（即使对方也是龙裔）的健康面板时不再改写对方名字/种族标签。切换查看目标后会重新应用本地面板标签。
+
+## 0.4.3：通用规则下沉与稳定性修正
+
+- **通用规则由修正档自动消费**：新增 `CharacterModifierProfile` 字段 `HungerRateMultiplier` / `ThirstRateMultiplier` / `StaminaDrainMultiplier` / `MoodFloor` / `NegativeMoodLossMultiplier` / `OrdinaryMoodGainMultiplier` / `NauseaImmunity`，库自动补丁 `BaseHungerRate`、`BaseThirstRate`、`HandleBody`/`Jump`/`Attack` 体力净消耗、`HandleBody` 反胃清零；`HungerThirstRateMultiplier` 也正式接入饥渴两轴。全部默认中性，不影响非自定义角色。
+- **`CharacterMood`**：通用心情护栏（`Track` / `AllowGain`），权威端按修正档缩放普通正向与负向变化并执行下限，双端 `LateUpdate` 钳下限；只跟踪声明非中性心情参数的身体。扩展不再各自实现 `MoodGuard`。
+- **身份生命周期修正**：切换/清除时恢复 `Tint` 颜色与 `BodySpriteResolver` 替换的 Sprite，调用旧定义 `OnClear`；空闲 `CharacterIdentity` 原地复用（不再依赖延迟到帧尾的 `Destroy`）。`RefreshLocalBody` 使用 CCL 本地身体解析器。
+- **联机与绑定物品**：`CharacterStates` 快照请求标记先登记后发送，应答校验角色 ID 与会话标记，过期回包丢弃；会话结束重置标记。修复 `CharacterBoundItems.CleanupDropped` 的重复移除越界，并要求绑定槽位内确为该绑定物品。`CharacterNetwork` 待广播读档身体 60 秒过期。`CharacterCalculations.EvaluateAndPublish` 返回真实发布结果。
+
+## 0.4.4：尸体惩罚免疫自搓守卫
+
+- 新增 `CharacterModifierProfile.CorpsePenaltyImmunity`（默认 false）与 `CharacterCorpseGuard`：原版 `CorpseScript.OnDestroy/OnWillRenderObject` 与可选 Together `CorpseScriptMultiplayerRewrite.OnDestroy/SlowUpdate/OnWillRenderObject` 执行前快照 `happiness/sicknessAmount/eyeScareTime`，执行后与 Finalizer 只恢复惩罚字段。**全程不修改 `Body.charType`**；龙裔 0.1.20 已删除原先借用 Dune `charType=2` 的三个补丁类与扩展侧 Together 反射安装。
+- 保留原方法里的音效、掉落、评论、去敏与注视行为；原版/扩展的 Dune 分支不再被“借用”，破坏尸体台词按原版条件恢复播放。生肉（黄色肉块 `experimentflesh` 等）心情惩罚仍由扩展 `FoodTraits` 的角色快照事务回滚 + 肉食加成处理，不涉及 `charType`。
 
 ## 构建
 
@@ -83,8 +99,7 @@ dotnet build src\外部mod\CUCharacterLib\CUCharacterLib.csproj -c Release -p:De
 ## 相关文档
 
 - [CUCharacterLib API 文档](../../../docs/cucharacterlib-api.md)
-- [自定义角色库调研与架构方案](../../../docs/character-lib-plan.md)
-- [第四角色可行性调研](../../../docs/custom-character-plan.md)
+- [自定义角色 Mod 交接状态单](../../../docs/character-mod-handoff.md)
 
 ## 授权
 

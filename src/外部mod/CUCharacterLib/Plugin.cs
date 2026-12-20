@@ -12,7 +12,7 @@ namespace CUCharacterLib
     public sealed class CharacterLibPlugin : BaseUnityPlugin
     {
         public const string Guid = "net.cucharacterlib";
-        public const string Version = "0.3.2";
+        public const string Version = "0.4.4";
 
         internal static ManualLogSource Log;
         internal static CharacterLibPlugin Instance;
@@ -43,7 +43,12 @@ namespace CUCharacterLib
                 _harmony = new Harmony(Guid);
                 _harmony.PatchAll(typeof(CharacterLibPlugin).Assembly);
                 SaveRegistry.RegisterBodyProvider(Guid + ".character.v1", new CharacterSaveProvider());
+                try { SaveRegistry.RegisterItemProvider(Guid + ".bound.v1", new BoundItemSaveProvider()); }
+                catch (Exception ex) { Log.LogWarning("[CUCharacterLib] item binding save registration failed: " + ex.Message); }
                 CharacterSaveCompat.Install(_harmony);
+                try { BoundItemMultiplayer.Install(_harmony); }
+                catch (Exception ex) { Log.LogWarning("[CUCharacterLib] Together item guard installation failed: " + ex.Message); }
+                CharacterCorpseGuard.Install(_harmony);
                 CharacterNetwork.Initialize();
                 CharacterAuthority.Initialize();
                 CharacterStates.Initialize();
@@ -63,6 +68,13 @@ namespace CUCharacterLib
             CharacterNetwork.Tick();
             CharacterLoadout.Tick();
             CharacterAbilities.Tick();
+            CharacterBoundItems.Tick();
+        }
+
+        private void LateUpdate()
+        {
+            // Late frame: after game/update changes, enforce the generic mood profile (authority) and floor (all peers).
+            CharacterMood.Enforce();
         }
 
         private void OnDestroy()

@@ -7,7 +7,7 @@
   <PropertyGroup>
     <AssemblyName>CUCharacterLib</AssemblyName>
     <RootNamespace>CUCharacterLib</RootNamespace>
-    <Version>0.3.2</Version>
+    <Version>0.4.4</Version>
     <NoWarn>$(NoWarn);CS0649</NoWarn>
   </PropertyGroup>
 

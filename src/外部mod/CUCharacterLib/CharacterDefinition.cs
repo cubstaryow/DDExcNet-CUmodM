@@ -87,11 +87,17 @@ namespace CUCharacterLib
     /// </summary>
     public sealed class CharacterDefinition
     {
-        /// <summary>Globally unique id, e.g. "com.example.mymod:dragon". Saved as the identity string.</summary>
-        public string Id;
+    /// <summary>Globally unique id, e.g. "com.example.mymod:dragon". Saved as the identity string.</summary>
+    public string Id;
 
-        /// <summary>Template species: "experiment", "milky" or "dune".</summary>
-        public string Template = "experiment";
+    /// <summary>Logical custom slot id; defaults to Id. Never use Body.charType as identity/slot.</summary>
+    public string SlotId;
+
+    /// <summary>Optional registered CharacterTemplates id for a dedicated custom body prefab/factory.</summary>
+    public string TemplateId;
+
+    /// <summary>Optional physical body base: "experiment", "milky" or "dune" (empty = resolve from SlotId, default experiment).</summary>
+    public string Template = "";
 
         public LocalizedText Name = new LocalizedText();
         public LocalizedText Description = new LocalizedText();
@@ -136,6 +142,10 @@ namespace CUCharacterLib
 
         /// <summary>Standard character modifier profile shared by library/extension rules.</summary>
         public CharacterModifierProfile Modifiers = new CharacterModifierProfile();
+
+        // Host values belong only to this session. Never overwrite the mod's registered defaults.
+        internal CharacterModifierProfile HostModifiers;
+        public CharacterModifierProfile EffectiveModifiers => HostModifiers ?? Modifiers;
 
         /// <summary>Optional Talker bubble color/font/size (applied to local and remote bodies of this character).</summary>
         public CharacterTalkerStyle TalkerStyle = new CharacterTalkerStyle();

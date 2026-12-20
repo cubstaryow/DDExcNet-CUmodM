@@ -40,6 +40,30 @@ namespace CUCharacterLib
             return RegisterInternal(definition, placeholder: true, quiet: true);
         }
 
+        internal static void EndRemoteSession()
+        {
+            for (int i = Definitions.Count - 1; i >= 0; i--)
+            {
+                var definition = Definitions[i];
+                bool changed = definition.HostModifiers != null;
+                definition.HostModifiers = null;
+                if (definition.IsNetworkPlaceholder)
+                {
+                    foreach (var body in CharacterIdentity.SnapshotActiveBodies(definition.Id))
+                        CharacterRuntime.Clear(body);
+                    if (string.Equals(CharacterSession.LocalId, definition.Id, StringComparison.OrdinalIgnoreCase))
+                        CharacterSession.Clear();
+                    Definitions.RemoveAt(i);
+                    ById.Remove(definition.Id);
+                    TemplateIndexById.Remove(definition.Id);
+                    DialogueByDefinition.Remove(definition);
+                    PauseByDefinition.Remove(definition);
+                    Version++;
+                }
+                else if (changed) CharacterDefinitionSync.RefreshMood(definition.Id);
+            }
+        }
+
         private static bool RegisterInternal(CharacterDefinition definition, bool placeholder, bool quiet)
         {
             if (definition == null)
@@ -55,7 +79,9 @@ namespace CUCharacterLib
                 return false;
             }
 
-            string template = (definition.Template ?? "experiment").Trim().ToLowerInvariant();
+            definition.SlotId = string.IsNullOrWhiteSpace(definition.SlotId) ? id : definition.SlotId.Trim();
+            string template = (definition.Template ?? string.Empty).Trim().ToLowerInvariant();
+            if (template.Length == 0) template = CharacterTemplateSlots.ResolveBase(definition.SlotId);
             int templateIndex;
             switch (template)
             {
@@ -72,6 +98,7 @@ namespace CUCharacterLib
                 if (placeholder) return false;
                 if (existing.IsNetworkPlaceholder)
                 {
+                    definition.HostModifiers = existing.HostModifiers;
                     Definitions.Remove(existing);
                     DialogueByDefinition.Remove(existing);
                     PauseByDefinition.Remove(existing);
@@ -116,7 +143,7 @@ namespace CUCharacterLib
             Version++;
 
             if (!quiet)
-                CharacterLibPlugin.Log?.LogInfo("[CUCharacterLib] registered '" + id + "' (template " + template + " #" + templateIndex +
+                CharacterLibPlugin.Log?.LogInfo("[CUCharacterLib] registered '" + id + "' (slot " + definition.SlotId + ", physical template " + template + " #" + templateIndex +
                             ", STR/RES/INT " + definition.Stats.Strength + "/" + definition.Stats.Resilience + "/" + definition.Stats.Intelligence + ")");
             try
             {
@@ -134,6 +161,22 @@ namespace CUCharacterLib
             definition = null;
             if (string.IsNullOrWhiteSpace(id)) return false;
             return ById.TryGetValue(id.Trim(), out definition);
+        }
+
+        public static bool TryGetBySlot(string slotId, out CharacterDefinition definition)
+        {
+            definition = null;
+            if (string.IsNullOrWhiteSpace(slotId)) return false;
+            string key = slotId.Trim();
+            foreach (var candidate in Definitions)
+            {
+                if (candidate != null && string.Equals(candidate.SlotId, key, StringComparison.OrdinalIgnoreCase))
+                {
+                    definition = candidate;
+                    return true;
+                }
+            }
+            return false;
         }
 
         internal static bool TryGetTemplate(CharacterDefinition definition, out int index)

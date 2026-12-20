@@ -1,9 +1,7 @@
 using System;
-using System.Collections.Generic;
-using CUCoreLib.Networking;
+using System.Runtime.CompilerServices;
 using CUCoreLib.Saving;
 using Newtonsoft.Json.Linq;
-using UnityEngine;
 
 namespace CUCharacterLib
 {
@@ -13,6 +11,11 @@ namespace CUCharacterLib
     /// </summary>
     internal sealed class CharacterSaveProvider : IBodySaveProvider
     {
+        // Preserve opaque mod data if a save is opened without its character package.
+        private static readonly ConditionalWeakTable<Body, JObject> Missing = new ConditionalWeakTable<Body, JObject>();
+
+        internal static void ForgetMissing(Body body) => Missing.Remove(body);
+
         public int GetVersion()
         {
             return 1;
@@ -22,10 +25,16 @@ namespace CUCharacterLib
         {
             if (body == null) return null;
             var identity = body.GetComponent<CharacterIdentity>();
-            if (identity == null || string.IsNullOrWhiteSpace(identity.CharacterId)) return null;
+            if (identity == null || string.IsNullOrWhiteSpace(identity.CharacterId))
+                return Missing.TryGetValue(body, out var orphan) ? orphan.DeepClone() : null;
+            string definitionTemplateId = null;
+            if (CharacterRegistry.TryGet(identity.CharacterId, out var definition)) definitionTemplateId = definition.TemplateId;
             var payload = new JObject
             {
                 ["id"] = identity.CharacterId,
+                ["instanceId"] = identity.InstanceId,
+                ["slotId"] = string.IsNullOrWhiteSpace(identity.SlotId) ? identity.CharacterId : identity.SlotId,
+                ["templateId"] = string.IsNullOrEmpty(definitionTemplateId) ? string.Empty : definitionTemplateId,
                 ["template"] = identity.TemplateIndex
             };
             var states = CharacterStates.CaptureForSave(body);
@@ -44,6 +53,11 @@ namespace CUCharacterLib
 
             if (!CharacterRegistry.TryGet(id, out var definition))
             {
+                if (CharacterRuntime.TryGetId(body, out _)) CharacterRuntime.Clear(body);
+                if (IsLocalBody(body)) CharacterSession.Clear();
+                Missing.Remove(body);
+                Missing.Add(body, payload is JObject data ? (JObject)data.DeepClone() : new JObject { ["id"] = id });
+                CharacterNetwork.NotifyBodyRestored(body);
                 CharacterLibPlugin.Log?.LogWarning(
                     "[CUCharacterLib] save references unknown character '" + id + "'; keeping template species on body '" + body.name + "'.");
                 return;
@@ -51,13 +65,12 @@ namespace CUCharacterLib
 
             try
             {
-                CharacterRuntime.ApplyRestored(definition, body);
-                if (payload is JObject obj && obj["states"] != null)
-                    CharacterStates.RestoreFromSave(body, obj["states"]);
+                CharacterRuntime.ApplyRestored(definition, body, (payload as JObject)?["states"] as JObject,
+                    (payload as JObject)?.Value<string>("instanceId"));
                 if (IsLocalBody(body))
                 {
                     CharacterSession.LocalId = definition.Id;
-                    CharacterRuntime.RefreshWoundView(definition);
+                    CharacterRuntime.RefreshWoundView(definition, body);
                     CharacterNetwork.NotifyLocalSelectionChanged(definition);
                 }
                 CharacterNetwork.NotifyBodyRestored(body);
@@ -75,21 +88,7 @@ namespace CUCharacterLib
         /// </summary>
         internal static bool IsLocalBody(Body body)
         {
-            if (body == null) return false;
-            try
-            {
-                if (MultiplayerBridge.IsAvailable && MultiplayerBridge.IsRunning)
-                {
-                    if (MultiplayerBridge.IsServer && !MultiplayerBridge.IsHost) return false;
-                    Body localBody;
-                    return MultiplayerApi.TryGetLocalBody(out localBody) && localBody == body;
-                }
-                return PlayerCamera.main != null && PlayerCamera.main.body == body;
-            }
-            catch
-            {
-                return PlayerCamera.main != null && PlayerCamera.main.body == body;
-            }
+            return body != null && CharacterRuntime.TryGetLocalBody(out var local) && local == body;
         }
     }
 }

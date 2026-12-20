@@ -1,6 +1,6 @@
 # CUCharacterLib API 文档
 
-> 版本 **0.3.2** · API 代际 **v1**（0.2/0.3 为向后兼容增量） · 插件 GUID `net.cucharacterlib`
+> 版本 **0.4.4** · API 代际 **v1**（0.2/0.3/0.4 为向后兼容增量） · 插件 GUID `net.cucharacterlib`
 > 源码：[src/外部mod/CUCharacterLib](../src/外部mod/CUCharacterLib/README.md)
 > 演示夹具：本地 `decomp/ExText`（仅用于测试，不纳入仓库）
 > 对照环境：游戏 1.1.0、CUCoreLib 1.2.1（硬依赖）、Together 5.5.9 + QoL 1.1.9（可选，已由龙主在本机专服与 QoL 多人槽位实机验证）。
@@ -184,11 +184,12 @@ public sealed class CharacterDialogueLine
 public sealed class CharacterIdentity : MonoBehaviour
 {
     public string CharacterId;
+    public string SlotId;
     public int TemplateIndex;
 }
 ```
 
-- 库在套用角色时把该组件挂到 `Body.gameObject` 上；内容模组不应手动添加或修改它。
+- 库在套用角色时把该组件挂到 `Body.gameObject` 上；内容模组不应手动添加或修改它。0.4.3 起清除身份后组件保留为空闲标记（`CharacterId` 为空），同一帧内可立即重新套用；判断是否仍为自定义角色请用 `CharacterRuntime.TryGetId/Is`，不要用 `GetComponent != null`。
 - 续存/联网以 `CharacterId` 为准，`TemplateIndex` 仅作记录。图鉴、存档恢复、联机同步都读取它。
 
 ### 3.5 `CharacterRuntime` 公开查询（0.1.5+，API v1 向后兼容增量）
@@ -260,8 +261,8 @@ public static IDictionary<string, string> DdenConfigMetadata(ConfigEntryBase ent
 
 ### 6.3 外观范围
 
-- 只支持整体 `Tint` 和可选的图鉴 `Portrait`。
-- 不支持替换肢体/头部/面部/尾巴贴图，不支持主菜单 `MenuExperimentBlink` 立绘、`WoundView` 头图或生成舱/过场图；这些位置会继续使用模板物种资源。
+- 支持整体 `Tint`、`BodySpriteResolver`（Limb/TailScript/FacialExpression 的 Sprite 名替换）和可选的图鉴 `Portrait`；0.4.3 起清除/切换角色时会恢复原始颜色与贴图。
+- 不支持主菜单 `MenuExperimentBlink` 立绘、`WoundView` 头图或生成舱/过场图；这些位置会继续使用模板物种资源。
 - 自定义角色的机制由模板物种决定；`OnApply` 可用于附加组件，但库不提供自动生成新机制的能力。
 
 ### 6.4 解锁
@@ -273,7 +274,7 @@ public static IDictionary<string, string> DdenConfigMetadata(ConfigEntryBase ent
 ### 7.1 CCL body provider
 
 - 注册键：**`net.cucharacterlib.character.v1`**，实现 `CUCoreLib.Saving.IBodySaveProvider`，版本 `1`。
-- `Capture(Body)` 在身体上存在非空 `CharacterIdentity` 时返回 `{ "id": <角色ID>, "template": <模板索引> }`，否则返回 `null`。
+- `Capture(Body)` 在身体上存在非空 `CharacterIdentity` 时返回 `{ "id": <角色ID>, "slotId": <逻辑槽位>, "templateId": <自定义模板ID或空>, "template": <模板索引>, "states": { ... }? }`，否则返回 `null`。
 - `Restore(Body, payload, version, context)` 按 `id` 查找注册定义并恢复身份/外观/成长倍率；未注册角色记录警告并保留模板物种；不抛异常打断读档。
 - 原版 `SaveSystem` 的 `character` 字段始终保存模板物种（0/1/2）；自定义身份不存在该字段里，因此删除角色模组/库后旧存档退化为模板物种而不是 Dune。
 
@@ -323,8 +324,8 @@ Together 5.5.8/5.5.9 + QoL 1.1.x 多槽位存档的每个玩家身体由 `Togeth
 ## 10. 限制与未支持项
 
 - 不支持热重载、注销、重复 ID 替换；`Register` 只在启动期生效。
-- 不支持 `charType=3+` 原生角色、解锁条件、独立新机制生成、物品/配方随角色注册。
-- 不支持身体部位贴图覆盖、主菜单立绘、伤口头图、生成舱/过场图自定义。
+- 不支持 `charType=3+` 原生角色、完整独立新机制生成、物品/配方随角色注册；`CharacterUnlock` 已提供计数/规则/解锁查询，但图鉴暂不按解锁过滤。
+- 外观不支持主菜单立绘、伤口头图、生成舱/过场图自定义；肢体/尾巴/面部贴图由 `BodySpriteResolver` 支持。
 - 图鉴仅支持鼠标操作；没有搜索/分类/分页；角色很多时靠滚动。
 - 不修改存档列表短名；不替换游戏语言文件；本地化通过 `LocalizedText` 在运行时解析。
 - 当前针对游戏 1.1.0、CUCoreLib 1.2.1、Together 5.5.9、QoL 1.1.9 核对；升级游戏/前置后需重新验证补丁目标与读档路径。
@@ -343,8 +344,8 @@ dotnet build src\外部mod\CUCharacterLib\CUCharacterLib.csproj -c Release -p:De
 ## 12. 相关文档
 
 - [CUCharacterLib 项目说明](../src/外部mod/CUCharacterLib/README.md)
-- [自定义角色库调研与架构方案](character-lib-plan.md)
-- [第四角色可行性调研](custom-character-plan.md)
+- [CUCharacterLib 项目说明](../src/外部mod/CUCharacterLib/README.md)
+- [自定义角色 Mod 交接状态单](character-mod-handoff.md)
 
 *——本页由幼龙云协助整理，2026-12-19。*
 
@@ -422,6 +423,39 @@ public static List<CharacterCapabilityInfo> GetAll();
 
 ## 14. 种族开发扩展 API（0.3.0 新增）
 
+### 15. 自定义模板槽位（0.4.0）
+
+- **逻辑槽位**：`CharacterDefinition.SlotId` 默认等于 `Id`；`CharacterRuntime.GetSlotId/TryGetSlotId/IsSlot`、`CharacterRegistry.TryGetBySlot`。角色身份、选角、存档和联机同步继续使用 CharacterId，不依赖 `Body.charType`。
+- **物理底模**：`CharacterDefinition.Template` 为空时按 `CharacterTemplateSlots.Register(slotId, baseTemplate)` 注册的底模解析，未注册则默认 `"experiment"`；可选 `"milky"`/`"dune"`。普通新角色只需唯一 `Id`，无需再适配 0/1/2 模板。
+- **MP 边界**：Together 的 `CharacterSpawn.ClampChar` 和 `PlayerSavedState` 会把 `charType` 强制夹到 0..2，游戏多处也按 0..2 分支；CUCharacterLib 不把 `charType` 改成 3+。请用 ID/槽位和 `CharacterRuntime.Is(body,id)` 编写角色规则，`Template` 只决定身体预制体/骨骼底模。**禁止用 `charType` 或模板编号识别自定义角色。**
+
+### 16. 角色计算器与注册写入链路（0.4.1）
+
+```csharp
+CharacterCalculations.Register(characterId, "dragon.armor", (ctx, baseValue) => baseValue * 2f, CharacterCalculationScope.Authority);
+float value = CharacterCalculations.Evaluate(body, "dragon.armor", baseValue); // 仅符合 scope 的端实际计算
+CharacterCalculations.EvaluateAndPublish(body, "dragon.armor", baseValue, out float authorityResult); // 权威端算完写 CharacterStates
+CharacterCalculations.TryGetPublished(body, "dragon.armor", out float synced); // 客机读权威结果
+```
+
+- `Authority`（默认）：只在主机/单机计算；结果写入 `CharacterStates` 键 `calc:<name>`，经现有 `cucharacterlib.states` CCL 通道推送给所属客机，并随角色存档的 `states` 保存/恢复。客机请用 `TryGetPublished` 读取，缺失时才本地 `Evaluate` 或使用 baseValue。
+- `Local`：仅拥有该身体的本地端计算，不发布权威值；`Both`：双端各自计算（适合纯展示/本地 UI，不应两方都写入权威状态）。
+- 注册是内容模组本地行为（不跨端同步代码）；跨端只同步 ID、SlotId、静态定义、状态和计算结果。`SlotId` 现已进入 `CharacterIdentity`、网络 state（`slotId`）、CCL 静态定义快照（`slotId`）和 CCL 存档 payload（`slotId`，缺省回退 CharacterId，旧档兼容）。
+
+### 17. 自定义身体模板注册（0.4.2，第一步）
+
+```csharp
+CharacterTemplates.Register("com.example.mymod:dragonbody", () => Object.Instantiate(myPrefab), "experiment");
+// 或 CharacterTemplates.RegisterResource("...", "Special/Characters/MyRace", "experiment");
+var definition = new CharacterDefinition { Id = "com.example.mymod:dragon", TemplateId = "com.example.mymod:dragonbody" };
+GameObject go = CharacterTemplates.Spawn("com.example.mymod:dragonbody"); // 本地预制体工厂/资源
+```
+
+- `CharacterTemplateDefinition`：`Id`、`BaseTemplate`（0..2 物理兜底/骨架）、`Factory`（自定义 Prefab 生成器）或 `ResourcePath`。`TemplateId` 已进入 `CharacterDefinition`、CCL 静态定义快照（`templateId`）和 CCL 存档 payload（`templateId`）。
+- **当前边界（务必知晓）**：这只是模板注册与本地 `Spawn` API；尚未接管游戏 `PlayerCamera.SpawnCharacter` 的主机/客机生成握手。下一步需要主机在分配逻辑槽位时广播自定义 `templateId`，各端查本地同名模板工厂生成同一身体，并以 Together 的 0..2 底模仅作网络兜底；在此之前请不要声称“已替换原版角色生成”。
+
+> **0.3.3 补充：绑定物品进图发放**。`CharacterRuntime.Apply` / `ApplyRestored` 现在会调用 `CharacterBoundItems.QueueEnsure(body)`，不再等玩家（或主机）打开面板：权威端在身体佩戴槽就绪后直接创建并佩戴；客机只对自己的本地身体请求主机补发，看到已佩戴即从队列移除。打开面板的检查保留兜底；待发放队列为空时 `CharacterBoundItems.Tick` 无开销。
+
 这些 API 面向“自定义角色/种族开发常用能力”，不包含完整自定义技能树/额外肢体/自定义骨架；这些仍由角色扩展实现。
 
 ### 14.1 初始物品 `StartingItems`
@@ -440,11 +474,20 @@ public List<CharacterStartItem> CharacterDefinition.StartingItems;
 public CharacterModifierProfile CharacterDefinition.Modifiers;
 // MoveSpeedMultiplier, JumpSpeedMultiplier, SkinHealMultiplier, ImmunityBonus,
 // BloodVolumeMax, HeatResistance, ColdResistance,
-// WeightCapacityBonus, HungerThirstRateMultiplier
+// WeightCapacityBonus, HungerThirstRateMultiplier,
+// HungerRateMultiplier, ThirstRateMultiplier, StaminaDrainMultiplier,
+// MoodFloor, NegativeMoodLossMultiplier, OrdinaryMoodGainMultiplier, NauseaImmunity,
+// CorpsePenaltyImmunity
 public static CharacterModifierProfile CharacterModifiers.Get(Body body);
 ```
 
 - `MoveSpeedMultiplier` 与 `JumpSpeedMultiplier` 由库的 Harmony 后置自动乘到 `Body.actualMaxSpeed` / `actualJumpSpeed`（0.1..10 安全范围）。
+- **0.4.3 起自动消费的通用规则**（全部为中性默认，非自定义角色零影响）：
+  - `StaminaDrainMultiplier`（0..10，默认 1）：`Body.HandleBody` / `Jump` / `Attack` 中只缩放体力净减少量，体力回复不变；0 = 这些路径不掉体力。
+  - `HungerThirstRateMultiplier`（旧字段，0.05..10，默认 1）现在同时乘到 `Body.get_BaseHungerRate` 与 `Body.BaseThirstRate`；`HungerRateMultiplier` / `ThirstRateMultiplier` 在它之上分别再乘饥/渴。
+  - `NauseaImmunity`（默认 false）：`HandleBody` 后置对角色保持 `sicknessAmount = 0`（沙丘式反胃免疫）。
+  - `CorpsePenaltyImmunity`（默认 false）：由 `CharacterCorpseGuard` 对尸体目击/破坏的 `happiness`、`sicknessAmount`、`eyeScareTime` 惩罚做快照回滚（原版 `CorpseScript` + 可选的 Together `CorpseScriptMultiplayerRewrite`）；**不读写 `Body.charType`**，详见第 19 节。
+  - `MoodFloor`（-100..100，默认 -100 不设额外下限）、`NegativeMoodLossMultiplier`（0..1，默认 1）、`OrdinaryMoodGainMultiplier`（0..1，默认 1）：由 `CharacterMood` 统一执行，详见第 18 节。
 - **角色耐热/耐寒（0.3.2 边界）**：`HeatResistance` / `ColdResistance` 取 0..1（超出范围夹取），库在 `Body.HandleBodyTemperature` 后置按原版计算后的净变化做耐受缩放：37°C 以上的升温部分乘 `1 - HeatResistance`，37°C 以下的降温部分乘 `1 - ColdResistance`。100% 只抵消对应方向经过此方法的温度变化，**不是 37°C 死锁/全量温度免疫**；其他来源的直接体温写入、后续体温判定与专属“恒定 37°C”规则仍由角色扩展负责。其余生命/代谢字段仍是数据契约，由扩展规则读取应用。
 
 ### 14.3 发声样式 `TalkerStyle`
@@ -483,3 +526,45 @@ public static int GetCount(string category, string key);
 ```
 
 - 解锁标记和计数保存在 `PlayerPrefs`（`net.cucharacterlib.unlock.*` / `net.cucharacterlib.count.*`），跨存档全局；`Record` 由扩展/后续事件桥调用（库暂未自动挂击杀/制作等游戏事件）。图鉴/选角 UI 目前仍显示所有角色，解锁筛选待接线。
+
+## 18. 0.4.3：通用规则下沉与稳定性修正
+
+### 18.1 `CharacterMood`：通用心情护栏
+
+```csharp
+public static class CharacterMood
+{
+    public static void Track(Body body);              // 捕获基线并纳入每帧监督（仅当修正档调了心情参数）
+    public static void AllowGain(Body body, float delta); // 权威端：把一次有意的正向变化列入完整放行
+}
+```
+
+- 修正档中 `MoodFloor` / `NegativeMoodLossMultiplier` / `OrdinaryMoodGainMultiplier` 任一非中性时，库在 `CharacterRuntime.Apply/ApplyRestored` 成功套用后自动 `Track`；`Plugin.LateUpdate` 中权威端执行 `Enforce`（未放行的正向超额乘 `OrdinaryMoodGainMultiplier`，低于基线的负向变化乘 `NegativeMoodLossMultiplier`，再钳 `MoodFloor`），双端执行 `ClampFloor`。
+- 扩展在“有意给心情”的来源里先 `CharacterMood.Track(body)`（若身体尚未被跟踪）再修改 `happiness`，然后 `AllowGain(body, delta)`；例如肉食奖励、营养满足、长老/生物击杀奖励。龙裔扩展 0.1.19 起不再自带 `MoodGuard`，这些数值改由 `CharacterModifierProfile` 声明。
+- 只跟踪声明了非中性心情参数的角色身体；无此类角色时 `LateUpdate` 零遍历。身份清除/切换时基线自动重置。
+
+### 18.2 运行时与联机稳定性
+
+- 身份切换/清除：先卸载能力、初始物品队列、绑定物品队列与状态，恢复旧角色的 `Tint` 颜色及 `BodySpriteResolver` 替换过的肢体/尾巴/面部贴图，再调用旧定义的 `OnClear`；空闲 `CharacterIdentity` 组件原地复用，避免 Unity 延迟销毁导致同帧“清除后重新套用”复用待销毁组件。
+- `RefreshLocalBody` 改用 `CharacterRuntime.TryGetLocalBody`（CCL/联机安全），不再直接信任读档期间可能被临时切换的 `PlayerCamera.main.body`。
+- `CharacterStates` 快照请求：先登记 in-flight 标记再发送（失败可重试，不会永久卡死）；应答绑定请求时的角色 ID 与本次标记，旧角色/旧会话的迟到回包直接丢弃；快照替换本地状态。联机会话结束时清空快照标记，下次入房会重新拉取。
+- `CharacterBoundItems`：修复 `CleanupDropped` 中“销毁时已从跟踪表移除、随后又 `RemoveAt`”导致误删下一项或越界的问题；佩戴判定校验槽位中物品 ID，必须是登记的绑定物品而非任意占位物。
+- `CharacterCalculations.EvaluateAndPublish` 的返回值现在真实反映 `CharacterStates.Set` 是否成功。
+- `CharacterNetwork` 待广播的读档身体带 60 秒过期时间，并对已无身份的条目即时出队，避免永久滞留；本地身体解析统一走 CCL。
+
+### 18.3 龙裔扩展 0.1.19 的对应变化
+
+- 龙裔通过 `CharacterModifierProfile` 声明：体力消耗 ×0.2、饥 ×1.6、渴 ×0.8、反胃免疫、心情下限 50、负面损失 ×0.5、普通正面保留 ×0.5；扩展内原来的体力三补丁、代谢两补丁与 `MoodGuard` 已删除。
+- 龙裔专属规则仍留在扩展：37°C 恒温、原液减半、肉食/生物击杀/营养/长老心情白名单、食物危害回滚、爪甲、单机无芯片等。库不接管 37°C 恒温。
+
+## 19. 0.4.4：尸体惩罚免疫自搓守卫（不再借用 Dune `charType=2`）
+
+```csharp
+definition.Modifiers = new CharacterModifierProfile { CorpsePenaltyImmunity = true };
+```
+
+- **问题**：旧实现（龙裔 0.1.19 及以前）在 `CorpseScript.OnDestroy/OnWillRenderObject` 与 Together `CorpseScriptMultiplayerRewrite.OnDestroy/SlowUpdate/OnWillRenderObject` 前后把龙裔 `Body.charType` 临时改成 `2`（沙丘），借原版/Dune 分支跳过惩罚。执行期间所有模组都会把龙裔看成沙丘，且依赖模板分支，极不安全。
+- **新实现 `CharacterCorpseGuard`**：不再写入 `charType`。对声明 `CorpsePenaltyImmunity` 的角色，在目标方法执行前只快照会被惩罚的 `happiness` / `sicknessAmount` / `eyeScareTime`，让原方法照常执行（音效、血迹、掉落、台词、去敏 `desensitizedMult *= 0.9`、`corpsesSeen++`、注视坐标等都保留），随后在 Postfix 与 Finalizer 中把惩罚字段恢复为快照。非声明角色不快照、不回滚。
+- **原版 `CorpseScript`**：只处理 `PlayerCamera.main.body`。`OnDestroy` 回滚心情与受惊；`OnWillRenderObject` 回滚心情、疾病与受惊。
+- **Together 重写**（库内反射安装，缺失只记日志）：`SlowUpdate` 仅回滚心情与疾病（原版 Dune 分支同样保留 `eyeScareTime=4`、去敏与评论）；`OnWillRenderObject` 仅回滚受惊；`OnDestroy` 回滚心情与受惊。因为不再跳过整个 `charType!=2` 分支，破坏尸体时的 `breakcorpse` 台词现在会按原版条件正常出现（旧借 Dune 分支会跳过它）。
+- **食物/生肉路径**：不属于 `charType=2` 借用。龙裔 `FoodUseActionWrapPatch` 对 `Item.GlobalItems[*].useAction` 用「按角色身份开始事务 → 原版 useAction → 只对龙裔回滚危害数值」的自有逻辑（`FoodTraits.Capture/After`）；黄色肉块 `experimentflesh` 等原版里 `if (body.charType != 2) happiness -= ...` 的惩罚由该快照回滚抵消，再按肉食品质追加 `RawMoodBonus=1.5` 并 `CharacterMood.AllowGain`，全程不修改 `charType`。`Body.Eat` 的沙丘禁食分支对龙裔（charType 0）不生效，果实/叶片/餐食仍可食。

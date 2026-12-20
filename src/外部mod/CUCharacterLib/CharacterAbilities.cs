@@ -13,6 +13,8 @@ namespace CUCharacterLib
     public abstract class CharacterAbility
     {
         public virtual void OnAttached(Body body) { }
+        /// <summary>Called after a save or an owning client's full MP snapshot replaces CharacterStates.</summary>
+        public virtual void OnStateRestored(Body body) { }
         public virtual void OnDetached(Body body) { }
         public virtual void TickAuthority(Body body, float deltaTime) { }
         public virtual void TickLocal(Body body, float deltaTime) { }
@@ -30,6 +32,8 @@ namespace CUCharacterLib
         private sealed class Runtime
         {
             internal Body Body;
+            internal readonly List<KeyValuePair<string, CharacterBodyAbility>> BodyCallbacks =
+                new List<KeyValuePair<string, CharacterBodyAbility>>();
             internal string CharacterId;
             internal readonly List<KeyValuePair<string, CharacterAbility>> Instances = new List<KeyValuePair<string, CharacterAbility>>();
         }
@@ -49,6 +53,29 @@ namespace CUCharacterLib
             list.RemoveAll(e => string.Equals(e.Id, abilityId, StringComparison.OrdinalIgnoreCase));
             list.Add(new Entry { Id = abilityId, Factory = factory });
             return true;
+        }
+
+        /// <summary>Share one factory across characters. Each body still gets its own ability instance.</summary>
+        public static int RegisterFor(IEnumerable<string> characterIds, string abilityId, Func<CharacterAbility> factory)
+        {
+            if (characterIds == null || factory == null || string.IsNullOrWhiteSpace(abilityId)) return 0;
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var id in characterIds)
+                if (!string.IsNullOrWhiteSpace(id) && seen.Add(id.Trim())) Register(id, abilityId, factory);
+            return seen.Count;
+        }
+
+        internal static void NotifyRestored(Body body)
+        {
+            if (!ByBody.TryGetValue(body, out var runtime)) return;
+            for (int i = 0; i < runtime.Instances.Count; i++)
+            {
+                var pair = runtime.Instances[i];
+                if (pair.Value is CharacterBodyAbility callback) callback.Elapsed = 0f;
+                try { pair.Value.OnStateRestored(body); }
+                catch (Exception ex) { LogOnce("restore-" + runtime.CharacterId + "-" + pair.Key,
+                    "ability '" + pair.Key + "' OnStateRestored failed: " + ex.GetBaseException().Message); }
+            }
         }
 
         public static IReadOnlyList<string> GetRegistered(string characterId)
@@ -72,8 +99,10 @@ namespace CUCharacterLib
                 {
                     var ability = entry.Factory();
                     if (ability == null) continue;
-                    runtime.Instances.Add(new KeyValuePair<string, CharacterAbility>(entry.Id, ability));
                     ability.OnAttached(body);
+                    runtime.Instances.Add(new KeyValuePair<string, CharacterAbility>(entry.Id, ability));
+                    if (ability is CharacterBodyAbility callback)
+                        runtime.BodyCallbacks.Add(new KeyValuePair<string, CharacterBodyAbility>(entry.Id, callback));
                 }
                 catch (Exception ex) { LogOnce("attach-" + definition.Id + "-" + entry.Id, "ability '" + entry.Id + "' OnAttached failed: " + ex.GetBaseException().Message); }
             }
@@ -95,12 +124,38 @@ namespace CUCharacterLib
                 catch (Exception ex) { LogOnce("detach-" + runtime.CharacterId + "-" + runtime.Instances[i].Key, "ability '" + runtime.Instances[i].Key + "' OnDetached failed: " + ex.GetBaseException().Message); }
             }
             runtime.Instances.Clear();
+            runtime.BodyCallbacks.Clear();
+        }
+
+        internal static void DispatchBody(Body body, CharacterUpdateContext context, bool before)
+        {
+            if (!ByBody.TryGetValue(body, out var runtime)) return;
+            for (int i = 0; i < runtime.BodyCallbacks.Count; i++)
+            {
+                var pair = runtime.BodyCallbacks[i];
+                var ability = pair.Value;
+                try
+                {
+                    if (before) { ability.BeforeBodyUpdate(body, context); continue; }
+                    ability.AfterBodyUpdate(body, context);
+                    if (!context.IsAuthority || !(ability.IntervalSeconds > 0) || runtime.Instances.Count == 0) continue;
+                    ability.Elapsed += context.DeltaTime;
+                    if (ability.Elapsed < ability.IntervalSeconds) continue;
+                    float elapsed = ability.Elapsed;
+                    ability.Elapsed = 0;
+                    ability.TickInterval(body, elapsed);
+                }
+                catch (Exception ex) { LogOnce("body-" + runtime.CharacterId + "-" + pair.Key,
+                    "ability '" + pair.Key + "' body update failed: " + ex.GetBaseException().Message); }
+            }
         }
 
         internal static void Tick()
         {
             if (Active.Count == 0) return;
             float dt = Time.deltaTime;
+            bool authority = CharacterRuntime.IsAuthoritative();
+            CharacterRuntime.TryGetLocalBody(out var localBody);
             for (int i = Active.Count - 1; i >= 0; i--)
             {
                 var runtime = Active[i];
@@ -111,15 +166,15 @@ namespace CUCharacterLib
                     if (i < Active.Count && ReferenceEquals(Active[i], runtime)) Active.RemoveAt(i);
                     continue;
                 }
-                bool authority = CharacterRuntime.IsAuthoritative();
-                bool local = CharacterRuntime.IsLocalBody(body);
+                bool local = body == localBody;
                 if (!authority && !local) continue;
-                foreach (var pair in runtime.Instances)
+                for (int j = 0; j < runtime.Instances.Count; j++)
                 {
+                    var pair = runtime.Instances[j];
                     try
                     {
                         if (authority) pair.Value.TickAuthority(body, dt);
-                        if (local) pair.Value.TickLocal(body, dt);
+                        if (local && runtime.Instances.Count != 0) pair.Value.TickLocal(body, dt);
                     }
                     catch (Exception ex) { LogOnce("tick-" + runtime.CharacterId + "-" + pair.Key, "ability '" + pair.Key + "' Tick failed: " + ex.GetBaseException().Message); }
                 }

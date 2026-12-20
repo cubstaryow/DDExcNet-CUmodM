@@ -33,6 +33,25 @@ namespace CUCharacterLib
             return TryGetId(body, out var id) && CharacterRegistry.TryGet(id, out definition);
         }
 
+        /// <summary>Logical custom slot of a body (CharacterDefinition.SlotId, defaulting to CharacterId).</summary>
+        public static bool TryGetSlotId(Body body, out string slotId)
+        {
+            slotId = null;
+            if (!TryGetDefinition(body, out var definition)) return false;
+            slotId = string.IsNullOrWhiteSpace(definition.SlotId) ? definition.Id : definition.SlotId;
+            return !string.IsNullOrWhiteSpace(slotId);
+        }
+
+        public static string GetSlotId(Body body)
+        {
+            return TryGetSlotId(body, out var slotId) ? slotId : string.Empty;
+        }
+
+        public static bool IsSlot(Body body, string slotId)
+        {
+            return TryGetSlotId(body, out var actual) && string.Equals(actual, slotId, StringComparison.OrdinalIgnoreCase);
+        }
+
         public static List<Body> GetActiveBodies(string id)
         {
             return CharacterIdentity.SnapshotActiveBodies(id);
@@ -81,7 +100,7 @@ namespace CUCharacterLib
                 if (MultiplayerBridge.IsAvailable && MultiplayerBridge.IsRunning)
                 {
                     if (MultiplayerBridge.IsServer && !MultiplayerBridge.IsHost) return false;
-                    if (MultiplayerApi.TryGetLocalBody(out body) && body != null) return true;
+                    return CharacterNetwork.TryResolveLocalBody(out body);
                 }
                 var main = PlayerCamera.main;
                 body = main != null ? main.body : null;
@@ -89,9 +108,8 @@ namespace CUCharacterLib
             }
             catch
             {
-                var main = PlayerCamera.main;
-                body = main != null ? main.body : null;
-                return body != null;
+                body = null;
+                return false;
             }
         }
 
@@ -102,14 +120,20 @@ namespace CUCharacterLib
         {
             string id = CharacterSession.LocalId;
             if (string.IsNullOrEmpty(id)) return;
-            var main = PlayerCamera.main;
-            if (main == null || main.body == null) return;
-            var body = main.body;
+            // Use the CCL local-body resolver instead of PlayerCamera.main.body: during Together's
+            // per-player load the camera body is temporarily swapped to a remote player's body.
+            if (!TryGetLocalBody(out var body)) return;
             if (!CharacterRegistry.TryGet(id, out var definition)) return;
 
-            if (!CharacterIdentity.TryGetActiveId(body, out var activeId) || !string.Equals(activeId, id, StringComparison.Ordinal))
+            if (CharacterIdentity.TryGetActive(body, out var saved) && saved.RestoredFromSave &&
+                !string.Equals(saved.CharacterId, id, StringComparison.OrdinalIgnoreCase))
             {
-                bool fresh = Apply(definition, body, applyStats: true);
+                CharacterSession.LocalId = saved.CharacterId;
+                return;
+            }
+            if (!CharacterIdentity.TryGetActiveId(body, out var activeId) || !string.Equals(activeId, id, StringComparison.OrdinalIgnoreCase))
+            {
+                bool fresh = Apply(definition, body, applyStats: !IsMultiplayerActive);
                 if (fresh)
                 {
                     CharacterLibPlugin.Log?.LogInfo(
@@ -133,7 +157,7 @@ namespace CUCharacterLib
             RefreshWoundView(definition, PlayerCamera.main != null ? PlayerCamera.main.body : null);
         }
 
-        private static void RefreshWoundView(CharacterDefinition definition, Body body)
+        internal static void RefreshWoundView(CharacterDefinition definition, Body body)
         {
             if (definition == null) return;
             try
@@ -172,7 +196,7 @@ namespace CUCharacterLib
             CharacterDefinition found = null;
             foreach (var definition in CharacterRegistry.All)
             {
-                if (definition == null || definition.Stats == null) continue;
+                if (definition == null || definition.IsNetworkPlaceholder || definition.Stats == null) continue;
                 var stats = definition.Stats;
                 if (skills.STR != stats.Strength || skills.RES != stats.Resilience || skills.INT != stats.Intelligence) continue;
                 if (!Mathf.Approximately(skills.STRGainMult, stats.StrengthGain)) continue;
@@ -198,94 +222,161 @@ namespace CUCharacterLib
         /// <summary>Apply a new character to a freshly spawned body.</summary>
         internal static bool Apply(CharacterDefinition definition, Body body, bool applyStats)
         {
+            return ApplyCore(definition, body, applyStats, restored: false);
+        }
+
+        /// <summary>Apply identity/appearance after a save was loaded; keeps saved skill levels.</summary>
+        internal static void ApplyRestored(CharacterDefinition definition, Body body, Newtonsoft.Json.Linq.JObject states = null, string instanceId = null)
+        {
+            ApplyCore(definition, body, applyStats: false, restored: true, states: states, instanceId: instanceId);
+        }
+
+        private static bool ApplyCore(CharacterDefinition definition, Body body, bool applyStats, bool restored, Newtonsoft.Json.Linq.JObject states = null, string instanceId = null)
+        {
             if (definition == null || body == null) return false;
             if (!CharacterRegistry.TryGetTemplate(definition, out int template)) return false;
-
             var identity = body.GetComponent<CharacterIdentity>();
-            bool fresh = identity == null || !string.Equals(identity.CharacterId, definition.Id, StringComparison.Ordinal);
-            if (fresh && identity != null && !string.IsNullOrEmpty(identity.CharacterId))
+            string previousId = identity != null ? identity.CharacterId : null;
+            bool fresh = identity == null || !string.Equals(previousId, definition.Id, StringComparison.Ordinal);
+            if (fresh && identity != null && !string.IsNullOrEmpty(previousId))
             {
-                CharacterAbilities.Detach(body);
-                CharacterLoadout.Cancel(body);
-                CharacterBoundItems.RemoveAll(body);
-                CharacterStates.Clear(body);
+                // Switching directly from character A to B: tear down A's runtime, restore its
+                // appearance and run its OnClear before applying B on the same component.
+                ResetAttachment(body);
+                RestoreAppearance(identity);
+                CharacterRegistry.TryGet(previousId, out var previous);
+                identity.CharacterId = null;
+                identity.SlotId = null;
+                identity.TemplateIndex = 0;
+                identity.NotifyCharacterChanged();
+                if (previous != null) InvokeClearHook(previous, body);
             }
             if (identity == null) identity = body.gameObject.AddComponent<CharacterIdentity>();
+            CharacterSaveProvider.ForgetMissing(body);
+            if (fresh || restored)
+            {
+                identity.RestoredFromSave = restored;
+                identity.InstanceId = !string.IsNullOrWhiteSpace(instanceId) ? instanceId :
+                    (IsAuthoritative() ? Guid.NewGuid().ToString("N") : null);
+            }
             identity.CharacterId = definition.Id;
+            identity.SlotId = string.IsNullOrWhiteSpace(definition.SlotId) ? definition.Id : definition.SlotId;
             identity.TemplateIndex = template;
             identity.NotifyCharacterChanged();
 
+            if (restored)
+            {
+                CharacterBoundItems.BeginRestore(body);
+                // Make the saved state visible to OnApply and OnAttached before they initialise defaults.
+                CharacterStates.Clear(body);
+                CharacterStates.RestoreFromSave(body, states);
+                CharacterMood.Reset(body);
+                CharacterMood.Track(body);
+                CharacterLoadout.Cancel(body);
+            }
+            if (!fresh) ApplyGainMultipliers(definition, body);
             if (fresh)
             {
                 if (applyStats) ApplyStats(definition, body, reset: true);
+                else ApplyGainMultipliers(definition, body);
                 ApplyAppearance(definition, body, identity);
                 InvokeHook(definition, body);
                 CharacterTalkerStyles.ApplyTo(body);
                 CharacterAbilities.Attach(body, definition);
                 if (applyStats) CharacterLoadout.QueueFor(body, definition);
+                if (!restored) CharacterMood.Track(body);
             }
-            else if (applyStats)
-            {
-                ApplyGainMultipliers(definition, body);
-            }
-
+            if (fresh || restored) CharacterBoundItems.QueueEnsure(body);
+            if (restored) CharacterAbilities.NotifyRestored(body);
             return fresh;
-        }
-
-        /// <summary>Apply identity/appearance after a save was loaded; keeps saved skill levels.</summary>
-        internal static void ApplyRestored(CharacterDefinition definition, Body body)
-        {
-            if (definition == null || body == null) return;
-            if (!CharacterRegistry.TryGetTemplate(definition, out int template)) return;
-
-            var identity = body.GetComponent<CharacterIdentity>();
-            bool fresh = identity == null || !string.Equals(identity.CharacterId, definition.Id, StringComparison.Ordinal);
-            if (fresh && identity != null && !string.IsNullOrEmpty(identity.CharacterId))
-            {
-                CharacterAbilities.Detach(body);
-                CharacterLoadout.Cancel(body);
-                CharacterBoundItems.RemoveAll(body);
-                CharacterStates.Clear(body);
-            }
-            if (identity == null) identity = body.gameObject.AddComponent<CharacterIdentity>();
-            identity.CharacterId = definition.Id;
-            identity.TemplateIndex = template;
-            identity.NotifyCharacterChanged();
-
-            ApplyGainMultipliers(definition, body);
-            if (fresh)
-            {
-                ApplyAppearance(definition, body, identity);
-                InvokeHook(definition, body);
-                CharacterTalkerStyles.ApplyTo(body);
-                CharacterAbilities.Attach(body, definition);
-            }
         }
 
         internal static void Clear(Body body)
         {
             if (body == null) return;
             var identity = body.GetComponent<CharacterIdentity>();
+            string previousId = identity != null ? identity.CharacterId : null;
+            if (identity == null || string.IsNullOrEmpty(previousId)) return; // already cleared / never applied
             CharacterDefinition definition = null;
-            if (identity != null && !string.IsNullOrEmpty(identity.CharacterId))
-                CharacterRegistry.TryGet(identity.CharacterId, out definition);
+            CharacterRegistry.TryGet(previousId, out definition);
+            ResetAttachment(body);
+            RestoreAppearance(identity);
+            // Keep the component as a reusable, dormant marker instead of Destroy(): Unity defers
+            // destruction to the end of frame, so a same-frame Clear + Apply would otherwise reuse
+            // a component that is already scheduled to disappear.
+            identity.RestoredFromSave = false;
+            identity.InstanceId = null;
+            identity.CharacterId = null;
+            identity.SlotId = null;
+            identity.TemplateIndex = 0;
+            identity.NotifyCharacterChanged();
+            if (definition != null) InvokeClearHook(definition, body);
+        }
+
+        private static void ResetAttachment(Body body)
+        {
             CharacterAbilities.Detach(body);
             CharacterLoadout.Cancel(body);
+            CharacterBoundItems.CancelPending(body);
             CharacterBoundItems.RemoveAll(body);
             CharacterStates.Clear(body);
-            if (identity != null)
+            CharacterMood.Reset(body);
+        }
+
+        /// <summary>Restore every renderer color and sprite that the current identity changed.</summary>
+        private static void RestoreAppearance(CharacterIdentity identity)
+        {
+            if (identity == null) return;
+            foreach (var state in identity.OriginalColors.Values)
             {
-                foreach (var state in identity.OriginalColors.Values)
-                {
-                    if (state != null && state.Renderer != null) state.Renderer.color = state.OriginalColor;
-                }
-                identity.OriginalColors.Clear();
-                UnityEngine.Object.Destroy(identity);
+                if (state != null && state.Renderer != null) state.Renderer.color = state.OriginalColor;
             }
-            if (definition != null && definition.OnClear != null)
+            identity.OriginalColors.Clear();
+            foreach (var state in identity.OriginalSprites.Values)
             {
-                try { definition.OnClear(body); }
-                catch (Exception ex) { CharacterLibPlugin.Log?.LogWarning("[CUCharacterLib] OnClear hook for '" + definition.Id + "' threw: " + ex); }
+                if (state != null && state.Renderer != null) state.Renderer.sprite = state.Original;
+            }
+            identity.OriginalSprites.Clear();
+            foreach (var snapshot in identity.OriginalFaces.Values)
+            {
+                var face = snapshot != null ? snapshot.Face : null;
+                if (face == null) continue;
+                face.defaultHead = snapshot.DefaultHead;
+                face.defaultHeadMouth = snapshot.DefaultHeadMouth;
+                face.defaultHeadMouthHalf = snapshot.DefaultHeadMouthHalf;
+                face.eyesGone = snapshot.EyesGone;
+                face.eyesGoneHealed = snapshot.EyesGoneHealed;
+                CopyInto(face.disfiguredHead, snapshot.DisfiguredHead);
+                CopyInto(face.disfiguredHeadHeal, snapshot.DisfiguredHeadHeal);
+                if (face.eyeList != null && snapshot.EyeFront != null && snapshot.EyeBack != null)
+                {
+                    int count = Mathf.Min(face.eyeList.Count, Mathf.Min(snapshot.EyeFront.Length, snapshot.EyeBack.Length));
+                    for (int i = 0; i < count; i++)
+                    {
+                        var eye = face.eyeList[i];
+                        eye.front = snapshot.EyeFront[i];
+                        eye.back = snapshot.EyeBack[i];
+                        face.eyeList[i] = eye;
+                    }
+                }
+            }
+            identity.OriginalFaces.Clear();
+        }
+
+        private static void CopyInto(Sprite[] target, Sprite[] source)
+        {
+            if (target == null || source == null) return;
+            int count = Mathf.Min(target.Length, source.Length);
+            for (int i = 0; i < count; i++) target[i] = source[i];
+        }
+
+        private static void InvokeClearHook(CharacterDefinition definition, Body body)
+        {
+            if (definition == null || definition.OnClear == null) return;
+            try { definition.OnClear(body); }
+            catch (Exception ex)
+            {
+                CharacterLibPlugin.Log?.LogWarning("[CUCharacterLib] OnClear hook for '" + definition.Id + "' threw: " + ex);
             }
         }
 
@@ -328,14 +419,14 @@ namespace CUCharacterLib
                     renderer.color = tint;
                 }
             }
-            ApplyBodySprites(definition, body);
+            ApplyBodySprites(definition, body, identity);
         }
 
         /// <summary>Apply optional per-character sprite replacement to limbs, tail and face (skips Item subtrees).</summary>
-        internal static void ApplyBodySprites(CharacterDefinition definition, Body body)
+        internal static void ApplyBodySprites(CharacterDefinition definition, Body body, CharacterIdentity identity)
         {
             var resolver = definition != null ? definition.BodySpriteResolver : null;
-            if (resolver == null || body == null) return;
+            if (resolver == null || body == null || identity == null) return;
             try
             {
                 foreach (var limb in body.GetComponentsInChildren<Limb>(true))
@@ -344,7 +435,11 @@ namespace CUCharacterLib
                     var renderer = limb.GetComponent<SpriteRenderer>();
                     if (renderer == null) continue;
                     var replacement = ResolveSprite(resolver, renderer.sprite);
-                    if (replacement != null && !ReferenceEquals(renderer.sprite, replacement)) renderer.sprite = replacement;
+                    if (replacement != null && !ReferenceEquals(renderer.sprite, replacement))
+                    {
+                        RememberSprite(identity, renderer);
+                        renderer.sprite = replacement;
+                    }
                 }
                 foreach (var tail in body.GetComponentsInChildren<TailScript>(true))
                 {
@@ -352,11 +447,16 @@ namespace CUCharacterLib
                     var renderer = tail.GetComponent<SpriteRenderer>();
                     if (renderer == null) continue;
                     var replacement = ResolveSprite(resolver, renderer.sprite);
-                    if (replacement != null && !ReferenceEquals(renderer.sprite, replacement)) renderer.sprite = replacement;
+                    if (replacement != null && !ReferenceEquals(renderer.sprite, replacement))
+                    {
+                        RememberSprite(identity, renderer);
+                        renderer.sprite = replacement;
+                    }
                 }
                 foreach (var face in body.GetComponentsInChildren<FacialExpression>(true))
                 {
                     if (face == null || face.GetComponentInParent<Item>() != null) continue;
+                    RememberFace(identity, face);
                     ReplaceFaceSprite(ref face.defaultHead, resolver);
                     ReplaceFaceSprite(ref face.defaultHeadMouth, resolver);
                     ReplaceFaceSprite(ref face.defaultHeadMouthHalf, resolver);
@@ -383,6 +483,52 @@ namespace CUCharacterLib
             {
                 CharacterLibPlugin.Log?.LogWarning("[CUCharacterLib] BodySpriteResolver failed for '" + definition.Id + "': " + ex);
             }
+        }
+
+        private static void RememberSprite(CharacterIdentity identity, SpriteRenderer renderer)
+        {
+            if (identity == null || renderer == null) return;
+            int key = renderer.GetInstanceID();
+            if (!identity.OriginalSprites.ContainsKey(key))
+                identity.OriginalSprites[key] = new CharacterIdentity.RendererSpriteState { Renderer = renderer, Original = renderer.sprite };
+        }
+
+        private static void RememberFace(CharacterIdentity identity, FacialExpression face)
+        {
+            if (identity == null || face == null) return;
+            int key = face.GetInstanceID();
+            if (identity.OriginalFaces.ContainsKey(key)) return;
+            var snapshot = new CharacterIdentity.FaceSpriteState
+            {
+                Face = face,
+                DefaultHead = face.defaultHead,
+                DefaultHeadMouth = face.defaultHeadMouth,
+                DefaultHeadMouthHalf = face.defaultHeadMouthHalf,
+                EyesGone = face.eyesGone,
+                EyesGoneHealed = face.eyesGoneHealed,
+                DisfiguredHead = CloneSprites(face.disfiguredHead),
+                DisfiguredHeadHeal = CloneSprites(face.disfiguredHeadHeal)
+            };
+            if (face.eyeList != null)
+            {
+                snapshot.EyeFront = new Sprite[face.eyeList.Count];
+                snapshot.EyeBack = new Sprite[face.eyeList.Count];
+                for (int i = 0; i < face.eyeList.Count; i++)
+                {
+                    var eye = face.eyeList[i];
+                    snapshot.EyeFront[i] = eye.front;
+                    snapshot.EyeBack[i] = eye.back;
+                }
+            }
+            identity.OriginalFaces[key] = snapshot;
+        }
+
+        private static Sprite[] CloneSprites(Sprite[] source)
+        {
+            if (source == null) return null;
+            var copy = new Sprite[source.Length];
+            Array.Copy(source, copy, source.Length);
+            return copy;
         }
 
         private static Sprite ResolveSprite(Func<string, Sprite> resolver, Sprite current)

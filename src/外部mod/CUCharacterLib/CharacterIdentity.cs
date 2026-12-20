@@ -8,7 +8,11 @@ namespace CUCharacterLib
     public sealed class CharacterIdentity : MonoBehaviour
     {
         public string CharacterId;
+        public string InstanceId { get; internal set; }
+        public string SlotId;
         public int TemplateIndex;
+        internal bool RestoredFromSave;
+        internal CharacterEffects.Set Effects;
 
         internal sealed class RendererColorState
         {
@@ -16,7 +20,29 @@ namespace CUCharacterLib
             public Color OriginalColor;
         }
 
+        internal sealed class RendererSpriteState
+        {
+            public SpriteRenderer Renderer;
+            public Sprite Original;
+        }
+
+        internal sealed class FaceSpriteState
+        {
+            public FacialExpression Face;
+            public Sprite DefaultHead;
+            public Sprite DefaultHeadMouth;
+            public Sprite DefaultHeadMouthHalf;
+            public Sprite EyesGone;
+            public Sprite EyesGoneHealed;
+            public Sprite[] DisfiguredHead;
+            public Sprite[] DisfiguredHeadHeal;
+            public Sprite[] EyeFront;
+            public Sprite[] EyeBack;
+        }
+
         internal readonly Dictionary<int, RendererColorState> OriginalColors = new Dictionary<int, RendererColorState>();
+        internal readonly Dictionary<int, RendererSpriteState> OriginalSprites = new Dictionary<int, RendererSpriteState>();
+        internal readonly Dictionary<int, FaceSpriteState> OriginalFaces = new Dictionary<int, FaceSpriteState>();
 
         private static readonly Dictionary<Body, CharacterIdentity> Active = new Dictionary<Body, CharacterIdentity>();
         private static readonly Dictionary<string, HashSet<Body>> ByCharacter =
@@ -93,6 +119,15 @@ namespace CUCharacterLib
             foreach (var body in set)
                 if (body != null) result.Add(body);
             return result;
+        }
+
+        /// <summary>Fill a reusable buffer with every body currently carrying a live custom identity.</summary>
+        internal static void CopyActiveBodies(List<Body> destination)
+        {
+            if (destination == null) return;
+            destination.Clear();
+            foreach (var pair in Active)
+                if (pair.Key != null) destination.Add(pair.Key);
         }
     }
 }

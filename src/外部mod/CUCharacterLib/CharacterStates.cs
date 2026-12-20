@@ -20,8 +20,14 @@ namespace CUCharacterLib
         {
             internal readonly Dictionary<string, JToken> Values = new Dictionary<string, JToken>(StringComparer.OrdinalIgnoreCase);
         }
+        private sealed class SyncMarker
+        {
+            internal float Deadline = Time.unscaledTime + 10f;
+            internal bool Complete;
+            internal HashSet<string> Changed;
+        }
         private static readonly ConditionalWeakTable<Body, StateBag> Bags = new ConditionalWeakTable<Body, StateBag>();
-        private static readonly ConditionalWeakTable<Body, object> SyncRequested = new ConditionalWeakTable<Body, object>();
+        private static ConditionalWeakTable<Body, SyncMarker> SyncRequested = new ConditionalWeakTable<Body, SyncMarker>();
         private static readonly Dictionary<string, List<string>> Declared = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         private static bool _initialized;
 
@@ -65,13 +71,15 @@ namespace CUCharacterLib
             value = null;
             if (body == null || string.IsNullOrWhiteSpace(key)) return false;
             if (!Bags.TryGetValue(body, out var bag)) return false;
-            return bag.Values.TryGetValue(key.Trim(), out value);
+            if (!bag.Values.TryGetValue(key.Trim(), out var stored)) return false;
+            value = stored?.DeepClone();
+            return true;
         }
 
         /// <summary>Returns a deep clone of the stored value (or null).</summary>
         public static JToken Get(Body body, string key)
         {
-            return TryGet(body, key, out var value) && value != null ? value.DeepClone() : null;
+            return TryGet(body, key, out var value) ? value : null;
         }
 
         /// <summary>Authority-only write; broadcasts the new value to the owning client when applicable.</summary>
@@ -82,6 +90,8 @@ namespace CUCharacterLib
             if (!CharacterRuntime.TryGetId(body, out var characterId)) return false;
             key = key.Trim();
             var bag = Bags.GetValue(body, _ => new StateBag());
+            if (bag.Values.TryGetValue(key, out var old) &&
+                (value == null ? old.Type == JTokenType.Null : JToken.DeepEquals(old, value))) return true;
             bag.Values[key] = value != null ? value.DeepClone() : JValue.CreateNull();
             if (CharacterRuntime.IsMultiplayerActive)
             {
@@ -120,16 +130,33 @@ namespace CUCharacterLib
         internal static void Clear(Body body)
         {
             if (body == null) return;
+            if (CharacterIdentity.TryGetActive(body, out var identity)) identity.Effects = null;
             Bags.Remove(body);
             SyncRequested.Remove(body);
         }
 
-        internal static JObject CaptureForSave(Body body)
+        /// <summary>Drop in-flight snapshot markers when a multiplayer session ends (next session requests a fresh snapshot).</summary>
+        internal static void ResetSessionSync()
         {
-            if (body == null || !Bags.TryGetValue(body, out var bag) || bag.Values.Count == 0) return null;
+            SyncRequested = new ConditionalWeakTable<Body, SyncMarker>();
+        }
+
+        internal static void InvalidateSnapshot(Body body)
+        {
+            if (body != null) SyncRequested.Remove(body);
+        }
+
+        internal static JObject CaptureForSave(Body body, bool network = false)
+        {
+            if (body == null) return null;
+            var effects = CharacterEffects.Capture(body, !network);
+            if (!Bags.TryGetValue(body, out var bag) && effects == null) return null;
             var result = new JObject();
-            foreach (var pair in bag.Values) result[pair.Key] = pair.Value != null ? pair.Value.DeepClone() : JValue.CreateNull();
-            return result;
+            if (bag != null)
+                foreach (var pair in bag.Values)
+                    if (pair.Key != CharacterEffects.StateKey) result[pair.Key] = pair.Value.DeepClone();
+            if (effects != null) result[CharacterEffects.StateKey] = effects;
+            return result.Count == 0 ? null : result;
         }
 
         internal static void RestoreFromSave(Body body, JToken token)
@@ -137,6 +164,7 @@ namespace CUCharacterLib
             if (body == null || !(token is JObject obj)) return;
             var bag = Bags.GetValue(body, _ => new StateBag());
             bag.Values.Clear();
+            CharacterEffects.Restore(body, obj[CharacterEffects.StateKey]);
             foreach (var property in obj.Properties())
                 bag.Values[property.Name] = property.Value != null ? property.Value.DeepClone() : JValue.CreateNull();
         }
@@ -146,6 +174,10 @@ namespace CUCharacterLib
             if (body == null || payload == null || !CharacterRuntime.Is(body, characterId)) return;
             string key = payload.Value<string>("key");
             if (string.IsNullOrWhiteSpace(key)) return;
+            // A delayed full snapshot must not undo a newer push or resurrect a deleted key.
+            if (SyncRequested.TryGetValue(body, out var pending) && !pending.Complete)
+                (pending.Changed ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase)).Add(key);
+            if (key == CharacterEffects.StateKey) CharacterEffects.Restore(body, payload["value"]);
             if (payload.Value<bool?>("removed") == true)
             {
                 if (Bags.TryGetValue(body, out var existing)) existing.Values.Remove(key);
@@ -182,7 +214,11 @@ namespace CUCharacterLib
                 if (sender == 0) CharacterRuntime.TryGetLocalBody(out body);
                 else CharacterRuntime.TryGetBodyForClientId(sender, out body);
                 if (body == null) return new JObject { ["ok"] = false, ["reason"] = "no-body-for-client" };
-                return new JObject { ["ok"] = true, ["states"] = CaptureForSave(body) ?? new JObject() };
+                var requested = (packet as JObject)?.Value<string>("characterId");
+                if (!CharacterRuntime.TryGetId(body, out var id) ||
+                    (!string.IsNullOrEmpty(requested) && !string.Equals(requested, id, StringComparison.OrdinalIgnoreCase)))
+                    return new JObject { ["ok"] = false, ["reason"] = "character-not-ready" };
+                return new JObject { ["ok"] = true, ["characterId"] = id, ["states"] = CaptureForSave(body, network: true) ?? new JObject() };
             }
             catch (Exception ex)
             {
@@ -194,27 +230,59 @@ namespace CUCharacterLib
         internal static void MaybeRequestSync(Body localBody)
         {
             if (localBody == null || !CharacterRuntime.IsMultiplayerActive || MultiplayerBridge.IsServer) return;
-            if (!CharacterRuntime.IsLocalBody(localBody) || !CharacterRuntime.TryGetId(localBody, out _)) return;
-            if (SyncRequested.TryGetValue(localBody, out _)) return;
+            if (!CharacterRuntime.IsLocalBody(localBody) || !CharacterRuntime.TryGetId(localBody, out var requestedId)) return;
+            if (SyncRequested.TryGetValue(localBody, out var previous) &&
+                (previous.Complete || Time.unscaledTime < previous.Deadline)) return;
+            var marker = new SyncMarker();
+            // Install the in-flight marker before sending: a synchronous failure callback removes it, and
+            // the post-send code must not put a stale marker back (that would suppress all future retries).
+            SyncRequested.Remove(localBody);
+            SyncRequested.Add(localBody, marker);
             bool sent = false;
             try
             {
-                sent = MultiplayerApi.RequestServer(Channel + ".get", new JObject(), token =>
+                sent = MultiplayerApi.RequestServer(Channel + ".get", new JObject { ["characterId"] = requestedId }, token =>
                 {
                     var reply = token as JObject;
-                    if (reply == null || reply.Value<bool?>("ok") != true) { SyncRequested.Remove(localBody); return; }
+                    if (reply == null || reply.Value<bool?>("ok") != true) { RemoveMarker(localBody, marker); return; }
+                    // Ignore a late reply from a previous session/reset as well as a stale character reply.
+                    if (!SyncRequested.TryGetValue(localBody, out var current) || !ReferenceEquals(current, marker)) return;
+                    // A reply that arrives after the body switched characters must not leak the old state.
+                    if (!CharacterRuntime.Is(localBody, requestedId)) { RemoveMarker(localBody, marker); return; }
+                    var returnedId = reply.Value<string>("characterId");
+                    if (returnedId != null && !string.Equals(returnedId, requestedId, StringComparison.OrdinalIgnoreCase))
+                    { RemoveMarker(localBody, marker); return; }
                     var states = reply["states"] as JObject;
-                    if (states == null) return;
+                    if (states == null) { RemoveMarker(localBody, marker); return; }
                     var bag = Bags.GetValue(localBody, _ => new StateBag());
+                    if (marker.Changed == null) bag.Values.Clear();
+                    else
+                    {
+                        foreach (var key in new List<string>(bag.Values.Keys))
+                            if (!marker.Changed.Contains(key)) bag.Values.Remove(key);
+                    }
                     foreach (var property in states.Properties())
-                        bag.Values[property.Name] = property.Value != null ? property.Value.DeepClone() : JValue.CreateNull();
+                        if (marker.Changed == null || !marker.Changed.Contains(property.Name))
+                            bag.Values[property.Name] = property.Value.DeepClone();
+                    bag.Values.TryGetValue(CharacterEffects.StateKey, out var effects);
+                    CharacterEffects.Restore(localBody, effects);
+                    marker.Complete = true;
+                    marker.Changed = null;
+                    CharacterAbilities.NotifyRestored(localBody);
                 });
             }
             catch (Exception ex)
             {
                 CharacterLibPlugin.Log?.LogWarning("[CUCharacterLib][States] sync request failed: " + ex.GetBaseException().Message);
             }
-            if (sent) SyncRequested.AddOrUpdate(localBody, new object());
+            if (!sent) RemoveMarker(localBody, marker);
+        }
+
+        private static void RemoveMarker(Body body, SyncMarker marker)
+        {
+            if (body == null) return;
+            if (SyncRequested.TryGetValue(body, out var current) && ReferenceEquals(current, marker))
+                SyncRequested.Remove(body);
         }
     }
 }

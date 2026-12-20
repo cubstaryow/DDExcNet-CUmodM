@@ -40,6 +40,8 @@ namespace CUCharacterLib
                 characters.Add(new JObject
                 {
                     ["id"] = definition.Id,
+                    ["slotId"] = string.IsNullOrWhiteSpace(definition.SlotId) ? definition.Id : definition.SlotId,
+                    ["templateId"] = definition.TemplateId ?? string.Empty,
                     ["template"] = definition.Template,
                     ["nameZh"] = definition.Name != null ? definition.Name.Chinese : null,
                     ["nameEn"] = definition.Name != null ? definition.Name.English : null,
@@ -49,6 +51,7 @@ namespace CUCharacterLib
                     ["descEn"] = definition.Description != null ? definition.Description.English : null,
                     ["quirksZh"] = definition.Quirks != null ? definition.Quirks.Chinese : null,
                     ["quirksEn"] = definition.Quirks != null ? definition.Quirks.English : null,
+                    ["modifiers"] = JObject.FromObject(definition.Modifiers ?? new CharacterModifierProfile()),
                     ["str"] = stats.Strength,
                     ["res"] = stats.Resilience,
                     ["int"] = stats.Intelligence,
@@ -73,10 +76,22 @@ namespace CUCharacterLib
                     if (item == null) continue;
                     string id = item.Value<string>("id");
                     if (string.IsNullOrWhiteSpace(id)) continue;
-                    if (CharacterRegistry.TryGet(id, out _)) continue;
+                    var profile = ReadProfile(item["modifiers"] as JObject);
+                    if (CharacterRegistry.TryGet(id, out var existing))
+                    {
+                        if (existing.HostModifiers != null || profile != null)
+                        {
+                            existing.HostModifiers = profile;
+                            RefreshMood(existing.Id);
+                        }
+                        continue;
+                    }
                     var definition = new CharacterDefinition
                     {
                         Id = id,
+                        HostModifiers = profile,
+                        SlotId = item.Value<string>("slotId") ?? id,
+                        TemplateId = item.Value<string>("templateId"),
                         Template = item.Value<string>("template") ?? "experiment",
                         Name = Localized(item, "nameZh", "nameEn"),
                         ShortName = Localized(item, "shortZh", "shortEn"),
@@ -102,6 +117,37 @@ namespace CUCharacterLib
                 CharacterLibPlugin.Log?.LogWarning("[CUCharacterLib][Definitions] snapshot apply failed: " + ex.GetBaseException().Message);
             }
         }
+
+        internal static void RefreshMood(string id)
+        {
+            foreach (var body in CharacterIdentity.SnapshotActiveBodies(id))
+            {
+                CharacterMood.Reset(body);
+                CharacterMood.Track(body);
+            }
+        }
+
+        private static CharacterModifierProfile ReadProfile(JObject data)
+        {
+            if (data == null) return null; // Older hosts do not send modifier data.
+            var profile = new CharacterModifierProfile();
+            foreach (var field in ProfileFields)
+            {
+                var value = data[field.Name];
+                if (value == null) continue;
+                if (field.FieldType == typeof(bool) && value.Type == JTokenType.Boolean)
+                    field.SetValue(profile, value.Value<bool>());
+                if (field.FieldType == typeof(float) && (value.Type == JTokenType.Float || value.Type == JTokenType.Integer))
+                {
+                    double number = value.Value<double>();
+                    if (number >= -float.MaxValue && number <= float.MaxValue) field.SetValue(profile, (float)number);
+                }
+            }
+            return profile;
+        }
+
+        private static readonly System.Reflection.FieldInfo[] ProfileFields = typeof(CharacterModifierProfile)
+            .GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
 
         private static LocalizedText Localized(JObject item, string zhKey, string enKey)
         {

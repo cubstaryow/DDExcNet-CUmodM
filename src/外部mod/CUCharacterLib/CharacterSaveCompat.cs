@@ -82,6 +82,8 @@ namespace CUCharacterLib
             return field?.GetValue(null) as string;
         }
 
+        internal static bool IsLoadingPlayer => !string.IsNullOrEmpty(GetString(_lastLoadedFile));
+
         private static bool IsFlatSlotActive()
         {
             return GetBool(_netIsRunning) && GetBool(_usesSlotLayout);
@@ -111,11 +113,13 @@ namespace CUCharacterLib
                         cuBody = new JObject();
                         cu["body"] = cuBody;
                     }
-                    cuBody[ProviderKey] = new JObject
+                    var wrapped = new JObject
                     {
                         ["version"] = Provider.GetVersion(),
-                        ["payload"] = payload.DeepClone()
+                        ["payload"] = payload
                     };
+                    if (JToken.DeepEquals(cuBody[ProviderKey], wrapped)) return;
+                    cuBody[ProviderKey] = wrapped;
                     changed = true;
                 }
                 else if (cuBody != null && cuBody[ProviderKey] != null)
@@ -126,7 +130,14 @@ namespace CUCharacterLib
 
                 if (changed)
                 {
-                    File.WriteAllBytes(dest, SaveSystem.Zip(JsonConvert.SerializeObject(root, Formatting.None)));
+                    // Keep Together's valid file intact if serialization, compression or writing fails.
+                    string temp = dest + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                    try
+                    {
+                        File.WriteAllBytes(temp, SaveSystem.Zip(JsonConvert.SerializeObject(root, Formatting.None)));
+                        File.Replace(temp, dest, null);
+                    }
+                    finally { if (File.Exists(temp)) File.Delete(temp); }
                     Log("wrote character '" + (payload != null ? payload.Value<string>("id") : "<none>") +
                         "' to flat-slot save '" + Path.GetFileName(dest) + "'.");
                 }
@@ -141,7 +152,7 @@ namespace CUCharacterLib
         {
             try
             {
-                if (!SaveSystem.loadedRun) return;
+                if (!SaveSystem.loadedRun || !IsFlatSlotActive()) return;
 
                 string path = GetString(_lastLoadedFile);
                 if (string.IsNullOrEmpty(path)) path = SaveSystem.runToLoad;
@@ -150,26 +161,27 @@ namespace CUCharacterLib
                 Body body = PlayerCamera.main != null ? PlayerCamera.main.body : null;
                 if (body == null) return;
 
-                // CCL's SaveCoordinator already restored the identity on this body; avoid decompressing the save twice.
-                if (body.GetComponent<CharacterIdentity>() != null)
-                {
-                    CharacterNetwork.NotifyBodyRestored(body);
-                    return;
-                }
-
+                // The same Body can be reused across slots. Identity alone does not prove state was loaded.
                 var root = JObject.Parse(SaveSystem.Unzip(File.ReadAllBytes(path)));
                 var cu = root["CUCoreLib"] as JObject;
                 var cuBody = cu != null ? cu["body"] as JObject : null;
                 var wrapped = cuBody != null ? cuBody[ProviderKey] as JObject : null;
                 if (wrapped == null)
                 {
+                    CharacterSaveProvider.ForgetMissing(body);
                     var inferred = CharacterRuntime.FindUniqueByStats(body);
-                    if (inferred == null) return;
+                    if (inferred == null)
+                    {
+                        if (CharacterRuntime.TryGetId(body, out _)) CharacterRuntime.Clear(body);
+                        if (CharacterSaveProvider.IsLocalBody(body)) CharacterSession.Clear();
+                        CharacterNetwork.NotifyBodyRestored(body);
+                        return;
+                    }
                     CharacterRuntime.ApplyRestored(inferred, body);
                     if (CharacterSaveProvider.IsLocalBody(body))
                     {
                         CharacterSession.LocalId = inferred.Id;
-                        CharacterRuntime.RefreshWoundView(inferred);
+                        CharacterRuntime.RefreshWoundView(inferred, body);
                         CharacterNetwork.NotifyLocalSelectionChanged(inferred);
                     }
                     CharacterNetwork.NotifyBodyRestored(body);
@@ -181,15 +193,19 @@ namespace CUCharacterLib
                 if (payload == null || payload.Type == JTokenType.Null) return;
                 int version = wrapped.Value<int?>("version") ?? 0;
 
-                string id = payload.Type == JTokenType.Object ? payload.Value<string>("id") : null;
+                string id = payload.Type == JTokenType.Object ? payload.Value<string>("id") :
+                    payload.Type == JTokenType.String ? payload.Value<string>() : null;
                 if (string.IsNullOrEmpty(id))
                 {
                     Warn("flat-slot save contains a character payload without an id.");
                     return;
                 }
 
-                var existing = body.GetComponent<CharacterIdentity>();
-                if (existing != null && string.Equals(existing.CharacterId, id, StringComparison.Ordinal))
+                if (CharacterRuntime.TryGetId(body, out var existingId) &&
+                    string.Equals(existingId, id, StringComparison.OrdinalIgnoreCase) &&
+                    CharacterIdentity.TryGetActive(body, out var loaded) && loaded.RestoredFromSave &&
+                    ((payload as JObject)?["instanceId"] == null || loaded.InstanceId == payload.Value<string>("instanceId")) &&
+                    JToken.DeepEquals(CharacterStates.CaptureForSave(body), (payload as JObject)?["states"] as JObject))
                 {
                     // CCL's own SaveCoordinator already restored it; still tell the network layer.
                     CharacterNetwork.NotifyBodyRestored(body);
@@ -197,8 +213,6 @@ namespace CUCharacterLib
                 }
 
                 Provider.Restore(body, payload, version, null);
-                CharacterNetwork.NotifyBodyRestored(body);
-                Log("flat-slot save restored character '" + id + "' on body '" + body.name + "'.");
             }
             catch (Exception ex)
             {
