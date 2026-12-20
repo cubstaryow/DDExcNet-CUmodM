@@ -464,8 +464,8 @@ namespace DDEN.MPfix
         private static void GameFont(ref Font __result) { __result = GuiFont(__result); }
         private static MethodInfo _updateAutocomplete;
         private static PropertyInfo _allPlayersProp;
-        private static MemberInfo _consoleCommandsMember;
-        private static MethodInfo _getArgAutofillMethod;
+        private static ConsoleScript _preparedConsole;
+        private static float _nextConsoleFontCheck;
 
         private static void InstallConsoleHooks(Harmony harmony)
         {
@@ -473,13 +473,6 @@ namespace DDEN.MPfix
             if (conType == null) return;
 
             _allPlayersProp = AccessTools.Property(_player, "AllPlayers");
-            Type consoleType = AccessTools.TypeByName("ConsoleScript");
-            if (consoleType != null)
-            {
-                _consoleCommandsMember = (MemberInfo)AccessTools.Field(consoleType, "Commands")
-                    ?? AccessTools.Property(consoleType, "Commands");
-            }
-
             _updateAutocomplete = AccessTools.Method(conType, "UpdatePlayerListAutocomplete");
             if (_updateAutocomplete != null)
             {
@@ -499,61 +492,59 @@ namespace DDEN.MPfix
         {
             try
             {
-                if (!Enabled || !Mp.IsRunning) return;
+                if (!Enabled) return;
                 var players = _allPlayersProp?.GetValue(null, null) as System.Collections.IEnumerable;
                 if (players == null) return;
 
-                var nativeToDisplay = new Dictionary<string, string>(StringComparer.Ordinal);
+                Dictionary<string, string> names = null, positions = null;
+                int playerCount = 0;
                 foreach (object p in players)
                 {
+                    playerCount++;
                     if (!Live(p)) continue;
                     string native = _nativeName?.GetValue(p) as string;
                     if (string.IsNullOrEmpty(native)) continue;
                     string display = Display(p);
                     if (string.IsNullOrEmpty(display) || string.Equals(native, display, StringComparison.Ordinal)) continue;
                     ObserveText(display);
-                    nativeToDisplay[native] = display;
-                }
-
-                if (nativeToDisplay.Count > 0 && _consoleCommandsMember != null)
-                {
-                    var commands = (_consoleCommandsMember is FieldInfo cf ? cf.GetValue(null) : ((PropertyInfo)_consoleCommandsMember).GetValue(null, null)) as System.Collections.IEnumerable;
-                    if (commands != null)
+                    if (names == null)
                     {
-                        foreach (object cmd in commands)
-                        {
-                            if (cmd == null) continue;
-                            if (_getArgAutofillMethod == null)
-                                _getArgAutofillMethod = AccessTools.Method(cmd.GetType(), "GetArgAutofill");
-                            var autofills = _getArgAutofillMethod?.Invoke(cmd, null) as System.Collections.IEnumerable;
-                            if (autofills == null) continue;
-
-                            foreach (object argListObj in autofills)
-                            {
-                                if (!(argListObj is IList<string> argList)) continue;
-                                for (int i = 0; i < argList.Count; i++)
-                                {
-                                    string entry = argList[i];
-                                    if (string.IsNullOrEmpty(entry)) continue;
-                                    if (entry.StartsWith("plr:", StringComparison.Ordinal))
-                                    {
-                                        string key = entry.Substring(4);
-                                        if (nativeToDisplay.TryGetValue(key, out string disp))
-                                            argList[i] = "plr:" + disp;
-                                    }
-                                    else if (nativeToDisplay.TryGetValue(entry, out string disp))
-                                    {
-                                        argList[i] = disp;
-                                    }
-                                }
-                            }
-                        }
+                        names = new Dictionary<string, string>(StringComparer.Ordinal);
+                        positions = new Dictionary<string, string>(StringComparer.Ordinal);
                     }
+                    names[native] = display;
+                    positions["plr:" + native] = "plr:" + display;
                 }
+
+                if (names != null && ConsoleScript.Commands != null)
+                    RepairPlayerArguments(ConsoleScript.Commands, playerCount, names, positions);
 
                 PrepareConsoleFonts();
             }
             catch (Exception ex) { MPfixPlugin.Log.Debug("[名称显示] 修复控制台补全列表失败：" + ex.Message); }
+        }
+
+        private static void RepairPlayerArguments(List<Command> commands, int playerCount,
+            Dictionary<string, string> names, Dictionary<string, string> positions)
+        {
+            // Together appends players after selectors and shares the player list across commands.
+            var seen = new HashSet<List<string>>();
+            foreach (Command cmd in commands)
+            {
+                if (cmd?.argAutofill == null || cmd.argDescription == null) continue;
+                foreach (var pair in cmd.argAutofill)
+                {
+                    if ((uint)pair.Key >= (uint)cmd.argDescription.Length) continue;
+                    string kind = cmd.argDescription[pair.Key].Item1;
+                    var map = kind?.StartsWith("player", StringComparison.Ordinal) == true ? names
+                        : kind?.StartsWith("position", StringComparison.Ordinal) == true ? positions : null;
+                    var list = pair.Value;
+                    if (map == null || list == null || list.Count < playerCount || !seen.Add(list)) continue;
+                    for (int i = list.Count - playerCount; i < list.Count; i++)
+                        if (list[i] != null && map.TryGetValue(list[i], out string display))
+                            list[i] = display;
+                }
+            }
         }
 
         private static void PrepareConsoleFonts()
@@ -561,12 +552,13 @@ namespace DDEN.MPfix
             try
             {
                 if (!FontEnabled || !_needsUnicode) return;
-                Type consoleType = AccessTools.TypeByName("ConsoleScript");
-                if (consoleType == null) return;
-                object instance = AccessTools.Field(consoleType, "instance")?.GetValue(null)
-                    ?? AccessTools.Property(consoleType, "instance")?.GetValue(null);
-                if (instance is Component comp && comp != null)
+                var comp = ConsoleScript.instance;
+                if (comp != null)
                 {
+                    float now = Time.unscaledTime;
+                    if (comp == _preparedConsole && now < _nextConsoleFontCheck) return;
+                    _preparedConsole = comp;
+                    _nextConsoleFontCheck = now + 0.5f;
                     foreach (TMP_Text label in comp.GetComponentsInChildren<TMP_Text>(true))
                     {
                         if (label != null) PlayerNameFonts.Prepare(label);
@@ -631,6 +623,7 @@ namespace DDEN.MPfix
             if (!enabled && _wasEnabled || !running && _wasRunning)
             {
                 PlayerNameFonts.Clear();
+                _preparedConsole = null;
                 RestoreLabels();
                 Names.Clear(); ObservedText.Clear();
                 _needsUnicode = false;
