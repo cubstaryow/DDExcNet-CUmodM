@@ -4,7 +4,7 @@
 
 ## 1. 管理器与公共层
 
-DDEN 套件的插件组件为：Shared（公共层）、管理器、MPfix、性能跟踪器、性能跟踪器增强、存档编辑器、UnitListMgr 与 LoongNova。仓库另含独立工具 ServerManager、ModManager（内置 ModLoader），以及 SteamBridge、ServerManager.Support、DualProcess.Isolation 等配套组件；ET-Fix、DS Tool Extension、Embedded Shrapnel Overhaul 是独立外部模组，不随套件发布。
+DDEN 套件的插件组件为：Shared（公共层）、管理器、MPfix、性能跟踪器、性能跟踪器增强、存档编辑器、UnitListMgr 与 LoongNova。仓库另含独立工具 ServerManager、ModManager（内置 ModLoader），以及 SteamBridge、ServerManager.Support、DualProcess.Isolation 等配套组件；DS Tool Extension、Embedded Shrapnel Overhaul、EMI-CCL-Fix 是独立外部模组，不随套件发布。
 
 `DdenHub` 登记内部模块，管理器显示功能页与通用配置页。路由包括 `config:<id>`（内部配置）、`ext:<index>`（外部功能）和 `extconfig:<index>`（外部配置）。总览“配置”和全部配置“单独看”始终打开配置项，外部自绘页另有入口；总览和配置页按内容高度滚动。
 
@@ -95,9 +95,7 @@ Together 主机的原合成结果经 `Utils.Create` 生成；CCL 已有正常模
 
 性能跟踪器不安装 Harmony 补丁，只观察；详细场景统计默认关，手动导出才写日志。物理步数是调度，真实计时不可用时标不可用；CPU／GPU／呈现等待提供线索，不提供性能调用栈或断言唯一根因。“告警与联机反馈”页分别控制波动告警与 Together 探针，均默认关闭；探针限量保留原有 Together／LES 报错堆栈，并观察同步状态、主线程 CPU 与近 10 秒 1% 低帧估算，不发包、不改联机状态。2.2.0 直接观察 Unity 异常及独立堆栈，Unity 全部错误与联机相关错误分开计数；可选增强模块用独立 Harmony 计时细分调用组，基础跟踪器保持零补丁。增强默认关闭，不修改原逻辑、异常或网络。详见 [指标定义](perf-tracker.md)。
 
-## 8. 独立 ET 加热笼修复与验证边界
-
-[ET-Fix](../src/外部mod/ET-Fix/README.md) 独立于 DDEN 公共层，ET／CCL／Together 通过延迟反射，缺少对应接口停用相应功能。具体腐坏、热源过滤、保存与查询协议见 [专属细节](../src/外部mod/ET-Fix/docs/features.md)。
+## 8. 验证边界
 
 作者已在最新环境实际测试相关功能；离线检查模拟 Unity／传输边界，仅作回归，不等同实机画面与多人行为的全部覆盖。变更记录见 [CHANGE.md](../CHANGE.md)。
 

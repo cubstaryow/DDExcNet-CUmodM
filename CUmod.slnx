@@ -21,7 +21,6 @@
     <Project Path="src/DDEN.ExAPP/DDEN.DualProcess.Isolation/DDEN.DualProcess.Isolation.csproj" />
   </Folder>
   <Folder Name="/src/外部mod/">
-    <Project Path="src/外部mod/ET-Fix/ET-Fix.csproj" />
     <Project Path="src/外部mod/DS Tool Extension/DS Tool Extension.csproj" />
     <Project Path="src/外部mod/Embedded Shrapnel Overhaul/Embedded Shrapnel Overhaul.csproj" />
     <Project Path="src/外部mod/CUCharacterLib/CUCharacterLib.csproj" />

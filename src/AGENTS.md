@@ -18,7 +18,6 @@
 | `DDEN.tools/DDEN.NetPerfTracker.Enhanced` | 独立可选深层诊断，承载Together／LES／物体更新的纯计时Harmony钩子，默认关闭 |
 | `DDEN.tools/DDEN.reducer` | 减速器：只保留 ModLoader 查看／控制与 CPU 线程状态；无 MP 依赖或游戏逻辑补丁；旧 GUID／配置身份保留 |
 | `DDEN.tools/DDEN.ModLoader` | 独立BepInEx 5.x前置组件，安装到patchers；在普通插件创建前自动登记托管更新入口，观察及有界调度默认关闭。无Shared／Together硬引用，不作为普通插件加载，不修改磁盘DLL |
-| `外部mod/ET-Fix` | 独立ET加热笼修复，专属文档及检查在其目录内 |
 | `外部mod/DS Tool Extension` | 独立工具扩展（CCL 物品），专属文档在其目录内 |
 | `外部mod/CUCharacterLib` | 独立自定义角色库（CCL 底座、模板物种 + 身份叠加、图鉴 UI、存档/联机兼容）；API 文档见 [docs/cucharacterlib-api.md](../docs/cucharacterlib-api.md)，不随 DDEN 套件发布 |
 
@@ -28,6 +27,6 @@ SteamBridge 按用户要求另在本机 MP 连接菜单嵌入“Steam 转接专�
 
 前置Bootstrap是用户要求的加载阶段例外，不引用Shared或登记普通模块；通过版本化反射桥交由reducer绘制。默认只建有限目录，观察才安装纯计时，调度另需总开关与逐入口许可。FixedUpdate、识别到的物理／网络／输入／时间依赖及未知外来Harmony补丁只观察；不排队重放回调，不修改加载顺序或后台调用Unity。未知能力不代表延期安全，不能宣称已统一优化全部模组。
 
-独立外部模组不套用内部模块的Shared依赖要求，参照 [ET修复约束](外部mod/ET-Fix/AGENTS.md)，用L1桥交配置即可。
+独立外部模组不套用内部模块的Shared依赖要求，用L1桥交配置即可。
 
 新增或修改功能时先核对 [features.md](../docs/features.md) 的不变量，更新配置短说明、DdenDocs、玩家说明及相关技术文档，记录已验证和未验证范围。保持cfg键／网络协议／存档字段稳定；显示翻译不得改变逻辑身份。管理器、MPfix与性能跟踪器已支持中文／English，显示规范见docs/manager-ui-contract.md；保持旧模块及L1外部配置免检兼容。

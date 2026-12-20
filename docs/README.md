@@ -21,7 +21,6 @@
 | 多协作者与各 agent 工作说明 | [agent.md](../agent.md) / [AGENTS.md](../AGENTS.md) |
 | 当前变更与验证记录 | [CHANGE.md](../CHANGE.md) |
 | 双语范围与后续方案 | [localization-plan.md](localization-plan.md) |
-| 独立 ET 加热笼修复 | [ET-Fix](../src/外部mod/ET-Fix/README.md) |
 
 维护人员先读根目录 [agent.md](../agent.md)，选择 `agent/` 中对应协作者的工作说明，并阅读各源码目录的局部技术约束。根目录 `AGENTS.md` 是给工具发现用的简短索引。
 

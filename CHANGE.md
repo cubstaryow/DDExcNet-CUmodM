@@ -1,3 +1,10 @@
+## 2026-12-21 · 移除外部模组 ET-Fix
+
+- 按用户决定不再维护 `ET-Fix`（独立 ET 加热笼修复）：删除仓库 `src/外部mod/ET-Fix/`（18 个跟踪文件，含 `tests/HeatingCageFixTests/` 与本地 `bin/obj`）。工作区其余位置本来没有 ET-Fix 独立副本。
+- 清理仓库引用：`CUmod.slnx` 去掉 ET-Fix 项目；`scripts/release.ps1` 去掉 ET-Fix 外部模组构建项和相关注释；`README.md`、`docs/README.md`、`docs/features.md`（第 8 节改为验证边界）、`docs/development.md`、`docs/release-page.md`、`docs/release/INSTALL.md`、`docs/localization-plan.md`、`docs/cucorelib-api.md`、`docs/cumodm-integration.md`、`docs/description-audit.md`、`src/AGENTS.md`、`src/外部mod/EMI-CCL-Fix/AGENTS.md`、`agent/agent-cubstaryow.md` 中的现役列表、链接和相关段落同步清理；`交接文档.md` 的外部模组表／版本行／单 DLL 说明同步移除。
+- `EnhancedTools.Rewrite` 自己的内嵌加热笼修复、无电池修复及对旧独立 `ET-Fix` 的兼容检测属于该工程本身，未改动；其 README/源码里提到旧 ET-Fix 的历史与兼容说明保留。根 CHANGER 早期条目、`agent/agent-lead.md` 历史记录、Git 旧提交仅作历史留存。
+- 未改动游戏内插件目录。验证：`CUmod.slnx` 所有工程路径存在；`release.ps1` 不再含 ET-Fix 构建项；工作树提交后推送 `dev`。
+
 ## 2026-12-21 · 移除外部模组 DDEN.zpix 与 JDI-DDEN
 
 - 按用户决定不再维护 `DDEN.zpix`（zpix 像素字体注入）与 `JDI-DDEN`（工具撬石果修复）：删除 `src/外部mod/DDEN.zpix/`、`src/外部mod/JDI-DDEN/` 及工作区 `E:\临时\DDEN.zpix\`、`E:\临时\JDI-DDEN\`。

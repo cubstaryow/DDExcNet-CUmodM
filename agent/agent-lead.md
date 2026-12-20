@@ -58,3 +58,10 @@
 - `ShrapnelState.MaxShrapnel = 15` 统一钳制；`Reconcile`/`GetVisuals` 重写（只读不写、-1 不动）；`ShrapnelMinigameStartPatch` 联机预备 15 对象/owner、保持原版可见顺序、假肢贴图不覆盖；`Update` 联机阈值 34；新增 `ShrapnelMinigameEndPatch`；`PruneStale` 清理字典。
 - `ShrapnelNetwork`：令牌桶 30/s、来源白名单、距离 20、已满 15 忽略、状态钳 15；每 5 秒 FullSync 重发；爆炸来源 FIFO 256、只算主机/单机 StackTrace、只认 now>prev；`TurretShootPatch` 只哨兵射线候选肢体；PvP 用 `use_pvp_damage_model` 语义。
 - 验证：清 bin/obj 全量重编仓库 + 工作区均 0 警告 0 错误；DLL 1.2.5.0，46592 B，hash 5B63BE55…4A40249FF6；已部署客机/专服 `破片大修-Embedded Shrapnel Overhaul.dll` 与 dist；旧 1.2.4 备份 `E:\临时\临时文件\_backup_破片大修-Embedded Shrapnel Overhaul_1.2.4.dll`。未实机，未推送。
+
+## 2026-12-21 · 移除外部模组 ET-Fix
+
+- 按用户要求删除 `src/外部mod/ET-Fix/`（18 个跟踪文件，含 `tests/HeatingCageFixTests/`）；工作区无独立副本。
+- 清理 `CUmod.slnx`、`scripts/release.ps1`、`README.md`、README/docs/features/development/release-page/INSTALL/localization-plan/cucorelib-api/cumodm-integration/description-audit、`src/AGENTS.md`、`EMI-CCL-Fix/AGENTS.md`、`agent/agent-cubstaryow.md` 的现役引用；`交接文档.md` 同步；根 CHANGER 加 12-21 移除条目。
+- `EnhancedTools.Rewrite` 自身内嵌加热笼修复及对旧独立 ET-Fix 的兼容检测保留未动；历史 CHANGER / agent-lead 旧条目 / Git 旧提交保留。
+- 验证：`CUmod.slnx` 全部工程路径存在、`release.ps1` 无 ET-Fix 项、工作树仅预期修改；已推送 `origin/dev`。

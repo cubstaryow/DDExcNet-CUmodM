@@ -1,6 +1,6 @@
 # EMI-CCL-Fix — 协作者说明
 
-独立外部模组，L1 接入（不引用 `DDEN.Shared`，配置走反射约定），参照 [ET修复约束](../ET-Fix/AGENTS.md)。
+独立外部模组，L1 接入（不引用 `DDEN.Shared`，配置走反射约定）。
 
 ## 硬规则
 

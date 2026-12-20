@@ -20,7 +20,7 @@ src/DDEN.tools/DDEN.NetPerfTracker/          性能跟踪器
 src/DDEN.tools/DDEN.NetPerfTracker.Enhanced/ 性能跟踪器增强（可选）
 src/DDEN.tools/DDEN.reducer/                 减速器（不随套件插件包发布）
 src/DDEN.tools/DDEN.ModLoader/               前置模组入口登记／观察／试验调度，装在 patchers
-src/外部mod/                      独立外部模组（ET-Fix、DS Tool Extension、Embedded Shrapnel Overhaul 等），各自维护文档／检查／许可
+src/外部mod/                      独立外部模组（DS Tool Extension、Embedded Shrapnel Overhaul、EMI-CCL-Fix 等），各自维护文档／检查／许可
 tools/                            跨模块及 DDEN 组件的离线检查
 scripts/                          本机构建、套件打包与发布脚本
 docs/                             当前说明、接入协议与历史记录
@@ -34,7 +34,7 @@ docs/                             当前说明、接入协议与历史记录
 
 - 游戏：`L:\SteamLibrary\steamapps\common\Casualties Unknown`；路径可通过 `Directory.Build.props`或 `-p:GameDir=...`覆盖。
 - Unity 2022.3.62f3／Mono是引擎与运行时信息，不是游戏产品版本号。目标netstandard2.1，BepInEx 5、游戏自带HarmonyX和Newtonsoft.Json。
-- .NET SDK 10使用 `DDExcNet.slnf`（`CUmod.slnx` 的筛选器）构建发布组件；`CUmod.slnx` 是包含外部模组的整仓开发入口，项目清单只在该处维护。Shared以外的插件不得硬引用Together或QoL；ET-Fix还不得硬引用DDEN公共层；外部模组的具体依赖由各自项目说明维护，本次不作校对。
+- .NET SDK 10使用 `DDExcNet.slnf`（`CUmod.slnx` 的筛选器）构建发布组件；`CUmod.slnx` 是包含外部模组的整仓开发入口，项目清单只在该处维护。Shared以外的插件不得硬引用Together或QoL；独立外部模组的具体依赖由各自项目说明维护，本次不作校对。
 - 当前联机核对目标为Together 5.5.9、CUCoreLib 1.2.1（1.2／1.1 兼容）。只有对本机安装文件及明确测试过的接口作结论，更新后重新检查。
 
 ## 只构建
@@ -64,8 +64,6 @@ dotnet build DDExcNet.slnf -c Release -m:1 -nodeReuse:false -p:DeployOnBuild=fal
 `scripts/build.sh` 使用 Git Bash，默认只构建 `DDEN.Build.slnf` 的14个自有项目，不部署。`DDEN.Build.slnf` 与 `DDExcNet.slnf` 都是 `CUmod.slnx` 的筛选器，项目清单只在 `CUmod.slnx` 维护；外部模组保留在 `CUmod.slnx` 中但未纳入默认构建，避免外部项目硬编码依赖路径阻塞自有组件。`GAME_DIR` 环境变量可覆盖游戏依赖位置。`--servermanager-only` 只构建独立工具及四个依赖；工具自动输出 `dist/ServerManager-v1.0.3-beta/`，包含 exe、工具 DLL、deps/runtimeconfig 和 SteamBridge、Shared、Isolation、ServerManager.Support 四个自有 DLL，共8个文件，不包含第三方 DLL。
 
 显式 `--deploy` 才部署 Shared、管理器、MPfix、性能跟踪器、存档编辑器五个核心产物；`--no-saveeditor` 跳过编辑器部署，保留已安装文件。独立工具与转接插件通过服务器管理器配置，不混入核心部署。**等待用户游戏退出后再部署，不为部署强制结束进程**。部署目录为 `BepInEx/plugins/DDEN/`，不删除旧文件，不操作其它作者插件。
-
-CageFix现名 `ET-Fix.dll`。原GUID `com.dden.heatingcagefix`、cfg、存档键与网络频道保留。当前构建脚本不部署或清理外部模组；旧名迁移由用户退出游戏后单独处理。
 
 套件发布由 `scripts/package-suite.ps1` 完成：GitHub 三包（Suite 含 Shared、管理器、MPfix、UnitListMgr、SaveEditor、LoongNova；Perf 含跟踪器与增强；ServerManager 含专服工具与 Support／SteamBridge／Isolation 等）和 Nexus 两包（Suite 不含龙域武库；龙域武库单独包），以及 MANIFEST。`docs/release/INSTALL.md` 会作为专服包 README；配置、存档、第三方依赖和游戏文件不打包。详情见 [工作流程](workflow.md)。
 
@@ -129,7 +127,6 @@ dotnet run --no-build --project tools/HostAuthorityTests/HostAuthorityTests.cspr
 
 - `ApiSurfaceDump`：导出程序集 public API 清单，供版本间 diff 查找破坏性变更（工具，不是测试）。
 - `HarmonyPrefixOrderProbe`：验证两个 prefix 中高优先级返回 false 后低优先级是否仍执行（探针，不是测试）。
-- [ET-Fix 检查](../src/外部mod/ET-Fix/tests/HeatingCageFixTests)：腐坏／配方／保存／网络状态与实际 L1 扫描，Unity 和传输边界模拟。
 
 检查程序可能读取本机已安装程序集，但真实存档测试必须显式说明输入、只读或副本行为。不能默认把用户存档当写入测试夹具。检查依赖的 Shared 仅用于验证管理器接入，不会成为外部模组的发布依赖。离线检查模拟 Unity／传输／网络边界，不能替代游戏内实际确认。
 

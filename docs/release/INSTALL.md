@@ -1,6 +1,6 @@
 # DDExcNet 1.10.1 — 安装 / Installation
 
-本说明随专用服务器管理器包附带，也适用于 DDEN 套件。现有 DLL / GUID / 配置仍使用 DDEN 名称。ET-Fix、DS Tool Extension、Embedded Shrapnel Overhaul 是独立外部模组，不含在本包中。
+本说明随专用服务器管理器包附带，也适用于 DDEN 套件。现有 DLL / GUID / 配置仍使用 DDEN 名称。DS Tool Extension、Embedded Shrapnel Overhaul、EMI-CCL-Fix 是独立外部模组，不含在本包中。
 
 ## 中文
 
