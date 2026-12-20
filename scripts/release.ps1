@@ -69,7 +69,7 @@ try {
     }
     # 注意：发布包 = **DDEN 八个组件**（公共层 / 管理器 / 多人修复 / 性能跟踪器 / 性能深度诊断 / 存档编辑器 / 单位清单管理器 / 龙灼线束）。
     # 独立外部模组「ET-Fix（ET 加热笼修复）」**不随本包发布**，它有自己的仓库与发布节奏；
-    # 本脚本不会构建或部署外部模组；JDI-DDEN同样不随包发布。
+    # 本脚本不会构建或部署外部模组。
     foreach ($pair in $releaseBin.GetEnumerator()) {
         if (-not (Test-Path -LiteralPath $pair.Value -PathType Leaf)) { throw "缺少产物：$($pair.Value)（先构建 Release）" }
         $projectName = if ($pair.Key -eq 'DDExcNet-CUmodM.dll') { 'DDExcNet.CUmodM' } else { [IO.Path]::GetFileNameWithoutExtension($pair.Key) }
@@ -151,7 +151,6 @@ try {
     # 无资源的模组才只放单个 DLL。
     $externalMods = @(
         @{ Name = 'ET-Fix';            Project = 'src/外部mod/ET-Fix/ET-Fix.csproj';                         Dll = 'ET-Fix.dll';            Assets = @() },
-        @{ Name = 'JDI-DDEN';          Project = 'src/外部mod/JDI-DDEN/JDI-DDEN.csproj';                     Dll = 'JDI-DDEN.dll';          Assets = @() },
         @{ Name = 'DS Tool Extension'; Project = 'src/外部mod/DS Tool Extension/DS Tool Extension.csproj';   Dll = 'DS Tool Extension.dll'; Assets = @('figure', 'audio', 'zh-CN.json', 'EN.json') }
     )
     $otherRoot = Join-Path $dist 'other'

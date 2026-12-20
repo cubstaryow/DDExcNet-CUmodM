@@ -91,7 +91,6 @@ GitHub 套件包包含以上全部插件组件；Nexus 主包不包含龙域武�
 
 - **EnhancedTools.Rewrite（ETR）1.0.2**：Enhanced Tools 的重写版本。普通材料袋（改良材料袋、高级材料袋、军用补给袋）已跟随游戏 1.1.0，只存放材料、不存放子弹；实验性材料袋 `labmaterialpouch` 保持原有特殊行为。
 - **ET-Fix（独立 ET 修复）**：修正 ET 加热笼关闭后仍腐坏、仍可作为合成热源的问题，支持记住开关与联机确认。需要 Enhanced Tools 与 CUCoreLib，可不安装 DDEN。见 [独立说明](src/外部mod/ET-Fix/README.md)。
-- **JDI-DDEN（工具撬石果）**：把带 `tool` 标签的物品拖到封闭石果上即可打开；单机/主机本地执行，客机通过 Together 请求主机。见 [独立说明](src/外部mod/JDI-DDEN/README.md)。
 
 ## 已知限制
 

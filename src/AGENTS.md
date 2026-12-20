@@ -19,7 +19,6 @@
 | `DDEN.tools/DDEN.reducer` | 减速器：只保留 ModLoader 查看／控制与 CPU 线程状态；无 MP 依赖或游戏逻辑补丁；旧 GUID／配置身份保留 |
 | `DDEN.tools/DDEN.ModLoader` | 独立BepInEx 5.x前置组件，安装到patchers；在普通插件创建前自动登记托管更新入口，观察及有界调度默认关闭。无Shared／Together硬引用，不作为普通插件加载，不修改磁盘DLL |
 | `外部mod/ET-Fix` | 独立ET加热笼修复，专属文档及检查在其目录内 |
-| `外部mod/JDI-DDEN` | 独立工具撬石果修复，专属文档及检查在其目录内 |
 | `外部mod/DS Tool Extension` | 独立工具扩展（CCL 物品），专属文档在其目录内 |
 | `外部mod/CUCharacterLib` | 独立自定义角色库（CCL 底座、模板物种 + 身份叠加、图鉴 UI、存档/联机兼容）；API 文档见 [docs/cucharacterlib-api.md](../docs/cucharacterlib-api.md)，不随 DDEN 套件发布 |
 

@@ -4,7 +4,7 @@
 
 ## 1. 管理器与公共层
 
-DDEN 套件的插件组件为：Shared（公共层）、管理器、MPfix、性能跟踪器、性能跟踪器增强、存档编辑器、UnitListMgr 与 LoongNova。仓库另含独立工具 ServerManager、ModManager（内置 ModLoader），以及 SteamBridge、ServerManager.Support、DualProcess.Isolation 等配套组件；ET-Fix、JDI-DDEN、DS Tool Extension 是独立外部模组，不随套件发布。
+DDEN 套件的插件组件为：Shared（公共层）、管理器、MPfix、性能跟踪器、性能跟踪器增强、存档编辑器、UnitListMgr 与 LoongNova。仓库另含独立工具 ServerManager、ModManager（内置 ModLoader），以及 SteamBridge、ServerManager.Support、DualProcess.Isolation 等配套组件；ET-Fix、DS Tool Extension、Embedded Shrapnel Overhaul 是独立外部模组，不随套件发布。
 
 `DdenHub` 登记内部模块，管理器显示功能页与通用配置页。路由包括 `config:<id>`（内部配置）、`ext:<index>`（外部功能）和 `extconfig:<index>`（外部配置）。总览“配置”和全部配置“单独看”始终打开配置项，外部自绘页另有入口；总览和配置页按内容高度滚动。
 

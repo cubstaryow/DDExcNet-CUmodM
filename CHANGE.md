@@ -1,3 +1,11 @@
+## 2026-12-21 · 移除外部模组 DDEN.zpix 与 JDI-DDEN
+
+- 按用户决定不再维护 `DDEN.zpix`（zpix 像素字体注入）与 `JDI-DDEN`（工具撬石果修复）：删除 `src/外部mod/DDEN.zpix/`、`src/外部mod/JDI-DDEN/` 及工作区 `E:\临时\DDEN.zpix\`、`E:\临时\JDI-DDEN\`。
+- 清理仓库引用：`CUmod.slnx` 去掉 JDI-DDEN 项目；`scripts/release.ps1` 的外部模组列表与注释去掉 JDI-DDEN；`README.md`、`docs/README.md`、`docs/features.md`、`docs/development.md`、`docs/release-page.md`、`docs/release/INSTALL.md`、`docs/description-audit.md`、`src/AGENTS.md`、`agent/agent-cubstaryow.md` 中的当前列表／链接同步移除。根 CHANGER 早期条目、`agent/agent-lead.md` 历史记录、DS Tool Extension 的历史 CHANGER 条目与 Git 旧提交仅作历史留存。
+- 封面工具 `E:\临时\图片脚本\`：把原 `DDEN.zpix` 的 `zpix.ttf` 字体保留为 `图片脚本\zpix.ttf`（同一 SHA256 `A67917D9…0737E828`），`gen_cover.py` 默认字体改指该文件并移除 `JDI-DDEN` 预设；`README.md` 同步；冒烟生成临时图正常。
+- 未改动游戏内已安装插件目录；`E:\临时\临时文件\DDEN_backup_1.10.0\JDI-DDEN.dll` 为旧备份，留在临时文件里。
+
+
 ## 2026-12-20 · 源码目录整理：DDEN.tools 与 DDEN.LoongNovaCharacter
 
 - **目录**：将 `src/DDEN.NetPerfTracker`、`src/DDEN.NetPerfTracker.Enhanced`、`src/DDEN.reducer`、`src/DDEN.ModLoader` 迁入 `src/DDEN.tools/`（项目名、程序集名不变）；`decomp/loongnovaCharacter` 正式迁入 `src/DDEN.LoongNovaCharacter/`，工程文件更名为 `DDEN.LoongNovaCharacter.csproj`，程序集名、根命名空间、源码命名空间、嵌入资源逻辑名与插件显示名统一为 `DDEN.LoongNovaCharacter`（插件 GUID `com.dden.loongnovacharacter`、角色 ID `dden.loongnova.character`、存档身份保持兼容），加入 `CUmod.slnx`，不进入 `DDEN.Build.slnf` / `DDExcNet.slnf`。

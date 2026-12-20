@@ -89,7 +89,7 @@ GitHub 附件共四个：
 
 关闭游戏后，把包内 dll 一起放进 `BepInEx/plugins/DDEN/`，替换同名文件，不要新旧并存。公共层必须保留；性能跟踪器、深层诊断、存档编辑器、物品工具、龙域武库可按需选装。
 
-`ET-Fix`、`JDI-DDEN`、`DS Tool Extension` 是独立外部模组，不随本包发布。`EnhancedTools.Rewrite` 同样独立发布。
+`ET-Fix`、`DS Tool Extension`、`Embedded Shrapnel Overhaul` 是独立外部模组，不随本包发布。`EnhancedTools.Rewrite` 同样独立发布。
 
 进游戏按管理器快捷键（默认 F11）打开面板，也可在控制台输入 `dden`；与其他模组撞键时管理器会自动换键并保存，以界面显示为准。
 

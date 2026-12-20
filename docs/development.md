@@ -20,7 +20,7 @@ src/DDEN.tools/DDEN.NetPerfTracker/          性能跟踪器
 src/DDEN.tools/DDEN.NetPerfTracker.Enhanced/ 性能跟踪器增强（可选）
 src/DDEN.tools/DDEN.reducer/                 减速器（不随套件插件包发布）
 src/DDEN.tools/DDEN.ModLoader/               前置模组入口登记／观察／试验调度，装在 patchers
-src/外部mod/                      独立外部模组（ET-Fix、JDI-DDEN、DS Tool Extension 等），各自维护文档／检查／许可
+src/外部mod/                      独立外部模组（ET-Fix、DS Tool Extension、Embedded Shrapnel Overhaul 等），各自维护文档／检查／许可
 tools/                            跨模块及 DDEN 组件的离线检查
 scripts/                          本机构建、套件打包与发布脚本
 docs/                             当前说明、接入协议与历史记录
@@ -34,7 +34,7 @@ docs/                             当前说明、接入协议与历史记录
 
 - 游戏：`L:\SteamLibrary\steamapps\common\Casualties Unknown`；路径可通过 `Directory.Build.props`或 `-p:GameDir=...`覆盖。
 - Unity 2022.3.62f3／Mono是引擎与运行时信息，不是游戏产品版本号。目标netstandard2.1，BepInEx 5、游戏自带HarmonyX和Newtonsoft.Json。
-- .NET SDK 10使用 `DDExcNet.slnf`（`CUmod.slnx` 的筛选器）构建发布组件；`CUmod.slnx` 是包含外部模组的整仓开发入口，项目清单只在该处维护。Shared以外的插件不得硬引用Together或QoL；ET-Fix、JDI-DDEN还不得硬引用DDEN公共层；外部模组的具体依赖由各自项目说明维护，本次不作校对。
+- .NET SDK 10使用 `DDExcNet.slnf`（`CUmod.slnx` 的筛选器）构建发布组件；`CUmod.slnx` 是包含外部模组的整仓开发入口，项目清单只在该处维护。Shared以外的插件不得硬引用Together或QoL；ET-Fix还不得硬引用DDEN公共层；外部模组的具体依赖由各自项目说明维护，本次不作校对。
 - 当前联机核对目标为Together 5.5.9、CUCoreLib 1.2.1（1.2／1.1 兼容）。只有对本机安装文件及明确测试过的接口作结论，更新后重新检查。
 
 ## 只构建
