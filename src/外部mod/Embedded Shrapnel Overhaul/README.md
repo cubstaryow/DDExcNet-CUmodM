@@ -1,8 +1,8 @@
 # Embedded Shrapnel Overhaul（原 ShrapnelVariants · 更多破片）
 
-《Casualties Unknown》的独立外部模组：新增玻璃 / 金属视觉碎片变体，并按伤害来源调整弹出的弹片数量与材质。
+《Casualties Unknown》的独立外部模组：新增玻璃 / 金属 / 钟乳石视觉碎片变体，并按伤害来源调整弹出的弹片数量与材质。
 
-当前版本：**1.2.5**（程序集 / 插件显示名 `Embedded Shrapnel Overhaul`，原名 `ShrapnelVariants`；GUID `local.casualtiesunknown.randomshrapnelpieces` 保持不变，配置文件名 / 网络频道不变）。
+当前版本：**1.2.6**（程序集 / 插件显示名 `Embedded Shrapnel Overhaul`，原名 `ShrapnelVariants`；GUID `local.casualtiesunknown.randomshrapnelpieces` 保持不变，配置文件名 / 网络频道不变）。
 
 ## 来源
 
@@ -18,18 +18,20 @@
 | 灯泡在头部槽位爆裂（`lightbulb`，`CustomItemBehaviour.Update`） | 2–4 | 100% 玻璃 |
 | 炮塔 / 枪地雷 / 陷阱弹击杀（`TurretScript.Shoot`，原版写 3–5） | 4–5 | 100% 金属 |
 | 员工手枪等低伤害枪击（`GuardScript.Fire` → `TurretScript.Shoot`，原版写 1–2） | 1–2 | 100% 金属 |
-| 地雷爆炸（`MineScript.Update` / `OnDestroy` 引发的 `CreateExplosion`） | 4–5 | 80% 金属、20% 木头 |
+| 地雷爆炸（`MineScript.Update` / `OnDestroy` 引发的 `CreateExplosion`） | 4–5 | 60% 金属、20% 木头、20% 玻璃 |
 | 炸药爆炸（`CustomItemBehaviour.DynamiteExplode` 引发的 `CreateExplosion`） | 4–5 | 100% 木头 |
-| 受损炮塔自毁（`TurretScript.Update` 引发的 `CreateExplosion`） | 4–5 | 90% 金属、10% 木头 |
-| 通用爆炸（其余 `CreateExplosion`，包括重力袋等；来源不归入上面三种爆炸时） | 4–5 | 木头 / 玻璃 / 金属各 1/3 |
+| 受损炮塔自毁（`TurretScript.Update` 引发的 `CreateExplosion`） | 4–5 | 80% 金属、10% 木头、10% 玻璃 |
+| 通用爆炸（其余 `CreateExplosion`，包括重力袋等；来源不归入上面三种爆炸时） | 4–5 | 木头 / 金属 / 玻璃随机（各 1/3） |
 | 注射器事故（`SyringeMinigame.Update` 拔针过深） | 1 | 100% 金属 |
+| 被普通钟乳石（`stalactite`）坠落命中并实际扣除肢体生命（`DamagingCrate.OnCollisionEnter2D`） | 1–2（先判定 70% 概率，否则 0 片） | 100% 钟乳石破片 |
 
-分布与数量表在 `ShrapnelProfile` / `ShrapnelProfiles` 中（`GroundGlass`、`Lightbulb`、`Bullet`、`SmallBullet`、`MineExplosion`、`DynamiteExplosion`、`TurretExplosion`、`GenericExplosion`、`Syringe`）。`TurretScript.Shoot` 命中的数量由原版写下的值决定：≤2 走 `SmallBullet`，≥3 走 `Bullet`。**1.2.5 起每个肢体最多 15 片**（`ShrapnelState.MaxShrapnel = 15`）：达到上限后新的来源不再累加，材质表也不会超过 15；上限同时约束网络字段与拔出小游戏的对象数量。
+分布与数量表在 `ShrapnelProfile` / `ShrapnelProfiles` 中（`GroundGlass`、`Lightbulb`、`Bullet`、`SmallBullet`、`MineExplosion`、`DynamiteExplosion`、`TurretExplosion`、`GenericExplosion`、`Syringe`、`Stalactite`）。`TurretScript.Shoot` 命中的数量由原版写下的值决定：≤2 走 `SmallBullet`，≥3 走 `Bullet`。**1.2.5 起每个肢体最多 15 片**（`ShrapnelState.MaxShrapnel = 15`）：达到上限后新的来源不再累加，材质表也不会超过 15；上限同时约束网络字段与拔出小游戏的对象数量。
 
 **视觉**
-- 每个受伤肢体记录一份材质列表（`ShrapnelState.CategoriesByLimb`，`Wood` / `Glass` / `Metal`），抽出弹片的迷你游戏（`ShrapnelMinigame`）按材质把碎片渲染为：
+- 每个受伤肢体记录一份材质列表（`ShrapnelState.CategoriesByLimb`，`Wood` / `Glass` / `Metal` / `Stalactite`），抽出弹片的迷你游戏（`ShrapnelMinigame`）按材质把碎片渲染为：
   - 金属 → `metalSplinter.png`（1.2.4 起为梦角新做的金属碎片贴图，26×138 RGBA PNG，由 `Resources/Embedded/metalSplinter.png` 内嵌；1.2.3 及以前是旧 DLL 的原版内嵌贴图）
   - 玻璃 → `glassSplinter.png`（1.2.4 起为梦角新做的玻璃碎片贴图，26×138 RGBA PNG，由 `Resources/Embedded/glassSplinter.png` 内嵌；1.2.3 及以前是旧 DLL 的原版内嵌贴图）
+  - 钟乳石 → `stalactiteSplinter.png`（1.2.6 起为梦角新做的「钟乳石破片.png」，26×138 RGBA PNG，1769 B，由 `Resources/Embedded/stalactiteSplinter.png` 内嵌）
   - 木头 → 保持原版碎片贴图（`ResolveSprite` 返回原 `original`）
 - `ShrapnelMinigame.Start` / `Update` 的后缀补丁会在碎片数超过原版 5 个对象时克隆出额外对象并重新分配位置（沿用旧模组做法），并把材质贴图套回。
 - 抽走弹片时，`ShrapnelState.TrimToCount` / `Update` 后置会把记录的材质列表裁到剩余数量。
@@ -59,6 +61,15 @@
 - 频道名：`shrapnelvariants.shard.sync.v1`；消息类型：`1 = Request(来源, 肢体)`（客机→主机），`2 = State(肢体, 数量, 材质列表)`（主机→其余客户端，`Net.Server_SendToClients(..., ServerMain.AllClientIdsExceptHost)`）。
 - **真正软依赖**（1.2.5）：联机依赖 **Together / CasualtiesMP 5.5.9**，但本程序集只有 `TogetherBridge.cs` 引用 Together / LiteNetLib 类型，并且这些方法只在 `ShrapnelNetwork.Available`（CasualtiesMP 已加载）后才会被调用；未安装 Together 时不 patch 任何 Together 类型、不注册频道、不触碰 Together 程序集，按单机本地 profile 运行。
 - 本模组只负责“弹片数量/材质/视觉”的同步；生命值、出血、真正拔出后的原版小游戏网络交互仍走 Together 5.5.9 自己的 `ShrapnelMinigame` 补丁。
+
+## 1.2.6：普通钟乳石破片与材质概率调整
+
+- **分布调整**（`ShrapnelProfiles`）：`MineExplosion` 4–5 → 60% 金属 / 20% 木头 / 20% 玻璃；`TurretExplosion` 4–5 → 80% 金属 / 10% 木头 / 10% 玻璃；`GenericExplosion` 4–5 保持木头 / 金属 / 玻璃各 1/3；其余（踩玻璃 3–5 玻璃、灯泡 2–4 玻璃、炮塔/枪地雷/陷阱 4–5 金属、员工手枪 1–2 金属、炸药 4–5 木头、注射器 1 金属）不变。
+- **普通钟乳石命中**：新挂 `DamagingCrate.OnCollisionEnter2D`（`StalactiteHitPatch`）。游戏里普通 `stalactite` 与冰 `icestalactite` 的击中代码共用这一方法（都是 `type = 1`、命中音都是 `stalactitehit`）；本补丁用同一物件上的 `BuildingEntity.id == "stalactite"` 只识别**普通钟乳石**，冰钟乳石暂不产生破片。
+- **只在实际扣血时判定**：Prefix 在呼叫原方法前记下目标肢体（与游戏相同的 `Body.LimbFromObject(collision.gameObject, collision.GetContact(0).point)`）及 `muscleHealth` / `skinHealth`；Postfix 只在两项生命值至少一项发生变化（即原方法通过了速度/类型守卫并真正扣了肢体生命）时才继续。**不重复扣任何生命值**，只做破碎片判定。
+- **概率与数量**：命中并扣血后 `UnityEngine.Random.value < 0.7f`（70%）才留下碎片；成功后 `Gain(limb, ShardSource.Stalactite)` 走 `Stalactite` 档位：`ShrapnelProfile(1, 2)`（1–2 片，100% `ShrapnelVisualCategory.Stalactite`）。未中 30% 不加任何东西；仍受每肢 15 片上限和主机权威同步约束。
+- **新贴图与网络**：`Resources/Embedded/stalactiteSplinter.png`（1769 B，26×138 RGBA 标准 PNG，SHA256 `A03F2572…A41B3275`）内嵌进 DLL；`ShrapnelVisualCategory.Stalactite = 3`（追加，旧值 0–2 不变）；`ShardSource.Stalactite = 10`（追加）；客机请求白名单、主机广播与客机接收的材质值过滤都接受到 3 / 10。
+- **验证边界**：清 `bin`/`obj` 全量 Release 重建 0 警告 0 错误；尚未实机验证。需测：普通钟乳石落到玩家身上且实际扣血时约 70% 出现 1–2 片钟乳石破片、30% 不出现、无额外扣血；冰钟乳石命中暂不出新破片；慢速/未命中不误出；拔出时能用新贴图显示并正常移除；联机两端一致；以及调整后的地雷/炮塔自毁材质比例。
 
 ## 1.2.5：上限 15 与健壮性加固
 
@@ -105,6 +116,7 @@ dotnet build "src\外部mod\Embedded Shrapnel Overhaul\Embedded Shrapnel Overhau
 - 1.2.1 已做：Release 编译 0 警告 0 错误；DLL 内含两张原版内嵌图像数据；类型表确认现代补丁类（GroundGlassPatch / CustomItemBehaviourUpdatePatch / TurretShootPatch / SyringeMinigamePatch / WorldGenerationCreateExplosionPatch / ShardPatchRecover）均在，旧转译器类（ShrapnelTranspilers）已不存在。
 - 1.2.3 已由梦角实机验证全项正常（炮塔/枪地雷、员工手枪、注射器事故 1 金属、>5 片客机拔片等）；更名后版本与逻辑未变。1.2.4 只换了内嵌的金属/玻璃两张贴图（26×138 RGBA）并升版，玩法逻辑未改。
 - **1.2.5 尚未在游戏内实测**：仓库与工作区清 `bin`/`obj` 后全量 Release 重建 0 警告 0 错误；需验证 ① 不装 Together 单机能加载并正常出片、拔片；② 联机炮塔/枪地雷 4–5 金属、员工手枪 1–2 金属、注射器 1 金属、踩玻璃 3–5 玻璃、爆炸各档与拔片（含 6–15 片）；③ 累计到 15 片后不再增加；④ 日志 `patched:` 出现 `MinigameBase.EndMinigame` 与四条 `Together.*` 桥（`Together.MinigameMPManager+ShrapnelMinigameSession.Init` 手动挂载日志）、`shard sync channel registered.`。
+- **1.2.6 尚未在游戏内实测**：新增普通钟乳石破片（70% → 1–2 片，不额外扣血）及三档材质概率调整；编译与内嵌资源已核对，等待梦角实机确认。日志应列出 `patched: DamagingCrate.OnCollisionEnter2D`，调试日志里普通钟乳石命中成功会出现 `ordinary stalactite hit: ...` 行。
 - 日志 `patched:` 应出现原有挂点，以及 `Together.TrapClaim.ApplyBoomLimb`、`Together.TrapClaim.ApplyGlassLimb`、`Together.TurretScript_Shoot_MultiplayerPatch.Stolen_ShootApplyDamageLimb`、`Together.MinigameBase_EndMinigame_MultiplayerPatch.Server_SyringMinigame_BrokeNeedle`。
 
 ## 维护

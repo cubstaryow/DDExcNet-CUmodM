@@ -20,6 +20,7 @@ namespace EmbeddedShrapnelOverhaul
         GenericExplosion = 7,
         Syringe = 8,
         SmallBullet = 9,
+        Stalactite = 10,
     }
 
     /// <summary>
@@ -77,6 +78,7 @@ namespace EmbeddedShrapnelOverhaul
                 case ShardSource.TurretExplosion: return ShrapnelProfiles.TurretExplosion;
                 case ShardSource.Syringe: return ShrapnelProfiles.Syringe;
                 case ShardSource.SmallBullet: return ShrapnelProfiles.SmallBullet;
+                case ShardSource.Stalactite: return ShrapnelProfiles.Stalactite;
                 default: return ShrapnelProfiles.GenericExplosion;
             }
         }
@@ -237,7 +239,7 @@ namespace EmbeddedShrapnelOverhaul
                 for (int i = 0; i < n; i++)
                 {
                     byte c = rawCats != null && i < rawCats.Length ? rawCats[i] : (byte)ShrapnelVisualCategory.Metal;
-                    cats.Add(c <= (byte)ShrapnelVisualCategory.Metal ? (ShrapnelVisualCategory)c : ShrapnelVisualCategory.Metal);
+                    cats.Add(c <= (byte)ShrapnelVisualCategory.Stalactite ? (ShrapnelVisualCategory)c : ShrapnelVisualCategory.Metal);
                 }
                 ShrapnelState.SetRemote(limb, n, cats);
                 if (Plugin.DebugLog)
@@ -255,7 +257,8 @@ namespace EmbeddedShrapnelOverhaul
                 || source == ShardSource.Lightbulb
                 || source == ShardSource.Bullet
                 || source == ShardSource.SmallBullet
-                || source == ShardSource.Syringe;
+                || source == ShardSource.Syringe
+                || source == ShardSource.Stalactite;
         }
 
         private static bool AllowRequest(Body body)

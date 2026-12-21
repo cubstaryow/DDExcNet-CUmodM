@@ -65,3 +65,10 @@
 - 清理 `CUmod.slnx`、`scripts/release.ps1`、`README.md`、README/docs/features/development/release-page/INSTALL/localization-plan/cucorelib-api/cumodm-integration/description-audit、`src/AGENTS.md`、`EMI-CCL-Fix/AGENTS.md`、`agent/agent-cubstaryow.md` 的现役引用；`交接文档.md` 同步；根 CHANGER 加 12-21 移除条目。
 - `EnhancedTools.Rewrite` 自身内嵌加热笼修复及对旧独立 ET-Fix 的兼容检测保留未动；历史 CHANGER / agent-lead 旧条目 / Git 旧提交保留。
 - 验证：`CUmod.slnx` 全部工程路径存在、`release.ps1` 无 ET-Fix 项、工作树仅预期修改；已推送 `origin/dev`。
+
+## 2026-12-21 · Embedded Shrapnel Overhaul 1.2.6
+
+- 梦角调整分布并新增普通钟乳石破片：MineExplosion 4–5 金属 .6/木 .2/玻璃 .2；TurretExplosion 4–5 金属 .8/木 .1/玻璃 .1；GenericExplosion 木/金属/玻璃各 1/3；其余不变。
+- 新增 `StalactiteHitPatch` 挂 `DamagingCrate.OnCollisionEnter2D`：只识别 `BuildingEntity.id == "stalactite"`（普通），Prefix 快照将命中的 limb 的 musckle/skin，Postfix 仅在生命确实变化后 70% 概率 `Gain(limb, ShardSource.Stalactite)`（1–2 片钟乳石破片），不改原伤害。冰 `icestalactite` 暂不触发。
+- 新内嵌资源 `Resources/Embedded/stalactiteSplinter.png`（取自 `贴图\钟乳石破片.png`，1769 B，26×138 RGBA，SHA256 A03F2572…A41B3275）；新枚举 `ShrapnelVisualCategory.Stalactite = 3`、`ShardSource.Stalactite = 10`；白名单、材质过滤同步。
+- 清 bin/obj 全量重编仓库+工作区 0 警告 0 错误；DLL 1.2.6.0，50176 B，hash 7DBDAE75…9B935912，DLL 内验证三张 PNG 完整字节。已部署客机/专服 `破片大修-Embedded Shrapnel Overhaul.dll` 与 dist；旧 1.2.5 备份 `_backup_破片大修-Embedded Shrapnel Overhaul_1.2.5.dll`。未实机，未推送。
