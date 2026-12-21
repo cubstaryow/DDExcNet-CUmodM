@@ -102,6 +102,7 @@ namespace CUCharacterLib
                         MultiplayerBridge.SendToClient(clientId, Channel, new JObject
                         {
                             ["characterId"] = characterId,
+                            ["instance"] = Instance(body),
                             ["key"] = key,
                             ["value"] = bag.Values[key].DeepClone()
                         });
@@ -122,7 +123,7 @@ namespace CUCharacterLib
             if (CharacterRuntime.IsMultiplayerActive && CharacterRuntime.TryGetId(body, out var characterId) &&
                 CharacterRuntime.TryGetClientIdForBody(body, out var clientId) && clientId != 0)
             {
-                try { MultiplayerBridge.SendToClient(clientId, Channel, new JObject { ["characterId"] = characterId, ["key"] = key.Trim(), ["removed"] = true }); } catch { }
+                try { MultiplayerBridge.SendToClient(clientId, Channel, new JObject { ["characterId"] = characterId, ["instance"] = Instance(body), ["key"] = key.Trim(), ["removed"] = true }); } catch { }
             }
             return true;
         }
@@ -169,9 +170,18 @@ namespace CUCharacterLib
                 bag.Values[property.Name] = property.Value != null ? property.Value.DeepClone() : JValue.CreateNull();
         }
 
+        private static string Instance(Body body) =>
+            CharacterRuntime.TryGetInstanceId(body, out var id) ? id : null;
+
+        private static bool MatchesInstance(Body body, JObject packet)
+        {
+            string id = packet?.Value<string>("instance");
+            return string.IsNullOrEmpty(id) || id == Instance(body);
+        }
+
         private static void ApplyValue(Body body, string characterId, JObject payload)
         {
-            if (body == null || payload == null || !CharacterRuntime.Is(body, characterId)) return;
+            if (body == null || payload == null || !CharacterRuntime.Is(body, characterId) || !MatchesInstance(body, payload)) return;
             string key = payload.Value<string>("key");
             if (string.IsNullOrWhiteSpace(key)) return;
             // A delayed full snapshot must not undo a newer push or resurrect a deleted key.
@@ -210,15 +220,12 @@ namespace CUCharacterLib
             try
             {
                 if (!MultiplayerBridge.IsRunning || !MultiplayerBridge.IsServer) return new JObject { ["ok"] = false, ["reason"] = "not-server" };
-                Body body = null;
-                if (sender == 0) CharacterRuntime.TryGetLocalBody(out body);
-                else CharacterRuntime.TryGetBodyForClientId(sender, out body);
-                if (body == null) return new JObject { ["ok"] = false, ["reason"] = "no-body-for-client" };
+                if (!CharacterRuntime.TryResolveSender(sender, out var body)) return new JObject { ["ok"] = false, ["reason"] = "no-body-for-client" };
                 var requested = (packet as JObject)?.Value<string>("characterId");
                 if (!CharacterRuntime.TryGetId(body, out var id) ||
                     (!string.IsNullOrEmpty(requested) && !string.Equals(requested, id, StringComparison.OrdinalIgnoreCase)))
                     return new JObject { ["ok"] = false, ["reason"] = "character-not-ready" };
-                return new JObject { ["ok"] = true, ["characterId"] = id, ["states"] = CaptureForSave(body, network: true) ?? new JObject() };
+                return new JObject { ["ok"] = true, ["characterId"] = id, ["instance"] = Instance(body), ["states"] = CaptureForSave(body, network: true) ?? new JObject() };
             }
             catch (Exception ex)
             {
@@ -230,7 +237,8 @@ namespace CUCharacterLib
         internal static void MaybeRequestSync(Body localBody)
         {
             if (localBody == null || !CharacterRuntime.IsMultiplayerActive || MultiplayerBridge.IsServer) return;
-            if (!CharacterRuntime.IsLocalBody(localBody) || !CharacterRuntime.TryGetId(localBody, out var requestedId)) return;
+            if (!CharacterRuntime.IsLocalBody(localBody) || !CharacterRuntime.TryGetId(localBody, out var requestedId) ||
+                !CharacterRuntime.TryGetInstanceId(localBody, out var requestedInstance)) return;
             if (SyncRequested.TryGetValue(localBody, out var previous) &&
                 (previous.Complete || Time.unscaledTime < previous.Deadline)) return;
             var marker = new SyncMarker();
@@ -248,7 +256,7 @@ namespace CUCharacterLib
                     // Ignore a late reply from a previous session/reset as well as a stale character reply.
                     if (!SyncRequested.TryGetValue(localBody, out var current) || !ReferenceEquals(current, marker)) return;
                     // A reply that arrives after the body switched characters must not leak the old state.
-                    if (!CharacterRuntime.Is(localBody, requestedId)) { RemoveMarker(localBody, marker); return; }
+                    if (!CharacterRuntime.Is(localBody, requestedId) || requestedInstance != Instance(localBody) || !MatchesInstance(localBody, reply)) { RemoveMarker(localBody, marker); return; }
                     var returnedId = reply.Value<string>("characterId");
                     if (returnedId != null && !string.Equals(returnedId, requestedId, StringComparison.OrdinalIgnoreCase))
                     { RemoveMarker(localBody, marker); return; }

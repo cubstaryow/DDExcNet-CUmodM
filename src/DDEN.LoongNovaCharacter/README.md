@@ -22,7 +22,7 @@
 | 模板物种 | `experiment`（`Body.charType` 仍为 0，不扩展原生角色枚举） |
 | 属性 | STR 12 / RES 12 / INT 12，成长倍率均为 1.5 |
 | 图鉴立绘 | 使用龙主提供的「疑惑」幼龙云图（`assets/portrait.png`，781×612 RGBA 透明底，0.1.0 内嵌资源）；不依赖皮肤模组 |
-| 玩家外观 | `Tint = Color.white`，不再叠自身染色。**直接读取** `BepInEx/plugins/CustomSprites/幼龙云` 下的 Body/Head PNG，加载为 PPU 8、中心枢轴的 Sprite，替换本地玩家身体的 Limb、TailScript 与 FacialExpression 贴图（文件名与游戏原版贴图名对应）；每 0.5 秒检查并重套，不调用也不依赖 `皮肤-SkinSyncMod` |
+| 玩家外观 | 默认使用内嵌幼龙云皮肤。Appearance/SkinDirectory 可指定外部皮肤目录，身体与医疗图独立加载。 |
 | 出发前语 | `出发前，祂只留下一句话：『吾已知晓汝之愿。』`（位于图鉴 Description）。**全台词覆盖**：原版全部 86 个单参数 `Locale.GetCharacter(string)` 键（含 `bleeding`/`bleedingheavy`）+ 8 类暂停语录 `GetPauseQuote` + 玩家头顶硬编码气泡 `..!`/`..?`/`...`/`AAAHHHHHH!!!` 均有专属中英台词；缺键时走 `DefaultDialogue` 兜底，不再回落原版 |
 
 ## 被动实现状态（0.1.0 原型；历史表，当前行为以交接单 / 0.1.19 摘要为准）
@@ -49,7 +49,7 @@
 - **隐藏效果与配方解锁（0.1.0 后追加）**：龙胃/龙躯/变温物种/配方解锁未实机验证。配方解锁在多人时要求主机/专服也装有本扩展（状态只在权威端写入，客户端通过 `Allows` 与可见性补丁显示全部配方），且不保证绕过原版制作时的 INT 失误惩罚，未实测。
 - **未实机验证**：仅从新位置 `dotnet build` 0 警告 0 错误；未部署到游戏目录、未启动游戏。原理来自 `decomp/game-20261215` 与 `src/DDEN.LoongNova` 源码核对，补丁目标与联机表现需龙主实机验收。
 - **立绘**：内嵌 `assets/portrait.png`（由龙主提供的图转换，保留透明通道与完整构图；原图备份 `assets/portrait_source.webp`），加载失败时才回落 Experiment 模板立绘。
-- **外观（直读幼龙云皮肤资源）**：不调用 SkinSyncMod、不修改其配置、不依赖其安装。只使用该皮肤目录的 `Body/*.png` 与 `Head/*.png`：没有实现 `baseSizes.json` 的尺寸归一（按 PPU 8，SkinSync 默认同一尺寸规则）、配件/翅膀、血液叠加、主菜单/选角立绘、伤口面板与语音替换（`幼龙云` 目录目前本身也只有 Body/Head）。只处理本地玩家；每次 Tick 对未带 `LNC:` 前缀的肢体/面部贴图重套，身体重建后自动恢复。若资源目录缺失则保持模板外观并记一次日志；与其他皮肤模组同时启用时可能互相覆盖（本插件每 0.5s 会重套自己的版本）。联机远端外观未实测。
+- **医疗头像**使用预先导出的幼龙云正面轮廓与填充，运行时不依赖 SkinSyncMod。外部皮肤提供 WoundView/headoutline.png 和 WoundView/headMiddle.png 可覆盖此图。
 - **联机**：角色身份/属性/图鉴/存档/联机同步由 CUCharacterLib 负责；上述机制只检查 `CharacterIdentity.CharacterId`，主机、客机、专服都要安装本扩展与 LoongNova。恢复/心情护栏只应在权威端生效（恢复已限制；心情护栏与食物拦截目前在客机也会执行，联机同步可能以主机为准导致表现不一致，需实测）。
 - **嗜血**只按原版食物 ID 分类生食；模组新增食物不会自动识别。非生食的正面心情被清零而非逐来源判断；龙域武库心情来源只接入了 `NutritionPatches.Satisfied`（当前 LoongNova 里唯一正向心情恢复）与长老击杀。
 - **龙之体质**对呕吐、延迟回调（`DoTimedOp`）等间接负面效果未做拦截；主要即时数值伤害已回滚。

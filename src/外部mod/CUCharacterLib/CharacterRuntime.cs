@@ -8,10 +8,6 @@ namespace CUCharacterLib
     /// <summary>Public API v1 incremental body/identity queries plus internal runtime application.</summary>
     public static class CharacterRuntime
     {
-        private static WoundView _lastWoundView;
-        private static Body _lastWoundBody;
-        private static CharacterDefinition _lastWoundDefinition;
-        private static Body _lastWoundTarget;
 
         // ------------------------------------------------------------ public incremental API (v1)
 
@@ -19,6 +15,23 @@ namespace CUCharacterLib
         {
             return CharacterIdentity.TryGetActiveId(body, out id);
         }
+
+        /// <summary>Only returns an established instance. A client awaiting its assignment has none.</summary>
+        public static bool TryGetInstanceId(Body body, out string instanceId)
+        {
+            instanceId = null;
+            if (!CharacterIdentity.TryGetActive(body, out var identity) || string.IsNullOrEmpty(identity.CharacterId) ||
+                string.IsNullOrEmpty(identity.InstanceId)) return false;
+            instanceId = identity.InstanceId;
+            return true;
+        }
+
+        /// <summary>Check before creating or attaching networked items. Does not grant authority.</summary>
+        public static bool IsBodySyncReady(Body body) =>
+            body != null && !CharacterBoundItems.Loading && (!IsMultiplayerActive || CharacterNetwork.HasSyncBody(body));
+
+        /// <summary>Same self-only operation as cuchar_rebuild. A remote reply is asynchronous.</summary>
+        public static void RequestSelfRebuild(Action<string> onResult) => CharacterSaveCompat.RequestSelfRebuild(onResult);
 
         public static bool Is(Body body, string id)
         {
@@ -71,6 +84,20 @@ namespace CUCharacterLib
         public static bool IsMultiplayerActive
         {
             get { return MultiplayerBridge.IsAvailable && MultiplayerBridge.IsRunning; }
+        }
+
+        internal static bool TryResolveSender(uint sender, out Body body)
+        {
+            body = null;
+            if (CharacterBoundItems.Loading) return false;
+            if (sender == 0) return MultiplayerBridge.IsHost && TryGetLocalBody(out body);
+            if (TryGetBodyForClientId(sender, out var found) && found != null &&
+                TryGetClientIdForBody(found, out var reverse) && reverse == sender)
+            {
+                body = found;
+                return true;
+            }
+            return false;
         }
 
         /// <summary>Resolve a CCL client id to that player's current Body (host and client peers where CCL exposes it).</summary>
@@ -140,49 +167,13 @@ namespace CUCharacterLib
                         "[CUCharacterLib] re-applied local character '" + id + "' after body change (charType=" + body.charType +
                         ", skills " + body.skills?.STR + "/" + body.skills?.RES + "/" + body.skills?.INT + ").");
                 }
-                RefreshWoundView(definition, body);
             }
-            else
-            {
-                var view = WoundView.view;
-                var target = view != null ? view.body : null;
-                if (!ReferenceEquals(_lastWoundView, view) || !ReferenceEquals(_lastWoundBody, body) ||
-                    !ReferenceEquals(_lastWoundDefinition, definition) || !ReferenceEquals(_lastWoundTarget, target))
-                    RefreshWoundView(definition, body);
-            }
-        }
-
-        internal static void RefreshWoundView(CharacterDefinition definition)
-        {
-            RefreshWoundView(definition, PlayerCamera.main != null ? PlayerCamera.main.body : null);
+            RefreshWoundView(definition, body);
         }
 
         internal static void RefreshWoundView(CharacterDefinition definition, Body body)
         {
-            if (definition == null) return;
-            try
-            {
-                var view = WoundView.view;
-                _lastWoundView = view;
-                _lastWoundBody = body;
-                _lastWoundDefinition = definition;
-                _lastWoundTarget = view != null ? view.body : null;
-                if (view == null || view.speciesText == null) return;
-                // Only the local player's own panel may be relabelled. Other players' health panels (even for
-                // another dragonkin body) keep the vanilla/Together name and species display.
-                if (body == null || view.body == null || !ReferenceEquals(view.body, body)) return;
-                string label = definition.ShortName != null ? definition.ShortName.Resolve() : string.Empty;
-                if (string.IsNullOrEmpty(label) && definition.Name != null) label = definition.Name.Resolve();
-                if (!string.IsNullOrEmpty(label))
-                {
-                    string upper = label.ToUpperInvariant();
-                    if (view.speciesText.text != upper) view.speciesText.text = upper;
-                }
-            }
-            catch (Exception ex)
-            {
-                CharacterLibPlugin.Log?.LogWarning("[CUCharacterLib] WoundView species label refresh failed: " + ex.Message);
-            }
+            CharacterMedical.Bind(definition, body);
         }
 
         internal static CharacterDefinition GetDefinition(Body body)
@@ -219,7 +210,8 @@ namespace CUCharacterLib
             {
                 // Switching directly from character A to B: tear down A's runtime, restore its
                 // appearance and run its OnClear before applying B on the same component.
-                ResetAttachment(body);
+                ResetAttachment(body, identity);
+                CharacterVitals.Apply(body, identity, null);
                 RestoreAppearance(identity);
                 CharacterRegistry.TryGet(previousId, out var previous);
                 identity.CharacterId = null;
@@ -252,6 +244,7 @@ namespace CUCharacterLib
                 CharacterMood.Track(body);
                 CharacterLoadout.Cancel(body);
             }
+            CharacterVitals.Apply(body, identity, CharacterModifiers.Get(body));
             if (!fresh) ApplyGainMultipliers(definition, body);
             if (fresh)
             {
@@ -277,7 +270,8 @@ namespace CUCharacterLib
             if (identity == null || string.IsNullOrEmpty(previousId)) return; // already cleared / never applied
             CharacterDefinition definition = null;
             CharacterRegistry.TryGet(previousId, out definition);
-            ResetAttachment(body);
+            ResetAttachment(body, identity);
+            CharacterVitals.Apply(body, identity, null);
             RestoreAppearance(identity);
             // Keep the component as a reusable, dormant marker instead of Destroy(): Unity defers
             // destruction to the end of frame, so a same-frame Clear + Apply would otherwise reuse
@@ -292,8 +286,10 @@ namespace CUCharacterLib
             if (definition != null) InvokeClearHook(definition, body);
         }
 
-        private static void ResetAttachment(Body body)
+        private static void ResetAttachment(Body body, CharacterIdentity identity)
         {
+            CharacterMedical.Unbind(body);
+            identity.ReleaseVisuals();
             CharacterAbilities.Detach(body);
             CharacterLoadout.Cancel(body);
             CharacterBoundItems.CancelPending(body);

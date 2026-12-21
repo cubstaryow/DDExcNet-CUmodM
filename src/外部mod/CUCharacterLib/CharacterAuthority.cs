@@ -185,17 +185,7 @@ namespace CUCharacterLib
                 if (payload.ToString(Newtonsoft.Json.Formatting.None).Length > MaxPayloadChars) return Fail("payload-too-large");
                 if (!AllowRequest(sender)) return Fail("rate-limited");
 
-                Body body = null;
-                if (sender == 0)
-                {
-                    var cam = PlayerCamera.main;
-                    body = cam != null ? cam.body : null;
-                }
-                else
-                {
-                    CharacterRuntime.TryGetBodyForClientId(sender, out body);
-                }
-                if (body == null) return Fail("no-body-for-client");
+                if (!CharacterRuntime.TryResolveSender(sender, out var body)) return Fail("no-body-for-client");
                 return InvokeForBody(body, characterId.Trim(), operation.Trim(), payload);
             }
             catch (Exception ex)

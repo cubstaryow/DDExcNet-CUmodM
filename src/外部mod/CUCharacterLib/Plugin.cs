@@ -49,6 +49,7 @@ namespace CUCharacterLib
                 try { BoundItemMultiplayer.Install(_harmony); }
                 catch (Exception ex) { Log.LogWarning("[CUCharacterLib] Together item guard installation failed: " + ex.Message); }
                 CharacterCorpseGuard.Install(_harmony);
+                CharacterDamage.Install(_harmony);
                 CharacterNetwork.Initialize();
                 CharacterAuthority.Initialize();
                 CharacterStates.Initialize();
@@ -74,11 +75,15 @@ namespace CUCharacterLib
         private void LateUpdate()
         {
             // Late frame: after game/update changes, enforce the generic mood profile (authority) and floor (all peers).
+            CharacterVisuals.Tick();
+            CharacterMedical.Tick();
             CharacterMood.Enforce();
         }
 
         private void OnDestroy()
         {
+            CharacterVisuals.Reset();
+            CharacterMedical.Reset();
             try
             {
                 _harmony?.UnpatchSelf();

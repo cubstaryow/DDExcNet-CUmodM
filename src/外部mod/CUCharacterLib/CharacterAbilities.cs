@@ -32,6 +32,11 @@ namespace CUCharacterLib
         private sealed class Runtime
         {
             internal Body Body;
+            internal CharacterLevels? Levels;
+            internal void ResetLevels()
+            {
+                Levels = Body.skills == null ? (CharacterLevels?)null : new CharacterLevels(Body);
+            }
             internal readonly List<KeyValuePair<string, CharacterBodyAbility>> BodyCallbacks =
                 new List<KeyValuePair<string, CharacterBodyAbility>>();
             internal string CharacterId;
@@ -68,6 +73,7 @@ namespace CUCharacterLib
         internal static void NotifyRestored(Body body)
         {
             if (!ByBody.TryGetValue(body, out var runtime)) return;
+            runtime.ResetLevels();
             for (int i = 0; i < runtime.Instances.Count; i++)
             {
                 var pair = runtime.Instances[i];
@@ -108,6 +114,7 @@ namespace CUCharacterLib
             }
             if (runtime.Instances.Count == 0) return;
             ByBody.Remove(body);
+            runtime.ResetLevels();
             ByBody.Add(body, runtime);
             Active.Add(runtime);
         }
@@ -127,9 +134,29 @@ namespace CUCharacterLib
             runtime.BodyCallbacks.Clear();
         }
 
+        internal static void DispatchIntake(Body body, CharacterIntake intake)
+        {
+            if (!ByBody.TryGetValue(body, out var runtime)) return;
+            for (int i = 0; i < runtime.BodyCallbacks.Count; i++)
+            {
+                var pair = runtime.BodyCallbacks[i];
+                try { pair.Value.OnIntake(body, intake); }
+                catch (Exception ex) { LogOnce("intake-" + runtime.CharacterId + "-" + pair.Key, ex.Message); }
+            }
+        }
+
         internal static void DispatchBody(Body body, CharacterUpdateContext context, bool before)
         {
             if (!ByBody.TryGetValue(body, out var runtime)) return;
+            if (runtime.BodyCallbacks.Count == 0) return;
+            var previous = runtime.Levels;
+            bool changed = false;
+            if (!before && context.IsAuthority && body.skills != null)
+            {
+                var levels = new CharacterLevels(body);
+                changed = !previous.HasValue || !previous.Value.Matches(levels);
+                if (changed) runtime.Levels = levels;
+            }
             for (int i = 0; i < runtime.BodyCallbacks.Count; i++)
             {
                 var pair = runtime.BodyCallbacks[i];
@@ -137,6 +164,12 @@ namespace CUCharacterLib
                 try
                 {
                     if (before) { ability.BeforeBodyUpdate(body, context); continue; }
+                    if (changed)
+                    {
+                        try { ability.OnLevelsChanged(body, previous.GetValueOrDefault(), runtime.Levels.Value); }
+                        catch (Exception ex) { LogOnce("levels-" + runtime.CharacterId + "-" + pair.Key, ex.Message); }
+                        if (runtime.Instances.Count == 0) return;
+                    }
                     ability.AfterBodyUpdate(body, context);
                     if (!context.IsAuthority || !(ability.IntervalSeconds > 0) || runtime.Instances.Count == 0) continue;
                     ability.Elapsed += context.DeltaTime;

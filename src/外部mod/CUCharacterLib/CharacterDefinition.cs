@@ -134,6 +134,12 @@ namespace CUCharacterLib
         /// </summary>
         public Func<string, Sprite> BodySpriteResolver;
 
+        public LocalizedText MedicalDisplayName;
+        // Local UI only. Both sprites are required. The provider retains ownership.
+        public Func<MedicalHead> MedicalHeadResolver;
+        public Func<Body, CharacterVisualStyle> VisualStyle;
+        public Func<Body, CharacterInjury, Limb, bool> PreventInjury;
+
         /// <summary>Reserved for the unlock UI; the demo currently treats every character as unlocked.</summary>
         public bool AlwaysUnlocked = true;
 

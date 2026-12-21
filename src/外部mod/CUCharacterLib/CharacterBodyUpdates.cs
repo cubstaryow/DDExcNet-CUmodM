@@ -18,6 +18,19 @@ namespace CUCharacterLib
         }
     }
 
+    public readonly struct CharacterLevels
+    {
+        public readonly int Strength, Resilience, Intelligence;
+        internal CharacterLevels(Body body)
+        {
+            Strength = body.skills.STR;
+            Resilience = body.skills.RES;
+            Intelligence = body.skills.INT;
+        }
+        internal bool Matches(CharacterLevels other) => Strength == other.Strength &&
+            Resilience == other.Resilience && Intelligence == other.Intelligence;
+    }
+
     /// <summary>Opt-in ability executed with Body.Update. Interval callbacks run only on the authority.</summary>
     public abstract class CharacterBodyAbility : CharacterAbility
     {
@@ -25,6 +38,8 @@ namespace CUCharacterLib
         public virtual float IntervalSeconds => 0f;
         public virtual void BeforeBodyUpdate(Body body, CharacterUpdateContext context) { }
         public virtual void AfterBodyUpdate(Body body, CharacterUpdateContext context) { }
+        public virtual void OnLevelsChanged(Body body, CharacterLevels previous, CharacterLevels current) { }
+        public virtual void OnIntake(Body body, CharacterIntake intake) { }
         public virtual void TickInterval(Body body, float elapsed) { }
     }
 
@@ -36,7 +51,7 @@ namespace CUCharacterLib
             internal CharacterIdentity Identity;
             internal string Instance;
             internal CharacterUpdateContext Context;
-            internal float Energy, Stamina, Blood;
+            internal float Energy, Stamina, Blood, Oxygen, Brain, Trauma, Shock;
         }
 
         [HarmonyPrefix, HarmonyPriority(Priority.Last)]
@@ -58,6 +73,10 @@ namespace CUCharacterLib
             __state.Energy = __instance.energy;
             __state.Stamina = __instance.stamina;
             __state.Blood = __instance.bloodVolume;
+            __state.Oxygen = __instance.bloodOxygen;
+            __state.Brain = __instance.brainHealth;
+            __state.Trauma = __instance.traumaAmount;
+            __state.Shock = __instance.shock;
         }
 
         [HarmonyPostfix, HarmonyPriority(Priority.Last)]
@@ -68,19 +87,37 @@ namespace CUCharacterLib
                 !CharacterIdentity.TryGetActive(__instance, out var current) || current != identity || identity.InstanceId != __state.Instance ||
                 string.IsNullOrEmpty(identity.CharacterId)) return;
             var ctx = __state.Context;
+            var profile = CharacterModifiers.Get(__instance);
+            CharacterVitals.Apply(__instance, identity, profile);
             if (ctx.IsAuthority && ctx.DeltaTime > 0)
             {
-                var profile = CharacterModifiers.Get(__instance);
                 __instance.energy = Scale(__state.Energy, __instance.energy,
                     __instance.energy < __state.Energy ? profile.EnergyDrainMultiplier : profile.EnergyRecoveryMultiplier);
                 if (__instance.stamina > __state.Stamina)
                     __instance.stamina = Scale(__state.Stamina, __instance.stamina, profile.StaminaRecoveryMultiplier);
                 if (__instance.bloodVolume < __state.Blood && __instance.bloodVolume > 0)
-                    __instance.bloodVolume = Scale(__state.Blood, __instance.bloodVolume, profile.BloodLossMultiplier, false);
+                    __instance.bloodVolume = Scale(__state.Blood, __instance.bloodVolume, CharacterVitals.LossFactor(profile, profile.BloodLossMultiplier), false);
+                else if (__instance.bloodVolume > __state.Blood)
+                    __instance.bloodVolume = ScaleDelta(__state.Blood, __instance.bloodVolume, profile.BloodRegenerationMultiplier, 100);
+                if (__instance.bloodOxygen < __state.Oxygen)
+                    __instance.bloodOxygen = ScaleDelta(__state.Oxygen, __instance.bloodOxygen, profile.OxygenLossMultiplier, 0);
+                if (__instance.brainHealth < __state.Brain)
+                    __instance.brainHealth = ScaleDelta(__state.Brain, __instance.brainHealth, profile.BrainDamageMultiplier, 0);
+                if (__instance.traumaAmount > __state.Trauma)
+                    __instance.traumaAmount = ScaleDelta(__state.Trauma, __instance.traumaAmount, profile.TraumaGainMultiplier, 100);
+                if (__instance.shock > __state.Shock)
+                    __instance.shock = ScaleDelta(__state.Shock, __instance.shock, profile.ShockGainMultiplier, 100);
                 CharacterRecovery.ApplyOnAuthority(__instance, profile, ctx.DeltaTime);
                 CharacterEffects.Advance(__instance, identity, ctx.DeltaTime);
             }
             CharacterAbilities.DispatchBody(__instance, ctx, false);
+        }
+
+        private static float ScaleDelta(float before, float after, float factor, float limit)
+        {
+            if (factor == 1f) return after;
+            float value = before + (after - before) * CharacterModifiers.SafeFactor(factor, 0, 10);
+            return after > before ? Mathf.Min(value, Mathf.Max(limit, after)) : Mathf.Max(value, Mathf.Min(limit, after));
         }
 
         private static float Scale(float before, float after, float factor, bool cap = true)
@@ -94,6 +131,25 @@ namespace CUCharacterLib
     /// <summary>Optional additive recovery rates, in units per simulation second. Never revives a body.</summary>
     public static class CharacterRecovery
     {
+        /// <summary>Uses the native whole-extremity operation. Never replace a prosthetic or a vital limb.</summary>
+        public static bool TryRegrow(Limb limb)
+        {
+            if (limb == null || !limb.dismembered || limb.isVital || limb.isHead ||
+                !CharacterRuntime.IsAuthoritative() || !CharacterRuntime.TryGetId(limb.body, out _) ||
+                !CharacterRuntime.IsBodySyncReady(limb.body)) return false;
+            var body = limb.body;
+            if (!body.alive || body.limbs == null || Array.IndexOf(body.limbs, limb) < 3) return false;
+            var root = body.GetTopOfExtremity(limb);
+            if (root == null || root.body != body) return false;
+            var chain = TourniquetScript.GetLowerLimbs(root);
+            if (!chain.Contains(limb)) return false;
+            foreach (var part in chain)
+                if (part == null || part.body != body || part.isHead || part.isVital || part.prostheticInfo.hasProsthetic)
+                    return false;
+            limb.Reattach();
+            return !limb.dismembered;
+        }
+
         public static void Apply(Body body, CharacterModifierProfile p, float seconds)
         {
             if (body == null || !body.alive || p == null || !(seconds > 0) || float.IsInfinity(seconds) ||
@@ -103,6 +159,17 @@ namespace CUCharacterLib
 
         internal static void ApplyOnAuthority(Body body, CharacterModifierProfile p, float seconds)
         {
+            if (body.sleeping) seconds *= CharacterModifiers.SafeFactor(p.SleepingRecoveryMultiplier, 0, 10);
+            if (!(seconds > 0) || float.IsInfinity(seconds)) return;
+            Reduce(ref body.sicknessAmount, p.SicknessRecovery, seconds);
+            Reduce(ref body.hearingLoss, p.HearingRecovery, seconds);
+            Reduce(ref body.traumaAmount, p.TraumaRecovery, seconds);
+            Reduce(ref body.shock, p.ShockRecovery, seconds);
+            Reduce(ref body.hemothorax, p.HemothoraxRecovery, seconds);
+            Reduce(ref body.strokeAmount, p.StrokeRecovery, seconds);
+            Reduce(ref body.wetness, p.DryingRate, seconds);
+            Reduce(ref body.dirtyness, p.CleaningRate, seconds);
+            Restore(ref body.clawHealth, p.ClawRecovery, seconds);
             Restore(ref body.bloodVolume, p.BloodRecovery, seconds, p.BloodVolumeMax);
             Restore(ref body.bloodOxygen, p.OxygenRecovery, seconds);
             if (body.brainHealth > 0) Restore(ref body.brainHealth, p.BrainRecovery, seconds);
@@ -195,7 +262,10 @@ namespace CUCharacterLib
         private static void Postfix(Limb __instance, ref float __result)
         {
             if (__result > 0f)
-                __result *= CharacterModifiers.SafeFactor(CharacterModifiers.Get(__instance.body).LimbBleedRateMultiplier, 0f, 10f);
+            {
+                var profile = CharacterModifiers.Get(__instance.body);
+                __result *= CharacterVitals.LossFactor(profile, profile.LimbBleedRateMultiplier);
+            }
         }
     }
 

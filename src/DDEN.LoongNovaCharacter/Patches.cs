@@ -269,42 +269,6 @@ namespace DDEN.LoongNovaCharacter
         }
     }
 
-    [HarmonyPatch(typeof(Limb), nameof(Limb.Dismember))]
-    internal static class AdaptiveDismemberPatch
-    {
-        [HarmonyPrefix]
-        private static bool Prefix(Limb __instance)
-        {
-            if (__instance == null || !Traits.Adaptive(__instance.body)) return true;
-            Traits.Once("adaptive-limbs", "amputation prevented by adaptive dragon body.");
-            return false;
-        }
-    }
-
-    [HarmonyPatch(typeof(Body), nameof(Body.RemoveEye))]
-    internal static class AdaptiveEyePatch
-    {
-        [HarmonyPrefix]
-        private static bool Prefix(Body __instance)
-        {
-            if (!Traits.Adaptive(__instance)) return true;
-            Traits.Once("adaptive-eyes", "eye loss prevented by adaptive dragon body.");
-            return false;
-        }
-    }
-
-    [HarmonyPatch(typeof(Body), nameof(Body.Disfigure))]
-    internal static class AdaptiveJawPatch
-    {
-        [HarmonyPrefix]
-        private static bool Prefix(Body __instance)
-        {
-            if (!Traits.Adaptive(__instance)) return true;
-            Traits.Once("adaptive-jaw", "jaw loss prevented by adaptive dragon body.");
-            return false;
-        }
-    }
-
     // ---------------------------------------------------------------- raw dragon plasma handling (drink only)
 
     internal static class FluidDrinker

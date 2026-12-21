@@ -36,6 +36,8 @@ namespace DDEN.LoongNovaCharacter
                 Portrait = LoadPortrait(),
                 Tint = Color.white,
                 BodySpriteResolver = AppearanceTicks.Resolve,
+                MedicalHeadResolver = AppearanceTicks.ResolveMedicalHead,
+                PreventInjury = (body, kind, limb) => Traits.Adaptive(body),
                 Dialogue = BuildDialogue(),
                 DefaultDialogue = new LocalizedText(
                     SpeechZh("……吾心已有定见，无需多言。"),
@@ -51,8 +53,7 @@ namespace DDEN.LoongNovaCharacter
                     WeightCapacityMultiplier = 2f,
                     MoveSpeedMultiplier = 1.2f,
                     JumpSpeedMultiplier = 1.2f,
-                    BloodLossMultiplier = 1f / DragonTuning.BloodScale,
-                    LimbBleedRateMultiplier = 1f / DragonTuning.BloodScale,
+                    BloodCapacityLiters = 6f,
                     StaminaDrainMultiplier = DragonTuning.StaminaDrainMultiplier,
                     HungerRateMultiplier = DragonTuning.HungerRateMultiplier,
                     ThirstRateMultiplier = DragonTuning.ThirstRateMultiplier,

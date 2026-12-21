@@ -147,7 +147,6 @@ namespace DDEN.LoongNovaCharacter
         internal const int BaseLevel = 12;
         internal const int LastGrowthLevel = 22;
         internal const float BaseArmor = 1.25f;
-        internal const float BloodScale = 6f / 5f;
         internal const int GrowthCap = 100;
         private static int Early(int level) => Mathf.Clamp(level, 0, BaseLevel);
         private static int Middle(int level) => Mathf.Clamp(level, BaseLevel, LastGrowthLevel) - BaseLevel;
@@ -396,20 +395,18 @@ namespace DDEN.LoongNovaCharacter
             BrainRecovery = 0.3f, InternalBleedingRecovery = 0.5f, SepsisRecovery = 0.5f,
             RadiationRecovery = 0.5f, VenomRecovery = 0.5f
         };
-        private float _originalWeight, _originalBloodScale;
+        private float _originalWeight;
         private static readonly CharacterModifierProfile WoundRecovery = new CharacterModifierProfile
         {
             SkinRecovery = 2f, MuscleRecovery = 2f, BleedingRecovery = 1.5f, PainRecovery = 6f
         };
-        private int _level = -1;
+        private bool _retryArmor;
         private static int Level(Body body) => Mathf.Clamp(body.skills?.RES ?? DragonTuning.BaseLevel,
             0, DragonTuning.GrowthCap);
 
         public override void OnAttached(Body body)
         {
             _originalWeight = body.weightVisualOffset;
-            _originalBloodScale = body.bloodScale;
-            body.bloodScale = DragonTuning.BloodScale;
             HiddenTraits.EnsureRecipes(body);
             if (Traits.Authority()) SyncArmor(body);
         }
@@ -422,7 +419,6 @@ namespace DDEN.LoongNovaCharacter
         public override void OnDetached(Body body)
         {
             body.weightVisualOffset = _originalWeight;
-            body.bloodScale = _originalBloodScale;
         }
 
         private void SyncArmor(Body body)
@@ -433,9 +429,14 @@ namespace DDEN.LoongNovaCharacter
             else
             {
                 _armor.Value = DragonTuning.ArmorBonus(level);
-                if (!CharacterEffects.Apply(body, _armor)) return;
+                if (!CharacterEffects.Apply(body, _armor)) { _retryArmor = true; return; }
             }
-            _level = level;
+            _retryArmor = false;
+        }
+
+        public override void OnLevelsChanged(Body body, CharacterLevels previous, CharacterLevels current)
+        {
+            if (previous.Resilience != current.Resilience) SyncArmor(body);
         }
 
         private static void Maintain(Body body, CharacterUpdateContext context)
@@ -453,7 +454,7 @@ namespace DDEN.LoongNovaCharacter
             Maintain(body, context);
             if (!context.IsAuthority) return;
             int level = Level(body);
-            if (_level != level) SyncArmor(body);
+            if (_retryArmor) SyncArmor(body);
             bool awakened = level > DragonTuning.LastGrowthLevel;
             CharacterRecovery.Apply(body, awakened ? AdaptiveRecovery : WoundRecovery,
                 context.DeltaTime * DragonTuning.RecoveryFactor(level));

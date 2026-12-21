@@ -14,6 +14,7 @@ namespace CUCharacterLib
         internal bool RestoredFromSave;
         internal bool SelectionRecorded;
         internal CharacterEffects.Set Effects;
+        internal float? OriginalBloodScale;
 
         internal sealed class RendererColorState
         {
@@ -49,6 +50,7 @@ namespace CUCharacterLib
         private static readonly Dictionary<string, HashSet<Body>> ByCharacter =
             new Dictionary<string, HashSet<Body>>(StringComparer.OrdinalIgnoreCase);
         private string _registeredId;
+        private CharacterVisuals _visuals;
 
         private void OnEnable()
         {
@@ -85,10 +87,18 @@ namespace CUCharacterLib
                 ByCharacter[_registeredId] = set;
             }
             set.Add(body);
+            _visuals = CharacterVisuals.Attach(body, _registeredId);
+        }
+
+        internal void ReleaseVisuals()
+        {
+            _visuals?.Detach();
+            _visuals = null;
         }
 
         private void UnregisterActive()
         {
+            ReleaseVisuals();
             var body = GetComponent<Body>();
             if (body != null)
             {

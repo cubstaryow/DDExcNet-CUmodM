@@ -59,6 +59,23 @@ namespace CUCharacterLib
         private delegate bool TryGetClientIdDelegate(Body body, out uint clientId);
         private static TryGetBodyDelegate _tryGetBodyFast;
         private static TryGetClientIdDelegate _tryGetClientIdFast;
+        private static Type _netBodyType;
+        private static PropertyInfo _syncBody;
+
+        internal static void InitializeBodySync(Assembly mp)
+        {
+            _netBodyType = mp.GetType("Together.NetBody", false);
+            _syncBody = _netBodyType?.GetProperty("syncBody", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (_syncBody == null) Warn("Together.NetBody.syncBody unavailable; network item grants suspended.");
+        }
+
+        internal static bool HasSyncBody(Body body)
+        {
+            // NetBody.netId throws while the owner is joining. Read the backing sync reference only.
+            if (_syncBody == null) return false;
+            var netBody = body.GetComponent(_netBodyType);
+            return netBody != null && _syncBody.GetValue(netBody) != null;
+        }
 
         internal static void Initialize()
         {
@@ -299,8 +316,12 @@ namespace CUCharacterLib
                 // A vanilla slot also supersedes the previous assignment for this player.
                 string id = CharacterRuntime.GetIdentityId(body) ?? string.Empty;
                 uint clientId;
-                if (!TryGetClientId(body, out clientId) || clientId == 0 ||
-                    !TryGetBody(clientId, out var mapped) || mapped != body) continue;
+                if (!CharacterRuntime.IsBodySyncReady(body) || !TryGetClientId(body, out clientId)) continue;
+                if (clientId == 0)
+                {
+                    if (!MultiplayerBridge.IsHost || !CharacterRuntime.IsLocalBody(body)) continue;
+                }
+                else if (!TryGetBody(clientId, out var mapped) || mapped != body) continue;
 
                 PendingRestoredBodies.RemoveAt(i);
                 if (CharacterRuntime.IsLocalBody(body)) CharacterSession.LocalId = id.Length == 0 ? null : id;
@@ -463,8 +484,8 @@ namespace CUCharacterLib
             if (payload == null) return;
             try
             {
-                uint clientId = payload.Value<uint?>("clientId") ?? 0u;
-                if (clientId == 0u) return;
+                // A listen host can have ID zero. A missing ID is never the host.
+                if (!(payload.Value<uint?>("clientId") is uint clientId)) return;
                 string id = payload.Value<string>("id") ?? string.Empty;
                 Assignments[clientId] = id;
                 InstanceIds[clientId] = payload.Value<string>("instanceId");
@@ -538,7 +559,13 @@ namespace CUCharacterLib
         private static void ApplyRemoteInstance(uint clientId, Body body)
         {
             if (InstanceIds.TryGetValue(clientId, out var instanceId) && !string.IsNullOrEmpty(instanceId) &&
-                CharacterIdentity.TryGetActive(body, out var active)) active.InstanceId = instanceId;
+                CharacterIdentity.TryGetActive(body, out var active) && active.InstanceId != instanceId)
+            {
+                if (!string.IsNullOrEmpty(active.InstanceId) && !CharacterRuntime.IsAuthoritative())
+                    CharacterStates.Clear(body);
+                active.InstanceId = instanceId;
+                CharacterStates.InvalidateSnapshot(body);
+            }
         }
 
         private static bool TryGetBody(uint clientId, out Body body)

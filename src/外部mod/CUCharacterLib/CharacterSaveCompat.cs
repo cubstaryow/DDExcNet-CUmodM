@@ -43,6 +43,7 @@ namespace CUCharacterLib
                 }
 
                 var netType = mpAssembly.GetType("Together.Net", false);
+                CharacterNetwork.InitializeBodySync(mpAssembly);
                 _savesystemPatchType = mpAssembly.GetType("Together.SavesystemPatch", false);
 
                 _netIsRunning = netType?.GetProperty("IsRunning", All);

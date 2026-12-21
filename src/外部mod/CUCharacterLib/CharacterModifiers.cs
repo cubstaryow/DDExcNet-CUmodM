@@ -97,6 +97,10 @@ namespace CUCharacterLib
     [HarmonyPatch(typeof(Body), "HandleBody")]
     internal static class CharacterHandleBodyModifierPatch
     {
+        private static System.Collections.Generic.IEnumerable<CodeInstruction> Transpiler(
+            System.Collections.Generic.IEnumerable<CodeInstruction> instructions) =>
+            CharacterMetabolism.ReplaceCaps(instructions, false);
+
         [HarmonyPrefix]
         private static void Prefix(Body __instance, out float __state)
         {

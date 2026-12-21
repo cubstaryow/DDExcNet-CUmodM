@@ -27,6 +27,7 @@ namespace CUCharacterLib
     public static class CharacterEffects
     {
         internal const string StateKey = "cucharacterlib.effects.v1";
+        internal const string Timer = "$timer";
         private const int Limit = 128;
         private static readonly Dictionary<string, FieldInfo> Fields = new Dictionary<string, FieldInfo>(StringComparer.Ordinal);
         static CharacterEffects()
@@ -42,7 +43,7 @@ namespace CUCharacterLib
         }
 
         private static bool Valid(CharacterEffect e) => e != null && !string.IsNullOrWhiteSpace(e.Id) &&
-            !string.IsNullOrEmpty(e.Attribute) && Fields.ContainsKey(e.Attribute) &&
+            !string.IsNullOrEmpty(e.Attribute) && (Fields.ContainsKey(e.Attribute) || (e.Attribute == Timer && e.Duration > 0)) &&
             !float.IsNaN(e.Value) && !float.IsInfinity(e.Value) && e.Duration >= 0 && !float.IsInfinity(e.Duration) &&
             e.MaxStacks > 0 && e.MaxStacks <= Limit && (uint)e.Operation <= (uint)ModifierOperation.Maximum &&
             (uint)e.Stacking <= (uint)EffectStacking.Replace;
@@ -96,6 +97,16 @@ namespace CUCharacterLib
             return count;
         }
 
+        /// <summary>Longest remaining duration in simulation seconds. Permanent effects return infinity.</summary>
+        public static float Remaining(Body body, string id)
+        {
+            if (!CharacterIdentity.TryGetActive(body, out var identity) || identity.Effects == null) return 0;
+            float result = 0;
+            foreach (var entry in identity.Effects.Entries)
+                if (entry.Id == id) result = Mathf.Max(result, entry.Duration == 0 ? float.PositiveInfinity : entry.Duration);
+            return result;
+        }
+
         internal static void Advance(Body body, CharacterIdentity identity, float dt)
         {
             var set = identity.Effects;
@@ -137,7 +148,7 @@ namespace CUCharacterLib
             for (int op = 0; op <= (int)ModifierOperation.Maximum; op++)
                 foreach (var e in set.Entries)
                 {
-                    if ((int)e.Operation != op) continue;
+                    if ((int)e.Operation != op || e.Attribute == Timer) continue;
                     var field = Fields[e.Attribute];
                     float value = (float)field.GetValue(result);
                     switch (e.Operation)

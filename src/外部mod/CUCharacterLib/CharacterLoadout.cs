@@ -15,6 +15,7 @@ namespace CUCharacterLib
             internal Body Body;
             internal List<CharacterStartItem> Items;
             internal float Deadline;
+            internal float NextCheck;
         }
 
         private static readonly List<Pending> Queue = new List<Pending>();
@@ -53,7 +54,9 @@ namespace CUCharacterLib
                     Queue.RemoveAt(i);
                     continue;
                 }
-                if (body.slots == null || body.slots.Length == 0)
+                if (Time.unscaledTime < pending.NextCheck) continue;
+                pending.NextCheck = Time.unscaledTime + 0.25f;
+                if (body.slots == null || body.slots.Length == 0 || !CharacterRuntime.IsBodySyncReady(body))
                 {
                     if (Time.unscaledTime > pending.Deadline)
                     {

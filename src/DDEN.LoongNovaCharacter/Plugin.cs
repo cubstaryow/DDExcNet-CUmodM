@@ -13,7 +13,7 @@ namespace DDEN.LoongNovaCharacter
     public sealed class LoongNovaCharacterPlugin : BaseUnityPlugin
     {
         public const string Guid = "com.dden.loongnovacharacter";
-        public const string Version = "0.1.20";
+        public const string Version = "0.1.23";
 
         internal static bool AutoUnlockRecipes = true;
         internal static bool UnchippedInSinglePlayer = true;
@@ -32,7 +32,7 @@ namespace DDEN.LoongNovaCharacter
         {
             Traits.Log = Logger;
             _skinDirectory = Config.Bind("Appearance", "SkinDirectory", "",
-                "可选的外部皮肤目录覆盖（内含 Body/Head PNG）。留空则使用内嵌的幼龙云皮肤资源。");
+                "可选的外部皮肤目录覆盖（Body/Head PNG，医疗头像可选 WoundView/headoutline.png 和 headMiddle.png）。留空则使用内嵌的幼龙云皮肤资源。");
             _autoUnlockRecipesEntry = Config.Bind("Rules", "AutoUnlockRecipes", true,
                 "龙裔自动解锁并可见全部龙域武库配方（含熔炼/供应箱配方）。");
             _unchippedEntry = Config.Bind("Rules", "UnchippedInSinglePlayer", true,

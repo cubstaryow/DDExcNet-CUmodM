@@ -11,7 +11,7 @@ namespace DDEN.LoongNovaCharacter
     /// with an optional external directory override (config Appearance/SkinDirectory). Exposes a resolver
     /// for CUCharacterLib's native BodySpriteResolver pipeline; no per-frame polling and no SkinSyncMod calls.
     /// </summary>
-    internal static class AppearanceTicks
+    internal static partial class AppearanceTicks
     {
         internal const string SkinName = "幼龙云";
         private const string Prefix = "LNC:";
@@ -106,7 +106,7 @@ namespace DDEN.LoongNovaCharacter
                                 (externalCount > 0 ? "external: " + _externalDirectory : "embedded 幼龙云") + ").");
         }
 
-        private static bool TryLoadBytes(string key, byte[] data)
+        private static bool TryLoadBytes(string key, byte[] data, bool medical = false)
         {
             if (data == null || data.Length == 0 || Sprites.ContainsKey(key)) return false;
             Texture2D texture = null;
@@ -115,7 +115,11 @@ namespace DDEN.LoongNovaCharacter
                 texture = new Texture2D(2, 2, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, hideFlags = HideFlags.HideAndDontSave };
                 bool readable = key.IndexOf("tail", StringComparison.OrdinalIgnoreCase) >= 0;
                 if (!ImageConversion.LoadImage(texture, data, !readable)) { UnityEngine.Object.Destroy(texture); return false; }
-                var sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f), 8f);
+                var bounds = new Rect(0f, 0f, texture.width, texture.height);
+                var pivot = new Vector2(0.5f, 0.5f);
+                var sprite = medical
+                    ? Sprite.Create(texture, bounds, pivot, 100f, 0, SpriteMeshType.FullRect)
+                    : Sprite.Create(texture, bounds, pivot, 8f);
                 sprite.name = Prefix + key;
                 sprite.hideFlags = HideFlags.HideAndDontSave;
                 Sprites[key] = sprite;
@@ -139,6 +143,8 @@ namespace DDEN.LoongNovaCharacter
             CreatedSprites.Clear();
             CreatedTextures.Clear();
             Sprites.Clear();
+            _medicalHead = default;
+            _headReady = false;
             _loaded = false;
         }
     }

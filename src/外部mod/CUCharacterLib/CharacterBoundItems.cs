@@ -182,7 +182,7 @@ namespace CUCharacterLib
 
         public static bool Ensure(Body body)
         {
-            if (Loading || body == null || !body.alive || !CharacterRuntime.TryGetId(body, out var id) ||
+            if (body == null || !body.alive || !CharacterRuntime.IsBodySyncReady(body) || !CharacterRuntime.TryGetId(body, out var id) ||
                 !ByCharacter.TryGetValue(id, out var regs)) return false;
             if (!CharacterRuntime.IsAuthoritative())
             {
@@ -213,12 +213,23 @@ namespace CUCharacterLib
         {
             if (!CharacterRuntime.IsAuthoritative() || !TryGetRegistration(itemId, out var reg) ||
                 reg.Kind != BindingKind.Temporary || !CharacterRuntime.Is(body, reg.CharacterId)) return false;
-            if (active) return body.alive && EnsureRegistration(body, reg);
+            if (active) return body.alive && CharacterRuntime.IsBodySyncReady(body) && EnsureRegistration(body, reg);
             if (Owned.TryGetValue(body, out var map) && map.TryGetValue(reg.BindingId, out var item))
             {
                 Retire(body, item);
                 map.Remove(reg.BindingId);
             }
+            return true;
+        }
+
+        /// <summary>Read an accessible equipped item without attempting to create, bind or repair it.</summary>
+        public static bool TryGetEquipped(Body body, string itemId, out Item item)
+        {
+            item = null;
+            if (body == null || !TryGetRegistration(itemId, out var reg)) return false;
+            var worn = FindWorn(body, reg);
+            if (worn == null || !CanAccess(body, worn, BoundOperation.Use)) return false;
+            item = worn;
             return true;
         }
 
