@@ -2,7 +2,7 @@
 
 《Casualties Unknown》的工具扩展模组：以 **CUCoreLib（CCL）** 为必需前置，兼容多人，并通过 L1 反射桥接入 **DDEN CUmodM** 的配置页（中英双语）。
 
-当前版本：**1.9.9**（`DS Tool Extension` / GUID `com.dstool.extension`）。
+当前版本：**1.9.10**（`DS Tool Extension` / GUID `com.dstool.extension`）。
 
 ## 物品一览
 
@@ -186,7 +186,7 @@
 | 便携折叠箱（ET） | 14 / Utilities | 同上材料；可切割 2、可改造 2（无可捶打） |
 | 折叠重力箱（普通） | 16 / Utilities | 便携折叠箱、重力袋 ×2、厚钛板、钛棒 ×2、柔性玻璃 ×2、一捆导线 ×3、加工铜、生化流体 55mL；可切割 2、可捶打 2 |
 | 折叠重力箱（ET） | 16 / Utilities | 便携折叠箱、重力袋 ×1、厚钛板、钛棒 ×2、柔性玻璃 ×2、一捆导线 ×3、加工铜、生化流体 45mL；可改造 2、工程化 1 |
-| 黎明重构钻机（龙域武库版） | 17 / Tools | 当检测到 `com.dden.loongnova` 且所需物品齐全：实验性钛合金钻机、实验性等离子束发射器、LN 重型工程组件、LN 量子数据寄存器、LN 电磁动力构件 ×2、LN 能源组件；龙化（`loongnova.dragonization`）200、黎明化 1 |
+| 黎明重构钻机（龙域武库版） | 17 / Tools | 当检测到 `com.dden.loongnova` 且所需物品齐全（1.9.10 起按 CUCoreLib `ItemRegistry.TryGetItemInfo` 的已注册表判定，不再要求此时已注入 `Item.GlobalItems`）：实验性钛合金钻机、实验性等离子束发射器、LN 重型工程组件、LN 量子数据寄存器、LN 电磁动力构件 ×2、LN 能源组件；龙化（`loongnova.dragonization`）200、黎明化 1 |
 | 黎明重构钻机（普通版） | 17 / Tools | 未装龙域武库（或 LN 物品不齐回退）：实验性钛合金钻机、实验性等离子束发射器、厚钛板 ×2、大电池（≥25%）、一捆导线 ×2、电路板（≥80%）×2、加工铜 ×2；黎明化 1、可捶打 4、可切割 4 |
 
 ## 掉落（`LootPool.cs`）

@@ -1,5 +1,25 @@
 # DS Tool Extension 变更记录
 
+## v1.9.10 · 2026-12-22
+
+**实机问题**：客机同一次启动加载了 `DDEN LoongNova 1.2.8`（日志先于 DS），但 `DS Tool Extension 1.9.9` 启动时输出：
+```
+[Warning:DS Tool Extension] 龙域武库版配方依赖的物品不完整，黎明重构钻机配方回退普通版。
+```
+于是黎明重构钻机只注册了普通版配方。
+
+**根因（对照 CUCoreLib 1.2.1 与龙域武库源码）**
+- 龙域武库 1.2.8 的 `Registration.RegisterMaterials()` 确实调用了 `ItemRegistry.Register` 注册四个组件（`dden.loongnova.heavy-engineering-component`、`dden.loongnova.quantum-data-register`、`dden.loongnova.electromagnetic-drive-component`、`dden.loongnova.energy-component`），且 `LoongNovaPlugin.Awake` 无异常先完成。
+- CUCoreLib 的 `ItemRegistry.Register(id, CustomItemInfo)` 先写入 CCL 自己的 `RegisteredItems[id]`，仅当游戏的 `Item.GlobalItems` 已存在时才 `InjectSingleItem` 写入其中；`Item.GlobalItems` 在 BepInEx 逐个加载插件的 `Awake` 阶段仍可能为 null／尚未注入。之后 CCL 的内容重载会再注入，但 DS 的判定只发生一次。
+- DS 1.9.9 的 `AllItemsRegistered` 直接查 `Item.GlobalItems.TryGetValue(...)`；在注入之前查不到已由龙域武库注册的四个 id，便错误地判为“物品不完整”回退普通版。是否命中取决于加载时序，所以以前某些启动正常、这一把回退。
+
+**修复**
+- `Plugin.AllItemsRegistered` 改用 CUCoreLib 公开查询 `ItemRegistry.TryGetItemInfo(id, out ItemInfo info)`：先查 `Item.GlobalItems`，没有则查 `RegisteredItems`（`Item.GlobalItems` 可用时还会补注入）。这样同一轮先注册进 CCL 的龙域武库组件在注入前也能被识别。
+- 依赖缺失时额外输出具体缺少的 id：`[DS Tool Extension] 龙域武库依赖物品未在 CCL 注册：<id>`；原来的通用回退警告保留。
+- 未改动另一位协作者的 `DDEN.LoongNova` 源码；只修 DS 侧的依赖判定。配方内容、物品 id、GUID、配置键、网络频道均未改。
+- 版本 1.9.10（程序集 / 文件 1.9.10.0）。
+- 验证：仓库与工作区 Release 重建 0 警告 0 错误；**尚未实机**。重启后应看到 `已注册 …` 不再出现“物品不完整”警告，黎明重构钻机显示龙域武库版配方（LN 重型工程组件 / 量子数据寄存器 / 电磁动力构件 ×2 / 能源组件 + 龙化 200 / 黎明化 1）；若仍缺，会直接列出缺少的 id。
+
 ## v1.9.9 · 2026-12-18
 
 一轮收尾：修掉审计清单中剩余的真 bug 与健壮性问题，并补齐文档。物品 id、cfg 键、网络频道名与玩法数值不变（自动装填的行为修正见 v1.9.8）。
@@ -674,7 +694,6 @@ if (destroyItem) Destroy(item.gameObject);
 - 循环音效 `drillLoop`（重型钻机同款，手持且攻击时播放）；
 - 中英文本走 `zh-CN.json` / `EN.json`；
 - DDEN L1 接入：实验性标记 + `DdenLocalize` 双语。
-
 
 
 

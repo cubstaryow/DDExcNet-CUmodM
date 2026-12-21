@@ -78,3 +78,11 @@
 - 梦角追加条件：本次普通钟乳石命中实际扣除肌肉健康度 ≥15 点才进入 70% 判定；版本保持 1.2.6。
 - `StalactiteHitPatch`：`musleLoss = _beforeMuscle - limb.muscleHealth; if (musleLoss < 15f) return;` 后再 `Random.value < 0.7f`；移除不再需要的 `_beforeSkin`。README/CHANGE/AGENTS 同步。按“15 点以上”取 ≥15f。
 - 清 bin/obj 全量重编仓库 + 工作区 0 警告 0 错误；DLL 仍 1.2.6.0，50176 B，新 hash E7FAE3C6…504485762，含 `musleLoss=`/`MinMuscleLoss`。已部署客机/专服/dist；替换前 1.2.6 备份 `_backup_破片大修-Embedded Shrapnel Overhaul_1.2.6_before15.dll`。未实机，未推送。
+
+## 2026-12-22 · DS Tool Extension 1.9.10：修龙域武库版黎明重构钻机回退普通版
+
+- 实机日志：加载 DDEN LoongNova 1.2.8 后，DS 1.9.9 输出「龙域武库版配方依赖的物品不完整，黎明重构钻机配方回退普通版」。
+- 根因：龙域武库通过 CUCoreLib `ItemRegistry.Register` 注册四组件（写入 CCL `RegisteredItems`，只有 `Item.GlobalItems` 非空时才立即注入）；BepInEx 逐插件 Awake 时游戏 `Item.GlobalItems` 可能尚未存在/未注入。DS `AllItemsRegistered` 直接查 `Item.GlobalItems.TryGetValue`，于是错误回退。属于加载时序问题，不是龙域武库没注册。
+- 修复：DS `AllItemsRegistered` 改用 CCL 公开 `ItemRegistry.TryGetItemInfo(id, out ItemInfo)`（查 vanilla 表再查 RegisteredItems 并可按需补注入）；缺失时额外打印具体 id。未改 DDEN.LoongNova。
+- 版本 DS 1.9.10（1.9.10.0）；README/CHANGE/AGENTS、工作区源码与 csproj 同步。清 bin/obj 重编仓库+工作区均 0 警告 0 错误；DLL 72192 B hash 28B562D0…3292C916；工作区 dist 已更新。
+- 部署：游戏客机（PID 8160）与专服（PID 13184）仍在运行，两个 `DS Tool Extension.dll`（1.9.9）被映射锁定无法覆盖，已备份 `E:\临时\临时文件\_backup_DS_Tool_Extension_1.9.9.dll`；待关闭后再覆盖安装。未实机，未推送。
