@@ -158,6 +158,35 @@ namespace DDEN.LoongNovaCharacter
         internal static float RecoveryFactor(int level) => level > LastGrowthLevel
             ? 1f + 0.005f * Late(level) : 0.01f * Early(level) + 0.06f * Middle(level);
 
+        internal static float DirtGain(int level) =>
+            0.75f - Early(level) / 48f - 0.025f * Middle(level) - 0.0025f * Late(level);
+        internal static float CleaningSpeed(int level) =>
+            0.2f + 0.025f * Early(level) + 0.05f * Middle(level) + 0.005f * Late(level);
+
+        // Preserve small corrections lost when writing the native float at high frame rates.
+        internal static float RegulateWeight(float offset, int level, float seconds, ref double remainder)
+        {
+            const float kgPerUnit = 0.34f;
+            const float boundary = 2f / kgPerUnit;
+            float excess = Mathf.Abs(offset) - boundary;
+            if (excess <= 0f)
+            {
+                remainder = 0;
+                return offset;
+            }
+            float kgPerMinute = 0.03f + Early(level) * (0.03f / BaseLevel)
+                + Middle(level) * (0.06f / (LastGrowthLevel - BaseLevel))
+                + Late(level) * (0.12f / (GrowthCap - LastGrowthLevel));
+            float strength = Mathf.Min(1f, excess * kgPerUnit / 3f);
+            double step = kgPerMinute * strength * seconds / (60.0 * kgPerUnit);
+            double next = offset > 0f
+                ? Math.Max(boundary, offset + remainder - step)
+                : Math.Min(-boundary, offset + remainder + step);
+            float result = (float)next;
+            remainder = next - result;
+            return result;
+        }
+
         // Keep the 20% armor floor. Early RES improves wounds, then armor rises to 52.5% at 22.
         internal static float ArmorBonus(int level)
         {
@@ -401,18 +430,25 @@ namespace DDEN.LoongNovaCharacter
             SkinRecovery = 2f, MuscleRecovery = 2f, BleedingRecovery = 1.5f, PainRecovery = 6f
         };
         private bool _retryArmor;
+        private DragonScaleCleaning _scales;
+        private double _weightRemainder;
         private static int Level(Body body) => Mathf.Clamp(body.skills?.RES ?? DragonTuning.BaseLevel,
             0, DragonTuning.GrowthCap);
 
         public override void OnAttached(Body body)
         {
             _originalWeight = body.weightVisualOffset;
+            _weightRemainder = 0;
+            body.weightVisualOffset = HiddenTraits.WeightBaselineOffset;
+            _scales.Reset(body.dirtyness);
             HiddenTraits.EnsureRecipes(body);
             if (Traits.Authority()) SyncArmor(body);
         }
 
         public override void OnStateRestored(Body body)
         {
+            _weightRemainder = 0;
+            _scales.Reset(body.dirtyness);
             if (Traits.Authority()) SyncArmor(body);
         }
 
@@ -447,13 +483,23 @@ namespace DDEN.LoongNovaCharacter
             if (context.IsAuthority) body.strokeAmount = 0f;
         }
 
-        public override void BeforeBodyUpdate(Body body, CharacterUpdateContext context) => Maintain(body, context);
+        public override void BeforeBodyUpdate(Body body, CharacterUpdateContext context)
+        {
+            Maintain(body, context);
+            if (context.IsAuthority && context.DeltaTime > 0)
+                _scales.Before(ref body.dirtyness, Level(body));
+        }
 
         public override void AfterBodyUpdate(Body body, CharacterUpdateContext context)
         {
             Maintain(body, context);
             if (!context.IsAuthority) return;
             int level = Level(body);
+            if (context.DeltaTime > 0)
+            {
+                _scales.After(ref body.dirtyness, level, context.DeltaTime);
+                body.weightOffset = DragonTuning.RegulateWeight(body.weightOffset, level, context.DeltaTime, ref _weightRemainder);
+            }
             if (_retryArmor) SyncArmor(body);
             bool awakened = level > DragonTuning.LastGrowthLevel;
             CharacterRecovery.Apply(body, awakened ? AdaptiveRecovery : WoundRecovery,

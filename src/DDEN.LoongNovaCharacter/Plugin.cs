@@ -13,7 +13,7 @@ namespace DDEN.LoongNovaCharacter
     public sealed class LoongNovaCharacterPlugin : BaseUnityPlugin
     {
         public const string Guid = "com.dden.loongnovacharacter";
-        public const string Version = "0.1.23";
+        public const string Version = "0.1.26";
 
         internal static bool AutoUnlockRecipes = true;
         internal static bool UnchippedInSinglePlayer = true;
@@ -89,9 +89,11 @@ namespace DDEN.LoongNovaCharacter
             CharacterCapabilities.RegisterAbility(Content.CharacterId, "dragon-claws", "[龙之爪] 力量提升爪击与挖掘伤害，不复磨损；撬锁不磨损爪甲但保留疼痛。");
             CharacterCapabilities.RegisterAbility(Content.CharacterId, "unchipped", "[无芯片] 单机强制无芯片并恢复原状态。");
             CharacterCapabilities.RegisterAbility(Content.CharacterId, "adaptive-body", "[适应之龙躯] 龙终会拿到属于祂的力量...");
+            CharacterCapabilities.RegisterAbility(Content.CharacterId, "scale-cleaning", "[龙鳞自洁] 体质 12 时沾污减半，停止沾污 5 秒后每秒清除 0.5 点脏度。体质越高，自洁越快。");
             CharacterCapabilities.RegisterAbility(Content.CharacterId, "homeotherm", "[恒温物种] 龙裔专属规则：恒温 37°C，不受任何温度影响（由本扩展维护，不改变 CUCharacterLib 的通用耐受度边界）。");
             CharacterCapabilities.RegisterAbility(Content.CharacterId, "dune-immunity", "反胃按沙丘方式清零；仍可食用果实、叶片与餐食。");
-            CharacterCapabilities.RegisterAbility(Content.CharacterId, "stamina-economy", "移动/跳跃/攻击体力消耗为原版 20%；体重显示基准 55kg。");
+            CharacterCapabilities.RegisterAbility(Content.CharacterId, "stamina-economy", "移动、跳跃和攻击的体力消耗为原版 20%。");
+            CharacterCapabilities.RegisterAbility(Content.CharacterId, "weight-regulation", "[龙族代谢] 58～62 kg 内自然波动。偏瘦时缓慢增重，偏重时缓慢减重。偏离越远、体质越高，调节越快。");
             CharacterCapabilities.RegisterAbility(Content.CharacterId, "corpse-mood-immunity", "挖掘/目击尸体不掉心情、不增反胃（沙丘同款）。");
             CharacterCapabilities.RegisterAbility(Content.CharacterId, "draconic-pride", "[龙之傲慢] 不屑于使用人类工具，即使祂的力量被世界压制。");
             CharacterCapabilities.RegisterAbility(Content.CharacterId, "mundane-tool-refusal", "[龙之傲慢] 手持非龙域武库的工具/枪械无法攻击、挖掘或开枪：取消攻击并说“吾不屑于使用人类的小玩意。”；医疗、物品使用与拾取穿戴不受影响。");

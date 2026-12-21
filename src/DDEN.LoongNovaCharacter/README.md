@@ -41,6 +41,7 @@
 | **[适应之龙躯]** 体质超过 22 级：不下颚缺失、不眼睛缺失、不断肢，自身恢复/防御大幅强化 | `skills.RES > 22` 时：`Limb.Dismember` / `Body.RemoveEye` / `Body.Disfigure` 前置取消；同时清理已置位的 `disfigured`/`eyeGone`/`bothEyesGone` 标记（已断肢不会凭空长回）；`Limb.GetArmorReduction()` 结果 ×2.0（所有走原生护甲减伤的伤害减半）；每帧仅权威端强化恢复：肢体皮肤/肌肉 +2/s、疼痛 -6/s、流血/感染 -1.5/s、骨愈计时 -1/s（愈合后 `MendBone`）、血容量/血氧 +1/s、脑健康 +0.3/s、内出血/感染性休克/辐射/毒素 -0.5/s。 | 已实现（原型） |
 | **龙胃（隐性）** 反胃程度永远不增加 | `Vomiter.Update` prefix/postfix 把私有 `vomitTime` 清零（无论 `sicknessAmount` 多高都不会累积到 60 的呕吐阈值）；直接调用 `Vomiter.Vomit()` 的其它来源不拦截（龙化原液的呕吐已被原液特性拦截）。 | 已实现（隐性） |
 | **龙躯（隐性）** 内出血恢复极快、不会中风（不受 RES>22 限制） | 对本角色始终生效：权威端每帧 `internalBleeding -= 8/s`（不要求 RES>22）；`strokeAmount` 在 `Body.Update` prefix/postfix 与每帧 Tick 强制归零，避免达到中风阈值及后续症状。 | 已实现（隐性） |
+| **[龙鳞自洁]** | 体质 0、12、22 时分别保留 75%、50%、25% 的新增脏度，停止明显沾污 5 秒后分别每秒清除 0.2、0.5、1 点。区间内线性成长，22 级后每级再降低 0.25 个百分点、每秒多清除 0.005 点，100 级封顶。洗浴保留原效果。读档后重新等待 5 秒。 | 已实现 |
 | **[恒温物种]** 不受任何温度影响 | `Body.Update` 前后置与每帧 Tick 强制 `body.temperature = 37f`（机制不变）；图鉴 Quirks 为 `[恒温物种] 不受任何温度影响。` | 已实现（原型） |
 | **自动解锁龙域武库全部配方** | 权威端每帧把 LoongNova `RecipeKnowledge` 组件字段写为 `Stage=2`、`SupplyCrate=true`、`Smelter=true`；反射 postfix `RecipeUnlocks.Allows(recipe, body)` 对本角色恒 `true`；`Recipe.get_visible` prefix 对本角色且属 LoongNova 的配方（结果 ID 前缀 `dden.loongnova.`，或 items 含 `loongnova.dragonization`/`loongnova.smelting`/`dden.loongnova.*` 特定材料）直接返回 `true`，绕过原版 INT 可见性门槛。 | 已实现（原型） |
 
@@ -103,7 +104,7 @@ dotnet build src\DDEN.LoongNovaCharacter\DDEN.LoongNovaCharacter.csproj -c Relea
 - **挖掘/看见尸体**：`CorpseScript.OnDestroy`（挖掘/打碎）与 `CorpseScript.OnWillRenderObject`（首次看见）加入龙裔快照回滚：不扣除 `happiness`，不增加 `sicknessAmount`/`eyeScareTime`（与原版沙丘一致；对话仍走龙裔专属 `breakcorpse`/`seecorpse` 等）。敌人/动物尸体原本就不扣心情。
 - **生肉/生食反胃**：除 `FoodTraits.After` 回滚 `sicknessAmount` 与 `DragonStomachPatch` 清零 `vomitTime` 外，新增 `FoodTraits.EatingBodies` 与 `Vomiter.Vomit()`/`VomitBlood()` 前置拦截：龙裔在进食回调期间不触发直接呕吐（针对 `browncap`、`funguschunk` 等会直接调用 `Vomit()` 的生食）；普通非进食来源的呕吐不受影响。
 - **体力消耗降至原版 20%**：`Body.HandleBody`（移动/行动持续消耗）、`Body.Jump()`（跳跃/蹬墙跳）与 `Body.Attack`（攻击体力消耗）用前后差值快照缩放；只在体力下降时按 `before + (after-before)*0.2` 结算，恢复量不变。其它离散来源（如特定食物/药物直接扣体力、小游戏扣体力、锻炼动作）未纳入此次 20% 规则。
-- **体重基准 55kg**：每帧及 `Body.Update` 前后设置 `body.weightVisualOffset = 5f`；游戏显示公式为 `weightOffset*0.34 + 50 + weightVisualOffset`，故基准显示 50→55kg（体重偏移、代谢和负重仍按原版 `weightOffset` 机制，不改变物理重量）。其它单位（如磅）随游戏设置换算。
+- **龙族代谢**以 60 kg 为基准，58～62 kg 内自然波动。低于 58 kg 时额外增重，高于 62 kg 时额外减重。调节速度随偏离程度线性增加，在 55 kg 及以下、65 kg 及以上达到上限。体质 0、12、22、100 时上限分别为每模拟分钟 0.03、0.06、0.12、0.24 kg，区间内线性成长。只在权威端结算，保留原版饮食、自然代谢和存档体重偏移。
 - **体力低 vs 疲劳**：游戏 `Talker.Update` 的 `exhausted`（<25 体力）与 `exerted`（<55 体力）由 **stamina** 触发，而 `tired`/`verytired` 和 `tired` Moodle 由 **energy（疲劳）** 触发；此前是吾把 `exhausted` 译成了「需要睡眠」，造成语义混淆。已将 `exhausted` 改为「气力见底了……让吾歇口气，缓一缓。」，疲劳台词（`tired`/`verytired`）仍保留休息相关表述；未改动游戏原版体力/疲劳两套数值机制。
 
 ## 吐息品质 / QoL+Together 合成适配修正（0.1.1 内）

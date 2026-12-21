@@ -106,7 +106,7 @@ public sealed class WandererPlugin : BaseUnityPlugin
 
 图鉴由 `Menu.ShowPanel` 控制，默认开启。`Menu.PanelAnchorX` 和 `Menu.PanelAnchorY` 默认 0.665、0.72。Esc 或右键关闭图鉴，`Debug.LogMenuLayout` 默认关闭。装有 DDEN 时可通过配置桥调整。
 
-龙裔 0.1.23 默认读取内嵌的 66×69 正面医疗图，沿用面板的伤情着色。外部皮肤可同时提供 `WoundView/headoutline.png` 和 `WoundView/headMiddle.png`，缺图或加载失败时整对回退到内嵌资源。只替换身体皮肤不会再自动生成医疗头像。使用 `new MedicalHead(outline, fill, fitToStock: true)` 可按图像与原图的像素尺寸比例调整显示区域。默认两参数构造保留原布局。
+龙裔 0.1.26 默认读取内嵌的 66×69 正面医疗图，沿用面板的伤情着色。外部皮肤可同时提供 `WoundView/headoutline.png` 和 `WoundView/headMiddle.png`，缺图或加载失败时整对回退到内嵌资源。只替换身体皮肤不会再自动生成医疗头像。使用 `new MedicalHead(outline, fill, fitToStock: true)` 可按图像与原图的像素尺寸比例调整显示区域。默认两参数构造保留原布局。
 
 ## 2. 属性、生命与增减益
 

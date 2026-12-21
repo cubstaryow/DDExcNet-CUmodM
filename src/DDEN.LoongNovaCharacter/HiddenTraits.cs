@@ -14,7 +14,7 @@ namespace DDEN.LoongNovaCharacter
     {
         internal const float FixedTemperature = 37f;
         internal const float InternalBleedingRecoveryPerSecond = 8f;
-        internal const float WeightBaselineOffset = 5f; // vanilla display base 50 kg; +5 kg => 55 kg baseline
+        internal const float WeightBaselineOffset = 60f - 50f; // Display only. Neutral weightOffset stays zero.
 
         /// <summary>Write LoongNova's own body recipe knowledge state to fully unlocked (only writes when needed).</summary>
         internal static void EnsureRecipes(Body body)
