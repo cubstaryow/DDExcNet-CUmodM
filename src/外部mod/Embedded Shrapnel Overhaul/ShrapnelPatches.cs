@@ -426,19 +426,20 @@ namespace EmbeddedShrapnelOverhaul
     // DamagingCrate.OnCollisionEnter2D: a falling stalactite strikes a player's limb. That method is
     // the shared hit code of ordinary "stalactite" and ice "icestalactite" (both type == 1), so the
     // source is identified by the sibling BuildingEntity.id. Only ordinary stalactite is handled here.
-    // The original damage is left untouched; the prefix snapshots the target limb it is about to
-    // hit, the postfix only adds the shard when the limb's life fields actually changed (i.e. the
-    // original passed its speed/type guards and applied damage). 70% chance, then 1-2 stalactite shards.
+    // The original damage is left untouched; the prefix snapshots the target limb's musleHealth
+    // before it is hit. The postfix only enters the roll when this hit really lowered musleHealth
+    // (the original passed its speed/type guards and applied damage) by at least 15 points.
+    // Then 70% chance, then 1-2 stalactite shards.
     // ------------------------------------------------------------------------------------------------
     [HarmonyPatch(typeof(DamagingCrate), "OnCollisionEnter2D")]
     internal static class StalactiteHitPatch
     {
         private const string NormalStalactiteId = "stalactite";
         private const float ShardChance = 0.7f;
+        private const float MinMuscleLoss = 15f;
 
         private static Limb _pendingLimb;
         private static float _beforeMuscle;
-        private static float _beforeSkin;
         private static bool _pending;
 
         [HarmonyPrefix]
@@ -455,7 +456,6 @@ namespace EmbeddedShrapnelOverhaul
                 if (limb == null) return true;
                 _pendingLimb = limb;
                 _beforeMuscle = limb.muscleHealth;
-                _beforeSkin = limb.skinHealth;
                 _pending = true;
             }
             catch (Exception ex)
@@ -475,11 +475,13 @@ namespace EmbeddedShrapnelOverhaul
             Limb limb = _pendingLimb;
             _pendingLimb = null;
             if (limb == null) return;
-            // Early returns of the original (slow fall, relative speed <= 6, ...) do not touch life fields.
-            if (limb.muscleHealth == _beforeMuscle && limb.skinHealth == _beforeSkin) return;
+            // Only a hit that actually lowered musleHealth by at least 15 points may roll.
+            // Early returns of the original (slow fall, relative speed <= 6, ...) leave it unchanged.
+            float musleLoss = _beforeMuscle - limb.muscleHealth;
+            if (musleLoss < MinMuscleLoss) return;
             if (UnityEngine.Random.value >= ShardChance) return;
             if (Plugin.DebugLog)
-                Plugin.LogInfo("[Embedded Shrapnel Overhaul] ordinary stalactite hit: limb=" + limb.body.name + " beforeMuscle=" + _beforeMuscle + " afterMuscle=" + limb.muscleHealth);
+                Plugin.LogInfo("[Embedded Shrapnel Overhaul] ordinary stalactite hit: limb=" + limb.body.name + " musleLoss=" + musleLoss + " beforeMuscle=" + _beforeMuscle + " afterMuscle=" + limb.muscleHealth);
             ShrapnelNetwork.Gain(limb, ShardSource.Stalactite);
         }
     }

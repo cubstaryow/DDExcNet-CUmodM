@@ -72,3 +72,9 @@
 - 新增 `StalactiteHitPatch` 挂 `DamagingCrate.OnCollisionEnter2D`：只识别 `BuildingEntity.id == "stalactite"`（普通），Prefix 快照将命中的 limb 的 musckle/skin，Postfix 仅在生命确实变化后 70% 概率 `Gain(limb, ShardSource.Stalactite)`（1–2 片钟乳石破片），不改原伤害。冰 `icestalactite` 暂不触发。
 - 新内嵌资源 `Resources/Embedded/stalactiteSplinter.png`（取自 `贴图\钟乳石破片.png`，1769 B，26×138 RGBA，SHA256 A03F2572…A41B3275）；新枚举 `ShrapnelVisualCategory.Stalactite = 3`、`ShardSource.Stalactite = 10`；白名单、材质过滤同步。
 - 清 bin/obj 全量重编仓库+工作区 0 警告 0 错误；DLL 1.2.6.0，50176 B，hash 7DBDAE75…9B935912，DLL 内验证三张 PNG 完整字节。已部署客机/专服 `破片大修-Embedded Shrapnel Overhaul.dll` 与 dist；旧 1.2.5 备份 `_backup_破片大修-Embedded Shrapnel Overhaul_1.2.5.dll`。未实机，未推送。
+
+## 2026-12-21 · ESO 1.2.6 补充：钟乳石破片肌肉扣除 ≥15 门槛（版本不变）
+
+- 梦角追加条件：本次普通钟乳石命中实际扣除肌肉健康度 ≥15 点才进入 70% 判定；版本保持 1.2.6。
+- `StalactiteHitPatch`：`musleLoss = _beforeMuscle - limb.muscleHealth; if (musleLoss < 15f) return;` 后再 `Random.value < 0.7f`；移除不再需要的 `_beforeSkin`。README/CHANGE/AGENTS 同步。按“15 点以上”取 ≥15f。
+- 清 bin/obj 全量重编仓库 + 工作区 0 警告 0 错误；DLL 仍 1.2.6.0，50176 B，新 hash E7FAE3C6…504485762，含 `musleLoss=`/`MinMuscleLoss`。已部署客机/专服/dist；替换前 1.2.6 备份 `_backup_破片大修-Embedded Shrapnel Overhaul_1.2.6_before15.dll`。未实机，未推送。
