@@ -6,6 +6,8 @@
 
 当前已适配 **游戏 1.1.0**、**Together / CasualtiesMP 5.5.9**（兼容 5.5.5／5.5.6／5.5.8）、**CUCoreLib 1.2.1** 与 **QoL 1.1.9**。游戏更新后的多个存档位（原版 `<Guid>.sv` 与 QoL 存档位）均可正常列出和加载。当前代码已由作者在上述最新环境完成实际功能测试，未发现重大问题。
 
+角色库 [CUCharacterLib](https://github.com/cubstaryow/CUCharacterLib) 作为独立 Git 子模块维护。构建龙裔前运行 `git submodule update --init CUCharacterLib`。
+
 ## 组件总览
 
 | 组件 | 版本 | 用途 |

@@ -1,6 +1,6 @@
 # DDEN.LoongNovaCharacter · LoongNova 龙裔扩展角色
 
-> 位于 `src/DDEN.LoongNovaCharacter/`（纳入仓库与 `CUmod.slnx`）。依赖 [CUCharacterLib](../外部mod/CUCharacterLib/README.md) **0.4.4+** 与 `DDEN.LoongNova`（`com.dden.loongnova`，当前核对源码 1.2.8）。
+> 位于 `src/DDEN.LoongNovaCharacter/`（纳入仓库与 `CUmod.slnx`）。依赖 [CUCharacterLib](https://github.com/cubstaryow/CUCharacterLib) **0.4.4+** 与 `DDEN.LoongNova`（`com.dden.loongnova`，当前核对源码 1.2.8）。
 
 > **0.1.20（当前，依赖 CUCharacterLib 0.4.4+）**：彻底移除证明“借 Dune 模板”的尸体补丁——删除 `CorpseDigMoodPatch`、`CorpseSightMoodPatch`、`TogetherCorpseMpDuneHooks` 与扩展侧 Together 反射安装，改为在 `Content.Modifiers` 设 `CorpsePenaltyImmunity = true`，由库 `CharacterCorpseGuard` 对原版 `CorpseScript` 与 Together `CorpseScriptMultiplayerRewrite` 做字段快照回滚；**任何代码都不再把龙裔 `Body.charType` 临时写成 `2`**。食物/生肉（黄色肉块 `experimentflesh` 等）原本就是扩展 `FoodTraits` 的角色快照事务（捕获 → 原版 useAction → 回滚危害 → 肉食 +1.5 全额心情），不依赖 Dune 模板；本轮文档一并写明。只输出 dist，未实机。
 > **0.1.19（依赖 CUCharacterLib 0.4.3+）**：逻辑优化与通用能力下沉——体力消耗 ×0.2、饥 ×1.6、渴 ×0.8、反胃免疫、心情下限 50、负面损失 ×0.5、普通正面保留 ×0.5 改为在 `Content.Modifiers`（`CharacterModifierProfile`）声明，由库自动补丁与 `CharacterMood` 执行；删除扩展内重复的体力/代谢补丁与 `MoodGuard`。龙裔专属规则（37°C 恒温、原液减半、肉食/击杀/营养/长老白名单、食物危害回滚、爪甲、单机无芯片等）保留。另修：龙爪恢复加 Finalizer（异常也还原共享 AttackInfo/爪甲）；原液饮用 Finalizer 清理每身体队列；拒绝工具冷却改 `ConditionalWeakTable` 不滞留已销毁身体；注册表跟踪列表剔除已离开角色；删除未安装的死代码 `CraftCommit` 上下文/未使用的 `QualityToken`/旧生食集合。只输出 dist，未实机。
@@ -70,7 +70,7 @@
 从仓库根目录：
 
 ```powershell
-dotnet build src\外部mod\CUCharacterLib\CUCharacterLib.csproj -c Release -p:DeployOnBuild=false -p:UseSharedCompilation=false -p:NuGetAudit=false -nodeReuse:false
+dotnet build CUCharacterLib\CUCharacterLib.csproj -c Release -p:DeployOnBuild=false -p:UseSharedCompilation=false -p:NuGetAudit=false -nodeReuse:false
 dotnet build src\DDEN.LoongNovaCharacter\DDEN.LoongNovaCharacter.csproj -c Release -p:DeployOnBuild=false -p:UseSharedCompilation=false -p:NuGetAudit=false -nodeReuse:false
 ```
 

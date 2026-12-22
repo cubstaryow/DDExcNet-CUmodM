@@ -15,6 +15,7 @@ src/DDEN.MPfix/                   多人修复
 src/DDEN.SaveEditor/              存档编辑器
 src/DDEN.UnitListMgr/             物品工具
 src/DDEN.LoongNova/               龙域武库
+CUCharacterLib/                 独立角色库 Git 子模块
 src/DDEN.LoongNovaCharacter/      龙裔扩展角色（依赖 CUCharacterLib 与 DDEN.LoongNova）
 src/DDEN.tools/DDEN.NetPerfTracker/          性能跟踪器
 src/DDEN.tools/DDEN.NetPerfTracker.Enhanced/ 性能跟踪器增强（可选）
@@ -45,7 +46,7 @@ docs/                             当前说明、接入协议与历史记录
 dotnet build DDExcNet.slnf -c Release -m:1 -nodeReuse:false -p:DeployOnBuild=false
 ```
 
-减速器（`src/DDEN.tools/DDEN.reducer/`）、ModLoader（`src/DDEN.tools/DDEN.ModLoader/`）、ServerManager 等不在 `DDExcNet.slnf` 发布组件内；开发解决方案 `CUmod.slnx` 与 `DDEN.Build.slnf` 已包含它们，可分别用对应 csproj 或 `DDEN.Build.slnf` 构建。`src/DDEN.LoongNovaCharacter/` 由 `CUmod.slnx` 收录并依赖外部 `CUCharacterLib`，不在默认构建筛选器中，单独构建其 csproj。
+减速器（`src/DDEN.tools/DDEN.reducer/`）、ModLoader（`src/DDEN.tools/DDEN.ModLoader/`）、ServerManager 等不在 `DDExcNet.slnf` 发布组件内；开发解决方案 `CUmod.slnx` 与 `DDEN.Build.slnf` 已包含它们，可分别用对应 csproj 或 `DDEN.Build.slnf` 构建。`src/DDEN.LoongNovaCharacter/` 由 `CUmod.slnx` 收录并依赖外部 `CUCharacterLib`，不在默认构建筛选器中，先在根目录执行 `git submodule update --init CUCharacterLib`，再单独构建其 csproj。
 
 可选前置单独构建 `src/DDEN.tools/DDEN.ModLoader/DDEN.ModLoader.csproj`，同样使用 Release 和 `DeployOnBuild=false`。它只包含自有代码，交付 DLL 应放 `BepInEx/patchers`；减速器与管理器仍放 `plugins`。默认不自动部署或修改真实配置。ModLoader 只在已核对的加载器／Unity 核心 MVID 与 IL 形状下接管，解析不符时跳过，保持原加载；实际原生绑定与冷启动仍以实机表现为准，托管 Unity 夹具不能替代。
 

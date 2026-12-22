@@ -19,7 +19,7 @@
 | `DDEN.tools/DDEN.reducer` | 减速器：只保留 ModLoader 查看／控制与 CPU 线程状态；无 MP 依赖或游戏逻辑补丁；旧 GUID／配置身份保留 |
 | `DDEN.tools/DDEN.ModLoader` | 独立BepInEx 5.x前置组件，安装到patchers；在普通插件创建前自动登记托管更新入口，观察及有界调度默认关闭。无Shared／Together硬引用，不作为普通插件加载，不修改磁盘DLL |
 | `外部mod/DS Tool Extension` | 独立工具扩展（CCL 物品），专属文档在其目录内 |
-| `外部mod/CUCharacterLib` | 独立自定义角色库（CCL 底座、模板物种 + 身份叠加、图鉴 UI、存档/联机兼容）；API 文档见 [docs/cucharacterlib-api.md](../docs/cucharacterlib-api.md)，不随 DDEN 套件发布 |
+| `../CUCharacterLib` | 独立自定义角色库（CCL 底座、模板物种 + 身份叠加、图鉴 UI、存档/联机兼容）；API 文档见 [docs/cucharacterlib-api.md](../docs/cucharacterlib-api.md)，不随 DDEN 套件发布 |
 
 DDEN内部模块引用Shared，实现IDdenModule并在DdenHub登记；所有功能页交给管理器，不再提供独立窗口或独立面板按键。物品生成轮盘是操作入口，保留快捷键。详细日志开关只在管理器绑定；有性能跟踪器时统一使用跟踪器日志通道。统一DdenUI控件、图标比例、输入隔离与日志通道，生命周期／绘制异常留痕。跨Together／QoL与其它DDEN模块用反射或契约，不硬引用其程序集。
 
