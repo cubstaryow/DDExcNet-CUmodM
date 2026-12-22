@@ -7,7 +7,7 @@ using System.Security.Permissions;
 
 [assembly: IgnoresAccessChecksTo("Assembly-CSharp")]
 [assembly: AssemblyConfiguration("Debug")]
-[assembly: AssemblyFileVersion("1.0.2.0")]
-[assembly: AssemblyInformationalVersion("1.0.2+fixed-recipe-slots")]
+[assembly: AssemblyFileVersion("1.0.3.0")]
+[assembly: AssemblyInformationalVersion("1.0.3+fixed-recipe-slots")]
 [assembly: AssemblyProduct("EnhancedTools.Rewrite")]
-[assembly: AssemblyVersion("1.0.2.0")]
+[assembly: AssemblyVersion("1.0.3.0")]

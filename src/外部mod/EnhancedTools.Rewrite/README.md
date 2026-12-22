@@ -1,6 +1,15 @@
+## 1.0.3 · 材料袋标签对齐原版、设计图加 material 标签（2026-12-22）
+
+游戏 1.1.0 的“不再自动收纳子弹”只体现在自动拾取（`Body.AutoPickUpItem` 跳过 `bullet` 标签）；**原版 `materialpouch` 预制体的 `Container.tagRestriction` 仍是 `material` + `bullet`**（已从游戏 `resources.assets` 的 `materialpouch` 预制体核对），所以弹壳、小电池依然能手动放进原版材料袋。1.0.2 把 ETR 三个升级材料袋改成只收 `material` 收得过窄，本版改回与原版一致：
+
+- `improvedmaterialpouch`（改良材料袋）、`materialpouchadvanced`（高级材料袋）、`militarymaterialpouch`（军用补给袋）：`Container.TagRestriction = { "material", "bullet" }`。弹壳（`casing`，标签 `bullet`）与小电池（`smallbattery`，标签 `battery,bullet`）可重新手动放入；容量、单件上限（2u）与减重均未改。实验性 `labmaterialpouch` 仍不设标签限制。
+- `schematic`（设计图）：`tags` 由 `cangetwet` 改为 `cangetwet,material`，可放进原版材料袋及 ETR 材料袋（`Checks/original-contract.json` 中该项基线同步更新）。
+- 物品 id、名称、描述、配方、数值及其它容器限制均未改；版本 1.0.3（程序集 / 文件 1.0.3.0，GUID `com.a4kk.enhancedtools` 不变）。
+- 验证：`build.sh all` 通过——配方离线断言 24,744 项、实际 HarmonyX 激活检查 65 项，标准版与单文件版均 0 警告 0 错误；`Verify.ps1`（含物品注册字符串与组件/材料袋检查）、`VerifyDden.ps1`、`VerifySingleFile.ps1` 均 PASS。反编译产物确认三个材料袋的 `TagRestriction` 为 `{"material","bullet"}`、`schematic.tags == "cangetwet,material"`。**尚未实机**，Unity／Together 内的实际拾取与拖放仍需进游戏验收。
+
 ## 1.0.2 · 对齐游戏 1.1.0 材料袋（2026-12-15）
 
-游戏 1.1.0 起材料袋不再自动收纳子弹（`Body.AutoPickUpItem` 跳过 `bullet` 标签，QoL 快速储藏同样排除 thighback 子弹）。`improvedmaterialpouch`、`materialpouchadvanced`、`militarymaterialpouch` 的容器标签限制改为只收 `material`，与新版原版材料袋一致；实验性 `labmaterialpouch` 保持特殊行为不变，不设标签限制。
+游戏 1.1.0 起材料袋不再自动收纳子弹（`Body.AutoPickUpItem` 跳过 `bullet` 标签，QoL 快速储藏同样排除 thighback 子弹）。`improvedmaterialpouch`、`materialpouchadvanced`、`militarymaterialpouch` 的容器标签限制改为只收 `material`（**1.0.3 更正：原版手动收纳仍允许 `bullet`，已改回 `material` + `bullet`**）；实验性 `labmaterialpouch` 保持特殊行为不变，不设标签限制。
 
 本轮随 DDEN 套件重新编译：配方检查 24,744 项、激活检查 65 项、标准版与单文件版校验均通过；未启动游戏或部署。
 

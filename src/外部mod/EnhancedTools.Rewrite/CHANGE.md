@@ -1,4 +1,4 @@
-﻿## 2026-12-06 · 移除内置 EMI 兼容
+## 2026-12-06 · 移除内置 EMI 兼容
 
 - 已抽出为独立模组 `EMI-CCL-Fix`（覆盖所有 CCL 物品），本模组不再内置 `EmiCompat.cs`。
 - 之前一节的实现细节保留在下方，供排查参考（代码已移除）。
@@ -15,3 +15,10 @@
 
 - 曾新增 `Source/EnhancedTools/EmiCompat.cs`，Postfix EMI 的 `ResourceIconProvider.Get` 与 `ItemConditionRules.ProducedCondition`，并在 `Recipes.SetUpRecipes`（Priority.Last）触发 EMI 目录重建。
 - 该实现为通用 CCL 兼容，已整体迁入独立模组 `EMI-CCL-Fix`；本模组不再包含相关代码。
+## 2026-12-22 · v1.0.3：材料袋标签对齐原版、设计图加 material 标签
+
+- 核对游戏 1.1.0 `resources.assets` 的原版 `materialpouch` 预制体：`Container.tagRestriction` 为 `material` + `bullet`（1.1.0 只是自动拾取跳过 `bullet`，手动放入仍可）。1.0.2 把 ETR 三个升级材料袋限制成仅 `material` 导致弹壳、小电池放不进去，本版更正。
+- `Source/EnhancedTools/CustomItems.cs`：`improvedmaterialpouch`、`materialpouchadvanced`、`militarymaterialpouch` 的 `TagRestriction` 改为 `{ "material", "bullet" }`；`schematic` 的 `tags` 由 `cangetwet` 改为 `cangetwet,material`（设计图可放进材料袋）。物品 id / 名称 / 描述 / 配方 / 数值及其它容器限制未改。
+- `Checks/original-contract.json`：`schematic` 的标签基线同步为 `cangetwet,material`。
+- 版本 1.0.3：`Source/EnhancedTools/Plugin.cs`（BepInPlugin、ModVersion）、`Source/Properties/AssemblyInfo.cs`（1.0.3.0 / 1.0.3+fixed-recipe-slots）、`Source/Template/MyPluginInfo.cs`。
+- 验证：`build.sh all` 通过（24,744 项配方断言、65 项激活检查；标准版与单文件版 0 警告 0 错误；Verify / VerifyDden / VerifySingleFile 均 PASS）；反编译产物核对三处 `TagRestriction = new string[2] { "material", "bullet" }` 与 `schematic.tags = "cangetwet,material"`。未启动游戏，尚未实机。

@@ -338,7 +338,7 @@
     "Schematic",
     "A military-grade engineering schematic. The blueprint slowly unfolds and folds itself through its internal mechanical structure — it seems far more than just a paper document. Precise assembly steps, material specifications, and circuit pathways are clearly marked, with small yet legible handwriting. But what truly stands out are the multiple handwritten notes crammed into the corners of the diagram:\n\n<i>\"Energy loop optimized.\"\n\"Overload threshold raised to 210%.\"\n\"Revision 4 — previous three failures archived. No further review required.\"\n\"Weld reinforcement standard upgraded. Double-layer structure is a design requirement, not redundancy.\"\n\"Quartermaster says this doesn't count as a weapon — they don't get to decide that.\"\n\"If you're reading this, you've passed clearance. Or you found something you weren't supposed to.\"\n\"...\"\n</i>\nIn the lab, a drained battery usually means rolling the dice — but military-grade standards are a different story.\n\n<color=yellow>Used as a crafting material for advanced equipment</color>",
     "custom",
-    "cangetwet",
+    "cangetwet,material",
     "engineering",
     "refittedwrench1",
     "Refitted Wrench",
