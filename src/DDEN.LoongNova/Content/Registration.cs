@@ -104,6 +104,7 @@ namespace DDEN.LoongNova
                 RegisterMaterialStorageRecipes();
                 RegisterAmpouleFluidRecipes();
                 RegisterDroneRecipes();
+                RegisterMaterialStorageV2Recipes();
             }
         }
 
@@ -361,7 +362,7 @@ namespace DDEN.LoongNova
                 Material("wrench"), Fluid(100), Material("bundleofwires"), Material("bundleofwires"), Material("bundleofwires"),
                 Material("scrappanel"), Material("scrappanel"), Material("scrappanel"),
                 Material("scraptube"), Material("scraptube"), Material("scraptube"), Material("string"), Material("string"),
-                Material("canvas"), Material("canvas"), Material(DragonId), Tool("hammering"), Tool("cutting")
+                Material("flexiglass"), Material("flexiglass"), Material(DragonId), Tool("hammering"), Tool("cutting")
             }, 14);
             foreach (var recipe in BalancedRecipes.Create()) { recipe.category = CraftingTab; RecipeRegistry.Register(recipe); }
             RegisterSpatialRecipes();

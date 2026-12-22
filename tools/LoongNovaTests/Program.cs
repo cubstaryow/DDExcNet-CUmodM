@@ -1111,14 +1111,15 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     var page = types.Single(t => t.Name == "ModuleItemPage");
     var cards = page.Methods.Single(m => m.Name == ".cctor");
     var catalogIds = cards.Body.Instructions.Where(i => i.Operand is string s && s.StartsWith("dden.loongnova.")).Select(i => (string)i.Operand).ToList();
-    Check(catalogIds.Count == 42 && !catalogIds.Contains("dden.loongnova.powered-exoskeleton")
+    Check(catalogIds.Count == 43 && !catalogIds.Contains("dden.loongnova.powered-exoskeleton")
         && catalogIds.Contains(Registration.SupplyAccessCardId) && catalogIds.Contains(DisposableSupplyRules.Id) && catalogIds.Contains(SupplyCrateRules.SealedId) && catalogIds.Contains(SupplyCrateRules.OpenId)
         && catalogIds.Contains(Registration.ComputeChipId) && catalogIds.Contains(Registration.EnergyComponentId)
         && catalogIds.Contains(Registration.QuantumRegisterId) && catalogIds.Contains(Registration.ElectromagneticDriveId)
         && catalogIds.Contains(SpatialCatalog.MaterialCrateId)
+        && catalogIds.Contains(SpatialCatalog.MaterialCrateV2Id)
         && catalogIds.Contains(DroneCatalog.Id)
         && catalogIds.Contains(CannonAmmoState.RevivalId) && catalogIds.Contains(MedicalCatalog.EmptyId) && catalogIds.Contains(FluidCatalog.Id) && !catalogIds.Contains("dden.loongnova.dragon-claw-refitted-wrench"),
-        "Catalog must keep the access card, disposable crate, material storage crate, companion drone and fluid carrier among 42 active items, exclude the built-in test exoskeleton and the deferred wrench");
+        "Catalog must keep the access card, disposable crate, material storage crates v1/v2, companion drone and fluid carrier among 43 active items, exclude the built-in test exoskeleton and the deferred wrench");
     var drawing = page.Methods.Single(m => m.Name == "Draw");
     Check(drawing.Body.ExceptionHandlers.Any(h => h.HandlerType == Mono.Cecil.Cil.ExceptionHandlerType.Finally),
         "Module page must always close its scroll view even if drawing fails");
@@ -1164,6 +1165,9 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
             && call.DeclaringType.FullName == "UnityEngine.Physics2D" && call.Name.Contains("Raycast")), "Only dedicated explosive/breach/revival/demolition/combat-helper impact paths may perform their own raycasts; ordinary weapons and sights reuse the native query");
     }
     var register = types.Single(type => type.Name == "Registration").Methods.Single(method => method.Name == "RegisterRecipes");
+    Check(register.Body.Instructions.Any(i => i.Operand is string s && s == "flexiglass")
+        && !register.Body.Instructions.Any(i => i.Operand is string s && s == "canvas"),
+        "Dragonclaw Wrench recipe must use flexiglass instead of canvas");
     var fluids = new List<float>();
     for (int i = 1; i < register.Body.Instructions.Count; i++)
         if (register.Body.Instructions[i].Operand is Mono.Cecil.MethodReference call && call.Name == "Fluid")

@@ -15,7 +15,7 @@ namespace DDEN.LoongNova
             var parent = item != null ? item.transform.parent : null;
             while (parent != null)
             {
-                if (parent.TryGetComponent<Item>(out var container) && container.id == SpatialCatalog.MaterialCrateId) return true;
+                if (parent.TryGetComponent<Item>(out var container) && (container.id == SpatialCatalog.MaterialCrateId || container.id == SpatialCatalog.MaterialCrateV2Id)) return true;
                 var device = parent.GetComponent<MicroSpaceCrate>();
                 if (device != null && device.Item != null && device.Item.id == SpatialCatalog.CrateId && device.State.Powered) return true;
                 parent = parent.parent;
