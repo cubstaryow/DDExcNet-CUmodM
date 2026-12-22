@@ -126,7 +126,7 @@ internal static class LootRateChecks
         check(!bridge.Methods.Any(m => m.Name == "Postfix" || m.Name == "LegacyDirectReplacement" || m.CustomAttributes.Any(a => a.AttributeType.Name == "HarmonyPostfix"))
             && !poolType.Methods.Any(m => m.Name == "UsePermissionCard" || m.Name == "PermissionCardCandidate"),
             "Legacy direct-replacement and obsolete permission-card methods must be removed");
-        using var ccl = AssemblyDefinition.ReadAssembly(File.Exists(@"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\CUCoreLib.dll") ? @"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\CUCoreLib.dll" : @"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\Together\CUCoreLib.dll");
+        using var ccl = AssemblyDefinition.ReadAssembly(GameFiles.CoreLib);
         var registry = ccl.MainModule.Types.Single(t => t.FullName == "CUCoreLib.Registries.DropPoolRegistry");
         check(registry.Fields.Any(f => f.Name == "ExplicitPools" && f.IsStatic && f.FieldType.FullName.Contains("DropPool"))
             && registry.Methods.Any(m => m.Name == "TryGetRandomItemId" && m.Parameters.Count == 3 && m.Parameters[2].IsOut),

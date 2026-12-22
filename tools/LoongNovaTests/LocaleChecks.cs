@@ -97,10 +97,10 @@ internal static class LocaleChecks
         var cannon = types.Single(t => t.Name == "CannonService").Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions);
         check(cannon.Any(i => i.Operand is float value && value == 0.002f) && !cannon.Any(i => i.Operand is float value && value == 0.0025f),
             "Changing beam-rifle wear must not change cannon ammunition firing wear");
-        using var ccl = AssemblyDefinition.ReadAssembly(File.Exists(@"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\CUCoreLib.dll") ? @"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\CUCoreLib.dll" : @"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\Together\CUCoreLib.dll");
+        using var ccl = AssemblyDefinition.ReadAssembly(GameFiles.CoreLib);
         check(ccl.MainModule.Types.Single(t => t.FullName == "CUCoreLib.Helpers.LocaleLoader").Methods.Any(m => m.Name == "FindEmbeddedOverlayResources"),
             "The installed CCL must support the chosen native-format embedded locale overlays");
-        using var game = AssemblyDefinition.ReadAssembly(@"L:\SteamLibrary\steamapps\common\Casualties Unknown\CasualtiesUnknown_Data\Managed\Assembly-CSharp.dll");
+        using var game = AssemblyDefinition.ReadAssembly(GameFiles.Native);
         // Validate the names Harmony actually binds against the installed game, not just our own mocks.
         foreach(var type in types.Where(t=>new[]{"LoongLocalePatches","SmeltingRecipePatches","SmelterComfortPatch","RecipeUnlockPatches"}.Contains(t.Name)))
         foreach(var patch in type.Methods.Where(m=>m.CustomAttributes.Any(a=>a.AttributeType.Name=="HarmonyPrefix"||a.AttributeType.Name=="HarmonyPostfix")))

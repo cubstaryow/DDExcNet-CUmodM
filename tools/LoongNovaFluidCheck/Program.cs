@@ -7,10 +7,11 @@ using System.Reflection;
 // 这里用真实程序集比对每个补丁的目标方法存在性、参数名与参数类型。
 internal static class Program
 {
-    private const string Managed = @"L:\SteamLibrary\steamapps\common\Casualties Unknown\CasualtiesUnknown_Data\Managed";
-    private const string Core = @"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\core";
-    private const string Plugins = @"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins";
-    private const string Bin = @"L:\github\game\CUmod\src\DDEN.LoongNova\bin\Debug";
+    private static readonly string Game = Environment.GetEnvironmentVariable("CUMOD_GAME_DIR") ?? @"L:\SteamLibrary\steamapps\common\Casualties Unknown";
+    private static readonly string Managed = Path.Combine(Game, @"CasualtiesUnknown_Data\Managed");
+    private static readonly string Core = Path.Combine(Game, @"BepInEx\core");
+    private static readonly string Plugins = Path.Combine(Game, @"BepInEx\plugins");
+    private static readonly string Bin = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../src/DDEN.LoongNova/bin/Release"));
 
     private static int _fails;
     private static int _checks;

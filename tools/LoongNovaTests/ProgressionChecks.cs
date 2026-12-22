@@ -39,7 +39,7 @@ internal static class ProgressionChecks
         var receiver = types.Single(t => t.Name == "WeaponService").Methods.Single(m => m.Name == "Receive").Body.Instructions;
         check(receiver.Any(i => i.Operand is string s && s == "recipes")
             && receiver.Any(i => i.Operand is MethodReference m && m.DeclaringType.Name == "NetworkAccess" && m.Name == "Body"), "Recipe queries resolve the actor from authenticated sender identity");
-        using var mp = AssemblyDefinition.ReadAssembly(@"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\Together\CasualtiesMP.dll");
+        using var mp = AssemblyDefinition.ReadAssembly(GameFiles.Multiplayer);
         var commit = mp.MainModule.Types.Single(t => t.FullName == "Together.CraftCommit").Methods.Single(m => m.Name == "Commit");
         check(commit.Parameters.Count == 5 && commit.Parameters[3].ParameterType.FullName == "Recipe", "Installed MP must match the scoped commit adapter");
         var code = commit.Body.Instructions;

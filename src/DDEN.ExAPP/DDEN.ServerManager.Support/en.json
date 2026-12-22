@@ -2,7 +2,6 @@
   "专用服务器补丁": "Dedicated server patch",
   "等待初始化": "Waiting for initialization",
   "未安装 QoL，多存档适配未启用": "QoL is not installed; save-slot compatibility is inactive",
-  "QoL／MP 构建未核对，保留原存档逻辑。": "Unsupported QoL / MP build; original save behavior retained.",
   "QoL 专服槽位适配就绪；保存／加载使用 QoL 原界面": "Dedicated save slots ready; save and load through the QoL interface",
   "专服多存档适配；使用原 QoL 槽位界面和多人存档格式。": "Dedicated server save-slot compatibility. Uses the original QoL interface and multiplayer save format.",
   "0 从 Steam 转接自动取得游玩账号；仅用于单机档导入归属。专服保存不要求该账号在线、存活或站立。": "0 obtains the playing account from Steam relay automatically. Used only to assign imported single-player saves. Saving does not require that account to be online, alive or standing.",

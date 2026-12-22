@@ -7,6 +7,9 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <!-- 只为自有模块设置公司名，外部项目保留各自的程序集元数据。 -->
+    <_ModuleDir>$([MSBuild]::MakeRelative('$(MSBuildThisFileDirectory)', '$(MSBuildProjectDirectory)').Replace('\', '/'))</_ModuleDir>
+    <Company Condition="$(_ModuleDir.StartsWith('src/DDEN.')) Or $(_ModuleDir.StartsWith('src/DDExcNet.'))">cubstaryow</Company>
     <Deterministic>true</Deterministic>
     <DebugType>portable</DebugType>
     <DebugSymbols>true</DebugSymbols>

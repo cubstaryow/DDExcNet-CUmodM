@@ -102,25 +102,25 @@ try
 finally { if(File.Exists(temp)) File.Delete(temp); }
 
 string root = Path.GetFullPath(".");
-var modules = new[] { ("DDExcNet.CUmodM","DDExcNet-CUmodM"), ("DDEN.MPfix","DDEN.MPfix"), ("DDEN.NetPerfTracker","DDEN.NetPerfTracker"), ("DDEN.NetPerfTracker.Enhanced","DDEN.NetPerfTracker.Enhanced"), ("DDEN.LoongNova","DDEN.LoongNova"), ("DDEN.SaveEditor","DDEN.SaveEditor"), ("DDEN.UnitListMgr","DDEN.UnitListMgr") };
+var modules = new[] { ("DDExcNet.CUmodM","DDExcNet-CUmodM"), ("DDEN.MPfix","DDEN.MPfix"), ("DDEN.tools/DDEN.NetPerfTracker","DDEN.NetPerfTracker"), ("DDEN.tools/DDEN.NetPerfTracker.Enhanced","DDEN.NetPerfTracker.Enhanced"), ("DDEN.LoongNova","DDEN.LoongNova"), ("DDEN.SaveEditor","DDEN.SaveEditor"), ("DDEN.UnitListMgr","DDEN.UnitListMgr") };
 foreach(var (folder,binary) in modules)
 {
     using var assembly = AssemblyDefinition.ReadAssembly(Path.Combine(root,"src",folder,"bin/Release",binary+".dll"));
     var plugin = assembly.MainModule.Types.Single(t=>t.CustomAttributes.Any(a=>a.AttributeType.Name=="BepInPlugin"));
     var pluginVersion = (string)plugin.CustomAttributes.Single(a=>a.AttributeType.Name=="BepInPlugin").ConstructorArguments[2].Value;
-    Check(Version.Parse(pluginVersion) == new Version(assembly.Name.Version.Major,assembly.Name.Version.Minor,assembly.Name.Version.Build), "loader and assembly versions match: "+folder);
+    Check(Version.Parse(pluginVersion) == new Version(assembly.Name.Version.Major,assembly.Name.Version.Minor,assembly.Name.Version.Build), "loader and assembly versions match: "+binary);
     var awake = plugin.Methods.Single(m=>m.Name=="Awake");
     var configBinds = awake.Body.Instructions.Where(i=>i.Operand is MethodReference m && m.Name=="Bind").ToArray();
-    if(folder!="DDExcNet.CUmodM")
-        Check(!awake.Body.Instructions.Any(i=>i.Operand is MethodReference m && m.Name=="DrawStandalone"), "no standalone UI load: "+folder);
-    Check(!plugin.Methods.Any(m=>m.HasBody && m.Body.Instructions.Any(i=>i.Operand is MethodReference call && call.Name=="DrawStandalone")), "all module windows route through manager: "+folder);
-    if(folder=="DDEN.MPfix") Check(!assembly.MainModule.Types.Any(t=>t.Name.StartsWith("InventoryRetry")), "retired client sync patch removed from assembly");
-    if(folder is "DDEN.NetPerfTracker" or "DDEN.NetPerfTracker.Enhanced")
+    if(binary!="DDExcNet-CUmodM")
+        Check(!awake.Body.Instructions.Any(i=>i.Operand is MethodReference m && m.Name=="DrawStandalone"), "no standalone UI load: "+binary);
+    Check(!plugin.Methods.Any(m=>m.HasBody && m.Body.Instructions.Any(i=>i.Operand is MethodReference call && call.Name=="DrawStandalone")), "all module windows route through manager: "+binary);
+    if(binary=="DDEN.MPfix") Check(!assembly.MainModule.Types.Any(t=>t.Name.StartsWith("InventoryRetry")), "retired client sync patch removed from assembly");
+    if(binary is "DDEN.NetPerfTracker" or "DDEN.NetPerfTracker.Enhanced")
     {
-        string key = folder=="DDEN.NetPerfTracker" ? "启用采样（Enabled）" : "启用深层计时";
+        string key = binary=="DDEN.NetPerfTracker" ? "启用采样（Enabled）" : "启用深层计时";
         var all = awake.Body.Instructions; int at=all.ToList().FindIndex(i=>i.Operand is string s && s==key);
         Check(at>=0 && all[at+1].OpCode==OpCodes.Ldc_I4_0, "performance master defaults off: "+folder);
-        if(folder=="DDEN.NetPerfTracker") { int cpu=all.ToList().FindIndex(i=>i.Operand is string s && s=="CPU与GPU阶段计时"); Check(cpu>=0 && all[cpu+1].OpCode==OpCodes.Ldc_I4_1,"CPU stage tracking defaults on"); }
+        if(binary=="DDEN.NetPerfTracker") { int cpu=all.ToList().FindIndex(i=>i.Operand is string s && s=="CPU与GPU阶段计时"); Check(cpu>=0 && all[cpu+1].OpCode==OpCodes.Ldc_I4_1,"CPU stage tracking defaults on"); }
     }
 }
 Console.WriteLine("PASS "+checks+" manager policy/config/logging checks; no game started");

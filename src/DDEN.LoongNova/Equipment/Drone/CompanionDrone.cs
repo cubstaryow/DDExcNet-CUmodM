@@ -52,6 +52,8 @@ namespace DDEN.LoongNova
         private bool _hasFacing;
         private float _smoothTilt;
         private float _hoverPhase;
+        private Vector2 _lastPointerTarget;
+        private bool _hasPointerTarget;
 
         public static CompanionDrone For(Item item)
         {
@@ -208,6 +210,7 @@ namespace DDEN.LoongNova
             var owner = FindWearer();
             if (owner == null)
             {
+                (CombatModule as DroneSentryModule)?.ClearTarget();
                 _phase = DroneVisualPhase.Docked;
                 _recallElapsed = 0f;
                 _wasWorking = false;
@@ -234,6 +237,7 @@ namespace DDEN.LoongNova
 
             if (_phase == DroneVisualPhase.Docked)
             {
+                (CombatModule as DroneSentryModule)?.ClearTarget();
                 _recallElapsed = 0f;
                 _wasWorking = false;
                 _targetItem = null;
@@ -250,6 +254,7 @@ namespace DDEN.LoongNova
 
             if (_phase == DroneVisualPhase.Recalling)
             {
+                (CombatModule as DroneSentryModule)?.ClearTarget();
                 _wasWorking = false;
                 _targetItem = null;
                 _waypoints.Clear();
@@ -258,7 +263,7 @@ namespace DDEN.LoongNova
                 EnsureVisual(owner);
                 _velocity = DroneFlightMotion.StepVelocity(_velocity, _dronePos, dockPos, Vector2.Distance(_dronePos, dockPos), dt, false, true);
                 _dronePos += _velocity * dt;
-                UpdateVisualTransform(false, dt);
+                UpdateVisualTransform(false, dt, false);
                 if (Vector2.Distance(_dronePos, dockPos) <= DroneCatalog.RecallArriveDistance ||
                     _recallElapsed >= DroneCatalog.RecallTimeoutSeconds)
                 {
@@ -305,6 +310,11 @@ namespace DDEN.LoongNova
 
             Vector2 goalPos = homePos;
             bool working = false;
+            bool allowRecallTeleport = true;
+
+            if (!State.IsSentryActive)
+                (CombatModule as DroneSentryModule)?.ClearTarget();
+
             if (State.IsPickupActive)
             {
                 if (Time.unscaledTime >= _nextScanAt)
@@ -321,6 +331,34 @@ namespace DDEN.LoongNova
                 else
                 {
                     _targetItem = null;
+                }
+            }
+            else if (State.IsLightActive)
+            {
+                _targetItem = null;
+                if (owner.conscious)
+                {
+                    goalPos = ResolveLightGoal(owner, homePos);
+                    working = true;
+                    allowRecallTeleport = false;
+                }
+            }
+            else if (State.IsSentryActive)
+            {
+                _targetItem = null;
+                if (CombatModule is DroneSentryModule sentry)
+                {
+                    if (Time.unscaledTime >= _nextScanAt)
+                    {
+                        _nextScanAt = Time.unscaledTime + 0.12f;
+                        sentry.UpdateTargeting(owner, _dronePos, Time.unscaledTime);
+                    }
+                    if (sentry.TryGetPursuitGoal(owner, _dronePos, out Vector2 pursuitGoal))
+                    {
+                        goalPos = pursuitGoal;
+                        working = true;
+                        allowRecallTeleport = false;
+                    }
                 }
             }
             else
@@ -340,12 +378,12 @@ namespace DDEN.LoongNova
             if (Time.unscaledTime >= _nextPathAt || _waypoints.Count == 0)
             {
                 _nextPathAt = Time.unscaledTime + 0.15f;
-                RecomputePath(goalPos, homePos);
+                RecomputePath(goalPos, homePos, allowRecallTeleport);
             }
 
             FollowPath(goalPos, dt, homePos, working);
 
-            if (working && _targetItem != null &&
+            if (State.IsPickupActive && working && _targetItem != null &&
                 Vector2.Distance(_dronePos, _targetItem.transform.position) <= DroneCatalog.PickupDistance)
             {
                 TryPickupTarget(_targetItem);
@@ -358,7 +396,53 @@ namespace DDEN.LoongNova
             if (TrapDisarmModule != null && TrapDisarmModule.IsEnabled)
                 TrapDisarmModule.Tick(new DroneModuleContext(Item, owner, _dronePos, State.Mode, State.HasPower, dt));
 
-            UpdateVisualTransform(State.IsDeployedActive, dt);
+            UpdateVisualTransform(State.IsDeployedActive, dt, State.IsLightActive);
+        }
+
+        private Vector2 ResolveLightGoal(Body owner, Vector2 fallbackPos)
+        {
+            Vector2 ownerPos = owner.transform.position;
+            Vector2 rawPointer = owner.targetLookPos;
+            bool isLocalOwner = PlayerCamera.main != null && PlayerCamera.main.body == owner;
+            if (isLocalOwner)
+            {
+                bool overUi = UnityEngine.EventSystems.EventSystem.current != null &&
+                              UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject();
+                if ((overUi || PauseHandler.paused) && _hasPointerTarget)
+                {
+                    rawPointer = _lastPointerTarget;
+                }
+                else
+                {
+                    _lastPointerTarget = rawPointer;
+                    _hasPointerTarget = true;
+                }
+            }
+
+            Vector2 clamped = DroneSentryRules.ComputeLightTarget(ownerPos, rawPointer, DroneCatalog.LightFollowRadius);
+            int groundMask = LayerMask.GetMask("Ground");
+            if (Physics2D.OverlapCircle(clamped, 0.25f, groundMask) != null)
+            {
+                var head = owner.LimbByName("Head");
+                Vector2 sightOrigin = (head != null && !head.dismembered)
+                    ? (Vector2)head.transform.position
+                    : ownerPos + Vector2.up * 1.2f;
+                Vector2 delta = clamped - sightOrigin;
+                float len = delta.magnitude;
+                if (len > 0.01f)
+                {
+                    var hit = Physics2D.Linecast(sightOrigin, clamped, groundMask);
+                    if (hit.collider != null)
+                    {
+                        Vector2 dir = delta / len;
+                        Vector2 pulled = hit.point - dir * 0.6f;
+                        if (Physics2D.OverlapCircle(pulled, 0.25f, groundMask) == null)
+                            return pulled;
+                    }
+                }
+                return fallbackPos;
+            }
+            return clamped;
         }
 
         private void StepClientVisual(Body owner, float dt)
@@ -384,10 +468,10 @@ namespace DDEN.LoongNova
                     _dronePos += _velocity * dt;
                 }
             }
-            UpdateVisualTransform(State.IsDeployedActive, dt);
+            UpdateVisualTransform(State.IsDeployedActive, dt, State.IsLightActive);
         }
 
-        private void RecomputePath(Vector2 goalPos, Vector2 homePos)
+        private void RecomputePath(Vector2 goalPos, Vector2 homePos, bool allowRecallTeleport)
         {
             _waypoints.Clear();
             _waypointIndex = 0;
@@ -395,9 +479,26 @@ namespace DDEN.LoongNova
             var result = DronePathfinder.FindPath(_dronePos, goalPos, IsCellBlocked, HasLineOfSight);
             if (result.NeedsRecall)
             {
-                _dronePos = homePos;
-                _velocity = Vector2.zero;
-                _waypoints.Add(homePos);
+                if (allowRecallTeleport)
+                {
+                    _dronePos = homePos;
+                    _velocity = Vector2.zero;
+                    _waypoints.Add(homePos);
+                    return;
+                }
+
+                if (State.IsSentryActive && CombatModule is DroneSentryModule sentry && sentry.CurrentTarget != null)
+                {
+                    sentry.MarkTargetUnreachable(sentry.CurrentTarget, Time.unscaledTime);
+                    var homeResult = DronePathfinder.FindPath(_dronePos, homePos, IsCellBlocked, HasLineOfSight);
+                    if (!homeResult.NeedsRecall && homeResult.Waypoints != null && homeResult.Waypoints.Count > 0)
+                        _waypoints.AddRange(homeResult.Waypoints);
+                    else
+                        _waypoints.Add(homePos);
+                    return;
+                }
+
+                _waypoints.Add(_dronePos);
                 return;
             }
             if (result.Waypoints != null && result.Waypoints.Count > 0)
@@ -714,14 +815,14 @@ namespace DDEN.LoongNova
             _visual.Initialize(this, owner);
         }
 
-        private void UpdateVisualTransform(bool active, float dt)
+        private void UpdateVisualTransform(bool active, float dt, bool boostLight = false)
         {
             if (_visual != null)
             {
                 float targetTilt = DroneFlightMotion.BankAngleDegrees(_velocity.x);
                 float blend = dt > 0f ? 1f - Mathf.Exp(-10f * dt) : 0f;
                 _smoothTilt += (targetTilt - _smoothTilt) * blend;
-                _visual.UpdateVisual(_dronePos, active, _smoothTilt);
+                _visual.UpdateVisual(_dronePos, active, _smoothTilt, boostLight);
             }
         }
 
@@ -976,6 +1077,13 @@ namespace DDEN.LoongNova
         private CompanionDrone _drone;
         private Body _owner;
         private SpriteRenderer _renderer;
+        private object _lightComp;
+        private PropertyInfo _propIntensity;
+        private PropertyInfo _propInnerRadius;
+        private PropertyInfo _propOuterRadius;
+        private PropertyInfo _propFalloff;
+        private PropertyInfo _propColor;
+        private bool _lightBoosted;
 
         internal CompanionDrone Drone => _drone;
         internal SpriteRenderer Renderer => _renderer;
@@ -1007,22 +1115,48 @@ namespace DDEN.LoongNova
             {
                 var lightType = typeof(LightItem).GetField("light")?.FieldType;
                 if (lightType == null) return;
-                var lightComp = gameObject.AddComponent(lightType);
-                if (lightComp == null) return;
+                _lightComp = gameObject.AddComponent(lightType);
+                if (_lightComp == null) return;
                 const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
                 var ltEnum = lightType.GetProperty("lightType", flags)?.PropertyType;
                 if (ltEnum != null && Enum.IsDefined(ltEnum, "Point"))
-                    lightType.GetProperty("lightType", flags)?.SetValue(lightComp, Enum.Parse(ltEnum, "Point"));
-                lightType.GetProperty("color", flags)?.SetValue(lightComp, new Color(0.76f, 0.94f, 1.0f, 1f));
-                lightType.GetProperty("intensity", flags)?.SetValue(lightComp, 0.85f);
-                lightType.GetProperty("pointLightInnerRadius", flags)?.SetValue(lightComp, 2.0f);
-                lightType.GetProperty("pointLightOuterRadius", flags)?.SetValue(lightComp, 9.5f);
-                lightType.GetProperty("falloffIntensity", flags)?.SetValue(lightComp, 0.55f);
+                    lightType.GetProperty("lightType", flags)?.SetValue(_lightComp, Enum.Parse(ltEnum, "Point"));
+                _propColor = lightType.GetProperty("color", flags);
+                _propIntensity = lightType.GetProperty("intensity", flags);
+                _propInnerRadius = lightType.GetProperty("pointLightInnerRadius", flags);
+                _propOuterRadius = lightType.GetProperty("pointLightOuterRadius", flags);
+                _propFalloff = lightType.GetProperty("falloffIntensity", flags);
+                ApplyLightProfile(false);
             }
             catch { }
         }
 
-        public void UpdateVisual(Vector2 pos, bool active, float tiltDegrees = 0f)
+        private void ApplyLightProfile(bool boost)
+        {
+            _lightBoosted = boost;
+            if (_lightComp == null) return;
+            try
+            {
+                _propColor?.SetValue(_lightComp, boost
+                    ? new Color(0.88f, 0.96f, 1.0f, 1f)
+                    : new Color(0.76f, 0.94f, 1.0f, 1f));
+                _propIntensity?.SetValue(_lightComp, boost
+                    ? DroneCatalog.BoostLightIntensity
+                    : DroneCatalog.DefaultLightIntensity);
+                _propInnerRadius?.SetValue(_lightComp, boost
+                    ? DroneCatalog.BoostLightInnerRadius
+                    : DroneCatalog.DefaultLightInnerRadius);
+                _propOuterRadius?.SetValue(_lightComp, boost
+                    ? DroneCatalog.BoostLightOuterRadius
+                    : DroneCatalog.DefaultLightOuterRadius);
+                _propFalloff?.SetValue(_lightComp, boost
+                    ? DroneCatalog.BoostLightFalloff
+                    : DroneCatalog.DefaultLightFalloff);
+            }
+            catch { }
+        }
+
+        public void UpdateVisual(Vector2 pos, bool active, float tiltDegrees = 0f, bool boostLight = false)
         {
             transform.position = new Vector3(pos.x, pos.y, 0f);
             transform.localRotation = Quaternion.Euler(0f, 0f, tiltDegrees);
@@ -1032,6 +1166,8 @@ namespace DDEN.LoongNova
                     _renderer.sprite = Registration.DroneBodySprite;
                 _renderer.color = active ? Color.white : new Color(0.65f, 0.7f, 0.76f, 0.85f);
             }
+            if (boostLight != _lightBoosted)
+                ApplyLightProfile(boostLight);
         }
 
         // Invoked by native UsableObject right-click interaction

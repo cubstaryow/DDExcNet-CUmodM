@@ -1055,7 +1055,7 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
             "Gun hint must use shared card state and separate chamber/magazine presentation");
 
     // Inspect this machine's actual game API and the native container-before-combine order.
-    using var game = Mono.Cecil.AssemblyDefinition.ReadAssembly(@"L:\SteamLibrary\steamapps\common\Casualties Unknown\CasualtiesUnknown_Data\Managed\Assembly-CSharp.dll");
+    using var game = Mono.Cecil.AssemblyDefinition.ReadAssembly(GameFiles.Native);
     var nativeDrag = game.MainModule.Types.Single(t => t.Name == "PlayerCamera").Methods.Single(m => m.Name == "TryPerformInventoryAction");
     Check(nativeDrag.Parameters.Count == 2 && nativeDrag.Parameters[0].ParameterType.Name == "RaycastResult"
         && nativeDrag.ReturnType.FullName == "System.Boolean", "UI interception must match the installed game's real method signature");
@@ -1131,7 +1131,7 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     var definition = types.Single(type => type.Name == "Registration").Methods.Single(method => method.Name == "Register");
     Check(DamageBeforeStore(definition, "StructureDamage") == 200, "Registered structural damage must be 200");
     Check(DamageBeforeStore(definition, "AnimalDamage") == 175, "Registered animal damage must be 175");
-    using var nativeLoadMp=Mono.Cecil.AssemblyDefinition.ReadAssembly(@"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\Together\CasualtiesMP.dll");
+    using var nativeLoadMp=Mono.Cecil.AssemblyDefinition.ReadAssembly(GameFiles.Multiplayer);
     var nativeReach=nativeLoadMp.MainModule.Types.Single(t=>t.FullName=="Together.ItemSync").Methods.Single(m=>m.Name=="CheckIfBodyReachThisItem"&&m.Parameters.Count==4&&m.Parameters[0].ParameterType.Name=="Item");
     Check((float)nativeReach.Parameters[2].Constant==20f&&(bool)nativeReach.Parameters[3].Constant==false,
         "Loading must match the installed MP combine/battery method's defaults exactly");
@@ -1340,7 +1340,7 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
         "Elders no longer award a dragon directly, while player-count sealed-crate drops remain installed");
     Check(!assembly.MainModule.Resources.Any(r => r.Name.EndsWith("dragon-wing-back-side.png"))
         && assembly.MainModule.Resources.Any(r => r.Name.EndsWith("dragon-wing-open-side.png")), "Only the newly redrawn single visible open wing must ship");
-    using var ccl = Mono.Cecil.AssemblyDefinition.ReadAssembly(File.Exists(@"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\CUCoreLib.dll") ? @"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\CUCoreLib.dll" : @"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\Together\CUCoreLib.dll");
+    using var ccl = Mono.Cecil.AssemblyDefinition.ReadAssembly(GameFiles.CoreLib);
     var poolEnum = ccl.MainModule.Types.Single(t => t.FullName == "CUCoreLib.Data.DropPool");
     foreach (var expected in new[] { ("Trader1", 16), ("Trader2", 32), ("Trader3", 64), ("AllTraders", 112), ("ContainerCrate", 8), ("DropCapsule", 128), ("CapsuleContainer", 256) })
         Check(Convert.ToInt32(poolEnum.Fields.Single(f => f.Name == expected.Item1).Constant) == expected.Item2, "Loot source mapping must match the installed CCL API");
@@ -1675,6 +1675,15 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
         && DroneSentryRules.IsInRange(11f, 9.5f)
         && !DroneSentryRules.IsInRange(11f, 11f),
         "DroneSentryRules accepts targets within 10 tiles of owner or drone");
+    Check(DroneSentryRules.CanScan(20f) && !DroneSentryRules.CanScan(20.1f)
+        && DroneSentryRules.CanTriggerPursuit(14.5f, 18f, true)
+        && !DroneSentryRules.CanTriggerPursuit(14.5f, 18f, false)
+        && !DroneSentryRules.CanTriggerPursuit(16f, 16f, true)
+        && DroneSentryRules.CanContinuePursuit(19.5f) && !DroneSentryRules.CanContinuePursuit(20.5f),
+        "DroneSentryRules enforces 20-tile scan/pursuit and 15-tile sight trigger");
+    var lightClamped = DroneSentryRules.ComputeLightTarget(new UnityEngine.Vector2(10f, 10f), new UnityEngine.Vector2(40f, 10f), DroneCatalog.LightFollowRadius);
+    Check(Math.Abs(lightClamped.x - 28f) < 0.001f && Math.Abs(lightClamped.y - 10f) < 0.001f,
+        "DroneSentryRules clamps Light target to 18-tile radius");
     Check(DroneVisualRules.ShowDockedOnArm(true, DroneVisualPhase.Docked)
         && !DroneVisualRules.ShowDockedOnArm(true, DroneVisualPhase.Active)
         && !DroneVisualRules.ShowDockedOnArm(true, DroneVisualPhase.Recalling)
@@ -1710,24 +1719,25 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
         "Drone becomes Docked immediately when unworn");
 
     var droneState = new DronePowerState();
-    Check(!droneState.HasPower && !droneState.IsPickupActive && !droneState.IsDeployedActive && droneState.Mode == DroneMode.Pickup, "DronePowerState starts unpowered in Pickup mode");
+    Check(!droneState.HasPower && !droneState.IsPickupActive && !droneState.IsDeployedActive && droneState.Mode == DroneMode.Hover, "DronePowerState starts unpowered in Hover mode");
     droneState.SetEnergy(true, 100f, true);
-    Check(droneState.HasPower && droneState.IsPickupActive && droneState.IsDeployedActive, "DronePowerState becomes active when loaded and in Pickup mode");
-    Check(Math.Abs(droneState.DrainRate(false) - 0.2) < 0.0001 && Math.Abs(droneState.DrainRate(true) - 0.5) < 0.0001, "Pickup drain rates match 0.2/0.5");
+    Check(droneState.HasPower && droneState.IsDeployedActive && Math.Abs(droneState.DrainRate(false) - 0.1) < 0.0001, "DronePowerState becomes active in Hover (0.1/s) when loaded");
     droneState.CycleMode();
-    Check(droneState.Mode == DroneMode.Sentry && droneState.IsSentryActive && droneState.IsDeployedActive && Math.Abs(droneState.DrainRate(true) - 0.1) < 0.0001, "DronePowerState cycles to Sentry (0.1/s upkeep)");
+    Check(droneState.Mode == DroneMode.Pickup && droneState.IsPickupActive && Math.Abs(droneState.DrainRate(false) - 0.2) < 0.0001 && Math.Abs(droneState.DrainRate(true) - 0.5) < 0.0001, "DronePowerState cycles to Pickup (0.2/0.5)");
     droneState.CycleMode();
-    Check(droneState.Mode == DroneMode.Hover && droneState.IsDeployedActive && Math.Abs(droneState.DrainRate(false) - 0.1) < 0.0001, "DronePowerState cycles to Hover (0.1/s)");
+    Check(droneState.Mode == DroneMode.Sentry && droneState.IsSentryActive && droneState.IsDeployedActive && Math.Abs(droneState.DrainRate(true) - 0.4) < 0.0001, "DronePowerState cycles to Sentry (0.4/s upkeep)");
+    droneState.CycleMode();
+    Check(droneState.Mode == DroneMode.Light && droneState.IsLightActive && droneState.IsDeployedActive && Math.Abs(droneState.DrainRate(true) - 0.2) < 0.0001, "DronePowerState cycles to Light (0.2/s)");
     droneState.CycleMode();
     Check(droneState.Mode == DroneMode.Off && !droneState.IsPickupActive && !droneState.IsDeployedActive && droneState.DrainRate(false) == 0.0, "DronePowerState cycles to Off");
     droneState.CycleMode();
-    Check(droneState.Mode == DroneMode.Pickup, "DronePowerState wraps back to Pickup");
-    droneState.SetMode(DroneMode.Off);
+    Check(droneState.Mode == DroneMode.Hover, "DronePowerState wraps back to Hover");
+    droneState.SetMode(DroneMode.Light);
     droneState.Drain(10.0);
     Check(Math.Abs(droneState.Energy - 90.0) < 0.001, "DronePowerState drains energy");
     var droneRestored = new DronePowerState();
-    Check(droneRestored.Restore(droneState.Capture()) && droneRestored.Mode == DroneMode.Off && Math.Abs(droneRestored.Energy - 90.0) < 0.001 && droneRestored.Favourite,
-        "DronePowerState roundtrips Capture/Restore");
+    Check(droneRestored.Restore(droneState.Capture()) && droneRestored.Mode == DroneMode.Light && Math.Abs(droneRestored.Energy - 90.0) < 0.001 && droneRestored.Favourite,
+        "DronePowerState roundtrips Capture/Restore including Light mode");
 
     Check(DronePickupRules.IsEligibleCandidate(true, false, false, false, false, true, 1.5f, false, true),
         "DronePickupRules accepts valid ground item within radius");
@@ -1747,6 +1757,14 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
         null);
     Check(path.ReachedGoal && !path.NeedsRecall && path.Waypoints.Count > 1,
         "DronePathfinder routes around 3-tile vertical wall");
+
+    var path20 = DronePathfinder.FindPath(
+        new UnityEngine.Vector2(0.5f, 0.5f),
+        new UnityEngine.Vector2(20.5f, 0.5f),
+        (x, y) => x == 10 && y >= -2 && y <= 2,
+        null);
+    Check(path20.ReachedGoal && !path20.NeedsRecall && path20.Waypoints.Count > 1,
+        "DronePathfinder routes 20-tile paths around walls without recall");
 
     var blocked = DronePathfinder.FindPath(
         new UnityEngine.Vector2(0.5f, 0.5f),

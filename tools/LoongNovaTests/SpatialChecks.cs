@@ -178,7 +178,7 @@ internal static class SpatialChecks
         check(save.Methods.Single(m => m.Name == "Capture").Body.Instructions.Any(i => i.Operand is MethodReference m && m.DeclaringType.Name == "SpatialPowerState" && m.Name == "Capture")
             && save.Methods.Single(m => m.Name == "Restore").Body.Instructions.Any(i => i.Operand is MethodReference m && m.DeclaringType.Name == "SpatialPowerState" && m.Name == "Restore"),
             "The actual CCL save provider persists and restores the installed source cell");
-        using var game = AssemblyDefinition.ReadAssembly(@"L:\SteamLibrary\steamapps\common\Casualties Unknown\CasualtiesUnknown_Data\Managed\Assembly-CSharp.dll");
+        using var game = AssemblyDefinition.ReadAssembly(GameFiles.Native);
         check(game.MainModule.Types.Single(t => t.Name == "BatteryRecharger").Methods.Single(m => m.Name == "Update").Body.Instructions.Any(i => i.Operand is float value && value == 1.35f),
             "The installed native station still uses the measured 1.35 energy per second baseline");
     }

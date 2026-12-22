@@ -133,14 +133,13 @@ internal static class Program
         var ingredient=new RecipeItem{specific=true,specificId=SupplyCrateRules.OpenId,ignoredId=SpatialCatalog.CrateId};
         Check(ingredient.GetMatchingItem(new List<Item>{normal,empty},new List<Item>())==empty,"A spatial upgrade selects only an empty ordinary crate");
         var wrench=new Item{id=Registration.WrenchId};body.Held=wrench;body.Inventory.Add(wrench);
-        for(int i=0;i<4;i++)body.Inventory.Add(new Item{id=CannonAmmoState.CarrierId});
         var drillBuilding=Pod("drillpod",out var drillGo);var drill=drillGo.AddComponent<DrillPod>();
         int before=CustomInstantiate.Created.Count;DrillPodSource.Multiplayer(body,drill);
-        Check(drillGo==null&&Math.Abs(wrench.condition-0.98f)<1e-6&&CustomInstantiate.Created.Skip(before).Count(i=>i.id==CannonAmmoState.DrillId)==4,
-            "A successful authenticated drill exchange destroys the pod and yields exactly four rounds");
+        Check(drillGo==null&&Math.Abs(wrench.condition-0.98f)<1e-6&&CustomInstantiate.Created.Skip(before).Count(i=>i.id=="dden.loongnova.heavy-engineering-component")==1,
+            "A successful authenticated drill exchange destroys the pod and yields one heavy engineering component");
         Check(drillBuilding.health==100&&drillBuilding.itemsDropOnDestroy.Length==0&&drillBuilding.alwaysDrop.Length==0&&drillBuilding.guaranteedDropAmount==0,
             "Pod removal suppresses every native drop route without invoking building death");
-        DrillPodSource.Multiplayer(body,drill);Check(CustomInstantiate.Created.Count==before+4,"Deferred/repeated interactions cannot redeem a consumed drill pod again");
+        DrillPodSource.Multiplayer(body,drill);Check(CustomInstantiate.Created.Count==before+1,"Deferred/repeated interactions cannot redeem a consumed drill pod again");
         var capsule=Pod("dropcapsule",out var capsuleGo);capsuleGo.AddComponent<Openable>();
         var result=CapsuleMembraneSource.Execute(body,capsule);
         Check(result.Value<bool>("ok")&&capsuleGo==null&&Math.Abs(wrench.condition-0.975f)<1e-6&&CustomInstantiate.Created.Last().id==SpatialCatalog.MembraneId,
@@ -148,10 +147,9 @@ internal static class Program
         var other=Pod("safe",out var otherGo);otherGo.AddComponent<Openable>();
         Check(!CapsuleMembraneSource.Execute(body,other).Value<bool>("ok")&&otherGo!=null,"Other keypad buildings remain untouched");
         var retry=Pod("drillpod",out var retryGo);var retryDrill=retryGo.AddComponent<DrillPod>();
-        for(int i=0;i<4;i++)body.Inventory.Add(new Item{id=CannonAmmoState.CarrierId});
-        CustomInstantiate.FailAt=CustomInstantiate.Made+2;float old=wrench.condition;before=CustomInstantiate.Created.Count;
+        CustomInstantiate.FailAt=CustomInstantiate.Made+1;float old=wrench.condition;before=CustomInstantiate.Created.Count;
         DrillPodSource.Multiplayer(body,retryDrill);
-        Check(retryGo!=null&&wrench.condition==old&&CustomInstantiate.Created.Skip(before).All(i=>i==null),"Partial spawn failure rolls back ammunition and preserves the pod and wrench");
+        Check(retryGo!=null&&wrench.condition==old&&CustomInstantiate.Created.Skip(before).All(i=>i==null),"Spawn failure leaves no component and preserves the pod and wrench");
         CustomInstantiate.FailAt=-1;Mp.IsServer=false;var client=Device(SpatialCatalog.ChargerId);var clientCell=Cell(1000);
         Check(!client.Execute("load",clientCell,body).Value<bool>("ok")&&clientCell!=null&&!client.State.Cell.Loaded,"A client cannot authoritatively consume or install a cell");
         Mp.IsRunning=Mp.IsServer=true;
@@ -179,7 +177,15 @@ internal static class Program
         var shieldItem=new Item{id=Registration.ShieldId,condition=1,NetId=777};
         var shield=MicroSpaceCrate.For(shieldItem);shield.State.Load(1000,true);shield.Known=true;
         broadcasts=Mp.Broadcasts;
-        for(int i=0;i<20;i++)ShieldResources.Spend(shieldItem,true);
+        ShieldResources.Spend(shieldItem,true,true);
+        Check(shield.State.Energy==1000 && Mp.Broadcasts==broadcasts,"Powered radiation protection is free");
+        for(int i=0;i<20;i++)
+        {
+            ShieldResources.Spend(shieldItem,true);
+            ShieldResources.Spend(shieldItem,true);
+            Check(shield.State.Energy==1000-50*(i+1),"One charge per two-second window");
+            Time.unscaledTime+=2;
+        }
         Check(shield.State.Energy==0 && shieldItem.condition==1 && Mp.Broadcasts==broadcasts+20,
             "Twenty authoritative powered blocks consume exactly one card and no durability, with one update per block");
         Check(!ShieldResources.Powered(shieldItem),"An empty card falls back to physical defense");
@@ -188,12 +194,12 @@ internal static class Program
         Mp.IsServer=false;ShieldResources.Spend(shieldItem,false);
         Check(shieldItem.condition==1 && shield.State.Energy==49,"Client prediction never alters shield energy or durability");
         Mp.IsServer=true;
-        for(int i=0;i<39;i++)ShieldResources.Spend(shieldItem,false);
-        Check(shieldItem!=null && Math.Abs(shieldItem.condition-0.025f)<0.00001f,"Thirty-nine physical blocks leave exactly 250 durability");
+        for(int i=0;i<79;i++){ShieldResources.Spend(shieldItem,false);Time.unscaledTime+=2;}
+        Check(shieldItem!=null && Math.Abs(shieldItem.condition-0.0125f)<0.00001f,"Seventy-nine physical blocks leave exactly 125 durability");
         before=CustomInstantiate.Created.Count;ShieldResources.Spend(shieldItem,false);
         var recovered=CustomInstantiate.Created.Skip(before).LastOrDefault(i=>i!=null && i.id==Registration.CellId);
         Check(shieldItem==null && recovered!=null && Math.Abs(recovered.condition-0.049f)<0.00001f && recovered.favourited,
-            "The fortieth physical block destroys the shield and leaves its card with exact charge and favourite state");
+            "The eightieth physical block destroys the shield and leaves its card with exact charge and favourite state");
 
     }
 }

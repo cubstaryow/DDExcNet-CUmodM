@@ -146,8 +146,9 @@ namespace DsToolExtension
                     {
                         if (ammo.rounds < ammo.maxRounds) mags.Add(ammo);
                     }
-                    else if (ammo.itemType == AmmoScript.AmmoItemType.Round && ammo.rounds > 0)
+                    else if (ammo.itemType == AmmoScript.AmmoItemType.Round)
                     {
+                        // 散弹的 AmmoScript.rounds 恒为 0（只有弹夹/霰弹盒用 rounds 计数），不能拿来筛散弹。
                         rounds.Add(ammo);
                     }
                 }
@@ -162,8 +163,16 @@ namespace DsToolExtension
                     {
                         AmmoScript round = rounds[r];
                         if (round == null || round.ammoType != mag.ammoType) continue;
+                        int beforeRounds = mag.rounds;
                         mag.LoadRound(round);
-                        loaded++;
+                        // LoadRound 的 Destroy 延迟到帧末：已消耗的散弹要从本轮列表移除，
+                        // 否则同一颗子弹会被后面的未满弹夹重复使用，一次补多发。
+                        if (mag.rounds > beforeRounds)
+                        {
+                            rounds.RemoveAt(r);
+                            r--;
+                            loaded++;
+                        }
                     }
                 }
                 if (loaded > 0 && Plugin.DebugLog != null && Plugin.DebugLog.Value)
@@ -188,6 +197,7 @@ namespace DsToolExtension
                     All.RemoveAt(b);
                     continue;
                 }
+                if (!comp.enabled) continue;   // 被禁用的组件不参与静态调度，也不从 All 里移除（之后可能重新启用）
 
                 try
                 {
@@ -245,7 +255,7 @@ namespace DsToolExtension
         private static int UnloadRoundInto(Container belt, AmmoScript box)
         {
             if (belt == null || box == null) return 0;
-            if (box.rounds <= 0 || float.IsNaN(box.rounds)) return 0;
+            if (box.rounds <= 0) return 0;
 
             string id = AmmoScript.AmmoTypeToItem(box.ammoType);
             if (string.IsNullOrWhiteSpace(id)) return 0;
@@ -309,6 +319,9 @@ namespace DsToolExtension
             Vector3 previousWorldPosition = item.transform.position;
             Rigidbody2D body = item.rb;
             bool previousSimulated = body != null && body.simulated;
+            SpriteRenderer renderer = item.GetComponent<SpriteRenderer>();
+            bool previousRendererEnabled = renderer != null && renderer.enabled;
+            var previousSortingOrder = renderer != null ? renderer.sortingOrder : 0;
 
             try
             {
@@ -357,6 +370,11 @@ namespace DsToolExtension
                         }
 
                         if (item.rb != null) item.rb.simulated = previousSimulated;
+                        if (renderer != null)
+                        {
+                            renderer.enabled = previousRendererEnabled;
+                            renderer.sortingOrder = previousSortingOrder;
+                        }
                     }
                 }
                 catch { }

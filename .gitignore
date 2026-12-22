@@ -32,3 +32,5 @@ dist/
 
 # 本地素材（字体包/参考图/贴图源等，体积大、可随时重下）
 /assets/
+
+/CUCharacterLib/

@@ -162,7 +162,7 @@ internal static class Program
     private static void DirectionNameReads(string root)
     {
         // Execute the actual compiled transpiler against installed MP metadata; no Unity methods run.
-        string game = @"L:\SteamLibrary\steamapps\common\Casualties Unknown";
+        string game = System.Environment.GetEnvironmentVariable("CUMOD_GAME_DIR") ?? @"L:\SteamLibrary\steamapps\common\Casualties Unknown";
         string output = Path.Combine(root, "src/DDEN.MPfix/bin/Release");
         string[] search = { output, Path.Combine(game, "BepInEx/core"), Path.Combine(game, "CasualtiesUnknown_Data/Managed"), Path.Combine(game, "BepInEx/plugins/Together") };
         System.Reflection.Assembly Resolve(System.Runtime.Loader.AssemblyLoadContext context, System.Reflection.AssemblyName name)
@@ -220,7 +220,7 @@ internal static class Program
     }
     private static void Assemblies(string root)
     {
-        string game = @"L:\SteamLibrary\steamapps\common\Casualties Unknown";
+        string game = System.Environment.GetEnvironmentVariable("CUMOD_GAME_DIR") ?? @"L:\SteamLibrary\steamapps\common\Casualties Unknown";
         using var mpfix = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.MPfix/bin/Release/DDEN.MPfix.dll"));
         using var shared = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.Shared/bin/Release/DDEN.Shared.dll"));
         string cclPath = Path.Combine(game, "BepInEx/plugins/CUCoreLib.dll");

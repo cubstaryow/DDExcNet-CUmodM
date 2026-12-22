@@ -39,7 +39,11 @@ using (var core = AssemblyDefinition.ReadAssembly(Path.Combine(game, "Casualties
     }
     using var stream = new MemoryStream(); core.Write(stream); stream.Position = 0;
     using var readback = AssemblyDefinition.ReadAssembly(stream); Check(readback.Name.Name == core.Name.Name, "Cecil roundtrip");
-    core.MainModule.Mvid = Guid.NewGuid(); Refuses(() => Patcher.Rewrite(core), "unknown engine refused");
+    core.Name.Name = "UnknownEngine";
+    Refuses(() => Patcher.Rewrite(core), "unknown engine refused");
+    core.Name.Name = "UnityEngine.CoreModule";
+    core.MainModule.GetType("UnityEngine.PlayerPrefs").Methods.First(m => m.IsStatic).Name = "UnknownPreference";
+    Refuses(() => Patcher.Rewrite(core), "unknown PlayerPrefs method refused");
 }
 using (var isolation = AssemblyDefinition.ReadAssembly(typeof(ProfileRuntime).Assembly.Location))
     Check(!isolation.MainModule.AssemblyReferences.Any(r => r.Name.StartsWith("Unity") || r.Name.Contains("Harmony")), "preloader cold dependency graph");

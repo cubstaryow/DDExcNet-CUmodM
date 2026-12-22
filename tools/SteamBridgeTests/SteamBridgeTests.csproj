@@ -3,6 +3,8 @@
   <ItemGroup>
     <Compile Include="../../src/DDEN.ExAPP/DDEN.SteamBridge/LocalJoinName.cs" Link="LocalJoinName.cs" />
     <Compile Include="../../src/DDEN.ExAPP/DDEN.SteamBridge/ReliableBacklog.cs" Link="ReliableBacklog.cs" />
+    <Compile Include="../QolContractCheck/QolContracts.cs" />
+    <Compile Include="../../src/DDEN.ExAPP/DDEN.ServerManager.Support/QolBuildValidator.cs" />
     <Reference Remove="@(Reference)" />
     <Reference Include="Mono.Cecil"><HintPath>$(BepInExCoreDir)/Mono.Cecil.dll</HintPath></Reference>
     <Reference Include="Newtonsoft.Json"><HintPath>$(ManagedDir)/Newtonsoft.Json.dll</HintPath></Reference>

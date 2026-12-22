@@ -57,22 +57,34 @@ namespace DsToolExtension
             {
                 AudioClip dawn = LoadDawnClip();
                 if (dawn != null) return dawn;
-                Plugin.LogWarning("[DS Tool Extension] 黎明钻机音效缺失，回退到原版 drillLoop。");
+                if (!_warnedDawnClipMissing)
+                {
+                    _warnedDawnClipMissing = true;
+                    Plugin.LogWarning("[DS Tool Extension] 黎明钻机音效缺失，回退到原版 drillLoop（稍后自动重试）。");
+                }
             }
             return LoadDrillClip();
         }
 
         private static AudioClip _dawnClip;
+        private static bool _warnedDawnClipMissing;
+        private static float _nextDawnClipRetry;
 
-        /// <summary>黎明重构钻机专属音效（audio/DawnDrillLoop.ogg）；加载失败返回 null。</summary>
+        /// <summary>黎明重构钻机专属音效（audio/DawnDrillLoop.ogg）；加载失败返回 null，失败后按 ClipRetryInterval 节流重试。</summary>
         private static AudioClip LoadDawnClip()
         {
             if (_dawnClip != null) return _dawnClip;
+            float now = Time.unscaledTime;
+            if (now < _nextDawnClipRetry) return null;
             try
             {
                 _dawnClip = Plugin.LoadAudio("audio/DawnDrillLoop.ogg");
             }
             catch { }
+            if (_dawnClip == null)
+                _nextDawnClipRetry = now + ClipRetryInterval;
+            else
+                _nextDawnClipRetry = 0f;
             return _dawnClip;
         }
 

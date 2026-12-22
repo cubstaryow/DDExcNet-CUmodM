@@ -1,0 +1,3 @@
+[submodule "CUCharacterLib"]
+	path = CUCharacterLib
+	url = https://github.com/cubstaryow/CUCharacterLib.git

@@ -1,5 +1,5 @@
 # English presentation of the existing DDExcNet About resource; identity and authorship are unchanged.
 title = DDExcNet
-subtitle = Dragon Domain Information Exchange Network Standard
+subtitle = Dragon Realm Information Exchange Network Standard
 author = cubstaryow
-body = DDExcNet is the information exchange standard of the dragon realm in cubstaryow's setting.\nFor Casualties Unknown, it brings equipment, multiplayer fixes, performance analysis and practical tools.
+body = DDExcNet is the Dragon Realm Information Exchange Network Standard of the "Vision" setting to which Yun (幼龙云) belongs.\nIn Casualties: Unknown, it brings equipment, multiplayer fixes, performance analysis and practical tools.\n— UI text is minded by the young dragon Yun; if a line reads crooked, that's probably the tail's doing. Give a shout and it gets straightened out.

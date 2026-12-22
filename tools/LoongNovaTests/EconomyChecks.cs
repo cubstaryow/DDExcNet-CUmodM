@@ -125,7 +125,7 @@ internal static class EconomyChecks
         var mpInstall=types.Single(t=>t.Name=="MultiplayerCombat").Methods.Single(m=>m.Name=="InstallGuards").Body.Instructions;
         check(mpInstall.Any(i=>i.Operand as string=="Together.DrillPod_OnUse_MultiplayerPatch")&&mpInstall.Any(i=>i.Operand as string=="OnUseRewritten"),
             "Multiplayer drill exchanges must reuse the native authenticated drill-pod interaction");
-        using var native=AssemblyDefinition.ReadAssembly(@"L:\SteamLibrary\steamapps\common\Casualties Unknown\CasualtiesUnknown_Data\Managed\Assembly-CSharp.dll");
+        using var native=AssemblyDefinition.ReadAssembly(GameFiles.Native);
         var item= native.MainModule.Types.Single(t=>t.Name=="Item").Methods.Single(m=>m.Name=="SetupItems");
         var nativeIds=item.Body.Instructions.Select(i=>i.Operand as string).Where(s=>s!=null).ToHashSet();
         var nativeInstructions=item.Body.Instructions.ToList();
@@ -139,7 +139,7 @@ internal static class EconomyChecks
         foreach(string id in new[]{"spacedrain","smallbattery","pistol","lcdscreen","syringe"})check(nativeIds.Contains(id),"Crafting item ID must exist in the installed game: "+id);
         check(native.MainModule.Types.Single(t=>t.Name=="TraderScript").Methods.Single(m=>m.Name=="GiveItem").Body.Instructions
             .Any(i=>i.Operand is MethodReference m&&m.Name=="GetValue"),"Singleplayer selling must validate dynamic item value");
-        using var mp=AssemblyDefinition.ReadAssembly(@"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\Together\CasualtiesMP.dll");
+        using var mp=AssemblyDefinition.ReadAssembly(GameFiles.Multiplayer);
         check(mp.MainModule.Types.Single(t=>t.FullName=="Together.TraderCommit").Methods.Single(m=>m.Name=="RunSell").Body.Instructions
             .Any(i=>i.Operand is MethodReference m&&m.Name=="GiveItem"),"MP selling must commit through the same native valuation path");
         check(mp.MainModule.Types.Single(t=>t.FullName=="Together.DrillPod_OnUse_MultiplayerPatch").Methods.Any(m=>m.Name=="OnUseRewritten"

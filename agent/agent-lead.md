@@ -21,3 +21,47 @@
 - 在 `src/外部mod/DS Tool Extension/` 新建外部模组：`Plugin.cs`、`DrillLoopSound.cs`、`DS Tool Extension.csproj`、`zh-CN.json`、`EN.json`、`images/`、README/AGENTS/CHANGE 与许可文件；
 - 更新 `CUmod.slnx`、`scripts/build.sh`、`src/AGENTS.md`；
 - 第一件装备：实验性钛合金钻机（CCL 物品，1.0.1）。
+
+## 2026-12-19 · ShrapnelVariants 1.2.2
+
+- 客机实机反馈：炮塔/枪地雷 7–10 片混材质、员工手枪变 5 金属、注射器偶发多一片其他材质、客机拔片提前判定结束。
+- 根因：Together 5.5.9 自己也在 `Stolen_ShootApplyDamageLimb` / `ApplyBoomLimb` / `ApplyGlassLimb` 写 `Limb.shrapnel`，客机本地 `TurretScript.Shoot` 又触发本模组额外请求；`GetVisuals` 缺材质时随机回填；主机 `ShrapnelMinigameSession.shrapnel_locations` 只有 5 个位置。
+- 改动：新增 `ShrapnelTogetherPatches.cs`（主机侧桥接 Together 三个写值方法）、`ShrapnelSessionInitPatch`（Init 前把位置扩到 `limb.shrapnel`）、`TurretShootPatch` 按原版写值选 `SmallBullet` 1–2 金属 / `Bullet` 4–5 金属并在联机客机跳过、`ShrapnelState.Reconcile` 去随机回填、BepInEx 配置 `General.DebugLog`（默认 true）；版本 1.2.2。
+- 验证：Release 0 警告 0 错误；DLL 1.2.2.0 含新类型/字符串；已部署到客机与专服 `BepInEx/plugins/ShrapnelVariants.dll` 根目录（1.2.1 备份在 `E:\临时\临时文件\_backup_ShrapnelVariants_1.2.1.dll`）；未实机，待梦角测试日志。
+
+## 2026-12-19 · ShrapnelVariants 1.2.3
+
+- 1.2.2 实机：炮塔/枪地雷 4–5 金属、员工手枪 1–2 金属等正常；注射器事故每次 2 金属（期望 1）。
+- 日志：主机 `request source=Syringe ... before=1` → `broadcast count=2`。Together 的 `MinigameBase_EndMinigame_MultiplayerPatch.Server_SyringMinigame_BrokeNeedle` 先写 `shrapnel = Math.Max(shrapnel, 1)`（0→1），本模组请求再 +1。
+- 修复：新增 `SyringeBrokePatch` 主机侧快照/还原 Together 断针处理器的 shrapnel 写值（保留 `pain += 20` 与音效），金属片只由本模组 Syringe 请求产生；版本 1.2.3。
+- 验证：Release 0 警告 0 错误；DLL 1.2.3.0（36352 B，hash 27E9696F…05F480EC）；已部署客机 + 专服 + dist；1.2.2 备份在 `E:\临时\临时文件\_backup_ShrapnelVariants_1.2.2.dll`；未实机。
+
+## 2026-12-19 · Embedded Shrapnel Overhaul（原 ShrapnelVariants）更名
+
+- 梦角反馈 1.2.3 全部实机正常；要求改名 Embedded Shrapnel Overhaul、版本不变、提交并推送。
+- 显示名 / 程序集名 / 项目目录 / csproj / 命名空间改为 Embedded Shrapnel Overhaul（EmbeddedShrapnelOverhaul）；日志前缀 `[Embedded Shrapnel Overhaul]`；版本保持 1.2.3（程序集 1.2.3.0）；GUID、配置、网络频道不变。
+- 同步更新 `CUmod.slnx`、README/CHANGE/AGENTS、工作区镜像（`E:\临时\Embedded Shrapnel Overhaul`）与 dist。
+- 验证：两工程 Release 0 警告 0 错误；新 DLL 37376 B，hash E29E93F5…A062DA307；已删客机/专服旧 `ShrapnelVariants.dll` 并部署新 `Embedded Shrapnel Overhaul.dll`；旧 1.2.3 备份 `E:\临时\临时文件\_backup_ShrapnelVariants_1.2.3.dll`；反编译临时目录已移入 `E:\临时\临时文件\`。已提交并推送 GitHub（dev）。
+
+## 2026-12-19 · Embedded Shrapnel Overhaul 1.2.4
+
+- 梦角在 `E:\临时\Embedded Shrapnel Overhaul\贴图\` 放了新金属/新玻璃贴图，要求替换模组内嵌贴图并升 1.2.4。
+- 仓库与工作区 `Resources\Embedded\metalSplinter.png` ← 新金属碎片.png（1071 B，26×138 RGBA，SHA256 5E161EC2…83B124ECF）；`glassSplinter.png` ← 新玻璃碎片.png（1515 B，26×138 RGBA，SHA256 91A07A2E…CCDDE018）。
+- 升版 1.2.4：`ShrapnelVariants.cs` 的 `[BepInPlugin]`/`PluginVersion`，两个 csproj 的 Version/AssemblyVersion/FileVersion=1.2.4.0；README/CHANGE/AGENTS 同步。玩法逻辑、补丁、GUID、频道均未动。
+- 验证：仓库与工作区 Release 0 警告 0 错误；DLL 37888 B，FileVersion 1.2.4.0，哈希 D6A28FFE…360ECD54F；DLL 内直接匹配到新金属/新玻璃完整字节，旧两张字节不存在。已部署客机 + 专服 + dist；旧 1.2.3（更名后）DLL 备份 `E:\临时\临时文件\_backup_Embedded Shrapnel Overhaul_1.2.3.dll`，旧贴图备份 `_backup_ESO_1.2.3_metalSplinter.png` / `_backup_ESO_1.2.3_glassSplinter.png`。
+- 尚未实机验证新外观；未推送（未要求）。
+
+## 2026-12-20 · Embedded Shrapnel Overhaul 1.2.5
+
+- 按梦角要求：Together 改为真正软依赖；每肢体上限 15；代码审计的高/中优先级全部修掉。
+- 新增 `TogetherBridge.cs`（唯一引用 Together/LiteNetLib 类型的文件，全部 `[MethodImpl(MethodImplOptions.NoInlining)]`，仅 Available 后调用）；四个原文件去掉 Together/LiteNetLib 直接引用与 using；`ShrapnelSessionInitPatch` 去类级 Together typeof 属性，改由 `TogetherShrapnelPatches.Install` 在 Available 时反射查找并手动 Patch；`Install` 按名查找类型，分 `BulletInstalled/BoomInstalled/GlassInstalled/BrokeInstalled/SessionInitInstalled`。
+- `ShrapnelState.MaxShrapnel = 15` 统一钳制；`Reconcile`/`GetVisuals` 重写（只读不写、-1 不动）；`ShrapnelMinigameStartPatch` 联机预备 15 对象/owner、保持原版可见顺序、假肢贴图不覆盖；`Update` 联机阈值 34；新增 `ShrapnelMinigameEndPatch`；`PruneStale` 清理字典。
+- `ShrapnelNetwork`：令牌桶 30/s、来源白名单、距离 20、已满 15 忽略、状态钳 15；每 5 秒 FullSync 重发；爆炸来源 FIFO 256、只算主机/单机 StackTrace、只认 now>prev；`TurretShootPatch` 只哨兵射线候选肢体；PvP 用 `use_pvp_damage_model` 语义。
+- 验证：清 bin/obj 全量重编仓库 + 工作区均 0 警告 0 错误；DLL 1.2.5.0，46592 B，hash 5B63BE55…4A40249FF6；已部署客机/专服 `破片大修-Embedded Shrapnel Overhaul.dll` 与 dist；旧 1.2.4 备份 `E:\临时\临时文件\_backup_破片大修-Embedded Shrapnel Overhaul_1.2.4.dll`。未实机，未推送。
+
+## 2026-12-21 · 移除外部模组 ET-Fix
+
+- 按用户要求删除 `src/外部mod/ET-Fix/`（18 个跟踪文件，含 `tests/HeatingCageFixTests/`）；工作区无独立副本。
+- 清理 `CUmod.slnx`、`scripts/release.ps1`、`README.md`、README/docs/features/development/release-page/INSTALL/localization-plan/cucorelib-api/cumodm-integration/description-audit、`src/AGENTS.md`、`EMI-CCL-Fix/AGENTS.md`、`agent/agent-cubstaryow.md` 的现役引用；`交接文档.md` 同步；根 CHANGER 加 12-21 移除条目。
+- `EnhancedTools.Rewrite` 自身内嵌加热笼修复及对旧独立 ET-Fix 的兼容检测保留未动；历史 CHANGER / agent-lead 旧条目 / Git 旧提交保留。
+- 验证：`CUmod.slnx` 全部工程路径存在、`release.ps1` 无 ET-Fix 项、工作树仅预期修改；已推送 `origin/dev`。

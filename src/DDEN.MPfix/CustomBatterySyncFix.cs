@@ -53,8 +53,8 @@ namespace DDEN.MPfix
             {
                 if (_compatMode == CustomBatteryCompatMode.Standalone) return null;
                 if (!string.IsNullOrEmpty(_peerOwner))
-                    return "已协同同类兼容（" + _peerOwner + "）";
-                return _compatMode == CustomBatteryCompatMode.YieldToPeer ? "已让位原生/外部电池同步" : null;
+                    return ModuleText.LF($"已协同同类兼容（{_peerOwner}）");
+                return _compatMode == CustomBatteryCompatMode.YieldToPeer ? ModuleText.L("已让位原生/外部电池同步") : null;
             }
         }
 

@@ -72,3 +72,19 @@ namespace DDEN.LoongNova
 }
 
 public sealed class TraderScript{[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]public void Start(){}public T GetComponentInParent<T>() where T:class=>null;}
+
+namespace DDEN.LoongNova
+{
+    internal sealed class MicroSpaceCrate
+    {
+        private static readonly MicroSpaceCrate Goggles = new MicroSpaceCrate();
+        public static MicroSpaceCrate For(Item item) => Goggles;
+        public bool Known = true;
+        public void Settle() { }
+        public readonly DeviceState State = new DeviceState();
+        public sealed class DeviceState
+        {
+            public bool Powered = true, ScanEnabled = true, PowerActive = true, TerrainScanEnabled = true;
+        }
+    }
+}

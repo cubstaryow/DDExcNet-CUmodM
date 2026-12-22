@@ -31,6 +31,8 @@ $sources = @((Join-Path $repoRoot 'src/DDEN.LoongNova/Integration/NetworkReadBud
     (Join-Path $repoRoot 'src/DDEN.LoongNova/Integration/PendingActions.cs'),
     (Join-Path $repoRoot 'src/DDEN.LoongNova/Supplies/DrillExchange.cs'),
     (Join-Path $repoRoot 'src/DDEN.LoongNova/Supplies/DrillPodSource.cs'))
+$sources += Join-Path $repoRoot 'src/DDEN.LoongNova/Integration/InventoryActionGuard.cs'
+$sources += Join-Path $repoRoot 'src/DDEN.LoongNova/UI/EquipmentStatusText.cs'
 & $dotnetPath $compiler @common '/target:exe' "/out:$executable" "/reference:$core/0Harmony.dll" "/reference:$facades/Newtonsoft.Json.dll" @sources
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 foreach ($dependency in @('0Harmony.dll', 'Mono.Cecil.dll', 'MonoMod.RuntimeDetour.dll', 'MonoMod.Utils.dll'))

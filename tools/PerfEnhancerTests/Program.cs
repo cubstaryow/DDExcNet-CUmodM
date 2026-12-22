@@ -68,7 +68,7 @@ internal static class Program
         FrameTracing();
 
         string root = Path.GetFullPath(".");
-        using var enhanced = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.NetPerfTracker.Enhanced/bin/Release/DDEN.NetPerfTracker.Enhanced.dll"));
+        using var enhanced = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.tools/DDEN.NetPerfTracker.Enhanced/bin/Release/DDEN.NetPerfTracker.Enhanced.dll"));
         var hooks = enhanced.MainModule.Types.Single(type => type.Name == "DeepHooks");
         var plugin = enhanced.MainModule.Types.Single(type => type.Name == "EnhancedPlugin");
         Check((string)plugin.CustomAttributes.Single(attribute => attribute.AttributeType.Name == "BepInPlugin").ConstructorArguments[2].Value == "0.2.3"
@@ -98,7 +98,7 @@ internal static class Program
         foreach (var method in type.Methods.Where(method => method.HasBody))
             Check(!method.Body.Instructions.Any(instruction => instruction.Operand is MethodReference called
                 && called.DeclaringType.FullName == "DDEN.Shared.Mp" && (called.Name.Contains("Send") || called.Name == "Broadcast" || called.Name == "RequestServer")), "enhancer does not send network traffic");
-        using var baseTracker = AssemblyDefinition.ReadAssembly(Path.Combine(root,"src/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll"));
+        using var baseTracker = AssemblyDefinition.ReadAssembly(Path.Combine(root,"src/DDEN.tools/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll"));
         Check(!baseTracker.MainModule.AssemblyReferences.Any(reference => reference.Name == "0Harmony" || reference.Name == "DDEN.NetPerfTracker.Enhanced"), "base tracker remains Harmony-free and enhancement-free at assembly load time");
         var capacity = baseTracker.MainModule.Types.Single(type => type.Name == "NetPerfTrackerPlugin").Methods.Single(method => method.Name == "get_DeepCaptureCapacity");
         Check(capacity.Body.Instructions.Any(instruction => instruction.Operand is sbyte value && value >= TimingTargets.All.Length

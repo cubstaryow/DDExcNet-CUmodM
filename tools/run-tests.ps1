@@ -1,0 +1,139 @@
+#requires -Version 7.2
+<#
+.SYNOPSIS
+Run offline Release checks from any working directory. No deployment.
+.EXAMPLE
+pwsh -File tools/run-tests.ps1 -List
+.EXAMPLE
+pwsh -File tools/run-tests.ps1 -Filter 'LoongNova*' -Suite Core
+.EXAMPLE
+pwsh -File tools/run-tests.ps1 -NoBuild -SkipLoopback -Jobs 1
+.PARAMETER NoBuild
+Reuse existing Release DLLs. NetFx scripts always compile their own fixtures.
+.PARAMETER Offline
+Disable NuGet vulnerability audit for this build only. Dependencies must already be available.
+.PARAMETER Filter
+Wildcard matched against the displayed test name.
+#>
+param(
+    [ValidateSet('All','Core','NetFx')] [string]$Suite = 'All',
+    [string]$Filter = '*',
+    [string]$GameDir = ($env:CUMOD_GAME_DIR ?? 'L:\SteamLibrary\steamapps\common\Casualties Unknown'),
+    [string]$QolPath,
+    [ValidateRange(1,32)] [int]$Jobs = 4,
+    [ValidateRange(1,86400)] [int]$TimeoutSeconds = 300,
+    [switch]$Offline, [switch]$List, [switch]$NoBuild, [switch]$SkipLoopback
+)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot
+$GameDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($GameDir)
+if (!$QolPath) {
+    foreach ($file in 'QoL.Unknown.dll','QoL Unknown.dll','QoL Unknown 1.1.5 - 实验剪切版.dll','QoLUnknown.dll') {
+        $QolPath = Join-Path $GameDir "BepInEx/plugins/$file"
+        if (Test-Path -LiteralPath $QolPath -PathType Leaf) { break }
+    }
+}
+$QolPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($QolPath)
+$nova = Join-Path $root 'src/DDEN.LoongNova/bin/Release'
+
+function New-Check($Name, $Runtime, $Project, [string[]]$Arguments) {
+    if (($Suite -eq 'All' -or $Suite -eq $Runtime) -and $Name -like $Filter) {
+        [pscustomobject]@{ Name=$Name; Runtime=$Runtime; Project=$Project; Arguments=$Arguments }
+    }
+}
+
+$checks = @(
+    foreach ($project in Get-ChildItem "$PSScriptRoot/*/*.csproj") {
+        $name = $project.BaseName
+        # PerfEnhancerHookTests needs real Framework Harmony, even though it has a csproj.
+        if ($name -notmatch '(Tests|Check)$' -or $name -eq 'PerfEnhancerHookTests') { continue }
+        $dll = Join-Path $project.DirectoryName "bin/Release/$name.dll"
+        $cli = @($dll)
+        switch ($name) {
+            DualProcessTests { $cli += $GameDir }
+            SteamBridgeTests { $cli += $GameDir; if ($SkipLoopback) { $cli += '--skip-loopback' } }
+            QolContractCheck { $cli += $QolPath }
+            LoongNovaFluidCheck { $cli += $nova }
+            LoongNovaExoTests {
+                New-Check "$name.Assembly" Core $project @($dll,'--assembly-checks',
+                    "$GameDir/CasualtiesUnknown_Data/Managed/Assembly-CSharp.dll","$nova/DDEN.LoongNova.dll")
+            }
+        }
+        New-Check $name Core $project $cli
+    }
+    foreach ($scriptFile in Get-ChildItem "$PSScriptRoot/*/run-*netfx.ps1") {
+        $name = $scriptFile.Directory.Name
+        $cli = @('-NoProfile','-NonInteractive','-File',$scriptFile.FullName,'-GameDir',$GameDir)
+        New-Check "$name.NetFx" NetFx $null $cli
+        if ($name -eq 'PerfEnhancerHookTests') {
+            New-Check "$name.NetFxLegacy" NetFx $null ($cli + '-LegacyTargets')
+        }
+    }
+)
+if (!$checks.Count) { throw "No tests matched $Suite / $Filter" }
+if ($List) { $checks | Select-Object Name,Runtime; return }
+
+$logs = Join-Path $PSScriptRoot 'obj/test-results'
+New-Item -ItemType Directory -Force -Path $logs | Out-Null
+$projects = @($checks | Where-Object Project | ForEach-Object { $_.Project.FullName } | Sort-Object -Unique)
+if ($projects.Count -and !$NoBuild) {
+    # Build one graph so project references and shared dependencies are built once.
+    $solution = Join-Path $logs 'Offline.slnx'
+    $components = (Get-Content "$root/DDEN.Build.slnf" -Raw | ConvertFrom-Json).solution.projects
+    $paths = @($components | ForEach-Object { Join-Path $root $_ }) + $projects
+    @(
+        '<Solution>'
+        foreach ($path in $paths) {
+            $relative = [IO.Path]::GetRelativePath($logs,$path)
+            '  <Project Path="' + [Security.SecurityElement]::Escape($relative) + '" />'
+        }
+        '</Solution>'
+    ) | Set-Content $solution
+    $options = @()
+    if ($Offline) {
+        # Avoid compiler server connections and online audit lookups on isolated hosts.
+        $options += '-p:NuGetAudit=false','-p:UseSharedCompilation=false'
+    }
+    & dotnet build $solution -c Release -m:1 -nodeReuse:false -p:DeployOnBuild=false "-p:GameDir=$GameDir" -v:q @options
+    if ($LASTEXITCODE) { throw "Release build failed ($LASTEXITCODE)" }
+}
+
+Write-Host "Running $($checks.Count) checks. Logs in $logs"
+$results = @($checks | ForEach-Object -ThrottleLimit $Jobs -Parallel {
+    $test = $_
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    $log = Join-Path $using:logs "$($test.Name).log"
+    $process = [Diagnostics.Process]::new()
+    $info = $process.StartInfo
+    $info.FileName = if ($test.Runtime -eq 'Core') { 'dotnet' } else { Join-Path $PSHOME 'pwsh.exe' }
+    $info.WorkingDirectory = $using:root
+    $info.Environment['CUMOD_GAME_DIR'] = $using:GameDir
+    $info.Environment['CUMOD_QOL_PATH'] = $using:QolPath
+    $info.UseShellExecute = $false
+    $info.RedirectStandardOutput = $info.RedirectStandardError = $true
+    foreach ($arg in $test.Arguments) { $info.ArgumentList.Add($arg) }
+    $status = 'FAIL'
+    try {
+        $null = $process.Start()
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        if (!$process.WaitForExit($using:TimeoutSeconds * 1000)) {
+            $process.Kill($true)
+            $process.WaitForExit()
+            $status = 'TIMEOUT'
+        } elseif ($process.ExitCode -eq 0) { $status = 'PASS' }
+        $output = $stdout.Result + $stderr.Result
+    } catch { $output = $_.Exception.Message }
+    finally { $process.Dispose() }
+    $output | Set-Content -LiteralPath $log -ErrorAction Stop
+    $seconds = [math]::Round($watch.Elapsed.TotalSeconds,2)
+    $notes = @($output -split '\r?\n' | Where-Object { $_ -match '\bSKIP(PED)?\b|QoL contract fallback|^跳过' })
+    Write-Host "[$status] $($test.Name) ($seconds s)"
+    foreach ($note in $notes) { Write-Host "  $note" }
+    if ($status -ne 'PASS') { Write-Host $output }
+    [pscustomobject]@{ Name=$test.Name; Status=$status; Seconds=$seconds; Log=$log; Notes=$notes }
+})
+$results | Sort-Object Name | ConvertTo-Json -Depth 4 -AsArray | Set-Content "$logs/results.json"
+$passed = @($results | Where-Object Status -eq PASS).Count
+Write-Host "$passed/$($checks.Count) passed"
+if ($passed -ne $checks.Count) { exit 1 }

@@ -31,13 +31,13 @@ foreach ($mock in @(@('LiteEntitySystem','EntityTargets.cs'),@('Assembly-CSharp'
 $executable = Join-Path $outputPath 'PerfEnhancerHookTests.exe' 
 $sources = @((Join-Path $PSScriptRoot 'Program.cs'),
     (Join-Path $PSScriptRoot 'PeerTimingTests.cs'),
-    (Join-Path $repoRoot 'src/DDEN.NetPerfTracker.Enhanced/DeepHooks.cs'),
-    (Join-Path $repoRoot 'src/DDEN.NetPerfTracker.Enhanced/DeepPatchEvidence.cs'),
-    (Join-Path $repoRoot 'src/DDEN.NetPerfTracker.Enhanced/TimingLedger.cs'),
-    (Join-Path $repoRoot 'src/DDEN.NetPerfTracker.Enhanced/FrameTrace.cs'),
-    (Join-Path $repoRoot 'src/DDEN.NetPerfTracker.Enhanced/RenderedFrameLoop.cs'),
+    (Join-Path $repoRoot 'src/DDEN.tools/DDEN.NetPerfTracker.Enhanced/DeepHooks.cs'),
+    (Join-Path $repoRoot 'src/DDEN.tools/DDEN.NetPerfTracker.Enhanced/DeepPatchEvidence.cs'),
+    (Join-Path $repoRoot 'src/DDEN.tools/DDEN.NetPerfTracker.Enhanced/TimingLedger.cs'),
+    (Join-Path $repoRoot 'src/DDEN.tools/DDEN.NetPerfTracker.Enhanced/FrameTrace.cs'),
+    (Join-Path $repoRoot 'src/DDEN.tools/DDEN.NetPerfTracker.Enhanced/RenderedFrameLoop.cs'),
     (Join-Path $PSScriptRoot 'LoopFixture.cs'),
-    (Join-Path $repoRoot 'src/DDEN.NetPerfTracker/DeepTimingData.cs'))
+    (Join-Path $repoRoot 'src/DDEN.tools/DDEN.NetPerfTracker/DeepTimingData.cs'))
 & $dotnetPath $compiler @common '/target:exe' "/out:$executable" "/reference:$fixture" "/reference:$core/0Harmony.dll" "/reference:$facades/Newtonsoft.Json.dll" @mockReferences @sources
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 foreach ($dependency in @('0Harmony.dll', 'Mono.Cecil.dll', 'MonoMod.RuntimeDetour.dll', 'MonoMod.Utils.dll'))

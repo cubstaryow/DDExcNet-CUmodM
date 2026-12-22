@@ -61,19 +61,19 @@ try {
         'DDEN.Shared.dll'           = 'src/DDEN.Shared/bin/Release/DDEN.Shared.dll'
         'DDExcNet-CUmodM.dll'       = 'src/DDExcNet.CUmodM/bin/Release/DDExcNet-CUmodM.dll'
         'DDEN.MPfix.dll'            = 'src/DDEN.MPfix/bin/Release/DDEN.MPfix.dll'
-        'DDEN.NetPerfTracker.dll'   = 'src/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll'
-        'DDEN.NetPerfTracker.Enhanced.dll' = 'src/DDEN.NetPerfTracker.Enhanced/bin/Release/DDEN.NetPerfTracker.Enhanced.dll'
+        'DDEN.NetPerfTracker.dll'   = 'src/DDEN.tools/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll'
+        'DDEN.NetPerfTracker.Enhanced.dll' = 'src/DDEN.tools/DDEN.NetPerfTracker.Enhanced/bin/Release/DDEN.NetPerfTracker.Enhanced.dll'
         'DDEN.SaveEditor.dll'       = 'src/DDEN.SaveEditor/bin/Release/DDEN.SaveEditor.dll'
         'DDEN.UnitListMgr.dll'      = 'src/DDEN.UnitListMgr/bin/Release/DDEN.UnitListMgr.dll'
         'DDEN.LoongNova.dll'       = 'src/DDEN.LoongNova/bin/Release/DDEN.LoongNova.dll'
     }
     # 注意：发布包 = **DDEN 八个组件**（公共层 / 管理器 / 多人修复 / 性能跟踪器 / 性能深度诊断 / 存档编辑器 / 单位清单管理器 / 龙灼线束）。
-    # 独立外部模组「ET-Fix（ET 加热笼修复）」**不随本包发布**，它有自己的仓库与发布节奏；
-    # 本脚本不会构建或部署外部模组；JDI-DDEN同样不随包发布。
+    # 本脚本不会构建或部署外部模组。
     foreach ($pair in $releaseBin.GetEnumerator()) {
         if (-not (Test-Path -LiteralPath $pair.Value -PathType Leaf)) { throw "缺少产物：$($pair.Value)（先构建 Release）" }
         $projectName = if ($pair.Key -eq 'DDExcNet-CUmodM.dll') { 'DDExcNet.CUmodM' } else { [IO.Path]::GetFileNameWithoutExtension($pair.Key) }
-        $componentVersion = Read-ProjectVersion "src/$projectName/$projectName.csproj"
+        $projectDir = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $pair.Value))
+        $componentVersion = Read-ProjectVersion "$projectDir/$projectName.csproj"
         $expectedAssemblyVersion = ($componentVersion -split '-')[0] + '.0'
         $assemblyVersion = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $Root $pair.Value)).Version.ToString()
         $productVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $Root $pair.Value)).ProductVersion
@@ -145,11 +145,11 @@ try {
     Write-Host "== 产物: dist/DDExcNet-$Tag-Nexus.zip（$nexusSize KB，BepInEx/plugins/DDEN/*.dll）" -ForegroundColor Green
     Write-Host "   SHA256: $nexusHash"
 
-    # ===== 4c. 外部模组：顺手编译并放到 dist/other/<版本号>/*.dll =====
+    # ===== 4c. 外部模组：顺手编译并放到 dist/other/<版本号>/ =====
+    # 带资源的模组（Assets 非空）给完整可安装目录（DLL + figure/audio/json）；
+    # 无资源的模组才只放单个 DLL。
     $externalMods = @(
-        @{ Name = 'ET-Fix';            Project = 'src/外部mod/ET-Fix/ET-Fix.csproj';                         Dll = 'ET-Fix.dll' },
-        @{ Name = 'JDI-DDEN';          Project = 'src/外部mod/JDI-DDEN/JDI-DDEN.csproj';                     Dll = 'JDI-DDEN.dll' },
-        @{ Name = 'DS Tool Extension'; Project = 'src/外部mod/DS Tool Extension/DS Tool Extension.csproj';   Dll = 'DS Tool Extension.dll' }
+        @{ Name = 'DS Tool Extension'; Project = 'src/外部mod/DS Tool Extension/DS Tool Extension.csproj';   Dll = 'DS Tool Extension.dll'; Assets = @('figure', 'audio', 'zh-CN.json', 'EN.json') }
     )
     $otherRoot = Join-Path $dist 'other'
     $otherLines = @()
@@ -161,12 +161,29 @@ try {
         $modVersion = Read-ProjectVersion $mod.Project
         $builtDll = Join-Path (Split-Path -Parent $projectPath) "bin/Release/$($mod.Dll)"
         if (-not (Test-Path -LiteralPath $builtDll)) { Write-Host "   （外部模组 $($mod.Name) 缺产物，已跳过）" -ForegroundColor Yellow; continue }
-        $targetDir = Join-Path $otherRoot $modVersion
-        New-Item -ItemType Directory -Force -Path $targetDir | Out-Null
-        Copy-Item -LiteralPath $builtDll -Destination (Join-Path $targetDir $mod.Dll) -Force
-        $dllHash = (Get-FileHash (Join-Path $targetDir $mod.Dll) -Algorithm SHA256).Hash.ToLower()
-        $otherLines += "$($mod.Name) $modVersion -> other/$modVersion/$($mod.Dll)  SHA256 $dllHash"
-        Write-Host "   other/$modVersion/$($mod.Dll)（$($mod.Name) $modVersion）" -ForegroundColor DarkGray
+        $projectDir = Split-Path -Parent $projectPath
+        $hasAssets = -not [string]::IsNullOrWhiteSpace($mod.Assets)
+        if ($hasAssets) {
+            # 带资源：整目录（可直接拖进 BepInEx/plugins）
+            $modDir = Join-Path $otherRoot $modVersion $mod.Name
+            New-Item -ItemType Directory -Force -Path $modDir | Out-Null
+            Copy-Item -LiteralPath $builtDll -Destination (Join-Path $modDir $mod.Dll) -Force
+            foreach ($assett in ($mod.Assets -split ';')) {
+                $assettPath = Join-Path $projectDir $assett
+                if (-not (Test-Path -LiteralPath $assettPath)) { Write-Host "   （提醒）$($mod.Name) 缺资源 $assett，已跳过" -ForegroundColor Yellow; continue }
+                Copy-Item -LiteralPath $assettPath -Destination (Join-Path $modDir $assett) -Recurse -Force
+            }
+            $dllHash = (Get-FileHash (Join-Path $modDir $mod.Dll) -Algorithm SHA256).Hash.ToLower()
+            $otherLines += "$($mod.Name) $modVersion -> other/$modVersion/$($mod.Name)/  (完整可安装目录)  SHA256 $dllHash"
+            Write-Host "   other/$modVersion/$($mod.Name)/（$($mod.Name) $modVersion，完整可安装目录）" -ForegroundColor DarkGray
+        } else {
+            $targetDir = Join-Path $otherRoot $modVersion
+            New-Item -ItemType Directory -Force -Path $targetDir | Out-Null
+            Copy-Item -LiteralPath $builtDll -Destination (Join-Path $targetDir $mod.Dll) -Force
+            $dllHash = (Get-FileHash (Join-Path $targetDir $mod.Dll) -Algorithm SHA256).Hash.ToLower()
+            $otherLines += "$($mod.Name) $modVersion -> other/$modVersion/$($mod.Dll)  SHA256 $dllHash"
+            Write-Host "   other/$modVersion/$($mod.Dll)（$($mod.Name) $modVersion）" -ForegroundColor DarkGray
+        }
     }
     if ($otherLines.Count -gt 0) {
         Set-Content -LiteralPath (Join-Path $otherRoot 'MANIFEST.txt') -Value ($otherLines -join "`r`n") -Encoding UTF8

@@ -1,6 +1,6 @@
 ﻿# DS Tool Extension 维护说明
 
-本目录是独立外部模组，继承仓库操作与授权边界；DDEN 内部模块的 Shared 日志、接口和 UI 要求不适用于这里。保持程序集/插件名 `DS Tool Extension`、GUID `com.dstool.extension`、版本 **1.9.7**。不得为接管配置而强制引入 DDEN 公共层。
+本目录是独立外部模组，继承仓库操作与授权边界；DDEN 内部模块的 Shared 日志、接口和 UI 要求不适用于这里。保持程序集/插件名 `DS Tool Extension`、GUID `com.dstool.extension`、版本 **1.9.9**。不得为接管配置而强制引入 DDEN 公共层。
 
 ## 文件入口
 
@@ -25,7 +25,7 @@
 2. 数值以 README 表为准；`useAction` 的 `physicalSwing=false`、`staminaUse=0`、`piercing=false`、`attackAnim=null`、`swingSounds` 空与重型钻机一致。
 3. 循环音效只在本端手持且攻击时播放，不向其它端广播；音量/音调渐弱逻辑与原生 `heavydrill` 一致。
 4. 中英文本只走 `zh-CN.json` / `EN.json`；`Locale.LoadLanguage` 后更新 `Item.GlobalItems` 的 `fullName/description`，不改配置身份。
-5. DDEN 配置页当前标记为实验性（`是 · 尚需游戏内验证`）；双语通过 `DdenLocalize`，不改变 cfg 键。
+5. DDEN 配置页按普通项显示（`DdenConfigMetadata` 的 `experimental=false`）；双语通过 `DdenLocalize`，不改变 cfg 键。
 
 ## 构建与检查
 

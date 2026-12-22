@@ -16,6 +16,7 @@ $arguments = @('/nologo','/noconfig','/langversion:10','/optimize+',
 $executable = Join-Path $outputPath 'SteamBridgeHookTests.exe'
 $sources = @((Join-Path $PSScriptRoot 'Fixture.cs'),(Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.SteamBridge/BridgeHooks.cs'),(Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.SteamBridge/BridgeProtocol.cs'))
 $sources += Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.SteamBridge/BridgeMenu.cs'
+$sources += Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.SteamBridge/LocalJoinName.cs'
 $sources += Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.SteamBridge/PersonaExchange.cs'
 $sources += Join-Path $repoRoot 'src/DDEN.ExAPP/ExText.cs'
 $sources += Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.SteamBridge/RelayLatency.cs'

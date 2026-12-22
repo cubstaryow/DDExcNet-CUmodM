@@ -483,14 +483,14 @@ internal static class MedicalChecks
             "Loaded/empty injector artwork must be distinct while retaining identical small sprite frames");
         check(Size(SpriteBytes("medical-ampoule.png"))==(10,20)&&Size(SpriteBytes("regeneration-ampoule.png"))==(10,20),
             "The two medical ampoule sprites must share their final caliber and length");
-        using var mp=AssemblyDefinition.ReadAssembly(@"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\Together\CasualtiesMP.dll");
+        using var mp=AssemblyDefinition.ReadAssembly(GameFiles.Multiplayer);
         check(mp.MainModule.Types.Single(t=>t.FullName=="Together.MedicalSync").Methods.Any(m=>m.Name=="ForceHealth"&&m.IsPublic&&m.IsStatic),
             "Medical health synchronization must match the installed original ForceHealth API");
         var health=mp.MainModule.Types.Single(t=>t.FullName=="Together.CharacterHealthStateSyncPacket").Methods.Single(m=>m.Name=="Apply"&&m.Parameters[0].ParameterType.Name=="Body");
         check(health.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="RestoreDetachedLimb")
             &&health.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="RebindLimbHinges"),
             "The installed native health packet must restore regrown limb transforms and hinges on clients");
-        using var game=AssemblyDefinition.ReadAssembly(@"L:\SteamLibrary\steamapps\common\Casualties Unknown\CasualtiesUnknown_Data\Managed\Assembly-CSharp.dll");
+        using var game=AssemblyDefinition.ReadAssembly(GameFiles.Native);
         foreach(string script in new[]{"GrabberPlant","BounceShroom","SoundCannon","JumpPadScript","PistonScript","BarbedFence"})
             check(game.MainModule.Types.Any(t=>t.Name==script),"Extended trap names must exist in the installed game: "+script);
     }

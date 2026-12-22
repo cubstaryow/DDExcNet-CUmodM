@@ -210,7 +210,7 @@ internal static class RevivalChecks
             &&status.Properties.Any(p=>p.Name=="ClientAuthoritative"&&!(bool)p.Argument.Value),"Field treatment must be transient and host authoritative");
         var registerSync=types.Single(t=>t.Name=="WeaponService").Methods.Single(m=>m.Name=="Tick").Body.Instructions;
         check(registerSync.Any(i=>i.Operand as string=="dden.loongnova.healing-fields.v1"),"Late join snapshots must include still-active healing fields");
-        using var mp=AssemblyDefinition.ReadAssembly(@"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\Together\CasualtiesMP.dll");
+        using var mp=AssemblyDefinition.ReadAssembly(GameFiles.Multiplayer);
         var nb=mp.MainModule.Types.Single(t=>t.FullName=="Together.NetBody");
         check(nb.Methods.Any(m=>m.Name=="OnDamageEvent"&&m.IsPublic)&&mp.MainModule.Types.Single(t=>t.FullName=="Together.SharedMain").Methods
             .Any(m=>m.Name=="ForceUpdatePlayerLists"&&m.IsPublic&&m.IsStatic),"Revive markers/list refresh must match the installed MP API");

@@ -19,7 +19,7 @@ namespace DsToolExtension
     /// 第二件：实验性等离子束发射器（Experimentalplasmaemitter）——等离子切割器升级版。
     /// CCL 前置、多人兼容、DDEN L1 软接入（实验性 + 中英双语）。
     /// </summary>
-    [BepInPlugin(Guid, "DS Tool Extension", "1.9.7")]
+    [BepInPlugin(Guid, "DS Tool Extension", "1.9.9")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("com.a4kk.enhancedtools", BepInDependency.DependencyFlags.SoftDependency)]
@@ -141,6 +141,38 @@ namespace DsToolExtension
         private const float DrillRotateAmount = 6f;
         private const float DrillVolume = 0.8f;
 
+        // 每次攻击复用同一攻击参数数组（只读不改），避免每击临时分配。
+        private static readonly string[] EmptySwingSounds = new string[1];
+        private static readonly string[] LasserSwingSounds = new string[1] { "laser" };
+        private static GameObject _laserAnim;
+
+        private static GameObject LoadLaserAnim()
+        {
+            if (_laserAnim == null) _laserAnim = Resources.Load<GameObject>("LaserAnim");
+            return _laserAnim;
+        }
+
+        // 黎明重构钻机「龙域武库版」配方依赖的 LN 物品 id；缺任何一个就回退普通版。
+        private static readonly string[] LoongNovaRecipeItemIds =
+        {
+            "dden.loongnova.heavy-engineering-component",
+            "dden.loongnova.quantum-data-register",
+            "dden.loongnova.electromagnetic-drive-component",
+            "dden.loongnova.energy-component"
+        };
+
+        private static bool AllItemsRegistered(string[] ids)
+        {
+            if (ids == null || ids.Length == 0) return true;
+            if (Item.GlobalItems == null) return false;
+            for (int i = 0; i < ids.Length; i++)
+            {
+                if (string.IsNullOrWhiteSpace(ids[i]) || !Item.GlobalItems.TryGetValue(ids[i], out var info) || info == null)
+                    return false;
+            }
+            return true;
+        }
+
         private float _nextSweep;
 
         private void Awake()
@@ -230,7 +262,7 @@ namespace DsToolExtension
                 Logger.LogWarning("[DS Tool Extension] DDEN 文档登记失败：" + ex.Message);
             }
 
-            Logger.LogInfo($"[DS Tool Extension] 已加载：钻机 + 等离子束发射器（钻机配方={(hasET ? "ET 版" : "普通版")}）。");
+            Logger.LogInfo($"[DS Tool Extension] 已加载：已注册 {_registeredItems.Count} 件物品（钻机配方={(hasET ? "ET 版" : "普通版")}）。");
         }
 
         private void Update()
@@ -272,7 +304,6 @@ namespace DsToolExtension
                 Battery = new BatteryProperties
                 {
                     Preset = BatteryItem.BatteryPreset.Large,
-                    MaxCharge = 300f,
                     SpawnWithBattery = true
                 },
                 SpriteScale = 1f,
@@ -291,7 +322,7 @@ namespace DsToolExtension
                         attackAnim = null,
                         staminaUse = 0f,
                         piercing = false,
-                        swingSounds = new string[1],
+                        swingSounds = EmptySwingSounds,
                         volume = DrillVolume,
                         physicalSwing = false,
                         rotateAmount = DrillRotateAmount,
@@ -341,7 +372,6 @@ namespace DsToolExtension
                 Battery = new BatteryProperties
                 {
                     Preset = BatteryItem.BatteryPreset.Large,
-                    MaxCharge = 300f,
                     SpawnWithBattery = false
                 },
                 SpriteScale = 0.7f,
@@ -362,7 +392,7 @@ namespace DsToolExtension
                         attackAnim = null,
                         staminaUse = 0f,
                         piercing = false,
-                        swingSounds = new string[1],
+                        swingSounds = EmptySwingSounds,
                         volume = 0.6f,
                         physicalSwing = false,
                         rotateAmount = 2f,
@@ -454,7 +484,6 @@ namespace DsToolExtension
                 Battery = new BatteryProperties
                 {
                     Preset = BatteryItem.BatteryPreset.Large,
-                    MaxCharge = 300f,
                     SpawnWithBattery = true
                 },
                 SpriteScale = 1f,
@@ -470,10 +499,10 @@ namespace DsToolExtension
                         distance = 6.5f,
                         knockBack = 0f,
                         cooldown = 0.1f,
-                        attackAnim = Resources.Load<GameObject>("LaserAnim"),
+                        attackAnim = LoadLaserAnim(),
                         staminaUse = 0f,
                         piercing = false,
-                        swingSounds = new string[1] { "laser" },
+                        swingSounds = LasserSwingSounds,
                         volume = 0.8f,
                         physicalSwing = false,
                         rotateAmount = 2f,
@@ -524,12 +553,11 @@ namespace DsToolExtension
                 {
                     Capacity = 11.5f,
                     MaxWeightPerItem = 4.5f,
-                    EncumbranceReduction = 0.05f
+                    EncumbranceReduction = BatteryEncumbranceMode.Unpowered(LegPackItemId)
                 },
                 Battery = new BatteryProperties
                 {
                     Preset = BatteryItem.BatteryPreset.Large,
-                    MaxCharge = 300f,
                     SpawnWithBattery = true
                 },
                 WornSprite = sprite,
@@ -577,7 +605,6 @@ namespace DsToolExtension
                 Battery = new BatteryProperties
                 {
                     Preset = BatteryItem.BatteryPreset.Large,
-                    MaxCharge = 300f,
                     SpawnWithBattery = true
                 },
                 WornSprite = sprite,
@@ -656,6 +683,7 @@ namespace DsToolExtension
                 SpriteScale = 1f,
                 useAction = delegate (Body body, Item item)
                 {
+                    if (!Plugin.IsOn || item == null) return;
                     WaterContainerItem water = item.GetComponent<WaterContainerItem>();
                     if (water != null) water.Drink(body);
                 }
@@ -881,7 +909,6 @@ namespace DsToolExtension
                 Battery = new BatteryProperties
                 {
                     Preset = BatteryItem.BatteryPreset.Large,
-                    MaxCharge = 300f,
                     SpawnWithBattery = true
                 },
                 SpriteScale = 1f,
@@ -987,7 +1014,6 @@ namespace DsToolExtension
                 Battery = new BatteryProperties
                 {
                     Preset = BatteryItem.BatteryPreset.Large,
-                    MaxCharge = 300f,
                     SpawnWithBattery = true
                 },
                 SpriteScale = 1f,
@@ -1146,6 +1172,11 @@ namespace DsToolExtension
         {
             bool hasLN = Chainloader.PluginInfos != null &&
                 Chainloader.PluginInfos.ContainsKey(LoongNovaGuid);
+            if (hasLN && !AllItemsRegistered(LoongNovaRecipeItemIds))
+            {
+                Plugin.LogWarning("[DS Tool Extension] 龙域武库版配方依赖的物品不完整，黎明重构钻机配方回退普通版。");
+                hasLN = false;
+            }
 
             List<RecipeItem> items;
             if (hasLN)
@@ -1318,10 +1349,9 @@ namespace DsToolExtension
 
         // CCL 的 Locale.LoadLanguage 后缀会先合并 zh-CN.json / EN.json 到 Locale.currentLang；
         // 这里再（priority 低 = 后执行）把物品文本更新为当前语言，切换语言即时生效。
-        [HarmonyPatch(typeof(Locale), "LoadLanguage")]
-        [HarmonyPriority(100)]
-        [HarmonyPostfix]
-        private static void Locale_LoadLanguage_Postfix()
+        // HarmonyX 的 PatchAll(Assembly) 只处理带类级 [HarmonyPatch] 的类型，所以补丁方法必须放在
+        // 独立的 LocaleLoadLanguagePatch 类里；写在 Plugin 的方法上不会被挂载（1.9.8 及之前如此）。
+        internal static void OnLocaleLoaded()
         {
             try
             {
@@ -1353,6 +1383,18 @@ namespace DsToolExtension
     }
 
 
+    // 类级 [HarmonyPatch] 才会被 HarmonyX.PatchAll(Assembly) 收录；方法级注解必须在这里。
+    [HarmonyPatch(typeof(Locale), "LoadLanguage")]
+    internal static class LocaleLoadLanguagePatch
+    {
+        [HarmonyPriority(100)]
+        [HarmonyPostfix]
+        private static void Postfix()
+        {
+            Plugin.OnLocaleLoaded();
+        }
+    }
+
     // DDEN CUmodM 的 L1 接入（零引用，反射约定）：实验性 + 中英双语
     public static class DdenBridge
     {
@@ -1362,8 +1404,17 @@ namespace DsToolExtension
 
         public static string DdenTitle => "DS Tool Extension";
 
-        public static string DdenSummary =>
-            Plugin.Instance == null ? Ts("未加载", "Not loaded") : Ts("运行中", "Running");
+        public static string DdenSummary
+        {
+            get
+            {
+                // DDEN 总览读取这里时 DDEN.Shared 一定已加载：幂等补登记文档，
+                // 覆盖 DS 的 Awake 跑得比 DDEN.Shared 早、当时反射不到 DdenDocs 的情况。
+                DdenDocs();
+                if (Plugin.Instance == null) return Ts("未加载", "Not loaded");
+                return Plugin.IsOn ? Ts("运行中", "Running") : Ts("已禁用", "Disabled");
+            }
+        }
 
         public static void DdenSetLanguage(string language)
         {
@@ -1398,8 +1449,11 @@ namespace DsToolExtension
             return fields;
         }
 
+        private static bool _docsRegistered;
+
         public static void DdenDocs()
         {
+            if (_docsRegistered) return;
             var type = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == "DDEN.Shared")?.GetType("DDEN.Shared.DdenDocs");
             var method = type?.GetMethod("Add", new[] { typeof(string), typeof(string), typeof(string), typeof(string), typeof(string), typeof(string), typeof(string), typeof(bool) });
             if (method == null || DdenConfig == null) return;
@@ -1431,6 +1485,7 @@ namespace DsToolExtension
                 }
                 method.Invoke(null, new object[] { pair.Key.Section, pair.Key.Key, what, fixes, how, "否", "无", restart });
             }
+            _docsRegistered = true;
         }
 
         private static string Ts(string zh, string en) => _language == "en" ? en : zh;
@@ -1451,6 +1506,7 @@ namespace DsToolExtension
                 case "尸体刷新": return "Corpse spawn";
                 case "未加载": return "Not loaded";
                 case "运行中": return "Running";
+                case "已禁用": return "Disabled";
                 case "启用后注册 DS 的自定义工具、容器、装备、材料和配方，并注入指定战利品池。": return "Registers DS custom tools, containers, equipment, materials and recipes, and adds eligible items to selected loot pools.";
                 case "关闭后立即停用自动装填、枪械装填交互和头灯，并停止电池状态驱动的负重倍率切换；已注册物品与配方不会从当前存档移除，需重启重新注册。": return "Disables auto-reloading, shotgun loading and the helmet light, and stops battery-driven encumbrance switching. Already registered items and recipes remain until restart.";
                 case "通过 CCL 注册物品与配方，指定战利品池由 DS 的动态稀释逻辑处理。": return "Registers items and recipes through CCL and uses DS dynamic dilution for eligible loot pools.";

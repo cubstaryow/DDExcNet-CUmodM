@@ -1,15 +1,19 @@
 <Solution>
+  <Project Path="CUCharacterLib/CUCharacterLib.csproj" />
   <Folder Name="/src/">
     <Project Path="src/DDEN.LoongNova/DDEN.LoongNova.csproj" />
-    <Project Path="src/DDEN.reducer/DDEN.reducer.csproj" />
-    <Project Path="src/DDEN.ModLoader/DDEN.ModLoader.csproj" />
+    <Project Path="src/DDEN.LoongNovaCharacter/DDEN.LoongNovaCharacter.csproj" />
     <Project Path="src/DDEN.MPfix/DDEN.MPfix.csproj" />
-    <Project Path="src/DDEN.NetPerfTracker/DDEN.NetPerfTracker.csproj" />
-    <Project Path="src/DDEN.NetPerfTracker.Enhanced/DDEN.NetPerfTracker.Enhanced.csproj" />
     <Project Path="src/DDEN.SaveEditor/DDEN.SaveEditor.csproj" />
     <Project Path="src/DDEN.Shared/DDEN.Shared.csproj" />
     <Project Path="src/DDEN.UnitListMgr/DDEN.UnitListMgr.csproj" />
     <Project Path="src/DDExcNet.CUmodM/DDExcNet.CUmodM.csproj" />
+  </Folder>
+  <Folder Name="/src/DDEN.tools/">
+    <Project Path="src/DDEN.tools/DDEN.reducer/DDEN.reducer.csproj" />
+    <Project Path="src/DDEN.tools/DDEN.ModLoader/DDEN.ModLoader.csproj" />
+    <Project Path="src/DDEN.tools/DDEN.NetPerfTracker/DDEN.NetPerfTracker.csproj" />
+    <Project Path="src/DDEN.tools/DDEN.NetPerfTracker.Enhanced/DDEN.NetPerfTracker.Enhanced.csproj" />
   </Folder>
   <Folder Name="/src/DDEN.ExAPP/">
     <Project Path="src/DDEN.ExAPP/DDEN.ServerManager/DDEN.ServerManager.csproj" />
@@ -18,8 +22,7 @@
     <Project Path="src/DDEN.ExAPP/DDEN.DualProcess.Isolation/DDEN.DualProcess.Isolation.csproj" />
   </Folder>
   <Folder Name="/src/外部mod/">
-    <Project Path="src/外部mod/ET-Fix/ET-Fix.csproj" />
-    <Project Path="src/外部mod/JDI-DDEN/JDI-DDEN.csproj" />
     <Project Path="src/外部mod/DS Tool Extension/DS Tool Extension.csproj" />
+    <Project Path="src/外部mod/Embedded Shrapnel Overhaul/Embedded Shrapnel Overhaul.csproj" />
   </Folder>
 </Solution>

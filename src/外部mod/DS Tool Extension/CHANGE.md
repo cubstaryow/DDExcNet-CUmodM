@@ -1,5 +1,76 @@
 # DS Tool Extension 变更记录
 
+## v1.9.9 · 2026-12-18
+
+一轮收尾：修掉审计清单中剩余的真 bug 与健壮性问题，并补齐文档。物品 id、cfg 键、网络频道名与玩法数值不变（自动装填的行为修正见 v1.9.8）。
+
+**修复：语言切换刷新实际未挂载（1.9.7 所记修复无效）**
+
+- `HarmonyX` 的 `PatchAll(Assembly)` 只处理带**类级** `[HarmonyPatch]` 的类型。1.9.7 把 `Locale_LoadLanguage_Postfix` 写在无类级注解的 `Plugin` 里，日志的 `patched:` 列表一直没有 `Locale.LoadLanguage`，所以切中英文不会刷新物品名与描述。
+- 现改为独立的 `[HarmonyPatch(typeof(Locale), "LoadLanguage")] LocaleLoadLanguagePatch` 类（`Priority(100)` 后执行），调用 `Plugin.OnLocaleLoaded()`；旧 `Plugin` 内的方法改名并去掉注解。
+
+**修复：关闭总开关/组件禁用后腿包仍减重 95%**
+
+- `RegisterLegPack` 的 `ContainerProperties.EncumbranceReduction` 由 `0.05f` 改为 `BatteryEncumbranceMode.Unpowered(LegPackItemId)`（=1）。此前 `BatteryEncumbranceMode` 捕获的“原始倍率”是 0.05，关闭总开关或组件被禁用时还原成 0.05 而不是 1。启用时仍由组件按电量切 0.05/1，行为不变。
+
+**修复：客机拖拽装填请求失败时回退成“耐久合并”**
+
+- `BeltShotgun.cs` 客机分支原为 `return !BeltShotgunNetwork.RequestLoad(...)`：请求没发出去（归属/syncId/发送异常）时放行，而 `CanCombine` 补丁已放行 → 原版通用 `CombineItems` 把枪与子弹带互扣耐久。
+- 现在客机分支无论请求成败都 `return false` 吞掉本次拖拽，失败只在 `DebugLog` 下记一行。
+
+**修复：枪械拖拽装填（`BeltShotgunRules.LoadFromBelt`）的几个小毛病**
+
+- `IsShotgun` 补上 `feedType == FeedType.Direct` 限制（只有直喂枪 `LoadMag` 才会逐发消耗散弹）。
+- 可装判断与 `GunScript.LoadMag` 对齐：`roundsInMag >= magCapacity` 时，若已上膛（`racked`）且膛内为空（`RoundInChamber.None`）仍允许再装一发进膛（原先会少装这一发）。
+- 以装填前后 `roundsInMag` / `roundInChamber` 是否变化确认真的装入，替代原来在 `UnloadItem` 之后恒为假的 `IsChildOf(belt.transform)` 判断；没装入的放回带子，不再掉地并误计 `loaded`。
+- 移除外层重复的 `Sound.Play("gunloadshell")`：`GunScript.LoadMag` 每次成功已播一次，原先每拖一次还多播一声。
+
+**健壮性**
+
+- `DdenDocs()`：不再在 DDEN.Shared 晚加载时静默放弃；`DdenSummary` 读取时（此时 DDEN.Shared 必已加载）幂等补登记，成功后置 `_docsRegistered`。
+- `DdenSummary`：总开关关闭时显示 `已禁用` / `Disabled`（1.8.1 曾声称补过但代码缺失），并补齐 `DdenText.En` 条目。
+- `RegisterDawnDrillRecipe`：选用 LoongNova 版配方前校验 4 个 LN 物品 id（5 处引用）在 `Item.GlobalItems` 中；缺任何一个则告警并回退普通版。
+- `LootPoolPatches.TargetMethod`：`ExplicitPools` 反射失败不再永久置「已解析」，每 5 秒最多重试一次（成功后锁定），告警只一次。
+- `DsLootRules.IsTrader` / `IsContainer`：魔法数字改为 `DropPool` 枚举比较（语义不变）。
+- `DrillLoopSound.LoadDawnClip`：失败按 `ClipRetryInterval`（5 秒）节流重试；缺失告警只报一次。
+- `IcePlush.LoadClips`：去掉永久 `_loaded` 位；两个音效任一缺失或被卸载时按 `RetryInterval`（10 秒）节流重试。
+- `AmmoBeltAutoReload.TryTransferAll`：静态调度跳过被禁用的组件（不移出 `All`，之后可恢复）。
+- `MoveToBelt` 回滚：失败时一并恢复物品 `SpriteRenderer` 的 `enabled` 与 `sortingOrder`。
+- `UnloadRoundInto`：删除对 int `box.rounds` 恒为假的 `float.IsNaN` 判断。
+- `RegisterPromoMilk.useAction`：补 `Plugin.IsOn` 与 `item == null` 守卫（关闭总开关后不可再饮用）。
+- `NetState.Reset`：无人调用的死代码，移除。
+
+**性能 / 清理**
+
+- 三个攻击 `useAction` 的 `swingSounds` 改用静态数组（`EmptySwingSounds` / `LasserSwingSounds`），不再每击 `new string[1]`。
+- 等离子束发射器的 `LaserAnim` 缓存为静态 `GameObject`（`LoadLaserAnim`，空/被卸载时重取），不再每击 `Resources.Load`。
+- 删除 7 处 `BatteryProperties.MaxCharge = 300f`：CUCoreLib 1.2.1 中该字段是遗留忽略字段，容量由 `Preset` 决定。
+
+**文档**
+
+- `README.md` 重写：补齐全部 12 件物品、黎明化品质、配方、掉落入口、安装目录（`figure/` + `audio/` + 两个 JSON）、电池与多人说明；修正等离子的过时数值（damage 40 / cooldown 0.1）。
+- `AGENTS.md`：版本 1.9.9；不变量 5 改为与代码一致的「配置页按普通项显示（`experimental=false`）」。
+- `CHANGE.md`：新增本条；清理 v1.8.0～v1.7.3 的重复段与 v1.2.3 标题里的乱码；并在下面「历史条目勘误」列出旧条目与代码不符之处。
+- `EN.json`：`other.cqdawnification` 增补英文品质名 `Dawnification`（未在英文界面实测）。
+- 此前记录勘误（历史条目保持原样，不篡改）：v1.9.7「促销牛奶盒语言切换已修」实际未生效（见本条首项）；v1.8.1「DdenSummary 已补已禁用/Disabled」当时未落地（本条补上）；v1.9.2 的 `custom` 基线 104 现为 105；v1.4.1 头盔配方 INT 15 现为 18；v1.9.0 的黎明钻机 `SpriteScale 0.5 / VisualOffset (0,0.12)` 现为 `0.7 / (0.56,0.64)`。
+
+验证边界：Release 编译通过（0 警告 0 错误），部署后的 DLL 已反编译核对 `LocaleLoadLanguagePatch` 类与 `patched:` 列表；本轮**未做游戏内实测**：需要验证中英切换后物品名/描述即时刷新、关闭总开关后腿包负重恢复、客机拖拽装填、子弹带自动装填照常、英文界面「黎明化」显示。
+
+## v1.9.8 · 2026-12-18
+
+**修复：自动装填子弹进弹夹失效（1.9.3 回归）**
+
+- `AmmoBelt.cs` `TryReload` 收集散弹时曾要求 `ammo.rounds > 0`。游戏原版只有弹夹与霰弹盒使用 `AmmoScript.rounds`（只在 `itemType == Magazine` 时赋值/计数）；散弹（`9mmround` / `556round` / `12gauge`，`itemType == Round`）的 `rounds` 恒为 0，原版 `AmmoScript.LoadRound` / `GunScript.LoadMag` 也从不读它。该条件让 `Rounds` 列表永远为空，`TryReload` 在 `mags.Count == 0 || rounds.Count == 0` 处静默返回。
+- 自动收纳（`TryTransferAll` / `MoveToBelt`）不经过此条件，所以同期仍正常。
+- 恢复 1.9.3 之前的判定 `ammo.itemType == AmmoScript.AmmoItemType.Round`。`UnloadRoundInto` 对 `boxof12gauge` 的 `box.rounds <= 0` 检查正确，保留。
+
+**修复：同一颗散弹被多个弹夹重复装填**
+
+- `mag.LoadRound(round)` 成功后 `Destroy` 延迟到帧末，同一帧内后面的未满弹夹会再次取到同一颗散弹、各加一发。
+- 现在以 `mag.rounds` 是否实际增长确认已消耗，再从本轮 `rounds` 列表移除该项（`rounds.RemoveAt(r); r--;`），`loaded` 只统计真正装入的弹数。
+
+验证边界：Release 编译通过（0 警告 0 错误）。游戏内待实测：穿着有电的子弹带，带内未满弹夹 + 同口径散弹，4 秒内自动装填生效，一颗散弹只补一发；两个未满弹夹 + 一颗散弹只涨其中一个；自动收纳照常。
+
 ## v1.9.7 · 2026-12-15
 
 代码审计与修复（不改变玩法数值）。
@@ -351,6 +422,10 @@ if (destroyItem) Destroy(item.gameObject);
 - 白名单与 `LoadItem` 补丁加 `HarmonyPriority(Priority.First)`，避免 Together 的 `FixInvDrag` 抢先接管 `CanHoldItem`。
 - 拆分 `AmmoBeltPatches.cs`（规则、补丁、容器缓存）与 `AmmoBelt.cs`（自动装填/转移），删除未使用参数与 using。
 
+## v1.7.4 · 2026-12-06
+
+- 物品图标登记表（ItemSprites）与 EMI 图标替换。
+
 ## v1.6.1 · 2026-12-04
 
 - 便携折叠箱配方（INT 14，实用页）：可折叠工具箱、废料块、废料管 ×2、废料板 ×3、细绳 ×2、木板 ×2、生化流体 25mL、可切割 2；ET 版为可改造 2，普通版为可捶打 2。
@@ -363,26 +438,7 @@ if (destroyItem) Destroy(item.gameObject);
   - 重量 3.5u、价值 45、识别度 9、腐坏 600 分钟（空箱与静止不腐坏）；
   - onlyHoldInHands = false：可放进背包/背部位；耐久归零销毁；
   - 贴图 figure/Portable collapsible box.png（24×24，ppu 8）。
-## v1.8.0 · 2026-12-06
 
-- 移除内置 EMI 兼容（EmiCompat.cs、ItemSprites 图标表、RegisterSprite 调用），统一由独立模组 EMI-CCL-Fix 负责。
-- EMI-CCL-Fix 覆盖所有 CCL 物品（DS / ET / 龙域武库等），不再每个模组各写一份。
-## v1.7.9 · 2026-12-06
-
-- 新增 EMI 兼容：图鉴/合成树里的 DS 物品显示真实图标（9 个），并修正 CCL 物品被 EMI 判为“无生产配方”的问题。
-- 修复上一版把 EMI 补丁写进 PatchAll 导致 DS 全部补丁未挂载：EMI 比 DS 晚加载，TargetMethod 返回 null 会中断 PatchAll；现改为 Tick 内延迟挂载并重试。
-- CCL 在 Recipes.SetUpRecipes 注入配方、EMI 在同处重建索引，二者同级；DS 以 Priority.Last 在其后再触发一次 EMI 目录重建。
-- 诊断：打印配方统计（总数/DS 配方数）与 EMI 查询失败明细。
-
-## v1.7.4 · 2026-12-06
-
-- 物品图标登记表（ItemSprites）与 EMI 图标替换。
-## v1.7.3 · 2026-12-02
-
-- 适配 CUCoreLib 1.2（编译验证，无破坏性变更：DropPoolRegistry.TryGetRandomItemId 签名与 ExplicitPools 字段均未变）。
-- 合并三个电量负重组件为 BatteryEncumbranceMode，按物品 id 查表（腿包 0.05/1、子弹带 0/0.4、重力箱 0/0.5）。
-- 白名单与 LoadItem 补丁加 HarmonyPriority(Priority.First)，避免 Together 的 FixInvDrag 抢先接管 CanHoldItem。
-- 拆分 AmmoBeltPatches.cs（规则、补丁、容器缓存）与 AmmoBelt.cs（自动装填/转移），删除未使用参数与 using。
 ## v1.5.1 · 2026-12-03
 
 - 可折叠工具箱新增配方（INT 13，实用页）：工具箱、废料管 ×2、废料板、木块、木板 ×2、可切割 2、可捶打 2。
@@ -567,7 +623,11 @@ if (destroyItem) Destroy(item.gameObject);
 
 - 多人音效调整：本地玩家手持钻机正常播放；其他玩家的钻机在 12 米内以 0.5 音量播放，远处静音。
 
-## v1.2.3 · 2026-11-23`n`n- 修复多人下客机使用钻机时主机也会播放钻机循环音效的问题：只让本地玩家手里的物品发声。`n`n## v1.2.2 · 2026-11-23
+## v1.2.3 · 2026-11-23
+
+- 修复多人下客机使用钻机时主机也会播放钻机循环音效的问题：只让本地玩家手里的物品发声。
+
+## v1.2.2 · 2026-11-23
 
 - 实验性特种腿包增加双配方（INT 14）：
   - ET 版：特种腿包、钛板 ×3、钛棒、加工铜、电路板（≥80%）、一捆导线 ×2、柔性玻璃 ×2、塑料块 ×2、生化流体 35mL、工程化 1、可改造 4、可切割 1；
