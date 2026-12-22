@@ -55,7 +55,7 @@ internal static class AssemblyChecks
             if(patch.Name=="ItemText")
                 Check(target.IsStatic && target.Parameters.Count==1 && target.Parameters[0].ParameterType.FullName=="System.String","Item.GetItem(string) target contract");
         }
-        Check(targets==15 && targetNames.Count==14,"all fifteen patches and fourteen native targets inspected");
+        Check(targets==16 && targetNames.Count==15 && targetNames.Contains("PlayerCamera.TryPerformInventoryAction"),"all sixteen patches and fifteen native targets inspected");
         Check(targetNames.Contains("InventorySlot.get_armPowerMult") && !targetNames.Contains("Limb.get_totalForce"),"muscle assistance runs after native arm power cap without changing muscle condition");
         Check(!targetNames.Contains("Body.get_actualJumpSpeed"),"jump assistance does not alter throwing or fall speed thresholds");
         var stores=patches.Methods.Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions)
@@ -68,7 +68,7 @@ internal static class AssemblyChecks
         Check(feature!=null,"compiled independent feature entry exists");
         var initialize=feature.Methods.Single(m=>m.Name=="Initialize");
         Check(Calls(initialize,"DDEN.LoongNova.ExoRegistration","Register"),"feature registers prototype content");
-        Check(Calls(initialize,"CUCoreLib.Registries.SaveRegistry","RegisterItemProvider"),"feature registers an item save provider");
+        Check(Calls(initialize,"DDEN.LoongNova.MultiSlotSaveCompat","RegisterItemProvider") && Calls(plugin.MainModule.GetType("DDEN.LoongNova.MultiSlotSaveCompat").Methods.Single(m=>m.Name=="RegisterItemProvider"),"CUCoreLib.Registries.SaveRegistry","RegisterItemProvider"),"feature registers an item save provider");
         Check(initialize.Body.Instructions.Any(i=>i.OpCode==OpCodes.Newobj && i.Operand is MethodReference m && m.DeclaringType.FullName=="DDEN.LoongNova.ExoSaveProvider"),"the independent exoskeleton save provider is constructed");
         Check(initialize.Body.Instructions.Any(i=>i.OpCode==OpCodes.Ldstr && (string)i.Operand=="com.dden.loongnova.exoskeleton.v1"),"dedicated save identity remains stable");
         Check(Calls(initialize,"HarmonyLib.Harmony","PatchAll") && initialize.Body.Instructions.Any(i=>i.OpCode==OpCodes.Ldtoken && i.Operand is TypeReference t && t.FullName==patches.FullName),"feature installs its own patch type");

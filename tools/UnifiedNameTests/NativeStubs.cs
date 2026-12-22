@@ -149,3 +149,16 @@ public static string Get(in string key, in bool allow_null_result = false) => ke
 public static bool TryParseIndividualTag(ref string tag) => true; } }
 
 public class WoundView { public static WoundView view = new(); public TMPro.TMP_Text nameText, bodyStatText; }
+
+public sealed class Command
+{
+    public Dictionary<int, List<string>> argAutofill = new();
+    public (string, string)[] argDescription = Array.Empty<(string, string)>();
+}
+
+public sealed class ConsoleScript : UnityEngine.Object
+{
+    public static ConsoleScript instance;
+    public static List<Command> Commands = new();
+    public T[] GetComponentsInChildren<T>(bool includeInactive) => Array.Empty<T>();
+}

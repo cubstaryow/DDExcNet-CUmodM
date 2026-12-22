@@ -93,6 +93,7 @@ namespace HarmonyLib
 {
     [AttributeUsage(AttributeTargets.Class|AttributeTargets.Method,AllowMultiple=true)]
     public class HarmonyPatch : Attribute { public HarmonyPatch() { } public HarmonyPatch(Type type,string name) { } }
+    public class HarmonyFinalizer : Attribute { }
     public class HarmonyPostfix : Attribute { }
     public class HarmonyPrefix : Attribute { }
     public class HarmonyPriority : Attribute { public HarmonyPriority(int priority) { } }

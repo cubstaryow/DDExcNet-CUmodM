@@ -132,7 +132,7 @@ internal static class RegrowthChecks
         foreach(var pair in new[]{("growthBuffName","安瓿-肢体生长"),("comaBuffName","安瓿-再生过程"),
             ("treatmentBuffName","安瓿-快速治疗"),("blessingBuffName","安瓿-治疗后效")})
             check(text.Value<string>(pair.Item1)==pair.Item2,"Medical status display names must match the requested labels");
-        using var mp=AssemblyDefinition.ReadAssembly(@"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\Together\CasualtiesMP.dll");
+        using var mp=AssemblyDefinition.ReadAssembly(GameFiles.Multiplayer);
         var util=mp.MainModule.Types.Single(t=>t.FullName=="CasualtiesTogetherUtils.Util");
         foreach(string method in new[]{"RestoreDetachedLimb","IgnoreOwnLimbCollisions","RebindLimbHinges"})
             check(util.Methods.Any(m=>m.Name==method&&m.IsPublic&&m.IsStatic),"Partial-growth compatibility must match the installed MP API: "+method);

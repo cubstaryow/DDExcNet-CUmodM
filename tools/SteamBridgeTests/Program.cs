@@ -152,11 +152,13 @@ Reject(() => BridgeProtocol.ReadSnapshot(dir, 7790), "stale server snapshot");
 if (!args.Contains("--skip-loopback"))
 {
 // Real installed LiteNetLib loopback: distinct remote players, fragmented payloads, reply routing and disconnect.
+// The connect request must fit one datagram. Fragmentation is tested after connection.
+var hello = payload[..128];
 var serverEvents = new EventBasedNetListener(); var server = new NetManager(serverEvents) { AutoRecycle = true };
 var identities = new Dictionary<int, ulong>(); var received = new Dictionary<ulong, List<byte[]>>();
 serverEvents.ConnectionRequestEvent += request =>
 {
-    try { var intro = BridgeProtocol.Unwrap(token, request.Data.GetRemainingBytes(), out ulong steam); var peer = request.Accept(); identities[peer.Id] = steam; received[steam] = new(); }
+    try { var intro = BridgeProtocol.Unwrap(token, request.Data.GetRemainingBytes(), out ulong steam); Check(intro.SequenceEqual(hello), "exact handshake payload"); var peer = request.Accept(); identities[peer.Id] = steam; received[steam] = new(); }
     catch (Exception error) { Console.WriteLine("Handshake error: " + error); request.Reject(); }
 };
 serverEvents.NetworkReceiveEvent += (peer, reader, channel, delivery) =>
@@ -175,7 +177,7 @@ try
         events.NetworkReceiveEvent += (peer, reader, channel, delivery) => replies[slot].Add(reader.GetRemainingBytes());
         events.PeerDisconnectedEvent += (peer,info) => Console.WriteLine("local test disconnect " + info.Reason);
         Check(client.Start(), "client bind"); clients.Add(client);
-        var writer = new NetDataWriter(); byte[] intro = BridgeProtocol.Wrap(token, (ulong)(100 + i), payload); writer.Put(intro, 0, intro.Length);
+        var writer = new NetDataWriter(); byte[] intro = BridgeProtocol.Wrap(token, (ulong)(100 + i), hello); writer.Put(intro, 0, intro.Length);
         peers.Add(client.Connect("127.0.0.1", server.LocalPort, writer));
     }
     void Pump(Func<bool> done)
@@ -221,10 +223,14 @@ Check(!plugin.MainModule.AssemblyReferences.Any(a => a.Name == "CasualtiesMP"), 
 string qolPath = Path.Combine(game, "BepInEx/plugins/QoL.Unknown.dll");
 if (!File.Exists(qolPath)) qolPath = Path.Combine(game, "BepInEx/plugins/QoL Unknown.dll");
 if (!File.Exists(qolPath)) qolPath = Path.Combine(game, "BepInEx/plugins/QoL Unknown 1.1.5 - 实验剪切版.dll");
+qolPath = Environment.GetEnvironmentVariable("CUMOD_QOL_PATH") ?? qolPath;
 using (var qol = AssemblyDefinition.ReadAssembly(qolPath))
 {
     string qolMvid = qol.MainModule.Mvid.ToString("D");
-    Check(qolMvid == "5ea3cb5d-6f49-4b39-b234-4693418f5c9d" || qolMvid == "00541570-251e-48b6-bb5f-335d505c5a9a" || qolMvid == "2c1a215f-b7a0-42d0-b040-f77ebc2d5009" || qolMvid == "cdd4d449-8def-4098-974a-35953750d71e" || qolMvid == "bef8c37b-48f1-494a-8f26-516a2ac0d0a1", "audited dedicated QoL build");
+    foreach (var contract in QolContracts.Inspect(qol.MainModule))
+        Check(contract.Found, "QoL contract " + contract.Name);
+    Console.WriteLine(DDEN.ServerManager.Support.QolBuildValidator.ReviewedQolBuild(qolMvid)
+        ? "Reviewed QoL build " + qolMvid : "QoL contract fallback for unreviewed MVID " + qolMvid);
     var compat = qol.MainModule.Types.Single(t => t.FullName == "QoL_Unknown.MultiplayerCompat");
     Check(compat.Methods.Single(m => m.Name == "TeleportClientsToHostAfterDelay").Parameters.Single().ParameterType.FullName == "System.Single", "QoL delayed regroup scheduling signature");
     var regroup = compat.Methods.Single(m => m.Name == "TryTeleportClientsToHost");

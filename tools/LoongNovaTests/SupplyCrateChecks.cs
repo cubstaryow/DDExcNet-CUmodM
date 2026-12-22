@@ -231,7 +231,7 @@ internal static class SupplyCrateChecks
         var content = LocaleChecks.Chinese(assembly);
         check(content.Value<string>("supplySealedName") == "龙域武库-封闭补给箱" && content.Value<string>("supplyOpenName") == "龙域武库-补给箱",
             "Both requested crate names must be present in shipped content");
-        using var mp = AssemblyDefinition.ReadAssembly(@"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\Together\CasualtiesMP.dll");
+        using var mp = AssemblyDefinition.ReadAssembly(GameFiles.Multiplayer);
         var use = mp.MainModule.Types.Single(t => t.FullName == "Together.Body_UseItem_MultiplayerPatch");
         check(use.Methods.Any(m => m.Name == "Server_RequestUseItem") && use.Methods.Any(m => m.Name == "Client_RequestUseItemRelay")
             && use.Methods.Single(m => m.Name == "Server_RequestUseItem").Body.Instructions.Any(i => i.Operand is MethodReference m && m.Name == "CheckIfBodyReachThisItem"),

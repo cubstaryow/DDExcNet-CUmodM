@@ -48,6 +48,7 @@ namespace UnityEngine
     {
         public readonly GameObject gameObject;
         public Transform parent;
+        public T GetComponent<T>() where T:Component=>gameObject.GetComponent<T>();
         private readonly List<Transform> _children=new List<Transform>();
         public Vector3 position;
         internal Transform(GameObject game){gameObject=game;}
@@ -166,7 +167,14 @@ namespace DDEN.LoongNova
 {
     internal static class Registration
     {internal const string ShieldId="dden.loongnova.blast-shield";internal const string TacticalGogglesId="dden.loongnova.tactical-goggles";internal const string CellId="dden.loongnova.dragon-breath-cell",WrenchId="dden.loongnova.dragon-claw-wrench";internal static UnityEngine.Sprite RechargerActiveSprite=new UnityEngine.Sprite(),RechargerInactiveSprite=new UnityEngine.Sprite();internal static string Text(string key)=>key;}
-    internal static class CannonAmmoState{internal const string CarrierId="dden.loongnova.universal-ammo-carrier",DrillId="dden.loongnova.drill-round";}
+    internal sealed class CannonAmmoState
+    {
+        internal bool Spent => false;
+        internal bool Ready => false;
+        internal bool MagazineLoaded => false;
+        internal string Id => null;
+        internal string MagazineId => null;
+    }
     internal static class SupplyCrateRules{internal const string OpenId="dden.loongnova.supply-crate";}
     internal static class BeltPowerState{internal static bool Finite(float value)=>!float.IsNaN(value)&&!float.IsInfinity(value);}
     internal sealed class OfflineLog{internal void Warn(string message){Console.WriteLine(message);}}

@@ -19,6 +19,10 @@ internal static class Program
         camera.HandleCameraPosition();Check(camera.ObservedZoom==0.1f&&camera.zoomTime==0.1f,"Bare eyes retain native zoom");
         camera.body.Worn=new Item{id=Registration.TacticalGogglesId};Time.frameCount++;
         camera.HandleCameraPosition();Check(camera.ObservedZoom==0.5f&&camera.zoomTime==0.1f,"Goggles scope native zoom to the local camera calculation");
+        var device=MicroSpaceCrate.For(camera.body.Worn);
+        device.State.Powered=false;Time.frameCount++;
+        camera.HandleCameraPosition();Check(camera.ObservedZoom==0.1f,"Unpowered goggles preserve native zoom");
+        device.State.Powered=true;Time.frameCount++;
         camera.body.Held=new Item{id=Registration.ChargeGunId,Gun=new DragonGun()};
         camera.HandleCameraPosition();Check(camera.ObservedZoom==0.5f&&camera.zoomTime==0.1f,"Simultaneous cannon and goggles reuse one scope without leaking zoom state");
         camera.body.Held=null;

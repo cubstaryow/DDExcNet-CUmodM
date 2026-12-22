@@ -109,11 +109,11 @@ internal static class UtilityAmmoChecks
             "Equipment renames must be embedded with the requested arsenal names");
         foreach(var name in new[]{"drill-round.png","spatial-drain-round.png","emp-breach-round.png"})
             check(assembly.MainModule.Resources.Any(r=>r.Name.EndsWith(name)),"Utility cartridge art must be embedded: "+name);
-        using var game=AssemblyDefinition.ReadAssembly(@"L:\SteamLibrary\steamapps\common\Casualties Unknown\CasualtiesUnknown_Data\Managed\Assembly-CSharp.dll");
+        using var game=AssemblyDefinition.ReadAssembly(GameFiles.Native);
         var blocks=game.MainModule.Types.Single(t=>t.Name=="WorldGeneration").Fields.Single(f=>f.Name=="worldBlocks");
         check(blocks.IsPrivate&&blocks.FieldType is ArrayType terrainArray&&terrainArray.Rank==2&&terrainArray.ElementType.FullName=="System.UInt16",
             "Drill reflection must match the installed private terrain storage");
-        using var mp=AssemblyDefinition.ReadAssembly(@"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\Together\CasualtiesMP.dll");
+        using var mp=AssemblyDefinition.ReadAssembly(GameFiles.Multiplayer);
         var chunk=mp.MainModule.Types.Single(t=>t.FullName=="Together.WorldChunkSync");
         var send=chunk.Methods.Single(m=>m.Name=="Server_SendFluidChunk");
         check(send.IsPublic&&send.IsStatic&&send.Parameters.Select(p=>p.ParameterType.Name).SequenceEqual(new[]{"Vector2UInt8","ScavPlayer","Boolean"}),
@@ -121,7 +121,7 @@ internal static class UtilityAmmoChecks
         check(mp.MainModule.Types.Single(t=>t.FullName=="Together.NetObjectRegistry").Methods.Any(m=>m.Name=="TryGetSyncInfo"
             &&m.Parameters.Count==2&&m.Parameters[0].ParameterType.Name=="GameObject"&&m.Parameters[1].ParameterType.Name=="SyncInfo&"),
             "Hazard removal must use the installed original registry's GameObject lookup");
-        using var entities=AssemblyDefinition.ReadAssembly(@"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\Together\LiteEntitySystem.dll");
+        using var entities=AssemblyDefinition.ReadAssembly(GameFiles.Entities);
         check(entities.MainModule.Types.Single(t=>t.FullName=="LiteEntitySystem.Internal.InternalEntity").Methods.Any(m=>m.Name=="Destroy"&&m.IsPublic&&m.Parameters.Count==0),
             "Explicit native network destruction must resolve to the installed inherited zero-argument Destroy method");
     }

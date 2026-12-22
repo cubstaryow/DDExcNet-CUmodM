@@ -1055,7 +1055,7 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
             "Gun hint must use shared card state and separate chamber/magazine presentation");
 
     // Inspect this machine's actual game API and the native container-before-combine order.
-    using var game = Mono.Cecil.AssemblyDefinition.ReadAssembly(@"L:\SteamLibrary\steamapps\common\Casualties Unknown\CasualtiesUnknown_Data\Managed\Assembly-CSharp.dll");
+    using var game = Mono.Cecil.AssemblyDefinition.ReadAssembly(GameFiles.Native);
     var nativeDrag = game.MainModule.Types.Single(t => t.Name == "PlayerCamera").Methods.Single(m => m.Name == "TryPerformInventoryAction");
     Check(nativeDrag.Parameters.Count == 2 && nativeDrag.Parameters[0].ParameterType.Name == "RaycastResult"
         && nativeDrag.ReturnType.FullName == "System.Boolean", "UI interception must match the installed game's real method signature");
@@ -1131,7 +1131,7 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     var definition = types.Single(type => type.Name == "Registration").Methods.Single(method => method.Name == "Register");
     Check(DamageBeforeStore(definition, "StructureDamage") == 200, "Registered structural damage must be 200");
     Check(DamageBeforeStore(definition, "AnimalDamage") == 175, "Registered animal damage must be 175");
-    using var nativeLoadMp=Mono.Cecil.AssemblyDefinition.ReadAssembly(@"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\Together\CasualtiesMP.dll");
+    using var nativeLoadMp=Mono.Cecil.AssemblyDefinition.ReadAssembly(GameFiles.Multiplayer);
     var nativeReach=nativeLoadMp.MainModule.Types.Single(t=>t.FullName=="Together.ItemSync").Methods.Single(m=>m.Name=="CheckIfBodyReachThisItem"&&m.Parameters.Count==4&&m.Parameters[0].ParameterType.Name=="Item");
     Check((float)nativeReach.Parameters[2].Constant==20f&&(bool)nativeReach.Parameters[3].Constant==false,
         "Loading must match the installed MP combine/battery method's defaults exactly");
@@ -1340,7 +1340,7 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
         "Elders no longer award a dragon directly, while player-count sealed-crate drops remain installed");
     Check(!assembly.MainModule.Resources.Any(r => r.Name.EndsWith("dragon-wing-back-side.png"))
         && assembly.MainModule.Resources.Any(r => r.Name.EndsWith("dragon-wing-open-side.png")), "Only the newly redrawn single visible open wing must ship");
-    using var ccl = Mono.Cecil.AssemblyDefinition.ReadAssembly(File.Exists(@"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\CUCoreLib.dll") ? @"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\CUCoreLib.dll" : @"L:\SteamLibrary\steamapps\common\Casualties Unknown\BepInEx\plugins\Together\CUCoreLib.dll");
+    using var ccl = Mono.Cecil.AssemblyDefinition.ReadAssembly(GameFiles.CoreLib);
     var poolEnum = ccl.MainModule.Types.Single(t => t.FullName == "CUCoreLib.Data.DropPool");
     foreach (var expected in new[] { ("Trader1", 16), ("Trader2", 32), ("Trader3", 64), ("AllTraders", 112), ("ContainerCrate", 8), ("DropCapsule", 128), ("CapsuleContainer", 256) })
         Check(Convert.ToInt32(poolEnum.Fields.Single(f => f.Name == expected.Item1).Constant) == expected.Item2, "Loot source mapping must match the installed CCL API");

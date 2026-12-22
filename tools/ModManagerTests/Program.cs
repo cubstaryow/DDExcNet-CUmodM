@@ -561,10 +561,8 @@ internal static class Program
                 && ThemeManager.ClampScalePercent(125) == 125,
                 "ClampScalePercent clamps bounds cleanly");
 
-            string icoPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+            string icoPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..",
                 "src", "DDEN.ExAPP", "DDEN.ModManager", "Assets", "app.ico"));
-            if (!File.Exists(icoPath))
-                icoPath = @"L:\github\game\CUmod\src\DDEN.ExAPP\DDEN.ModManager\Assets\app.ico";
             Check(File.Exists(icoPath), "vector-rendered app.ico exists");
 
             byte[] bytes = File.ReadAllBytes(icoPath);

@@ -149,7 +149,7 @@ namespace DDEN.LoongNova
     internal static class ShieldResources {
       public static int Spends;
       public static bool Powered(Item i)=>i!=null && i.condition>0 && ShieldRules.Powered(i.Powered,i.Energy);
-      public static void Spend(Item i,bool powered){if(DDEN.Shared.Mp.IsRunning&&!DDEN.Shared.Mp.IsServer)return;Spends++;if(powered)i.Energy-=50;else i.condition=ShieldRules.Wear(i.condition,250);}
+      public static void Spend(Item i,bool powered,bool radiation=false){if(radiation&&powered)return;if(DDEN.Shared.Mp.IsRunning&&!DDEN.Shared.Mp.IsServer)return;Spends++;if(powered)i.Energy-=ShieldRules.GuardCost;else i.condition=ShieldRules.Wear(i.condition,ShieldRules.BlockWear);}
     }
     internal static class BreachTargets { internal static bool IsTrapId(string id)=>id=="piston"; }
     internal static class Registration
@@ -237,7 +237,7 @@ static class Program
             "Neither struct nor reference state replication Apply receives a shield patch");
         var body=new Body();body.items[0]=new Item{id=Registration.ShieldId};
         Check(BlastShield.Blocks(body,new Vector2(10,0)),"Main hand guards while standing");
-        Check(!BlastShield.Blocks(body,new Vector2(-10,0)),"Rear remains exposed");
+        Check(BlastShield.Blocks(body,new Vector2(-10,0)),"Powered guard covers the rear");
         Check(!BlastShield.Blocks(body,Vector2.zero),"Internal explosion has no front direction");
         body.items[1]=body.items[0];body.items[0]=null;
         Check(!BlastShield.Guarding(body,1) && BlastShield.Blocks(body,new Vector2(10,0)),"Standing offhand retains passive physical protection");
@@ -284,7 +284,7 @@ static class Program
         var attacker=new Body();attacker.transform.position=source.transform.position;
         Check(Together.Body_Attack_MultiplayerPatch.DoPVPMeleeDamage(attacker,limb,out var kb)==0 && kb.sqrMagnitude==0,"MP melee guards damage and knockback");
         body.isRight=false;body.targetLookPos=new Vector3(-10,0,0);
-        Check(!BlastShield.Blocks(body,new Vector2(10,0)) && BlastShield.Blocks(body,new Vector2(-10,0)),"Facing flips correctly");
+        Check(BlastShield.Blocks(body,new Vector2(10,0)) && BlastShield.Blocks(body,new Vector2(-10,0)),"Powered guard remains omnidirectional after turning");
         body.items[2]=body.items[1];body.items[1]=null;Check(!BlastShield.Blocks(body,new Vector2(-10,0)),"Backpack shield cannot guard");
         var item=body.items[2];body.items[2]=null;body.items[0]=item;
         var visual=new BlastShield();var renderer=new SpriteRenderer();
@@ -309,21 +309,23 @@ static class Program
         var elder=new SpiderHandlerTBE();elder.transform.position=cannon.transform.position;
         elder.DamageLimb(limb);Check(!limb.dismembered && limb.muscleHealth==100 && elder.Bites==1,"Elder limb removal is intercepted before Dismember, attack still executes");
         elder.transform.position=new Vector3(-10,0,0);elder.DamageLimb(limb);
-        Check(limb.dismembered && limb.muscleHealth==50,"Rear elder attack still damages and removes limbs");
+        Check(!limb.dismembered && limb.muscleHealth==100,"Powered guard stops rear elder attack");
+        item.Energy=0;elder.DamageLimb(limb);item.Energy=1000;
+        Check(limb.dismembered && limb.muscleHealth==50,"Unpowered rear elder attack still damages and removes limbs");
         body.items[1]=body.items[0];body.items[0]=null;cannon.Fire(new[]{body});
         Check(body.consciousness==31,"Standing offhand cannot stop sound");
         body.crouching=true;cannon.Fire(new[]{body});Check(body.consciousness==31,"Crouching offhand stops sound");
         var pad=new JumpPadScript();pad.transform.position=new Vector3(10,0,0);
         var rb=new Rigidbody2D();rb.Parts[typeof(Body)]=body;pad.Kick(rb);
         Check(rb.Forces==0 && pad.Triggered==1,"Guard blocks trap impulse without suppressing trap activation");
-        pad.transform.position=new Vector3(-10,0,0);pad.Kick(rb);Check(rb.Forces==1,"Rear trap impulse remains active");
+        pad.transform.position=new Vector3(-10,0,0);pad.Kick(rb);Check(rb.Forces==0,"Powered guard blocks rear trap impulse");
         body.items[0]=null;body.items[1]=item;body.crouching=false;body.handSlot=1;
         Check(!BlastShield.Guarding(body,1),"Selecting offhand attack must not enable standing guard");
         body.items[0]=item;body.items[1]=null;body.handSlot=0;body.talker=new Talker();body.talker.Parts[typeof(Body)]=body;
         PlayerCamera.main=new PlayerCamera{body=body};int sounds=Sound.Played;
         cannon.Fire(new[]{body});Check(body.talker.Lines==0 && Sound.Played==sounds,"Guard suppresses injury text and tinnitus");
         Sound.Play("tinnitus",new Vector2(0,0));Check(Sound.Played==sounds+1,"No suppression outside attack scope");
-        cannon.transform.position=new Vector3(-10,0,0);cannon.Fire(new[]{body});Check(body.talker.Lines==1 && Sound.Played==sounds+2,"Rear hit retains text and tinnitus");
+        item.Energy=0;cannon.transform.position=new Vector3(-10,0,0);cannon.Fire(new[]{body});Check(body.talker.Lines==1 && Sound.Played==sounds+2,"Unpowered rear hit retains text and tinnitus");item.Energy=1000;
         var coil=new CoilScript();coil.transform.position=new Vector3(-10,0,0);limb.muscleHealth=100;
         body.OnAttack=()=>coil.Shock(limb);BlastShield.Strike(body,item);
         Check(limb.muscleHealth==100 && body.LastAttack.damage==35 && body.LastAttack.structuralDamage==10,"Shield strike has 35 creature / 10 structure damage and scoped coil protection");
@@ -331,7 +333,7 @@ static class Program
         for(int n=0;n<20;n++)BlastShield.Strike(body,item);
         Check(item.condition==unchangedDurability && body.LastAttack.cooldown==1,
             "Repeated shield attacks use a one-second interval without wearing the shield");
-        coil.Shock(limb);Check(limb.muscleHealth==90 && BlastShield.StrikingBody==null,"Coil immunity ends with the strike");
+        item.Energy=0;coil.Shock(limb);item.Energy=1000;Check(limb.muscleHealth==90 && BlastShield.StrikingBody==null,"Coil immunity ends with the strike");
         body.OnAttack=()=>{throw new Exception("strike failure");};try{BlastShield.Strike(body,item);}catch(Exception){}Check(BlastShield.StrikingBody==null,"Failed strike cannot leak coil immunity");
         var arm=new[]{new Limb(),new Limb(),new Limb()};arm[0].transform.position=new Vector3(0,0,0);arm[1].transform.position=new Vector3(0.8f,0,0);arm[2].transform.position=new Vector3(1.6f,0,0);
         body.slots[0].useLimbs=arm;body.slots[0].transform.parent=arm[2].transform;body.slots[0].transform.localPosition=new Vector3(0.3f,0,0);item.transform.parent=body.slots[0].transform;
