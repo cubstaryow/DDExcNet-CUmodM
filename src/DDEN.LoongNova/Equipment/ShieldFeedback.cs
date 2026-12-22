@@ -64,11 +64,15 @@ namespace DDEN.LoongNova
                 if (relay != null) harmony.Patch(relay, prefix: new HarmonyMethod(typeof(ShieldFeedback), nameof(Relayed)));
             }
         }
+        internal static HarmonyMethod PrefixMethod(string prefix)
+            => new HarmonyMethod(typeof(ShieldFeedback), prefix) { priority = Priority.First };
+        internal static HarmonyMethod FinalizerMethod()
+            => new HarmonyMethod(typeof(ShieldFeedback), nameof(Finish));
         internal static void Attach(Harmony harmony, MethodBase method, string prefix = null)
         {
             harmony.Patch(method,
-                prefix: new HarmonyMethod(typeof(ShieldFeedback), prefix ?? (method.IsStatic ? nameof(StaticSource) : nameof(InstanceSource))) { priority = Priority.First },
-                finalizer: new HarmonyMethod(typeof(ShieldFeedback), nameof(Finish)));
+                prefix: PrefixMethod(prefix ?? (method.IsStatic ? nameof(StaticSource) : nameof(InstanceSource))),
+                finalizer: FinalizerMethod());
         }
         private static void Set(Vector2? value, out Scope state, Component component = null)
         {

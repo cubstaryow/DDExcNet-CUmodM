@@ -48,10 +48,8 @@ namespace DDEN.LoongNova
             return missing != null;
         }
     }
-    [HarmonyPatch(typeof(Body), "Update")]
     internal static class HealingFieldTreatmentPatch
     {
-        [HarmonyPostfix, HarmonyPriority(Priority.Last)]
         internal static void Treat(Body __instance)
         {
             var status = __instance.GetStatus<HealingFieldTreatment>();

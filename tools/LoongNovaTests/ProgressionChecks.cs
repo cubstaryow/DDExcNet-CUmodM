@@ -33,7 +33,8 @@ internal static class ProgressionChecks
         check(hooks.Fields.Any(f => f.Name == "_craftBody" && f.CustomAttributes.Any(a => a.AttributeType.Name == "ThreadStaticAttribute")), "Craft actor scopes must not leak across threads");
         var visible = hooks.Methods.Single(m => m.Name == "Visible").Body.Instructions;
         check(visible.Any(i => i.Operand is MethodReference m && m.Name == "Allows"), "The actual native visibility getter is gated by actor progression");
-        var plugin = types.Single(t => t.Name == "LoongNovaPlugin").Methods.Single(m => m.Name == "Awake").Body.Instructions;
+        var pluginType = types.Single(t => t.Name == "LoongNovaPlugin");
+        var plugin = pluginType.Methods.Concat(pluginType.NestedTypes.SelectMany(nt => nt.Methods)).Where(m => m.HasBody).SelectMany(m => m.Body.Instructions).ToList();
         check(plugin.Any(i => i.Operand is MethodReference m && m.Name == "RegisterBodyProvider"), "Progression must use CCL's player-scoped body save provider");
         check(plugin.Any(i => i.Operand is TypeReference t && t.Name == "RecipeUnlockPatches"), "The plugin must install actual progression hooks");
         var receiver = types.Single(t => t.Name == "WeaponService").Methods.Single(m => m.Name == "Receive").Body.Instructions;

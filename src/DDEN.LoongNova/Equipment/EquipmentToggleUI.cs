@@ -169,9 +169,12 @@ namespace DDEN.LoongNova
 
         private void Refresh(bool force)
         {
-            if (_backdrop == null || _icon == null || _pips == null
-                || !EquipmentToggles.TryReadMode(_item, out bool known, out int stage, out int stageCount))
+            if (_backdrop == null || _icon == null || _pips == null) return;
+            if (!EquipmentToggles.TryReadMode(_item, out bool known, out int stage, out int stageCount))
+            {
+                Destroy(gameObject);
                 return;
+            }
             int visual = known ? (stageCount << 4) | (stage + 1) : 0;
             if (!force && visual == _lastVisual) return;
             _lastVisual = visual;
@@ -298,7 +301,15 @@ namespace DDEN.LoongNova
                 if (slot == null) continue;
                 var button = slot.GetComponent<InvButton>();
                 var item = button != null ? button.GetItem() : null;
-                if (EquipmentToggles.SupportsToggle(item)) EquipmentToggleBadge.Attach(slot, item);
+                if (EquipmentToggles.SupportsToggle(item))
+                {
+                    EquipmentToggleBadge.Attach(slot, item);
+                }
+                else
+                {
+                    var stale = slot.transform.Find("LoongNovaToggle");
+                    if (stale != null) Object.Destroy(stale.gameObject);
+                }
             }
         }
 

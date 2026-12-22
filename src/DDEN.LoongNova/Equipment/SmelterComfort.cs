@@ -7,7 +7,6 @@ namespace DDEN.LoongNova
 {
     [StatusOptions(Key="dden.loongnova.smelter-comfort.v1",SaveEnabled=false,ClientAuthoritative=false)]
     public sealed class SmelterComfort:BodyStatus{public bool Active;}
-    [HarmonyPatch(typeof(Body),"Update")]
     internal static class SmelterComfortPatch
     {
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Body,object> Carriers=new System.Runtime.CompilerServices.ConditionalWeakTable<Body,object>();
@@ -23,8 +22,7 @@ namespace DDEN.LoongNova
             }
             return false;
         }
-        [HarmonyPostfix,HarmonyPriority(Priority.Last)]
-        private static void Comfortable(Body __instance)
+        internal static void Comfortable(Body __instance)
         {
             bool carried=Carried(__instance);
             if(carried)Carriers.GetValue(__instance,_=>new object());

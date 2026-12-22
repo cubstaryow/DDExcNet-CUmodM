@@ -13,6 +13,11 @@ namespace DDEN.LoongNova
         private BuildingEntity _pursuitTarget;
         private readonly Dictionary<int, float> _unreachableUntil = new Dictionary<int, float>();
         private readonly List<int> _expiredKeys = new List<int>();
+        private static int _groundMask;
+        private static int _scanMask;
+
+        private static int GroundMask => _groundMask != 0 ? _groundMask : (_groundMask = LayerMask.GetMask("Ground"));
+        private static int ScanMask => _scanMask != 0 ? _scanMask : (_scanMask = ~GroundMask);
 
         public BuildingEntity CurrentTarget => _pursuitTarget;
 
@@ -47,7 +52,7 @@ namespace DDEN.LoongNova
             if (!currentValid)
                 _pursuitTarget = null;
 
-            Collider2D[] hits = Physics2D.OverlapCircleAll(ownerCenter, DroneCatalog.SentryScanRadius + 2f, ~0);
+            Collider2D[] hits = Physics2D.OverlapCircleAll(ownerCenter, DroneCatalog.SentryScanRadius + 2f, ScanMask);
             BuildingEntity bestFireTarget = null;
             float bestFireDist = float.MaxValue;
             BuildingEntity bestPursuitTarget = null;
@@ -144,7 +149,7 @@ namespace DDEN.LoongNova
             Vector2 away = dronePos - targetPos;
             Vector2 dir = away.sqrMagnitude > 0.0001f ? away.normalized : Vector2.up;
             Vector2 standoff = targetPos + dir * DroneCatalog.SentryEngageDistance;
-            int groundMask = LayerMask.GetMask("Ground");
+            int groundMask = GroundMask;
             if (Physics2D.OverlapCircle(standoff, 0.35f, groundMask) == null)
                 goalPos = standoff;
             else
@@ -270,7 +275,7 @@ namespace DDEN.LoongNova
             target = null;
             targetPos = Vector2.zero;
             Vector2 center = owner.transform.position;
-            Collider2D[] hits = Physics2D.OverlapCircleAll(center, DroneCatalog.SentryRadius + 2f, ~0);
+            Collider2D[] hits = Physics2D.OverlapCircleAll(center, DroneCatalog.SentryRadius + 2f, ScanMask);
 
             float bestDist = float.MaxValue;
             bool found = false;
@@ -306,7 +311,7 @@ namespace DDEN.LoongNova
 
         private static bool HasClearShot(Vector2 from, Vector2 to, BuildingEntity target)
         {
-            int groundMask = LayerMask.GetMask("Ground");
+            int groundMask = GroundMask;
             RaycastHit2D[] hits = Physics2D.LinecastAll(from, to, groundMask);
             for (int i = 0; i < hits.Length; i++)
             {

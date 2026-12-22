@@ -78,7 +78,5 @@ namespace DDEN.LoongNova
     {
         [HarmonyPatch(typeof(Body),nameof(Body.WakeUp)),HarmonyPrefix]
         private static bool AllowWake(Body __instance)=>!__instance.alive || __instance.GetStatus<NeuralAwakening>().Sleep<=0;
-        [HarmonyPatch(typeof(Body),"Update"),HarmonyPrefix] private static void Before(Body __instance)=>SupportMedicalEffects.AwakeFloor(__instance);
-        [HarmonyPatch(typeof(Body),"Update"),HarmonyPostfix,HarmonyPriority(Priority.Last)] private static void After(Body __instance)=>SupportMedicalEffects.Tick(__instance,Time.deltaTime);
     }
 }

@@ -206,10 +206,8 @@ namespace DDEN.LoongNova
         }
     }
 
-    [HarmonyPatch(typeof(Body), "Update")]
     internal static class RawDragonPlasmaPatch
     {
-        [HarmonyPostfix, HarmonyPriority(Priority.Last)]
         internal static void Apply(Body __instance) => RawDragonPlasmaEffects.Tick(__instance, Time.deltaTime);
     }
 

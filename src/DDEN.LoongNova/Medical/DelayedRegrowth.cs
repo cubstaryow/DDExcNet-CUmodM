@@ -67,10 +67,8 @@ namespace DDEN.LoongNova
             status.Remaining = 0; status.FaceTargets = 0; status.Targets = Array.Empty<int>(); return changed;
         }
     }
-    [HarmonyPatch(typeof(Body), "Update")]
     internal static class LimbGrowthPatch
     {
-        [HarmonyPostfix, HarmonyPriority(Priority.Last)]
         internal static void Grow(Body __instance)
         {
             bool changed = false;

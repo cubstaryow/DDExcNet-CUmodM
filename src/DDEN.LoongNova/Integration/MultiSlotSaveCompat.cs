@@ -71,6 +71,7 @@ namespace DDEN.LoongNova
         private static MethodInfo _applyItemProvidersMethod;
         private static MethodInfo _executeDeferredMethod;
         private static ConstructorInfo _restoreContextCtor;
+        private static MethodInfo _restoreBodyStatusesMethod;
 
         internal static void Install(Harmony harmony)
         {
@@ -106,6 +107,9 @@ namespace DDEN.LoongNova
             _executeDeferredMethod = typeof(SaveRestoreContext).GetMethod("ExecuteDeferred", All);
             _restoreContextCtor = typeof(SaveRestoreContext).GetConstructor(All, null,
                 new[] { typeof(Body), typeof(PlayerCamera), typeof(WorldGeneration) }, null);
+            var statusRegistryType = Reflect.Type("CUCoreLib.Data.StatusRegistry");
+            _restoreBodyStatusesMethod = statusRegistryType?.GetMethod("RestoreBodyStatuses", All, null,
+                new[] { typeof(Body), typeof(JArray) }, null);
         }
 
         private static void ResolveTogether()
@@ -432,6 +436,12 @@ namespace DDEN.LoongNova
 
                 if (cu["body"] is JObject bodyRoot)
                 {
+                    if (_restoreBodyStatusesMethod != null && bodyRoot["cucorelib.bodyStatuses"] is JObject statusWrap
+                        && statusWrap["payload"] is JArray statusPayload && statusPayload.Count > 0)
+                    {
+                        try { _restoreBodyStatusesMethod.Invoke(null, new object[] { body, statusPayload }); }
+                        catch (Exception ex) { LoongNovaPlugin.Log?.Warn("Flat-slot bodyStatuses restore failed: " + ex.Message); }
+                    }
                     foreach (JProperty prop in bodyRoot.Properties())
                     {
                         if (!LoongBodyProviders.TryGetValue(prop.Name, out var provider)) continue;

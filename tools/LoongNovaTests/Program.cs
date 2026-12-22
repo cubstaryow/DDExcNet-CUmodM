@@ -74,7 +74,7 @@ Item ordinaryMatch = null;
 Check(CellRefillMatching.Match(new RecipeItem { specific = true, specificId = "largebattery", noMaxCondition = true }, new List<Item>(), new List<Item>(), ref ordinaryMatch), "Other batteries and recipes must keep their native matcher");
 CannonRoundRegistry.Register(CannonAmmoState.BioId, new CannonRound(1, 750, 1, 0, 4, 1).Parameters());
 CannonRoundRegistry.Register(CannonAmmoState.DemolitionId, new CannonRound(200, 25, 30, 20, 5, 1).Parameters());
-CannonRoundRegistry.Register(CannonAmmoState.ExplosiveId, new CannonRound(500,400,1,0,1,1,12).Parameters());
+CannonRoundRegistry.Register(CannonAmmoState.ExplosiveId, new CannonRound(800, 750, 1, 0, 1, 1, 12).Parameters());
 CannonRoundRegistry.Register(CannonAmmoState.RevivalId, new CannonRound(0,0,1,0,1,effect:CannonEffect.Revive).Parameters());
 foreach(float temperature in new[]{20f,36.9f,37f,37.1f,45f})
 foreach(float seconds in new[]{0.02f,1f,1000f})
@@ -313,10 +313,20 @@ Check(audioLease.Apply(3,false,0,11) && !audioLease.Apply(2,true,0,11) && !audio
 Check(audioLease.Apply(4,true,0,20) && !audioLease.Active(23.36), "Missing stop packets must not leave a permanent charging sound");
 Check(!audioLease.Apply(5,true,4,30) && !audioLease.Apply(5,true,double.NaN,30), "Invalid charge sound timing must be rejected");
 audioLease.Reset(); Check(audioLease.Apply(1,true,0,40), "A new connection must reset remote audio packet ordering");
+// Combat targeting rules (Together friendly-fire & explosive falloff)
+Check(!CannonCombatRules.CanDamageBody(true, false, false, true), "Shooter never damages self via direct/staff hit");
+Check(!CannonCombatRules.CanDamageBody(false, true, true, false), "Together PVP=false must protect multiplayer player bodies");
+Check(CannonCombatRules.CanDamageBody(false, true, true, true), "Together PVP=true allows damaging multiplayer player bodies");
+Check(CannonCombatRules.CanDamageBody(false, true, false, false), "Together PVP=false must still damage non-player NPCs/staff");
+Check(CannonCombatRules.CanDamageBody(false, false, false, false), "Singleplayer always damages non-self bodies");
+Check(CannonCombatRules.ExplosiveFalloff(0f, 12f) == 1f && CannonCombatRules.ExplosiveFalloff(5.4f, 12f) == 1f
+    && CannonCombatRules.ExplosiveFalloff(12f, 12f) == 0.65f, "Explosive falloff keeps full strength inside 45% radius and tapers to 0.65 at edge");
+
+// Run the full offline check suite
 var blastRound = CannonAmmoState.Profile(CannonAmmoState.ExplosiveId);
-Check(blastRound.BlastRadius == 12 && blastRound.Creature == 400 && blastRound.Pellets == 1
+Check(blastRound.BlastRadius == 12 && blastRound.Structure == 800 && blastRound.Creature == 750 && blastRound.Pellets == 1
     && blastRound.DamageMultiplier(0.7) == 1 && blastRound.DamageMultiplier(3) == 1,
-    "Explosive rounds must retain a twelve-tile radius and fixed four-hundred creature damage");
+    "Explosive rounds must retain a twelve-tile radius and fixed 800/750 structure/creature damage");
 foreach (bool multiplayer in new[] {false,true})
 {
     DDEN.Shared.Mp.IsRunning = multiplayer; DDEN.Shared.Mp.IsServer = multiplayer; DDEN.Shared.Mp.CoreReady = true;
@@ -338,7 +348,7 @@ foreach (bool multiplayer in new[] {false,true})
     var impact = CannonBlast.Fire(blastOwner,new UnityEngine.Vector2(0,0),new UnityEngine.Vector2(1,0),blastRound);
     Check(impact.x == 0.001f && WorldGeneration.Explosions.Count == 1 && WorldGeneration.Explosions[0].position.x == impact.x,
         "Singleplayer and multiplayer host must explode once at the nearest real impact, with no minimum fuse distance");
-    Check(animal.health == 1600 && structure.health == 1500 && protectedBuilding.health == 2000,
+    Check(animal.health == 1250 && structure.health == 1200 && protectedBuilding.health == 2000,
         "Overlapping colliders must deal creature damage only once and preserve indestructible buildings");
     var parameters = WorldGeneration.Explosions[0];
     Check(parameters.range == 12 && parameters.structuralDamage == 0 && parameters.muscleDamage.Max == 0
@@ -909,7 +919,9 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     Check(rackBridge.CustomAttributes.Any(a => a.ConstructorArguments.Any(arg => arg.Value as string == "GunRack"))
         && rackBridge.Methods.Single(m => m.Name == "Rack").Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "Request"),
         "The native camera rack action must reach the authenticated cannon request channel");
-    Check(types.Single(t => t.Name == "LoongNovaPlugin").Methods.Single(m => m.Name == "Awake").Body.Instructions.Any(i => i.Operand is Mono.Cecil.TypeReference t && t.Name == "CannonRackControls")
+    var pluginTypeRef = types.Single(t => t.Name == "LoongNovaPlugin");
+    var pluginAwakeMethods = pluginTypeRef.Methods.Concat(pluginTypeRef.NestedTypes.SelectMany(nt => nt.Methods)).Where(m => m.HasBody).ToList();
+    Check(pluginAwakeMethods.Any(m => m.Body.Instructions.Any(i => i.Operand is Mono.Cecil.TypeReference t && t.Name == "CannonRackControls"))
         && types.Single(t => t.Name == "ChargeHudPatch").Methods.Single(m => m.Name == "Postfix").Body.Instructions.Any(i => i.Operand is Mono.Cecil.GenericInstanceMethod m && m.Name == "AddComponent" && m.GenericArguments.Any(t => t.Name == "CannonRackControls")),
         "The production plugin must install the rack patch and attach its button-state lifecycle");
     Check(chargeBuilder.Body.Instructions.Any(i => i.Operand is string s && s == "universal-ammo-carrier.png")
@@ -997,8 +1009,7 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
         }
         throw new Exception("Missing compiled damage field " + fieldName);
     }
-    var plugin = types.Single(type => type.Name == "LoongNovaPlugin").Methods.Single(method => method.Name == "Awake");
-    Check(plugin.Body.Instructions.Any(i => i.Operand is Mono.Cecil.TypeReference t && t.Name == "BeltInteractionPatches"),
+    Check(pluginAwakeMethods.Any(m => m.Body.Instructions.Any(i => i.Operand is Mono.Cecil.TypeReference t && t.Name == "BeltInteractionPatches")),
         "The drag handler must actually be registered during plugin initialization");
     var refresh = types.Single(type => type.Name == "GravityBelt").Methods.Single(method => method.Name == "RefreshEncumbrance");
     Check(refresh.Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "get_ChargeFraction")
@@ -1016,7 +1027,7 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     Check(!types.Single(t => t.Name == "GravityBelt").Methods.Single(m => m.Name == "ProtectLanding").Body.Instructions
         .Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "get_SlowFallEnabled"),
         "Disabling slow-fall must retain fall-damage immunity while powered");
-    Check(plugin.Body.Instructions.Any(i => i.Operand is Mono.Cecil.TypeReference tr && tr.Name == "EquipmentTogglePatches"),
+    Check(pluginAwakeMethods.Any(m => m.Body.Instructions.Any(i => i.Operand is Mono.Cecil.TypeReference tr && tr.Name == "EquipmentTogglePatches")),
         "Plugin initialization must install wearable equipment toggle patches");
     Check(types.Single(t => t.Name == "GravityBelt").Methods.Single(m => m.Name == "Execute").Body.Instructions
         .Any(i => i.Operand as string == "toggle-slowfall")
@@ -1149,8 +1160,8 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     {
         Check(!method.Body.Instructions.Any(instruction => instruction.OpCode == Mono.Cecil.Cil.OpCodes.Stfld
             && instruction.Operand is Mono.Cecil.FieldReference field && field.Name == "hearingLoss"), "Weapon must never write hearing damage");
-        Check(type.Name == "CannonBlast" || type.Name == "CannonBreach" || type.Name == "CannonRevival" || type.Name == "CannonDemolition" || !method.Body.Instructions.Any(instruction => instruction.Operand is Mono.Cecil.MethodReference call
-            && call.DeclaringType.FullName == "UnityEngine.Physics2D" && call.Name.Contains("Raycast")), "Only dedicated explosive/breach/revival/demolition impact paths may perform their own raycasts; ordinary weapons and sights reuse the native query");
+        Check(type.Name == "CannonBlast" || type.Name == "CannonBreach" || type.Name == "CannonRevival" || type.Name == "CannonDemolition" || type.Name == "CannonCombatHelper" || !method.Body.Instructions.Any(instruction => instruction.Operand is Mono.Cecil.MethodReference call
+            && call.DeclaringType.FullName == "UnityEngine.Physics2D" && call.Name.Contains("Raycast")), "Only dedicated explosive/breach/revival/demolition/combat-helper impact paths may perform their own raycasts; ordinary weapons and sights reuse the native query");
     }
     var register = types.Single(type => type.Name == "Registration").Methods.Single(method => method.Name == "RegisterRecipes");
     var fluids = new List<float>();
@@ -1221,9 +1232,19 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     Check(types.Single(t=>t.Name=="CannonPurchaseAmmoPatch").CustomAttributes.Any(a=>a.ConstructorArguments.Any(arg=>arg.Value as string=="AutoPickUpItem"))
         && types.Single(t=>t.Name=="CannonDropAmmoPatch").Methods.Single(m=>m.Name=="TargetMethod").Body.Instructions.Any(i=>i.Operand as string=="SpawnDrop"),
         "Purchase and physical crate-drop origins must both invoke the ammunition grant without altering crafting or inventory storage");
-    var pluginAwake=types.Single(t=>t.Name=="LoongNovaPlugin").Methods.Single(m=>m.Name=="Awake");
-    foreach(string patchName in new[]{"CannonPurchaseAmmoPatch","CannonDropAmmoPatch"})
-        Check(pluginAwake.Body.Instructions.Any(i=>i.Operand is Mono.Cecil.TypeReference t&&t.Name==patchName),"Spawn ammunition hook must be installed: "+patchName);
+    foreach(string patchName in new[]{"CannonPurchaseAmmoPatch","CannonDropAmmoPatch","BodyUpdateDispatcher"})
+        Check(pluginAwakeMethods.Any(m=>m.Body.Instructions.Any(i=>i.Operand is Mono.Cecil.TypeReference t&&t.Name==patchName)),"Plugin patch hook must be installed: "+patchName);
+    var dispatcherType = types.Single(t => t.Name == "BodyUpdateDispatcher");
+    Check(dispatcherType.Methods.Single(m => m.Name == "After").CustomAttributes.Any(a => a.AttributeType.Name == "HarmonyAfter" && a.ConstructorArguments.Any(arg =>
+        arg.Value is Mono.Cecil.CustomAttributeArgument[] args && args.Any(item => item.Value as string == "net.cucharacterlib")
+        || arg.Value as string == "net.cucharacterlib")),
+        "BodyUpdateDispatcher must run after CUCharacterLib");
+    var neuralTolerance = types.Single(t => t.Name == "NeuralBoosterTolerance");
+    Check(neuralTolerance.NestedTypes.Concat(new[] { neuralTolerance }).Any(t => t.Methods.Any(m => m.Name == "WrapGlobal" || m.CustomAttributes.Any(a => a.ConstructorArguments.Any(arg => arg.Value as string == "SetupItems")))),
+        "NeuralBoosterTolerance must hook SetupItems globally");
+    var dronePathfinder = types.Single(t => t.Name == "DronePathfinder");
+    Check(dronePathfinder.Fields.Any(f => f.Name == "MaxExpansions"),
+        "DronePathfinder must enforce a bounded MaxExpansions limit");
     foreach(string serviceName in new[]{"WeaponService","CannonService","GravityBelt"})
         Check(types.Single(t=>t.Name==serviceName).Methods.Single(m=>m.Name=="Execute").Body.Instructions.Any(i=>i.Operand is Mono.Cecil.MethodReference m&&m.DeclaringType.Name=="NetworkAccess"&&m.Name=="CanAccess"),
             "Every gun/belt installation backend must accept validated reachable materials: "+serviceName);
@@ -1277,13 +1298,13 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     var toolBuilder = types.Single(t => t.Name == "Registration").Methods.Single(m => m.Name == "Tool");
     Check(toolBuilder.Body.Instructions.Any(i => i.Operand is float f && f == 100)
         && toolBuilder.Body.Instructions.Any(i => i.Operand is float f && f == 0.005f), "Recipe builder must encode 100 units and the one-percent matching threshold");
-    Check(plugin.Body.Instructions.Any(i => i.Operand is Mono.Cecil.TypeReference tr && tr.Name == "DragonizationPatches"),
+    Check(pluginAwakeMethods.Any(m => m.Body.Instructions.Any(i => i.Operand is Mono.Cecil.TypeReference tr && tr.Name == "DragonizationPatches")),
         "The exact crafting-wear patch must be installed");
     var wearDefinition = equipment.Body.Instructions;
     Check(wearDefinition.Any(i => i.Operand is string s && s == "UpTorso")
         && wearDefinition.Any(i => i.Operand is Mono.Cecil.FieldReference f && f.Name == "MultiWornSprites"),
         "Belt must register an independent back wing layer on the upper torso");
-    Check(plugin.Body.Instructions.Any(i => i.Operand is Mono.Cecil.TypeReference tr && tr.Name == "BeltWearPatches"), "Wing layering patch must be installed");
+    Check(pluginAwakeMethods.Any(m => m.Body.Instructions.Any(i => i.Operand is Mono.Cecil.TypeReference tr && tr.Name == "BeltWearPatches")), "Wing layering patch must be installed");
     var backLayer = types.Single(t => t.Name == "BeltWearPatches").Methods.Single(m => m.Name == "BackLayer");
     Check(backLayer.Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "set_sortingOrder"),
         "Wing renderer must be placed behind the body rather than using the waist's front layer");
@@ -1321,7 +1342,7 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     }
     Check(!types.Any(t => t.Name == "MerchantPatches") && types.Any(t => t.Name == "LootPoolPatches"),
         "Old vanilla-wrench-equivalent merchant weighting must be removed");
-    Check(plugin.Body.Instructions.Any(i => i.Operand is Mono.Cecil.TypeReference tr && tr.Name == "ElderDragonDrop"), "Boss reward patch must be installed");
+    Check(pluginAwakeMethods.Any(m => m.Body.Instructions.Any(i => i.Operand is Mono.Cecil.TypeReference tr && tr.Name == "ElderDragonDrop")), "Boss reward patch must be installed");
     var bossDrop = types.Single(t => t.Name == "ElderDragonDrop");
     Check(!bossDrop.Methods.Any(m => m.Name == "OnDestroy"), "World unload/despawn must not count as boss defeat");
     var beforeDeath = bossDrop.Methods.Single(m => m.Name == "BeforeDeath");

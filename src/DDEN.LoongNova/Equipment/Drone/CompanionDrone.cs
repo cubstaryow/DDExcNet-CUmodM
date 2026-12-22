@@ -13,8 +13,20 @@ namespace DDEN.LoongNova
         private static readonly Dictionary<int, CompanionDrone> ByItem = new Dictionary<int, CompanionDrone>();
         private static readonly Dictionary<int, double> DropCooldowns = new Dictionary<int, double>();
         private static readonly HashSet<int> PlayerDroppedItems = new HashSet<int>();
-        private static readonly PendingActions Requests = new PendingActions();
         private static float _nextBroadcastAt;
+        private static int _groundMask;
+        private static WorldGeneration _cachedWorld;
+        private static ushort[,] _cachedBlocks;
+
+        private readonly PendingActions _requests = new PendingActions();
+        private readonly Dictionary<int, float> _unreachableItems = new Dictionary<int, float>();
+        private bool _cycleQueued;
+        private bool _loggedError;
+        private double _pendingDrain;
+        private Vector2 _lastPublishedPos;
+        private bool _hasPublishedPos;
+        private Vector2 _lastPathGoal;
+        private bool _hasPathGoal;
 
         private static bool _mpLookupAttempted;
         private static MethodInfo _forceLoadMethod;
@@ -97,8 +109,9 @@ namespace DDEN.LoongNova
             ByItem.Clear();
             DropCooldowns.Clear();
             PlayerDroppedItems.Clear();
-            Requests.Clear();
             _nextBroadcastAt = 0f;
+            _cachedWorld = null;
+            _cachedBlocks = null;
         }
 
         internal static CompanionDrone Worn(Body body)
@@ -150,7 +163,18 @@ namespace DDEN.LoongNova
                     stale.Add(kv.Key);
                     continue;
                 }
-                drone.Step(dt, authoritative);
+                try
+                {
+                    drone.Step(dt, authoritative);
+                }
+                catch (Exception error)
+                {
+                    if (!drone._loggedError)
+                    {
+                        drone._loggedError = true;
+                        LoongNovaPlugin.Log?.Warn("CompanionDrone step failed: " + error.GetBaseException().Message);
+                    }
+                }
             }
 
             if (stale != null)
@@ -202,7 +226,15 @@ namespace DDEN.LoongNova
 
             double rate = State.DrainRate(_wasWorking);
             if (rate > 0.0)
-                State.Drain(elapsed * rate);
+            {
+                _pendingDrain += elapsed * rate;
+                if (_pendingDrain >= 0.1 || State.Energy - _pendingDrain <= 0.0)
+                {
+                    double amount = _pendingDrain;
+                    _pendingDrain = 0.0;
+                    State.Drain(amount);
+                }
+            }
         }
 
         private void Step(float dt, bool authoritative)
@@ -375,9 +407,18 @@ namespace DDEN.LoongNova
                 _waypoints.Clear();
             }
 
-            if (Time.unscaledTime >= _nextPathAt || _waypoints.Count == 0)
+            if (Time.unscaledTime >= _nextPathAt && (_waypoints.Count == 0 || !_hasPathGoal || Vector2.Distance(goalPos, _lastPathGoal) > 1.2f))
             {
-                _nextPathAt = Time.unscaledTime + 0.15f;
+                _nextPathAt = Time.unscaledTime + 0.35f;
+                _lastPathGoal = goalPos;
+                _hasPathGoal = true;
+                RecomputePath(goalPos, homePos, allowRecallTeleport);
+            }
+            else if (_waypoints.Count == 0)
+            {
+                _nextPathAt = Time.unscaledTime + 0.35f;
+                _lastPathGoal = goalPos;
+                _hasPathGoal = true;
                 RecomputePath(goalPos, homePos, allowRecallTeleport);
             }
 
@@ -479,22 +520,23 @@ namespace DDEN.LoongNova
             var result = DronePathfinder.FindPath(_dronePos, goalPos, IsCellBlocked, HasLineOfSight);
             if (result.NeedsRecall)
             {
+                if (State.IsPickupActive && _targetItem != null)
+                {
+                    _unreachableItems[_targetItem.GetInstanceID()] = Time.unscaledTime + 3.0f;
+                    _targetItem = null;
+                    _hasPathGoal = false;
+                }
+                if (State.IsSentryActive && CombatModule is DroneSentryModule sentry && sentry.CurrentTarget != null)
+                {
+                    sentry.MarkTargetUnreachable(sentry.CurrentTarget, Time.unscaledTime);
+                    _waypoints.Add(homePos);
+                    return;
+                }
                 if (allowRecallTeleport)
                 {
                     _dronePos = homePos;
                     _velocity = Vector2.zero;
                     _waypoints.Add(homePos);
-                    return;
-                }
-
-                if (State.IsSentryActive && CombatModule is DroneSentryModule sentry && sentry.CurrentTarget != null)
-                {
-                    sentry.MarkTargetUnreachable(sentry.CurrentTarget, Time.unscaledTime);
-                    var homeResult = DronePathfinder.FindPath(_dronePos, homePos, IsCellBlocked, HasLineOfSight);
-                    if (!homeResult.NeedsRecall && homeResult.Waypoints != null && homeResult.Waypoints.Count > 0)
-                        _waypoints.AddRange(homeResult.Waypoints);
-                    else
-                        _waypoints.Add(homePos);
                     return;
                 }
 
@@ -551,14 +593,36 @@ namespace DDEN.LoongNova
             }
         }
 
+        private static int GroundMask
+        {
+            get
+            {
+                if (_groundMask == 0) _groundMask = LayerMask.GetMask("Ground");
+                return _groundMask;
+            }
+        }
+
         private static bool IsCellBlocked(int x, int y)
         {
-            if (WorldGeneration.world == null) return false;
+            var world = WorldGeneration.world;
+            if (world == null) return false;
+            if (!ReferenceEquals(_cachedWorld, world))
+            {
+                _cachedWorld = world;
+                _cachedBlocks = Reflect.GetInstance(world, "worldBlocks") as ushort[,];
+            }
+            var blocks = _cachedBlocks;
+            if (blocks != null)
+            {
+                int bx = x + (int)world.halfWidth;
+                int by = y + (int)world.halfHeight;
+                if (bx < 0 || by < 0 || bx >= blocks.GetLength(0) || by >= blocks.GetLength(1))
+                    return true;
+                return blocks[bx, by] != 0;
+            }
             try
             {
-                int mask = LayerMask.GetMask("Ground");
-                var hit = Physics2D.OverlapBox(new Vector2(x + 0.5f, y + 0.5f), new Vector2(0.75f, 0.75f), 0f, mask);
-                return hit != null;
+                return Physics2D.OverlapBox(new Vector2(x + 0.5f, y + 0.5f), new Vector2(0.75f, 0.75f), 0f, GroundMask) != null;
             }
             catch
             {
@@ -570,8 +634,7 @@ namespace DDEN.LoongNova
         {
             try
             {
-                int mask = LayerMask.GetMask("Ground");
-                return Physics2D.Linecast(from, to, mask).collider == null;
+                return Physics2D.Linecast(from, to, GroundMask).collider == null;
             }
             catch
             {
@@ -621,6 +684,11 @@ namespace DDEN.LoongNova
             if (Item.TryGetParentContainer(out _)) return false;
             if (!Item.TryGetComponent<Container>(out var cont)) return false;
             if (PlayerDroppedItems.Contains(candidate.GetInstanceID())) return false;
+            if (_unreachableItems.TryGetValue(candidate.GetInstanceID(), out float retryAt))
+            {
+                if (Time.unscaledTime < retryAt) return false;
+                _unreachableItems.Remove(candidate.GetInstanceID());
+            }
 
             bool isValid = candidate.gameObject.activeInHierarchy && candidate.rb != null;
             bool inContainer = candidate.transform.parent != null &&
@@ -845,8 +913,12 @@ namespace DDEN.LoongNova
             }
 
             if (op == "read" && Known) return;
-            Requests.Expire(Time.unscaledTime, out _);
-            if (Requests.Count >= 4 || !LoongNovaPlugin.Service.Ready) return;
+            _requests.Expire(Time.unscaledTime, out _);
+            if (_requests.Count >= 4 || !LoongNovaPlugin.Service.Ready)
+            {
+                if (op == "cycle-mode") _cycleQueued = true;
+                return;
+            }
 
             int itemId = NetworkAccess.Id(Item);
             int argId = arg != null ? NetworkAccess.Id(arg) : 0;
@@ -854,7 +926,7 @@ namespace DDEN.LoongNova
 
             string request = Guid.NewGuid().ToString("N");
             var connection = NetworkAccess.Connection;
-            Requests.Add(request, op, Time.unscaledTime);
+            _requests.Add(request, op, Time.unscaledTime);
             bool sent = Mp.RequestServer(WeaponService.Channel, new JObject
             {
                 ["operation"] = op,
@@ -863,16 +935,21 @@ namespace DDEN.LoongNova
                 ["arg"] = argId
             }, reply =>
             {
-                if (!Requests.Finish(request) || !ReferenceEquals(connection, NetworkAccess.Connection))
+                if (!_requests.Finish(request) || !ReferenceEquals(connection, NetworkAccess.Connection))
                     return;
-                if (!(reply is JObject obj)) return;
-                if (obj.Value<bool?>("ok") == true && obj["state"] != null)
+                if (reply is JObject obj && obj.Value<bool?>("ok") == true && obj["state"] != null)
                 {
                     Known = true;
                     State.Restore(obj["state"]);
                 }
+                if (_cycleQueued && _requests.Count == 0)
+                {
+                    _cycleQueued = false;
+                    var owner = FindWearer() ?? body;
+                    if (owner != null) Request("cycle-mode", owner);
+                }
             });
-            if (!sent) Requests.Finish(request);
+            if (!sent) _requests.Finish(request);
         }
 
         internal JObject Execute(string op, Body body, Item arg)
@@ -951,8 +1028,14 @@ namespace DDEN.LoongNova
             if (!Mp.IsRunning || !Mp.IsServer || Item == null) return;
             int id = NetworkAccess.Id(Item);
             if (id == 0) return;
-            if (!force && State.Revision == _lastPublishedRevision && !_hasDronePos) return;
+            bool posMoved = _hasDronePos && (!_hasPublishedPos || (_dronePos - _lastPublishedPos).sqrMagnitude > 0.0064f);
+            if (!force && State.Revision == _lastPublishedRevision && !posMoved) return;
             _lastPublishedRevision = State.Revision;
+            if (_hasDronePos)
+            {
+                _lastPublishedPos = _dronePos;
+                _hasPublishedPos = true;
+            }
 
             var packet = new JObject
             {

@@ -12,7 +12,7 @@ namespace DDEN.LoongNova
         internal Item Item { get; private set; }
         internal bool Known;
         internal string Status = "";
-        private bool _boosting, _ejectQueued;
+        private bool _boosting, _ejectQueued, _toggleQueued;
         private int _activityMode, _reportedMode;
         private bool _streaming;
         private readonly BeltActivitySession _activity = new BeltActivitySession();
@@ -94,7 +94,14 @@ namespace DDEN.LoongNova
         {
             if (container != null) _container = container;
             if (_container == null) _container = GetComponent<Container>();
-            if (Item != null) Item.condition = State.ChargeFraction;
+            if (Item != null && (!Mp.IsRunning || Mp.IsServer))
+            {
+                float target = State.ChargeFraction;
+                bool boundary = (target <= 0f && Item.condition > 0f) || (target >= 1f && Item.condition < 1f)
+                    || (State.Cell.Loaded && Item.condition <= 0f && target > 0f);
+                if (boundary || Mathf.Abs(Item.condition - target) >= 0.01f)
+                    Item.condition = target;
+            }
             float multiplier = State.EncumbranceMultiplier;
             if (_container != null && _container.encumberanceMult != multiplier) _container.encumberanceMult = multiplier;
         }
@@ -201,20 +208,21 @@ namespace DDEN.LoongNova
             object connection = LoongNovaPlugin.Service.Connection;
             if (!ReferenceEquals(_connection, connection))
             {
-                _connection = connection; _requests.Clear(); _ejectQueued = false;
+                _connection = connection; _requests.Clear(); _ejectQueued = false; _toggleQueued = false;
                 _nextRead = 0; _serverRevision = -1; _confirmedWork = 0; _activity.Reset(); _streaming = false; _reportedMode = _activityMode = 0;
                 _remoteWings.Reset(); _lastWingReported = _lastWingPublished = false; _nextWingPublish = 0;
                 if (Mp.IsRunning && !Mp.IsServer) Known = false;
             }
             if (_requests.Expire(Time.unscaledTime, out _))
             {
-                _ejectQueued = false; _reportedMode = -1; _nextActionReport = Time.unscaledTime + 1; _nextRead = Time.unscaledTime + 1; Status = Registration.Text("rejected");
+                _ejectQueued = false; _toggleQueued = false; _reportedMode = -1; _nextActionReport = Time.unscaledTime + 1; _nextRead = 0f; Status = Registration.Text("rejected");
             }
             if (Mp.IsRunning && Mp.IsServer && _activity.Running)
                 _activity.Tick(State, Time.time, _streamOwner != null && Owner == _streamOwner && (_activity.Mode != 16 || _streamOwner.conscious));
             PublishLocalWingPose();
             UpdateFeedback();
             var body = PlayerCamera.main != null ? PlayerCamera.main.body : null;
+            if (_toggleQueued && !Pending) { _toggleQueued = false; Request("toggle-slowfall", body); return; }
             if (_ejectQueued && !Pending) { Request("eject", body); return; }
             if (!Mp.IsRunning || Mp.IsServer || body == null || !Known && Time.unscaledTime < _nextRead) return;
             if (!Pending && (_streaming ? (_activityMode != _reportedMode || State.WorkTotal > _confirmedWork + 1e-7 && Time.unscaledTime >= _nextReport)
@@ -236,6 +244,7 @@ namespace DDEN.LoongNova
         {
             if (Item == null || body == null) return;
             if (operation == "eject") _ejectQueued = true;
+            if (operation == "toggle-slowfall") _toggleQueued = true;
             if (Pending) return;
             if (!Mp.IsRunning || Mp.IsServer)
             {
@@ -245,12 +254,13 @@ namespace DDEN.LoongNova
                     Status = Registration.Text("rejected");
                     LoongNovaPlugin.Log.Warn("LoongNova belt action: " + error.GetBaseException().Message);
                 }
-                finally { _ejectQueued = false; }
+                finally { _ejectQueued = false; _toggleQueued = false; }
                 return;
             }
             if (!LoongNovaPlugin.Service.Ready || NetworkAccess.Id(Item) == 0)
             { Status = Registration.Text("unavailable"); return; }
             if (operation == "eject") _ejectQueued = false;
+            if (operation == "toggle-slowfall") _toggleQueued = false;
             if ((operation == "read" || operation == "work" && _streaming && _activityMode == _reportedMode)
                 && !NetworkReadBudget.TryAcquire(Time.unscaledTime, NetworkAccess.Connection)) return;
             string request = Guid.NewGuid().ToString("N");
@@ -380,7 +390,8 @@ namespace DDEN.LoongNova
         }
         private void ApplyResponse(JToken response)
         {
-            if (response?.Value<bool?>("ok") != true) { _reportedMode = -1; _nextActionReport = Time.unscaledTime + 1; }
+            bool ok = response?.Value<bool?>("ok") == true;
+            if (!ok) { _reportedMode = -1; _nextActionReport = Time.unscaledTime + 1; _nextRead = 0f; }
             var payload = response?["state"];
             long revision = payload?.Value<long?>("revision") ?? -1;
             if (revision < _serverRevision) return;
@@ -389,12 +400,14 @@ namespace DDEN.LoongNova
             if (State.Restore(payload))
             {
                 _serverRevision = revision; _confirmedWork = State.WorkTotal;
-                if (Mp.IsRunning && !Mp.IsServer && State.Epoch == epoch)
+                // Only preserve local in-flight work delta on an accepted reply; a rejected reply must
+                // realign to the host state so UnconfirmedLimit can never permanently lock the belt off.
+                if (ok && Mp.IsRunning && !Mp.IsServer && State.Epoch == epoch)
                     State.Advance(Math.Max(0, work - _confirmedWork));
                 Known = true; _streaming = response.Value<bool?>("stream") == true;
                 RefreshEncumbrance();
             }
-            Status = response?.Value<bool?>("ok") == true ? "" : Registration.Text("rejected");
+            Status = ok ? "" : Registration.Text("rejected");
         }
 
         // The action channel supplies an authenticated body; clients never choose their owner identity.

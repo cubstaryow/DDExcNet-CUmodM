@@ -42,7 +42,24 @@ namespace DDEN.LoongNova
     public static class DronePathfinder
     {
         public const int GridRadius = 26;
-        public const int MaxExpansions = 768;
+        public const int MaxExpansions = 384;
+
+        private const int GridWidth = GridRadius * 2 + 1;
+        private const int GridTotal = GridWidth * GridWidth;
+
+        // Reusable scratch buffers (stamped per call) to avoid ~34KB allocations per path request.
+        [ThreadStatic] private static int _stamp;
+        [ThreadStatic] private static int[] _blockedStamp;
+        [ThreadStatic] private static sbyte[] _blockedVal;
+        [ThreadStatic] private static int[] _gStamp;
+        [ThreadStatic] private static int[] _gScore;
+        [ThreadStatic] private static int[] _parent;
+        [ThreadStatic] private static int[] _closedStamp;
+        [ThreadStatic] private static int[] _openStamp;
+        [ThreadStatic] private static int[] _heapIdx;
+        [ThreadStatic] private static int[] _heapF;
+        [ThreadStatic] private static int[] _heapX;
+        [ThreadStatic] private static int[] _heapY;
 
         private static readonly (int dx, int dy, int cost)[] Directions =
         {
@@ -55,6 +72,33 @@ namespace DDEN.LoongNova
             (-1, 1, 14),
             (-1, -1, 14)
         };
+
+        private static void EnsureBuffers()
+        {
+            if (_blockedStamp == null || _blockedStamp.Length != GridTotal)
+            {
+                _blockedStamp = new int[GridTotal];
+                _blockedVal = new sbyte[GridTotal];
+                _gStamp = new int[GridTotal];
+                _gScore = new int[GridTotal];
+                _parent = new int[GridTotal];
+                _closedStamp = new int[GridTotal];
+                _openStamp = new int[GridTotal];
+                _heapIdx = new int[GridTotal];
+                _heapF = new int[GridTotal];
+                _heapX = new int[GridTotal];
+                _heapY = new int[GridTotal];
+                _stamp = 0;
+            }
+            if (++_stamp == int.MaxValue)
+            {
+                Array.Clear(_blockedStamp, 0, GridTotal);
+                Array.Clear(_gStamp, 0, GridTotal);
+                Array.Clear(_closedStamp, 0, GridTotal);
+                Array.Clear(_openStamp, 0, GridTotal);
+                _stamp = 1;
+            }
+        }
 
         public static DronePathResult FindPath(
             Vector2 startWorld,
@@ -79,23 +123,24 @@ namespace DDEN.LoongNova
             if (Math.Abs(goal.X - centerX) > GridRadius || Math.Abs(goal.Y - centerY) > GridRadius)
                 return new DronePathResult(null, false, true);
 
-            int width = GridRadius * 2 + 1;
-            int total = width * width;
-            sbyte[] blockedCache = new sbyte[total];
+            EnsureBuffers();
+            int curStamp = _stamp;
+            int minX = centerX - GridRadius;
+            int minY = centerY - GridRadius;
 
-            int ToIndex(int x, int y) => (y - (centerY - GridRadius)) * width + (x - (centerX - GridRadius));
+            int ToIndex(int x, int y) => (y - minY) * GridWidth + (x - minX);
             bool InBounds(int x, int y) =>
-                x >= centerX - GridRadius && x <= centerX + GridRadius &&
-                y >= centerY - GridRadius && y <= centerY + GridRadius;
+                x >= minX && x <= centerX + GridRadius &&
+                y >= minY && y <= centerY + GridRadius;
 
             bool IsBlockedCached(int x, int y)
             {
                 if (!InBounds(x, y)) return isBlocked(x, y);
                 int idx = ToIndex(x, y);
-                sbyte cached = blockedCache[idx];
-                if (cached != 0) return cached == 2;
+                if (_blockedStamp[idx] == curStamp) return _blockedVal[idx] == 2;
                 bool blocked = isBlocked(x, y);
-                blockedCache[idx] = blocked ? (sbyte)2 : (sbyte)1;
+                _blockedStamp[idx] = curStamp;
+                _blockedVal[idx] = blocked ? (sbyte)2 : (sbyte)1;
                 return blocked;
             }
 
@@ -108,76 +153,63 @@ namespace DDEN.LoongNova
             if (start.Equals(goal))
                 return new DronePathResult(new List<Vector2> { goalWorld }, true, false);
 
-            int[] gScore = new int[total];
-            int[] parent = new int[total];
-            bool[] closed = new bool[total];
-            for (int i = 0; i < total; i++)
-            {
-                gScore[i] = int.MaxValue;
-                parent[i] = -1;
-            }
-
             int startIdx = ToIndex(start.X, start.Y);
             int goalIdx = ToIndex(goal.X, goal.Y);
-            gScore[startIdx] = 0;
+            _gStamp[startIdx] = curStamp;
+            _gScore[startIdx] = 0;
+            _parent[startIdx] = -1;
 
-            var open = new List<(int idx, int x, int y, int f)>(64);
-            open.Add((startIdx, start.X, start.Y, OctileHeuristic(start.X, start.Y, goal.X, goal.Y)));
+            int heapCount = 0;
+            HeapPush(ref heapCount, startIdx, start.X, start.Y, OctileHeuristic(start.X, start.Y, goal.X, goal.Y));
+            _openStamp[startIdx] = curStamp;
 
             int expansions = 0;
             bool found = false;
 
-            while (open.Count > 0 && expansions < MaxExpansions)
+            while (heapCount > 0 && expansions < MaxExpansions)
             {
-                int bestPos = 0;
-                int bestF = open[0].f;
-                for (int i = 1; i < open.Count; i++)
-                {
-                    if (open[i].f < bestF)
-                    {
-                        bestF = open[i].f;
-                        bestPos = i;
-                    }
-                }
-
-                var current = open[bestPos];
-                open.RemoveAt(bestPos);
-
-                if (closed[current.idx]) continue;
-                closed[current.idx] = true;
+                HeapPop(ref heapCount, out int curIdx, out int curX, out int curY, out _);
+                if (_closedStamp[curIdx] == curStamp) continue;
+                _closedStamp[curIdx] = curStamp;
                 expansions++;
 
-                if (current.idx == goalIdx)
+                if (curIdx == goalIdx)
                 {
                     found = true;
                     break;
                 }
 
+                int curG = _gScore[curIdx];
                 for (int d = 0; d < Directions.Length; d++)
                 {
-                    int nx = current.x + Directions[d].dx;
-                    int ny = current.y + Directions[d].dy;
+                    int nx = curX + Directions[d].dx;
+                    int ny = curY + Directions[d].dy;
                     if (!InBounds(nx, ny)) continue;
 
                     int nIdx = ToIndex(nx, ny);
-                    if (closed[nIdx]) continue;
+                    if (_closedStamp[nIdx] == curStamp) continue;
                     if (IsBlockedCached(nx, ny)) continue;
 
                     // Prevent diagonal corner-cutting through solid blocks
                     if (Directions[d].dx != 0 && Directions[d].dy != 0)
                     {
-                        if (IsBlockedCached(current.x + Directions[d].dx, current.y) ||
-                            IsBlockedCached(current.x, current.y + Directions[d].dy))
+                        if (IsBlockedCached(curX + Directions[d].dx, curY) ||
+                            IsBlockedCached(curX, curY + Directions[d].dy))
                             continue;
                     }
 
-                    int tentativeG = gScore[current.idx] + Directions[d].cost;
-                    if (tentativeG < gScore[nIdx])
+                    int tentativeG = curG + Directions[d].cost;
+                    if (_gStamp[nIdx] != curStamp || tentativeG < _gScore[nIdx])
                     {
-                        gScore[nIdx] = tentativeG;
-                        parent[nIdx] = current.idx;
+                        _gStamp[nIdx] = curStamp;
+                        _gScore[nIdx] = tentativeG;
+                        _parent[nIdx] = curIdx;
                         int f = tentativeG + OctileHeuristic(nx, ny, goal.X, goal.Y);
-                        open.Add((nIdx, nx, ny, f));
+                        if (heapCount < GridTotal)
+                        {
+                            HeapPush(ref heapCount, nIdx, nx, ny, f);
+                            _openStamp[nIdx] = curStamp;
+                        }
                     }
                 }
             }
@@ -187,13 +219,17 @@ namespace DDEN.LoongNova
 
             var cells = new List<DroneCell>();
             int trace = goalIdx;
-            while (trace != -1 && trace != startIdx)
+            int guard = 0;
+            while (trace != -1 && trace != startIdx && guard++ <= GridTotal)
             {
-                int ly = trace / width;
-                int lx = trace % width;
-                cells.Add(new DroneCell(centerX - GridRadius + lx, centerY - GridRadius + ly));
-                trace = parent[trace];
+                int ly = trace / GridWidth;
+                int lx = trace % GridWidth;
+                cells.Add(new DroneCell(minX + lx, minY + ly));
+                trace = _parent[trace];
             }
+            if (guard > GridTotal)
+                return new DronePathResult(null, false, true);
+
             cells.Reverse();
 
             var waypoints = new List<Vector2>(cells.Count);
@@ -204,6 +240,60 @@ namespace DDEN.LoongNova
             if (waypoints.Count == 0) waypoints.Add(goalWorld);
 
             return new DronePathResult(waypoints, true, false);
+        }
+
+        private static void HeapPush(ref int count, int idx, int x, int y, int f)
+        {
+            int i = count++;
+            while (i > 0)
+            {
+                int p = (i - 1) >> 1;
+                if (_heapF[p] <= f) break;
+                _heapIdx[i] = _heapIdx[p];
+                _heapF[i] = _heapF[p];
+                _heapX[i] = _heapX[p];
+                _heapY[i] = _heapY[p];
+                i = p;
+            }
+            _heapIdx[i] = idx;
+            _heapF[i] = f;
+            _heapX[i] = x;
+            _heapY[i] = y;
+        }
+
+        private static void HeapPop(ref int count, out int idx, out int x, out int y, out int f)
+        {
+            idx = _heapIdx[0];
+            x = _heapX[0];
+            y = _heapY[0];
+            f = _heapF[0];
+            count--;
+            if (count <= 0) return;
+
+            int lIdx = _heapIdx[count];
+            int lX = _heapX[count];
+            int lY = _heapY[count];
+            int lF = _heapF[count];
+
+            int i = 0;
+            int half = count >> 1;
+            while (i < half)
+            {
+                int child = (i << 1) + 1;
+                int right = child + 1;
+                if (right < count && _heapF[right] < _heapF[child])
+                    child = right;
+                if (lF <= _heapF[child]) break;
+                _heapIdx[i] = _heapIdx[child];
+                _heapF[i] = _heapF[child];
+                _heapX[i] = _heapX[child];
+                _heapY[i] = _heapY[child];
+                i = child;
+            }
+            _heapIdx[i] = lIdx;
+            _heapF[i] = lF;
+            _heapX[i] = lX;
+            _heapY[i] = lY;
         }
 
         private static bool TryFindNearestWalkable(

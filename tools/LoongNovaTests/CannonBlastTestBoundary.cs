@@ -4,6 +4,14 @@ public sealed class BuildingEntity
     public bool animal, cantHit, indestructible;
     public float health = 2000;
     public UnityEngine.GameObject gameObject = new UnityEngine.GameObject();
+    public UnityEngine.Transform transform => gameObject.transform;
+}
+public static class CannonCombatHelper
+{
+    public static bool IsStaffEntity(BuildingEntity b) => b != null && b.animal;
+    public static void MarkGuardHostile(BuildingEntity b) { }
+    public static void TriggerScientistEscape(UnityEngine.GameObject obj) { }
+    public static bool TryDamageBody(Body shooter, Body target, object limb, UnityEngine.Vector2 point, UnityEngine.Vector2 dir, float baseDamage, bool isBlast) => false;
 }
 public static class Utils
 {
@@ -29,7 +37,11 @@ namespace UnityEngine
     {
         public float x, y;
         public Vector2(float x, float y) { this.x=x; this.y=y; }
+        public static Vector2 up => new Vector2(0, 1);
+        public Vector2 normalized { get { float l = (float)System.Math.Sqrt(x*x+y*y); return l > 0 ? new Vector2(x/l, y/l) : new Vector2(0,0); } }
+        public static float Distance(Vector2 a, Vector2 b) => (float)System.Math.Sqrt((a.x-b.x)*(a.x-b.x)+(a.y-b.y)*(a.y-b.y));
         public static Vector2 operator +(Vector2 a, Vector2 b) => new Vector2(a.x+b.x,a.y+b.y);
+        public static Vector2 operator -(Vector2 a, Vector2 b) => new Vector2(a.x-b.x,a.y-b.y);
         public static Vector2 operator *(Vector2 a, float factor) => new Vector2(a.x*factor,a.y*factor);
     }
     public enum SendMessageOptions { DontRequireReceiver }
@@ -37,6 +49,7 @@ namespace UnityEngine
     {
         public GameObject gameObject = new GameObject();
         public T GetComponent<T>() where T : class => gameObject.Building as T;
+        public T GetComponentInParent<T>() where T : class => gameObject.Building as T;
     }
     public struct RaycastHit2D { public Collider2D collider; public float distance; public Vector2 point; }
     public static class LayerMask { public static int GetMask(params string[] names) => 1; }

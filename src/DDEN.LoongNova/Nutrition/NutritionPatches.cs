@@ -44,8 +44,7 @@ namespace DDEN.LoongNova
             __result.Item2=EquipmentStatusText.Nutrition(!Mp.IsRunning || Mp.IsServer || device.Known,
                 device.State.Amount,Registration.Text)+"\n\n"+__result.Item2;
         }
-        [HarmonyPatch(typeof(Body),"Update"),HarmonyPostfix]
-        private static void Satisfied(Body __instance)
+        internal static void Satisfied(Body __instance)
         {
             var status=__instance.GetStatus<NutritionSatisfied>();
             if(status.Remaining<=0)return;
