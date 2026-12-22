@@ -26,15 +26,6 @@
 - 新增 [CUCharacterLib API 文档](docs/cucharacterlib-api.md)：注册 API、数据模型、图鉴 UI、配置与 DDEN L1 桥、运行时/存档/联机行为、限制与构建说明；`docs/README.md` 与 `docs/character-lib-plan.md` 已登记入口。
 - 验证：`CUCharacterLib` 从新位置 Release 构建 0 警告 0 错误；`dotnet build CUmod.slnx -c Release` 全解决方案构建成功（0 警告 0 错误）；新文档相对链接检查无缺失。未启动游戏、未重新部署游戏目录（游戏内继续使用已部署的 0.1.4 构建）。
 
-## 2026-12-19 · 自建角色库可行性调研（仅文档）
-
-- 新增 [自建角色库 CUCharacterLib 调研与架构方案](docs/character-lib-plan.md)：比较生态内已有通用库/物种框架（CUCoreLib、ScavLib、ScavSetLib、GSR 通用框架、Gunsaw Genetics、Sawian Constructor、CasUnkGetSomePersonality 等），记录“模板物种 + 身份叠加”架构、公开 API 草案、选角 UI 三方案、联机边界、CCL 依赖与存档风险、MVP 里程碑与待龙主拍板项。
-- 仅在 `docs/` 增补文档并更新索引；未改源码、未构建、未启动游戏、未部署。
-
-## 2026-12-19 · 自定义角色可行性调研（仅文档）
-
-- 新增 [自定义角色（第四角色）方案](docs/custom-character-plan.md)：核对游戏本体、Together 5.5.9、CUCoreLib 1.2.1、LoongNova 与 SkinSyncMod 的角色路径，结论为无现成角色注册接口、可用 Harmony 补丁实现；记录路线 A（原生第四角色）、路线 B（皮肤式复用）、联机适配清单、存档降级设计与未实测项。
-- 仅在 `docs/` 增补文档并更新索引；未改源码、未构建、未启动游戏、未部署。
 
 ## 2026-12-18 · 套件整理：文档校准、离线检查与本地化校对
 
@@ -62,15 +53,3 @@
 - 文案：`materialCrateCard` 与 `materialCrateRecipe`（中英）同步为新数值与 INT 14。
 - 验证：Release 构建 0 警告 0 错误；`LoongNovaTests` **PASS 346206**。已部署（SHA256 前缀 `7099DC0E`），dist 同步更新 `dist/LoongNova-v1.2.5-20261214/` 与 `dist/DDEN-LoongNova-v1.2.5-20261214.zip`。游戏内数值/防护/贴图表现待实机确认。
 
-## 2026-12-14 · 材料收纳箱改为可穿戴（对齐材料袋栏位）
-
-- `dden.loongnova.material-storage-crate`（龙域武库-材料收纳箱）由 `wearable = false` 改为可穿戴：`desiredWearLimb = "ThighB"`、`wearSlotId = "thighback"`、`wearableVisualOffset = -5`，与原版材料袋 `materialpouch` 的穿戴栏位与视觉偏移一致；CCL 会按 `wearable=true` 自动挂 `Wearable` 组件，未设 `WornSprite` 时穿戴上使用物品图标。
-- 验证：Release 构建 0 警告 0 错误；`LoongNovaTests` 全量 **PASS 346206**。已部署（SHA256 前缀 `32A284AE`），dist 同步产出 `dist/LoongNova-v1.2.5-20261214/` 与 `dist/DDEN-LoongNova-v1.2.5-20261214.zip`。游戏内穿戴表现待实机确认。
-
-## 2026-12-10 · 狙击炮三种矢量 HUD 与管理器下拉选单
-
-- **`DDEN.Shared` / `DDExcNet.CUmodM` 真实枚举下拉选单**：新增 [DdenDropdown.cs](src/DDEN.Shared/DdenDropdown.cs) 并接入 `DdenUI.ConfigRow` / `DrawTooltip`，为所有 Enum 与 `AcceptableValueList` 配置项提供不裁剪浮动下拉菜单（支持键盘 `Esc` 先关下拉再关面板、中英双语描述分离）。
-- **`DDEN.LoongNova` 蓄能狙击炮三种矢量 HUD**（配置 `HUD/CannonHudStyle`，默认 **A · 精密工业导轨仪**）：
-  - **A · 精密工业导轨仪（`RailGauge`）**：左侧「膛内 + 备弹」双联切角弹槽 + 纯矢量 7 弹种/空壳图标，右侧 24 格蓄力光栅（`0.7s` / `1.0s` 刻度、实时游标、纯矢量倍率格与功能弹恒定样式）。
-  - **B · 准星伴随双弧仪（`ReticleArc`）**：跟随鼠标准星的左右对称收束双弧、动态 4 向准星与微距双弹壳轮廓指示（主菜单/UI 悬停时自动隐藏）。
-  - **C · 龙域棱晶核心翼（`HexCore`）**：六边形主膛核 + 右上备弹副六边形 + 对称展开能量翼（超过 `1.0s` 点亮二次增幅翼、满蓄外扩脉冲六边环）。
