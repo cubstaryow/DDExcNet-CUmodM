@@ -2,7 +2,7 @@
 
 《Casualties Unknown》的工具扩展模组：以 **CUCoreLib（CCL）** 为必需前置，兼容多人，并通过 L1 反射桥接入 **DDEN CUmodM** 的配置页（中英双语）。
 
-当前版本：**1.9.10**（`DS Tool Extension` / GUID `com.dstool.extension`）。
+当前版本：**1.9.11**（`DS Tool Extension` / GUID `com.dstool.extension`）。
 
 ## 物品一览
 
@@ -143,7 +143,7 @@
 | 电池 | Large 预设（`maxAllowedCharge=300`），**出厂不带电池**（`SpawnWithBattery=false`） |
 | 循环音效 | 专属 `audio/DawnDrillLoop.ogg`；缺失时回退原版 `drillLoop`（每 5 秒重试） |
 
-**龙源心量卡**：龙域武库的 `dden.loongnova.dragon-breath-cell`（容量 1000）原本会因容量超过 Large 预设上限被原版拒绝装入、且卸载时无法生成自定义物品。本模组的补丁只对黎明重构钻机放行心量卡装入，并用 CCL 的 `CustomInstantiate` 生成取出的心量卡；取出后交还给钻机所属玩家（不是 `PlayerCamera.main`）。其它电池仍走原版逻辑。联机同步由 DDEN.MPfix 的自定义电池兼容统一处理。
+**龙源心量卡**：龙域武库的 `dden.loongnova.dragon-breath-cell`（容量 1000）原本会因容量超过 Large 预设上限被原版拒绝装入、且卸载时无法生成自定义物品。本模组的补丁只对黎明重构钻机放行心量卡装入，并用 CCL 的 `CustomInstantiate` 生成取出的心量卡；取出后交还给钻机所属玩家（不是 `PlayerCamera.main`）。其它电池仍走原版逻辑。联机同步由 DDEN.MPfix 的自定义电池兼容统一处理；1.9.11 起还接管 Together 服务端的电池拆卸处理器（它原本只认 `Resources.Load` 的原版电池，对自定义心量卡会抛异常导致服务端仍保留电池、心量卡弹回钻机）：仅对“黎明重构钻机卸下龙源心量卡”生效，在服务端按同样的玩家/可达校验后用 CCL 生成心量卡并交给请求者身体、再清空钻机电池状态；其它情况原样放行。
 
 ### 11. 黎明芯片
 

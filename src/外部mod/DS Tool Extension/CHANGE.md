@@ -1,5 +1,24 @@
 # DS Tool Extension 变更记录
 
+## v1.9.11 · 2026-12-22
+
+**实机问题**：联机时拆除黎明重构钻机里的龙源心量卡，客机物品栏闪出心量卡后它又弹回钻机；单机正常。
+
+**日志与根因**
+- 专服日志反复出现：
+  `SUS: caused error in Server receiver SERVER_ItemBatteryManipulation (159)` → `System.ArgumentException: The Object you want to instantiate is null.`，堆栈在 `Together.PlayerCamera_TryPerformInventoryAction_MultiplayerPatch.Server_ItemBatteryManipulation`。
+- Together 5.5.9 的拆电池流程：客机发送 `SERVER_ItemBatteryManipulation` 并在本地调用 `item.battery.UnloadBattery(false)`（走 DS 的 `DawnDrillUnloadBatteryPatch`，能生成心量卡、物品栏先闪一下）；服务端处理器却用 `Object.Instantiate(Resources.Load(item2.battery.batteryType), ...)` 生成被卸下的电池。龙源心量卡是 CCL 自定义物品，没有 `Resources` 预制体 → `Resources.Load` 返回 null → 抛异常中断，服务端从未执行 `UnloadBattery(true)`，钻机仍保留心量卡；状态同步回来后客机刚卸下的心量卡被回滚、弹回钻机。
+- 这是 Together 服务端处理器只支持原版 Resources 电池的限制；DS 的本地卸载补丁本身正常。
+
+**修复（仅 DS 侧，未改 Together / 龙域武库）**
+- 新增 `DawnDrillBatteryServerFix.cs`：在 Together 已加载时，用反射找到 `Together.PlayerCamera_TryPerformInventoryAction_MultiplayerPatch.Server_ItemBatteryManipulation(knetid, NetDataReader)` 并加 `Priority.First` 前缀。
+- 前缀在 reader 的克隆上预读 `isLoad / targetSyncId / toolSyncId`（原 reader 不被消费，放行时原处理器照常读取）。只有 `isLoad == false`、目标物品为黎明重构钻机、`battery.batteryType == dden.loongnova.dragon-breath-cell` 且 `hasBattery` 时才接管；其它情况返回 true 原样放行（装载心量卡走服务端已有的 `DawnDrillLoadBatteryPatch`，不受影响）。
+- 接管时复刻原处理器的校验与顺序：`ScavPlayer.TryGetPlayerAndNetBodyFromClientId`、`ItemSync.CheckIfBodyReachThisItem`（20 距离）、工具标签检查；用 CCL `CustomInstantiate` 生成心量卡（继承钻机耐久与收藏标记），`pb.body.AutoPickUpItem(cell)`，再 `battery.UnloadBattery(true)` 清空钻机状态；失败时保留钻机电池状态并写日志。
+- `ItemSync` 是 Together 的 internal 类型，用反射调用 `TryGetItemSyncInfo(knetid, out SyncInfo)` 与 `CheckIfBodyReachThisItem(SyncInfo, Body, float, bool)`。
+- `Plugin.Update` 在 `BeltShotgunNetwork.Available`（装了 CasualtiesMP）时每 5 秒尝试安装一次；成功日志 `patched: Together server battery manipulation (custom dragon cell unload).`。
+- 版本 1.9.11（程序集 / 文件 1.9.11.0）；GUID、物品 id、配方、配置键、频道均未改。
+- 验证：仓库与工作区清 `bin`/`obj` Release 重编 0 警告 0 错误；**尚未实机**。重启客机与专服后，卸下心量卡应不再出现 `SERVER_ItemBatteryManipulation` 异常，心量卡留在物品栏且钻机电池槽为空；联机两端一致。
+
 ## v1.9.10 · 2026-12-22
 
 **实机问题**：客机同一次启动加载了 `DDEN LoongNova 1.2.8`（日志先于 DS），但 `DS Tool Extension 1.9.9` 启动时输出：
@@ -694,7 +713,6 @@ if (destroyItem) Destroy(item.gameObject);
 - 循环音效 `drillLoop`（重型钻机同款，手持且攻击时播放）；
 - 中英文本走 `zh-CN.json` / `EN.json`；
 - DDEN L1 接入：实验性标记 + `DdenLocalize` 双语。
-
 
 
 

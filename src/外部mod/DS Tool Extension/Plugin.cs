@@ -19,7 +19,7 @@ namespace DsToolExtension
     /// 第二件：实验性等离子束发射器（Experimentalplasmaemitter）——等离子切割器升级版。
     /// CCL 前置、多人兼容、DDEN L1 软接入（实验性 + 中英双语）。
     /// </summary>
-    [BepInPlugin(Guid, "DS Tool Extension", "1.9.10")]
+    [BepInPlugin(Guid, "DS Tool Extension", "1.9.11")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("com.a4kk.enhancedtools", BepInDependency.DependencyFlags.SoftDependency)]
@@ -283,6 +283,9 @@ namespace DsToolExtension
             }
             // 联机频道注册独立节流，不依赖上面的音效兜底节奏。
             BeltShotgunNetwork.Tick();
+            // Together 的服务端电池处理器只认 Resources 电池；为龙源心量卡挂自定义处理（仅装了 Together 时）。
+            if (BeltShotgunNetwork.Available)
+                DawnDrillBatteryServerFix.Tick();
         }
 
         private void RegisterDrill()
@@ -1525,7 +1528,6 @@ namespace DsToolExtension
         }
     }
 }
-
 
 
 

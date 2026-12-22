@@ -1,11 +1,13 @@
 # DS Tool Extension 维护说明
 
-本目录是独立外部模组，继承仓库操作与授权边界；DDEN 内部模块的 Shared 日志、接口和 UI 要求不适用于这里。保持程序集/插件名 `DS Tool Extension`、GUID `com.dstool.extension`、版本 **1.9.10**。不得为接管配置而强制引入 DDEN 公共层。
+本目录是独立外部模组，继承仓库操作与授权边界；DDEN 内部模块的 Shared 日志、接口和 UI 要求不适用于这里。保持程序集/插件名 `DS Tool Extension`、GUID `com.dstool.extension`、版本 **1.9.11**。不得为接管配置而强制引入 DDEN 公共层。
 
 ## 文件入口
 
 - `Plugin.cs`：生命周期、CCL 物品注册、配置与 public static `DdenBridge`（`DdenConfig/DdenTitle/DdenSummary/DdenSetLanguage/DdenLocalize/DdenDocs`）。
 - `DrillLoopSound.cs`：重型钻机同款循环音效（`drillLoop`），手持且攻击时播放。
+- `DawnDrillBattery.cs`：黎明重构钻机装/卸龙源心量卡的本地补丁（装入绕过 Large 上限；卸下用 CCL `CustomInstantiate` 生成自定义电池并交给钻机所属玩家）。
+- `DawnDrillBatteryServerFix.cs`：1.9.11 起，Together 存在时用反射给 `Together.PlayerCamera_TryPerformInventoryAction_MultiplayerPatch.Server_ItemBatteryManipulation` 加前缀。Together 原处理器用 `Resources.Load(batteryType)` 生成被卸下的电池，自定义心量卡会抛异常并使服务端保留电池、心量卡弹回钻机；本前缀只在“卸下 + 黎明重构钻机 + 龙源心量卡”时接管，克隆 reader 读取（不改原 reader），按原流程做玩家/可达校验，用 CCL 生成心量卡交给 `pb.body`，再 `UnloadBattery(true)`。其余情况原样放行。`ItemSync` 为 internal，用反射调用；仅在 `BeltShotgunNetwork.Available` 时由 `Plugin.Update` 驱动安装。
 - `NetState.cs`：联机状态判定（Together 客机检测）的唯一实现，其它文件不要再写第二份。
 - `AmmoBeltPatches.cs`：子弹带白名单规则（`AmmoBeltRules.Fits`）与 `CanHoldItem`/`LoadItem` 补丁、容器→Item 缓存。
 - `zh-CN.json` / `EN.json`：CCL 本地化覆盖（`item` 分节，`<id>` 与 `<id>dsc`）。
@@ -38,7 +40,6 @@ dotnet build "DS Tool Extension.csproj" -c Release -m:1 -nodeReuse:false -p:Depl
 真实游戏验收需覆盖：物品出现、攻击数值/耗电、循环音效、中英切换、多人主机/客机。
 
 本文件保留独立模组的技术约束。协作方式见 [根目录 agent.md](../../../agent.md)，个人工作约定按协作者身份选择 `agent/` 中的对应文件。
-
 
 
 
