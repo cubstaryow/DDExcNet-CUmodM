@@ -1,7 +1,0 @@
-<Project>
-  <Import Project="../Directory.Build.props" />
-  <!-- Tests read Release component binaries. Keep explicit -c Debug available for debugging. -->
-  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('Tests')) Or $(MSBuildProjectName.EndsWith('Check')) Or '$(MSBuildProjectName)' == 'Fixture'">
-    <Configuration Condition="'$(Configuration)' == ''">Release</Configuration>
-  </PropertyGroup>
-</Project>

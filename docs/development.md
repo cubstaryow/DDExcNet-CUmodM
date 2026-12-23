@@ -70,66 +70,28 @@ dotnet build DDExcNet.slnf -c Release -m:1 -nodeReuse:false -p:DeployOnBuild=fal
 
 ## 离线检查
 
-通用流程先显式构建，再用 `--no-build` 运行；这样便于控制串行构建，并清楚区分编译与检查结果。大多数检查在运行时会读取对应组件的 Release 产物或本机游戏 DLL（路径由 `Directory.Build.props` 的 `GameDir` 覆盖），因此先执行一次 `dotnet build DDExcNet.slnf ...`，否则 Cecil／反射读取可能失败。检查不会启动游戏或 Unity；`tools/` 不在 `CUmod.slnx` 中，不会被整解决方案顺带构建。
+仓库项目默认使用 Release，显式选择 Debug 会报错。使用 PowerShell 7.2 或更高版本，从仓库根目录执行以下命令。
 
 ```powershell
-dotnet build tools/HostAuthorityTests/HostAuthorityTests.csproj -c Release -m:1 -nodeReuse:false -p:DeployOnBuild=false
-dotnet run --no-build --project tools/HostAuthorityTests/HostAuthorityTests.csproj -c Release
+pwsh -File tools/run-tests.ps1 -List
+pwsh -File tools/run-tests.ps1
+pwsh -File tools/run-tests.ps1 -Filter 'Manager*'
+pwsh -File tools/run-tests.ps1 -Full
 ```
 
-### CoreCLR 控制台检查
+默认 10 项核对游戏与模组程序集、多人接口、外骨骼及流体补丁、加载器、性能增强、Steam 转接和专服支持。指定 `-Filter` 可直接运行可选项。`-Full` 包含保留的模块回归、完整龙域检查和 Harmony 夹具。用 `-Full -List` 查询实际清单。`ApiSurfaceDump` 单独导出 API 清单，素材优化脚本独立使用。
 
-| 工具 | 覆盖范围 |
-| --- | --- |
-| `HostAuthorityTests` | 临时配置层、本机恢复与有界同步 |
-| `MPfixSafetyTests` | 生成兜底、依赖、身份与名称安全约束、已安装 API 契约与 IL 边界 |
-| `TemplateRecoveryTests` | 失效模板驱逐／重建／冷却与 CCL 契约 |
-| `UnifiedNameTests` | 名称显示规则／缓存、聊天与医疗标签、中文逻辑（假 Harmony） |
-| `NameFontTests` | 游戏字库策略、Unicode 缺字与恢复 |
-| `ManagerPolicyTests` | F11 向前避让、F12 保留、真实 BepInEx 旧配置清理、统一日志出口／详细程度、模块默认开关和实际版本声明 |
-| `ManagerLocalizationTests` | 双语目录／格式参数、原配置身份及控件、规范化显示标记、旧 L1 反射签名、外部语言桥、导航与折叠高度 |
-| `EditorTests` | 原始字段保留、物品附加属性、容量与保存边界 |
-| `RuntimeReadinessTests` | Shared.Mp 就绪标志 fail-closed、注册／发送／角色判定 |
-| `UnitListTests` | 物品资料、生成请求／规则／账本、筛选与轮盘布局 |
-| `PerfTrackerTests` | 性能采样、分帧清点、告警与日志逻辑，切换语言保留事件和原始日志证据 |
-| `PerfEnhancerTests` | 完整帧计时账本、缺失方法、异常结束／嵌套计时、反射桥及本机 Together 入口（先构建增强模块） |
-| `ModManagerTests` | 模组管理器压缩包安装／更新／扫描／导出／启用集合 |
-| `LoongNovaTests` | 龙域武库全量回归：弹药、蓄能、腰带、医疗、进度、遗迹、维护、本地化与 IL 约束；读 Release 产物与游戏 DLL |
-| `LoongNovaExoTests` | 动力外骨骼电源／网络租约／存档／视觉拟合；`--assembly-checks` 可读游戏 DLL 与插件 |
-| `LoongNovaFluidCheck` | 流体补丁目标方法、参数名与类型核对（加载游戏 DLL 与已构建的 LoongNova.dll；可传目录参数） |
-| `SteamBridgeTests` | 桥协议／可靠队列／接收缓冲／大厅策略／MP 适配／本地加入名；需游戏目录，本地回环已知卡在 `bounded loopback completion`（环境问题），可加 `--skip-loopback` 跳过该段 |
-| `DualProcessTests` | 配置／存档隔离与同步事务的 IL 重写与文件规划；需传游戏目录 |
-| `BootstrapClientTests` | 前置控制桥 JSON 边界及许可一次性恢复／拒绝／撤销，不重授运行时已撤销许可 |
-| `ReducerTests` | 减速器线程观察／编译范围与已移除协调适配器缺失；读 Release reducer DLL |
-| `QolContractCheck` | 用 Cecil 静态核对专服 Support 反射用到的 QoL 成员；命令行传入目标 QoL 程序集路径 |
+默认构建 Release 且关闭部署。已有最新产物可传 `-NoBuild`，NetFx 夹具仍单独编译。本地依赖齐全但网络不可用时，`-Offline` 关闭本次 NuGet 审计和共享编译器，不阻止缺包时的还原请求。可用 `-GameDir` 和 `-QolPath` 指定安装路径。报告和日志在 `tools/obj/test-results/`，失败或超时返回非零。检查不会启动游戏，不要用真实存档做写入夹具。
 
-### 真实 Harmony 夹具（Windows .NET Framework）
+### 清理构建输出
 
-这些夹具使用游戏自带 HarmonyX 与自有 mock，经 SDK 的 Roslyn 编译为 .NET Framework 4.8 可执行文件；**不要用 CoreCLR 的 `dotnet run` 代替**。它们不加载 Assembly-CSharp、不启动 Unity，脚本支持 `-GameDir`（默认本机游戏目录）。
+```powershell
+pwsh -File scripts/clean.ps1
+pwsh -File scripts/clean.ps1 -Scope Tools
+pwsh -File scripts/clean.ps1 -Scope All
+```
 
-| 工具 | 覆盖范围 |
-| --- | --- |
-| `ChineseHookTests/run-netfx.ps1` | 中文 Get 的只读引用参数、UI 标签出参和字体回调的真实 Harmony 绑定 |
-| `ModInterceptionTests/run-netfx.ps1` | 通用前置层：创建前登记、实例隔离、原生回调延期、异常／外来补丁回退；CoreCLR 侧另有能力扫描与纯预算检查 |
-| `PerfEnhancerHookTests/run-netfx.ps1` | 深层计时钩：调用顺序、异常原对象传播、其他补丁跳过决定、仅撤下自身钩子 |
-| `ServerSupportTests/run-netfx.ps1` | QoL 专服钩子／槽位事务／构建校验／角色守卫与隔离 Patcher／ProfileRuntime |
-| `DedicatedLesTests/run-netfx.ps1` | `DedicatedLesOrder` 真实 Harmony 顺序与资源保留 |
-| `SteamBridgeHookTests/run-netfx.ps1` | SteamBridge 真实 Harmony：菜单、PersonaExchange、RelayLatency |
-| `LoongNovaJiahaoTests/run-netfx.ps1` | 嘉豪物品别名与控制台指令的 Harmony 领取／奖励／存档权限 |
-| `LoongNovaNutritionTests/run-netfx.ps1` | 营养品质规则、储备状态、固体食物估值／分类 |
-| `LoongNovaProgressionTests/run-netfx.ps1` | locale／熔炼／配方解锁补丁、CraftCommit 鉴权、SaveProvider |
-| `LoongNovaRelicTests/run-netfx.ps1` | `RelicPlacementBatch` 地形批次、MP 队列上限、异常清理 |
-| `LoongNovaShieldTests/run-netfx.ps1` | 护盾规则／格挡／射线／爆炸／近战／姿态／MP 过滤 |
-| `LoongNovaSpatialTests/run-netfx.ps1` | 微空间箱／充电器、钻取舱、胶囊膜、护盾资源、衰变守卫 |
-| `LoongNovaTacticalTests/run-netfx.ps1` | 战术护目镜与狙击炮瞄准补丁：镜头／遮罩／夜视／声波 |
-| `LoongNovaExoTests/run-claw-netfx.ps1` | 动力外骨骼爪套的真实 IL／Harmony 检查 |
-
-### 工具与外部模组检查
-
-- `ApiSurfaceDump`：导出程序集 public API 清单，供版本间 diff 查找破坏性变更（工具，不是测试）。
-- `HarmonyPrefixOrderProbe`：验证两个 prefix 中高优先级返回 false 后低优先级是否仍执行（探针，不是测试）。
-
-检查程序可能读取本机已安装程序集，但真实存档测试必须显式说明输入、只读或副本行为。不能默认把用户存档当写入测试夹具。检查依赖的 Shared 仅用于验证管理器接入，不会成为外部模组的发布依赖。离线检查模拟 Unity／传输／网络边界，不能替代游戏内实际确认。
+默认只预览旧 Debug 目录。`Tools` 选择工具项目的 bin、obj 及测试报告，`All` 额外选择自有 DDEN 项目的 bin、obj。确认清单后追加 `-Apply` 才会删除选中目录内的全部文件，包括手工放入的文件。请先结束构建。脚本跳过外部模组、子模块、dist 和游戏目录，遇到受版本管理的文件或链接会中止。
 
 ## 游戏内与多人验收
 

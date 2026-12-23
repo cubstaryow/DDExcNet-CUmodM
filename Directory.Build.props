@@ -1,6 +1,8 @@
 <Project>
 
   <PropertyGroup>
+    <Configuration Condition="'$(Configuration)' == ''">Release</Configuration>
+    <Configurations>Release</Configurations>
     <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>10</LangVersion>
     <Nullable>disable</Nullable>
@@ -98,4 +100,7 @@
     </Reference>
   </ItemGroup>
 
+  <Target Name="RejectDebugBuild" BeforeTargets="PrepareForBuild" Condition="'$(Configuration)' == 'Debug'">
+    <Error Text="CUmod uses Release. Remove -c Debug or specify -c Release." />
+  </Target>
 </Project>

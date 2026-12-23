@@ -1,4 +1,7 @@
 <Solution>
+  <Configurations>
+    <BuildType Name="Release" />
+  </Configurations>
   <Project Path="CUCharacterLib/CUCharacterLib.csproj" />
   <Folder Name="/src/">
     <Project Path="src/DDEN.LoongNova/DDEN.LoongNova.csproj" />

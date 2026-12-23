@@ -14,7 +14,7 @@ WITH_SAVEEDITOR=1
 
 usage() {
   cat <<'HELP'
-Usage: ./scripts/build.sh [Debug|Release] [options]
+Usage: ./scripts/build.sh [Release] [options]
   --servermanager-only  Build ServerManager and its four DDEN dependencies only
   --deploy              Explicitly deploy the five core DDEN DLLs after a full build
   --no-saveeditor       Skip SaveEditor deployment; leave installed files untouched
@@ -27,7 +27,7 @@ HELP
 }
 for arg in "$@"; do
   case "$arg" in
-    Debug|Release) CONFIG="$arg" ;;
+    Release) ;;
     --servermanager-only) SERVER_ONLY=1 ;;
     --deploy) DEPLOY=1 ;;
     --no-deploy) DEPLOY=0 ;;
