@@ -84,7 +84,7 @@ namespace DDExcNet.CUmodM
                 GUI.Label(new Rect(box.x + 8 * scale, box.y + 4 * scale, box.width - 16 * scale, 18 * scale), T("versions.notice"), titleStyle);
                 string reason = apiMismatch ? T("versions.apiMismatch", ModuleVersionCatalog.SupportedApi, DdenApi.CurrentVersion)
                     : VersionModuleName(first) + ": " + VersionText(first).Caption;
-                string detail = T("versions.open", reason, CfgToggleKey.Value.MainKey);
+                string detail = T("versions.open", reason, CfgToggleKey.Value.ToString());
                 GUI.Label(new Rect(box.x + 8 * scale, box.y + 25 * scale, box.width - 16 * scale, 18 * scale), DdenUI.ElideToWidth(detail, box.width - 16 * scale, detailStyle), detailStyle);
             }
             finally { GUI.matrix = old; GUI.depth = oldDepth; }

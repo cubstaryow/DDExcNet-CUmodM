@@ -68,7 +68,11 @@ namespace UnityEngine
     }
     public struct Quaternion{public static Quaternion identity=>new Quaternion();}
     public static class Time{public static double timeAsDouble;public static float unscaledTime;}
-    public static class Mathf{public static float Clamp01(float value)=>Math.Max(0,Math.Min(1,value));}
+    public static class Mathf
+    {
+        public static float Clamp01(float value)=>Math.Max(0,Math.Min(1,value));
+        public static float Abs(float value)=>Math.Abs(value);
+    }
 }
 namespace UnityEngine.EventSystems{public struct RaycastResult{public UnityEngine.GameObject gameObject;}}
 public sealed class Recognition{public bool recognizable=true;}

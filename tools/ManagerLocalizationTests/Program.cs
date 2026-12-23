@@ -74,6 +74,36 @@ try
         Check(ReferenceEquals(KeyCapture.Target, key), "hotkey capture receives original entry in " + mode);
         Check(string.Join("|", cfg.Select(pair => pair.Key.Section + "/" + pair.Key.Key)) == definitions, "language does not rename persisted definitions in " + mode);
     }
+    var countEntry = cfg.Bind("Test", "Count", 0);
+    void DrawCount(string input = null)
+    {
+        DdenUI.NextText = input;
+        DdenUI.ConfigNumberField(r, countEntry, countEntry.Value);
+    }
+    DrawCount();
+    UnityEngine.GUI.Focused = UnityEngine.GUI.NextControl;
+    DrawCount(""); DrawCount();
+    Check(DdenUI.LastText == "" && countEntry.Value == 0, "clearing zero survives repaint without writing a value");
+    DrawCount("-"); DrawCount();
+    Check(DdenUI.LastText == "-" && countEntry.Value == 0, "minus sign survives repaint");
+    DrawCount("-18"); DrawCount("");
+    Check(countEntry.Value == -18, "clearing a nonzero integer retains the last valid value");
+    UnityEngine.GUI.Focused = null;
+    DrawCount(); DrawCount();
+    Check(DdenUI.LastText == "-18", "empty draft discarded on blur");
+
+    ManagerConfigUI.Draw(r, new[] { scale });
+    UnityEngine.GUI.Focused = UnityEngine.GUI.NextControl;
+    DdenUI.NextText = ""; ManagerConfigUI.Draw(r, new[] { scale });
+    ManagerConfigUI.Draw(r, new[] { scale });
+    Check(DdenUI.LastText == "" && scale.Value == 2, "empty scale stays editable");
+    DdenUI.NextText = "0."; ManagerConfigUI.Draw(r, new[] { scale });
+    ManagerConfigUI.Draw(r, new[] { scale });
+    Check(DdenUI.LastText == "0." && scale.Value == .75f, "range clamp does not overwrite a draft");
+    DdenUI.NextText = "0.85"; ManagerConfigUI.Draw(r, new[] { scale });
+    Check(scale.Value == .85f, "replacement decimal reaches original config");
+    UnityEngine.GUI.Focused = null;
+    ManagerConfigUI.Draw(r, new[] { scale });
     DdenUI.ClickButton = true; ManagerConfigUI.Draw(r, new[] { language });
     Check(language.Value == ManagerLanguage.Chinese && ManagerText.Language == ManagerLanguage.Chinese, "own settings language control fires normal setting change event");
     language.Value = ManagerLanguage.English; cfg.Save();
@@ -96,10 +126,10 @@ foreach (string suffix in new[] { "manager.zh-CN.txt", "manager.en.txt", "about.
 string hubSource = File.ReadAllText(Path.Combine(root, "src/DDExcNet.CUmodM/HubPlugin.cs"));
 foreach (Match call in Regex.Matches(hubSource, "\\bT\\(\"([^\"]+)\""))
     Check(ManagerText.Has(call.Groups[1].Value), "manager UI text ID exists: " + call.Groups[1].Value);
-Check(manager.Name.Version == new Version(2,1,5,0), "manager assembly version is 2.1.5");
+Check(manager.Name.Version == new Version(2,1,6,0), "manager assembly version is 2.1.6");
 var plugin = manager.MainModule.Types.Single(t => t.Name == "HubPlugin");
-Check((string)plugin.CustomAttributes.Single(a => a.AttributeType.Name == "BepInPlugin").ConstructorArguments[2].Value == "2.1.5", "manager plugin metadata version matches assembly");
-Check(shared.Name.Version == new Version(2,0,5,0), "Shared independent release is 2.0.5");
+Check((string)plugin.CustomAttributes.Single(a => a.AttributeType.Name == "BepInPlugin").ConstructorArguments[2].Value == "2.1.6", "manager plugin metadata version matches assembly");
+Check(shared.Name.Version == new Version(2,0,6,0), "Shared independent release is 2.0.6");
 var route = plugin.Methods.Single(m => m.Name == "DrawContent");
 foreach (var id in new[] { "overview", "compat", "config", "about", "config:", "ext:", "extconfig:" })
     Check(route.Body.Instructions.Any(i => i.Operand is string s && s == id), "native page route preserved: " + id);

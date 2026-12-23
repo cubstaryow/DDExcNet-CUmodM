@@ -20,6 +20,21 @@ Check(Choose(KeyCode.None) != KeyCode.None, "empty binding is replaced by a usab
 Check(Choose(KeyCode.Insert) == KeyCode.Insert, "custom free key is retained");
 busy.Add(KeyCode.F11); Check(Choose(modified:true) == KeyCode.F11 && Choose(auto:false) == KeyCode.F11, "modified binding and manual conflict policy retained");
 
+var capture = new ShortcutCapture();
+Check(capture.TryRead(k => k == KeyCode.F8, k => k == KeyCode.LeftControl, out var alone)
+    && alone.MainKey == KeyCode.F8 && !alone.Modifiers.Any(), "stale held Ctrl cannot turn F8 into a chord");
+capture = new ShortcutCapture();
+Check(!capture.TryRead(k => k == KeyCode.LeftControl || k == KeyCode.Mouse0,
+    k => k == KeyCode.LeftControl, out _), "modifier and mouse do not finish capture");
+Check(capture.TryRead(k => k == KeyCode.F8 || k == KeyCode.RightShift,
+    k => k == KeyCode.LeftControl || k == KeyCode.RightShift, out var chord)
+    && chord.MainKey == KeyCode.F8 && chord.Modifiers.Count() == 2
+    && ManagerHotkeyInput.Matches(chord, KeyCode.F8, k => k == KeyCode.LeftControl || k == KeyCode.RightShift),
+    "prior-frame Ctrl plus same-frame Shift and F8 capture a usable chord");
+capture = new ShortcutCapture();
+capture.TryRead(k => k == KeyCode.LeftAlt, k => k == KeyCode.LeftAlt, out _);
+Check(capture.TryRead(k => k == KeyCode.F8, _ => false, out var released)
+    && !released.Modifiers.Any(), "released Alt is excluded");
 var heldKeys = new HashSet<KeyCode>();
 Func<KeyCode, bool> held = heldKeys.Contains;
 var plainShortcut = new KeyboardShortcut(KeyCode.F11);
@@ -93,6 +108,12 @@ try
     File.WriteAllText(temp,"[UI]\nStandaloneKey = F9\nScale = 1.75\n[Debug]\nVerbose = true\n");
     var config = new ConfigFile(temp,false); var keep = config.Bind("UI","Scale",1f);
     ConfigMigration.Retire(config,"UI/StandaloneKey","Debug/Verbose");
+    var toggle = config.Bind("UI","ToggleKey",plainShortcut);
+    toggle.Value = chord;
+    config.Save();
+    var restored = new ConfigFile(temp,false).Bind("UI","ToggleKey",plainShortcut).Value;
+    Check(restored.MainKey == chord.MainKey && restored.Modifiers.ToHashSet().SetEquals(chord.Modifiers),
+        "captured shortcut survives a real configuration reload");
     var saved = File.ReadAllText(temp);
     Check(!saved.Contains("StandaloneKey") && !saved.Contains("Verbose"), "orphaned retired definitions are removed from saved config");
     Check(saved.Contains("Scale") && keep.Value == 1.75f, "unrelated existing user setting is retained");

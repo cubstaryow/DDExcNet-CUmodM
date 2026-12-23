@@ -16,7 +16,7 @@ namespace DDEN.LoongNova
     public sealed class LoongNovaPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion, IDdenModuleHealth
     {
         public const string Guid = "com.dden.loongnova";
-        public const string ReleaseVersion = "1.2.8";
+        public const string ReleaseVersion = "1.2.9";
         internal static LogChannel Log;
         internal static readonly WeaponService Service = new WeaponService();
         private Harmony _harmony;
@@ -32,9 +32,9 @@ namespace DDEN.LoongNova
         public string HealthNote => _problem != null ? Registration.Text("loadFailed") : !ExoFeature.Healthy
             ? ExoFeature.FailureNote : (Ready ? "" : Registration.Text("unavailable"));
         public string MinimumManagerVersion => "2.0.0";
-        public string TestedManagerVersion => "2.1.5";
+        public string TestedManagerVersion => "2.1.6";
         public string MinimumSharedVersion => "2.0.1";
-        public string TestedSharedVersion => "2.0.1";
+        public string TestedSharedVersion => "2.0.6";
         public int RequiredSharedApiVersion => DdenApi.Version;
         public IEnumerable<ConfigEntryBase> ConfigEntries => Config.Entries();
 

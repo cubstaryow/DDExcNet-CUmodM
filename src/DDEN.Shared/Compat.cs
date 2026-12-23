@@ -288,6 +288,7 @@ namespace DDEN.Shared
         {
             if (entry == null) return KeyCode.None;
             KeyCode current = entry.Value.MainKey;
+            if (entry.Value.Modifiers.Any()) return current;
             List<string> owners = FindHotkeyOwners(current, selfGuid);
             if (owners.Count == 0) return current;
 
@@ -315,8 +316,7 @@ namespace DDEN.Shared
             var shortcut = entry.Value;
             var chosen = ManagerHotkeyPolicy.Choose(shortcut.MainKey, shortcut.Modifiers.Any(), autoFix,
                 key => FindHotkeyOwners(key, selfGuid).Count != 0);
-            // 组合键、空键都要写回成单键：改键界面只能绑单键，cfg 也不该留 None / Ctrl+X
-            if (chosen != shortcut.MainKey || shortcut.Modifiers.Any())
+            if (chosen != shortcut.MainKey)
             {
                 entry.Value = new KeyboardShortcut(chosen);
                 Log.Info("Manager hotkey -> " + chosen);
