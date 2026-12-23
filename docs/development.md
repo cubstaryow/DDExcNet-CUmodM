@@ -50,7 +50,7 @@ dotnet build DDExcNet.slnf -c Release -m:1 -nodeReuse:false -p:DeployOnBuild=fal
 
 可选前置单独构建 `src/DDEN.tools/DDEN.ModLoader/DDEN.ModLoader.csproj`，同样使用 Release 和 `DeployOnBuild=false`。它只包含自有代码，交付 DLL 应放 `BepInEx/patchers`；减速器与管理器仍放 `plugins`。默认不自动部署或修改真实配置。ModLoader 只在已核对的加载器／Unity 核心 MVID 与 IL 形状下接管，解析不符时跳过，保持原加载；实际原生绑定与冷启动仍以实机表现为准，托管 Unity 夹具不能替代。
 
-`DeployOnBuild`默认false；单纯构建不应写游戏目录。中文路径项目与嵌套检查项目已纳入解决方案／相对引用。DDEN组件均在各自csproj维护独立版本，不再使用DdenVersion统一属性：Shared 2.0.5（API v1）、管理器2.1.5、MPfix 1.9.5、性能跟踪器2.3.3、增强0.2.3-alpha、存档编辑器2.0.3-beta、UnitListMgr 1.0.0-beta、LoongNova 1.2.8。Alpha/beta的加载器声明使用数字版，发行元数据及模块显示保留alpha/beta标记；外部模组版本不变。产品版本、两个适配最低要求和API代际见[版本契约](component-versions.md)。
+`DeployOnBuild`默认false；单纯构建不应写游戏目录。中文路径项目与嵌套检查项目已纳入解决方案／相对引用。DDEN组件均在各自csproj维护独立版本，不再使用DdenVersion统一属性：Shared 2.0.6（API v1）、管理器2.1.6、MPfix 1.9.5、性能跟踪器2.3.3、增强0.2.3-alpha、存档编辑器2.0.3-beta、UnitListMgr 1.0.0-beta、LoongNova 1.2.9。Alpha/beta的加载器声明使用数字版，发行元数据及模块显示保留alpha/beta标记；外部模组版本不变。产品版本、两个适配最低要求和API代际见[版本契约](component-versions.md)。
 
 ## 部署与改名迁移
 

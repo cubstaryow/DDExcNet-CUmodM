@@ -383,7 +383,9 @@ public static class CustomItems
 			{
 				Capacity = 6.5f,
 				MaxWeightPerItem = 2f,
-				TagRestriction = new string[] { "material" },
+				// 与游戏 1.1.0 原版 materialpouch 的 Container.tagRestriction 一致：material + bullet。
+				// bullet 标签（弹壳、小电池等）仍可手动放入；自动拾取是否收纳由游戏自己的规则决定。
+				TagRestriction = new string[] { "material", "bullet" },
 				EncumbranceReduction = 0.175f
 			},
 			wearable = true,
@@ -414,7 +416,7 @@ public static class CustomItems
 			{
 				Capacity = 8f,
 				MaxWeightPerItem = 2f,
-				TagRestriction = new string[] { "material" },
+				TagRestriction = new string[] { "material", "bullet" },
 				EncumbranceReduction = 0.15f
 			},
 			wearable = true,
@@ -446,7 +448,7 @@ public static class CustomItems
 			{
 				Capacity = 10f,
 				MaxWeightPerItem = 2f,
-				TagRestriction = new string[] { "material" },
+				TagRestriction = new string[] { "material", "bullet" },
 				EncumbranceReduction = 0.1f
 			},
 			wearable = true,
@@ -947,7 +949,7 @@ public static class CustomItems
 			fullName = "Schematic",
 			description = "A military-grade engineering schematic. The blueprint slowly unfolds and folds itself through its internal mechanical structure — it seems far more than just a paper document. Precise assembly steps, material specifications, and circuit pathways are clearly marked, with small yet legible handwriting. But what truly stands out are the multiple handwritten notes crammed into the corners of the diagram:\n\n<i>\"Energy loop optimized.\"\n\"Overload threshold raised to 210%.\"\n\"Revision 4 — previous three failures archived. No further review required.\"\n\"Weld reinforcement standard upgraded. Double-layer structure is a design requirement, not redundancy.\"\n\"Quartermaster says this doesn't count as a weapon — they don't get to decide that.\"\n\"If you're reading this, you've passed clearance. Or you found something you weren't supposed to.\"\n\"...\"\n</i>\nIn the lab, a drained battery usually means rolling the dice — but military-grade standards are a different story.\n\n<color=yellow>Used as a crafting material for advanced equipment</color>",
 			category = "custom",
-			tags = "cangetwet",
+			tags = "cangetwet,material",
 			rec = new Recognition(11),
 			weight = 0.4f,
 			value = 60,
@@ -1353,4 +1355,3 @@ public static class CustomItems
 		}.AddSpawnComponent<FireLightFlicker>().AddSpawnComponent<HeatingCageFire>(), icon20);
 	}
 }
-

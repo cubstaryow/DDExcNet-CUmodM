@@ -16,7 +16,7 @@ namespace DDExcNet.CUmodM
     /// ① 一个窗口管全部功能界面与配置界面；② 兼容性总控（互斥检测、快捷键抢键、补丁栈、旧文件残留）；
     /// ③ 各模块功能页统一由管理器打开。
     /// </summary>
-    [BepInPlugin(Guid, "DDExcNet CUmod Manager", "2.1.5")]
+    [BepInPlugin(Guid, "DDExcNet CUmod Manager", "2.1.6")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("org.bepinex.plugins.qol_unknown", BepInDependency.DependencyFlags.SoftDependency)]
@@ -79,7 +79,7 @@ namespace DDExcNet.CUmodM
             LogSource = base.Logger;
 
             CfgToggleKey = Config.Bind("UI", "ToggleKey", new KeyboardShortcut(KeyCode.F11),
-            "打开/关闭管理器。支持组合键（例如 Ctrl+F11）；与别的模组撞键时启动会自动换一个空闲键。");
+            "打开/关闭管理器。支持单键或组合键（点击改键后再按住修饰键）；与别的模组撞键时启动会自动换一个空闲键。");
             CfgScale = Config.Bind("UI", "Scale", 1.1f,
                 new ConfigDescription("界面缩放。", new AcceptableValueRange<float>(0.75f, 2f)));
             CfgAutoFixHotkeys = Config.Bind("Compat", "AutoFixHotkeyConflicts", true,
@@ -447,7 +447,7 @@ namespace DDExcNet.CUmodM
                 var titleRect = ScreenNoticeStyle.Pixels(new Rect(logical.x + 10, logical.y + 4, width - 20, 20), scale);
                 var detailRect = ScreenNoticeStyle.Pixels(new Rect(logical.x + 10, logical.y + 24, width - 20, 18), scale);
                 GUI.Label(titleRect, "<b>" + T("env.notice") + "</b>", title);
-                GUI.Label(detailRect, DdenUI.ElideToWidth(T("env.open", EnvironmentReason(), CfgToggleKey.Value.MainKey), detailRect.width, detail), detail);
+                GUI.Label(detailRect, DdenUI.ElideToWidth(T("env.open", EnvironmentReason(), CfgToggleKey.Value.ToString()), detailRect.width, detail), detail);
             }
             catch (Exception ex) { Log.Debug("版本提示条绘制失败：" + ex.Message); }
             finally { GUI.matrix = old; GUI.depth = oldDepth; }

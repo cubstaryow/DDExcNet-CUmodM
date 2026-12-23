@@ -217,7 +217,8 @@ internal static class SupplyCrateChecks
             .Select(i => i.Operand as string).ToArray();
         check(!naturalIds.Contains(SupplyCrateRules.SealedId) && !naturalIds.Contains(SupplyCrateRules.OpenId),
             "Neither crate may be selected through ordinary rare drops or the CCL bonus branch");
-        check(types.Single(t => t.Name == "LoongNovaPlugin").Methods.Single(m => m.Name == "Awake").Body.Instructions
+        var pluginType = types.Single(t => t.Name == "LoongNovaPlugin");
+        check(pluginType.Methods.Concat(pluginType.NestedTypes.SelectMany(nt => nt.Methods)).Where(m => m.HasBody).SelectMany(m => m.Body.Instructions)
             .Any(i => i.Operand is TypeReference t && t.Name == "SupplyCratePatches"), "The use-delegate repair must be installed");
         foreach (var pair in new[] { ("supply-crate-open.png", "打开的箱子.png"), ("supply-crate-sealed.png", "关闭的箱子.png") })
         {

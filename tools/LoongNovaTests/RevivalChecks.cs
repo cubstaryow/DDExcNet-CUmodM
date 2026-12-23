@@ -167,9 +167,13 @@ internal static class RevivalChecks
     internal static void Inspect(AssemblyDefinition assembly,Action<bool,string> check,string root)
     {
         var types=assembly.MainModule.Types;
-        var awake=types.Single(t=>t.Name=="LoongNovaPlugin").Methods.Single(m=>m.Name=="Awake").Body.Instructions;
-        foreach(string patch in new[]{"InventoryStateVisuals","HealingFieldTreatmentPatch"})
-            check(awake.Any(i=>i.Operand is TypeReference type&&type.Name==patch),"The plugin must actually install its gameplay/UI patch: "+patch);
+        var pluginIns=types.Single(t=>t.Name=="LoongNovaPlugin").Methods.Concat(types.Single(t=>t.Name=="LoongNovaPlugin").NestedTypes.SelectMany(nt=>nt.Methods))
+            .Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions).ToList();
+        var bodyAfter=types.Single(t=>t.Name=="BodyUpdateDispatcher").Methods.Single(m=>m.Name=="After").Body.Instructions;
+        check(pluginIns.Any(i=>i.Operand is TypeReference type&&type.Name=="InventoryStateVisuals"),"The plugin must actually install its gameplay/UI patch: InventoryStateVisuals");
+        check(pluginIns.Any(i=>i.Operand is TypeReference type&&type.Name=="BodyUpdateDispatcher")
+            && bodyAfter.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="HealingFieldTreatmentPatch"&&m.Name=="Treat"),
+            "The plugin must actually install its gameplay/UI patch: HealingFieldTreatmentPatch");
         var registration=types.Single(t=>t.Name=="Registration");
         var calls=registration.Methods.Single(m=>m.Name=="RegisterChargeGun").Body.Instructions.ToList();
         int revival=calls.FindIndex(i=>i.Operand is MethodReference m&&m.Name=="RegisterRound"

@@ -20,6 +20,12 @@ namespace DDEN.LoongNova
         internal const float MaterialCrateArmor = 0.1f;
         internal const float MaterialCrateDecayMinutes = 720f;
         internal const int MaterialCrateDecayInfo = 1;
+        internal const string MaterialCrateV2Id = "dden.loongnova.material-storage-crate-v2";
+        internal const float MaterialCrateV2Weight = 2f;
+        internal const float MaterialCrateV2Capacity = 48f;
+        internal const float MaterialCrateV2EncumbranceMult = 0.05f;
+        internal const float MaterialCrateV2MaxItemWeight = 2f;
+        internal const float MaterialCrateV2Armor = 0.2f;
         internal static bool IsDevice(string id) => id == CrateId || id == ChargerId || id == "dden.loongnova.tactical-goggles" || id == "dden.loongnova.blast-shield";
         internal const double DrainPerSecond = 0.1;
         internal static float WeightMultiplier(bool loaded, double energy) => loaded && energy > 0 ? 0 : 0.9f;

@@ -26,13 +26,18 @@ namespace DDEN.LoongNova
                 if (!IsGoggles) return false;
                 var body = Item.GetComponentInParent<Body>();
                 var head = body != null && body.conscious ? body.LimbByName("Head") : null;
-                return head != null && !head.dismembered && body.GetWearableBySlotID("eyes", head) == Item
-                    && State.PowerActive
-                    && (GogglesScanActive == null || GogglesScanActive(body));
+                if (head == null || head.dismembered || body.GetWearableBySlotID("eyes", head) != Item || !State.PowerActive)
+                    return false;
+                bool isLocalOwner = PlayerCamera.main != null && PlayerCamera.main.body == body;
+                if (Mp.IsRunning && Mp.IsServer && !isLocalOwner)
+                    return true; // Host/dedicated server lacks remote client UI overlay state.
+                return GogglesScanActive == null || GogglesScanActive(body);
             }
         }
         private Container _container;
         private readonly PendingActions _requests = new PendingActions();
+        private readonly PendingActions _controlRequests = new PendingActions();
+        private bool _loggedError;
         private double _lastTime = -1;
         private float _readAt, _backgroundReadAt;
         private long _revision = -1;
@@ -53,9 +58,16 @@ namespace DDEN.LoongNova
             if (_container != null) _container.encumberanceMult = IsCharger ? 0 : State.Multiplier;
             RefreshSprite();
             // Native powered containers use condition for the installed cell's percentage.
-            // Exact energy remains authoritative in State; this is only its native display mirror.
-            if (Item != null && (Item.id == SpatialCatalog.CrateId || IsGoggles))
-                Item.condition = State.Cell.Loaded ? Mathf.Clamp01((float)(State.Energy / EnergyState.Capacity)) : 0;
+            // Exact energy remains authoritative in State; write only on the authority with >=1% threshold
+            // to prevent continuous Together ItemSync traffic from 60Hz float drift.
+            if (Item != null && (Item.id == SpatialCatalog.CrateId || IsGoggles) && (!Mp.IsRunning || Mp.IsServer))
+            {
+                float target = State.Cell.Loaded ? Mathf.Clamp01((float)(State.Energy / EnergyState.Capacity)) : 0f;
+                bool boundary = (target <= 0f && Item.condition > 0f) || (target >= 1f && Item.condition < 1f)
+                    || (State.Cell.Loaded && Item.condition <= 0f && target > 0f);
+                if (boundary || Mathf.Abs(Item.condition - target) >= 0.01f)
+                    Item.condition = target;
+            }
         }
         private void LateUpdate() => RefreshSprite();
         internal void RefreshSprite()
@@ -103,17 +115,29 @@ namespace DDEN.LoongNova
             foreach (var box in Snapshot)
             {
                 if (box == null || box.Item == null || !SpatialCatalog.IsDevice(box.Item.id) || !box.gameObject.scene.IsValid()) continue;
-                box.Settle(); box.PublishIfChanged();
-                if (box._requests.Expire(Time.unscaledTime, out _)) box.Known = false;
-                object connection = NetworkAccess.Connection;
-                if (!ReferenceEquals(box._connection, connection))
-                { box._connection = connection; box._revision = -1; box.Known = false; box._requests.Clear(); box._readAt = box._backgroundReadAt = 0; box._remoteMode = 0; box._publishedMode = -1; }
-                if (Mp.IsRunning && !Mp.IsServer && body != null && box._requests.Count == 0
-                    && Time.unscaledTime >= box._readAt && Time.unscaledTime >= box._backgroundReadAt && (NetworkAccess.Carries(body, box.Item)
-                    || box.Item.GetComponentInParent<Body>() == body))
+                try
                 {
-                    box._backgroundReadAt = Time.unscaledTime + (box.Known ? 60 : 2);
-                    box.Request("read", body);
+                    box.Settle(); box.PublishIfChanged();
+                    if (box._requests.Expire(Time.unscaledTime, out _)) box.Known = false;
+                    box._controlRequests.Expire(Time.unscaledTime, out _);
+                    object connection = NetworkAccess.Connection;
+                    if (!ReferenceEquals(box._connection, connection))
+                    { box._connection = connection; box._revision = -1; box.Known = false; box._requests.Clear(); box._controlRequests.Clear(); box._readAt = box._backgroundReadAt = 0; box._remoteMode = 0; box._publishedMode = -1; }
+                    if (Mp.IsRunning && !Mp.IsServer && body != null && box._requests.Count == 0 && box._controlRequests.Count == 0
+                        && Time.unscaledTime >= box._readAt && Time.unscaledTime >= box._backgroundReadAt && (NetworkAccess.Carries(body, box.Item)
+                        || box.Item.GetComponentInParent<Body>() == body))
+                    {
+                        box._backgroundReadAt = Time.unscaledTime + (box.Known ? 60 : 2);
+                        box.Request("read", body);
+                    }
+                }
+                catch (Exception error)
+                {
+                    if (!box._loggedError)
+                    {
+                        box._loggedError = true;
+                        LoongNovaPlugin.Log?.Warn("MicroSpaceCrate tick: " + error.GetBaseException().Message);
+                    }
                 }
             }
         }
@@ -125,20 +149,24 @@ namespace DDEN.LoongNova
         }
         internal void Request(string operation, Body body, Item cell = null)
         {
-            if (body == null || Item == null || _requests.Count != 0 || operation == "read" && Time.unscaledTime < _readAt) return;
+            if (body == null || Item == null) return;
+            bool isControl = operation != "read";
+            var bucket = isControl ? _controlRequests : _requests;
+            if (bucket.Count != 0 || (!isControl && Time.unscaledTime < _readAt)) return;
             if (!Mp.IsRunning || Mp.IsServer) { Execute(operation, cell, body); return; }
             if (!LoongNovaPlugin.Service.Ready || NetworkAccess.Id(Item) == 0) return;
-            if (operation == "read" && !NetworkReadBudget.TryAcquire(Time.unscaledTime, NetworkAccess.Connection)) return;
+            if (!isControl && !NetworkReadBudget.TryAcquire(Time.unscaledTime, NetworkAccess.Connection)) return;
             string request = Guid.NewGuid().ToString("N");
             var connection = NetworkAccess.Connection;
-            _requests.Add(request, operation, Time.unscaledTime); _readAt = Time.unscaledTime + (Known ? 60 : 2);
+            bucket.Add(request, operation, Time.unscaledTime);
+            if (!isControl) _readAt = Time.unscaledTime + (Known ? 60 : 2);
             bool sent = Mp.RequestServer(WeaponService.Channel, new JObject
             {
                 ["request"] = request, ["operation"] = operation, ["gun"] = NetworkAccess.Id(Item),
                 ["knownEnergyMode"] = _remoteMode, ["knownRevision"] = Known ? _revision : -1, ["cell"] = cell != null ? NetworkAccess.Id(cell) : 0
             }, reply =>
             {
-                if (this == null || !_requests.Finish(request) || !ReferenceEquals(connection, NetworkAccess.Connection)
+                if (this == null || !bucket.Finish(request) || !ReferenceEquals(connection, NetworkAccess.Connection)
                     || !Mp.IsRunning || Mp.IsServer || reply?.Value<string>("request") != request) return;
                 if (reply.Value<string>("error") == "rechargerActivationNeed") EnergyCellNotice.Show(body);
                 var state = reply["state"];
@@ -146,7 +174,7 @@ namespace DDEN.LoongNova
                 if (revision < _revision) return;
                 if (State.Restore(state)) { RestoreShieldCondition(state); _revision = revision; _remoteMode = reply.Value<int?>("energyMode") ?? 0; Known = true; _readAt = Time.unscaledTime + 60; _lastTime = Time.timeAsDouble; Refresh(); }
             });
-            if (!sent) { _requests.Finish(request); _readAt = Time.unscaledTime + 1; }
+            if (!sent) { bucket.Finish(request); if (!isControl) _readAt = Time.unscaledTime + 1; }
         }
         internal JObject Execute(string operation, Item cell, Body body)
         {
@@ -159,7 +187,20 @@ namespace DDEN.LoongNova
             {
                 if (!IsGoggles) return Reply(false);
                 State.CycleScanMode();
-                Known = true; Refresh(); PublishIfChanged();
+                Known = true; Refresh();
+                if (Mp.IsRunning && Mp.IsServer && LoongNovaPlugin.Service.Ready && NetworkAccess.Id(Item) != 0)
+                {
+                    int mode = EnergyMode;
+                    _publishedMode = mode | (State.Cell.Loaded ? 4 : 0) | (State.Activated ? 8 : 0)
+                        | (State.Energy >= EnergyState.Capacity ? 16 : 0) | (State.Energy <= 0 ? 32 : 0)
+                        | (State.Cell.Favourite ? 64 : 0) | ((int)State.ScanMode << 7);
+                    Mp.Broadcast(WeaponService.VisualChannel, new JObject
+                    {
+                        ["spatial"] = NetworkAccess.Id(Item),
+                        ["energyMode"] = mode,
+                        ["state"] = Capture()
+                    });
+                }
                 return Reply(true);
             }
             if (operation == "load")
@@ -219,7 +260,7 @@ namespace DDEN.LoongNova
                 | (State.Energy >= EnergyState.Capacity ? 16 : 0) | (State.Energy <= 0 ? 32 : 0)
                 | (State.Cell.Favourite ? 64 : 0) | ((int)State.ScanMode << 7);
             if (_publishedMode == stamp) return;
-            if (_publishedMode == -1 && !State.Cell.Loaded) { _publishedMode = stamp; return; }
+            if (_publishedMode == -1 && !State.Cell.Loaded && !(IsGoggles && State.ScanMode != GogglesScanMode.Full)) { _publishedMode = stamp; return; }
             // Minute queries provide checkpoints; only structural and activity transitions broadcast.
             _publishedMode = stamp;
             Mp.Broadcast(WeaponService.VisualChannel, new JObject { ["spatial"] = NetworkAccess.Id(Item),

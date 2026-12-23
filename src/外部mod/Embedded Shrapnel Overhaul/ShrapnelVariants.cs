@@ -14,7 +14,7 @@ using UnityEngine.UI;
 
 namespace EmbeddedShrapnelOverhaul;
 
-[BepInPlugin("local.casualtiesunknown.randomshrapnelpieces", "Embedded Shrapnel Overhaul", "1.2.5")]
+[BepInPlugin("local.casualtiesunknown.randomshrapnelpieces", "Embedded Shrapnel Overhaul", "1.2.6")]
 [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
 public sealed class Plugin : BaseUnityPlugin
 {
@@ -22,11 +22,13 @@ public sealed class Plugin : BaseUnityPlugin
 
 	public const string PluginName = "Embedded Shrapnel Overhaul";
 
-	public const string PluginVersion = "1.2.5";
+	public const string PluginVersion = "1.2.6";
 
 	internal static Sprite MetalSprite { get; private set; }
 
 	internal static Sprite GlassSprite { get; private set; }
+
+	internal static Sprite StalactiteSprite { get; private set; }
 
 	internal static Plugin Instance;
 	internal static bool DebugLog = false;
@@ -47,6 +49,7 @@ public sealed class Plugin : BaseUnityPlugin
 		DebugLog = _debugLog.Value;
 		MetalSprite = LoadEmbeddedSprite("metalSplinter.png", "Random Shrapnel Metal Splinter");
 		GlassSprite = LoadEmbeddedSprite("glassSplinter.png", "Random Shrapnel Glass Splinter");
+		StalactiteSprite = LoadEmbeddedSprite("stalactiteSplinter.png", "Random Shrapnel Stalactite Splinter");
 		var harmony = new Harmony("local.casualtiesunknown.randomshrapnelpieces");
 		try
 		{
@@ -118,7 +121,8 @@ internal enum ShrapnelVisualCategory
 {
 	Wood,
 	Glass,
-	Metal
+	Metal,
+	Stalactite
 }
 internal sealed class ShrapnelProfile
 {
@@ -167,15 +171,19 @@ internal static class ShrapnelProfiles
 	// so it rolls 1-2 metal instead of the turret's 4-5.
 	public static readonly ShrapnelProfile SmallBullet = new ShrapnelProfile(1, 2, (ShrapnelVisualCategory.Metal, 1f));
 
-	public static readonly ShrapnelProfile MineExplosion = new ShrapnelProfile(4, 5, (ShrapnelVisualCategory.Metal, 0.8f), (ShrapnelVisualCategory.Wood, 0.2f));
+	public static readonly ShrapnelProfile MineExplosion = new ShrapnelProfile(4, 5, (ShrapnelVisualCategory.Metal, 0.6f), (ShrapnelVisualCategory.Wood, 0.2f), (ShrapnelVisualCategory.Glass, 0.2f));
 
 	public static readonly ShrapnelProfile DynamiteExplosion = new ShrapnelProfile(4, 5, (ShrapnelVisualCategory.Wood, 1f));
 
-	public static readonly ShrapnelProfile TurretExplosion = new ShrapnelProfile(4, 5, (ShrapnelVisualCategory.Metal, 0.9f), (ShrapnelVisualCategory.Wood, 0.1f));
+	public static readonly ShrapnelProfile TurretExplosion = new ShrapnelProfile(4, 5, (ShrapnelVisualCategory.Metal, 0.8f), (ShrapnelVisualCategory.Wood, 0.1f), (ShrapnelVisualCategory.Glass, 0.1f));
 
-	public static readonly ShrapnelProfile GenericExplosion = new ShrapnelProfile(4, 5, (ShrapnelVisualCategory.Wood, 1f / 3f), (ShrapnelVisualCategory.Glass, 1f / 3f), (ShrapnelVisualCategory.Metal, 1f / 3f));
+	public static readonly ShrapnelProfile GenericExplosion = new ShrapnelProfile(4, 5, (ShrapnelVisualCategory.Wood, 1f / 3f), (ShrapnelVisualCategory.Metal, 1f / 3f), (ShrapnelVisualCategory.Glass, 1f / 3f));
 
 	public static readonly ShrapnelProfile Syringe = new ShrapnelProfile(1, 1, (ShrapnelVisualCategory.Metal, 1f));
+
+	// Ordinary stalactite fall hit: the 70% chance is rolled in StalactiteHitPatch after the limb
+	// actually lost life; when it fires this rolls 1-2 stalactite shards (100% stalactite texture).
+	public static readonly ShrapnelProfile Stalactite = new ShrapnelProfile(1, 2, (ShrapnelVisualCategory.Stalactite, 1f));
 }
 internal static class ShrapnelState
 {
@@ -327,6 +335,12 @@ internal static class ShrapnelState
 			return Plugin.GlassSprite;
 		case ShrapnelVisualCategory.Wood:
 			return original;
+		case ShrapnelVisualCategory.Stalactite:
+			if (Plugin.StalactiteSprite == null)
+			{
+				return original;
+			}
+			return Plugin.StalactiteSprite;
 		default:
 			return original;
 		}

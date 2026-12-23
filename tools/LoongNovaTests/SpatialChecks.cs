@@ -107,6 +107,11 @@ internal static class SpatialChecks
             && SpatialCatalog.MaterialCrateEncumbranceMult == 0.5f && SpatialCatalog.MaterialCrateDecayMinutes == 720f
             && SpatialCatalog.MaterialCrateDecayInfo == 1 && !SpatialCatalog.IsDevice(SpatialCatalog.MaterialCrateId),
             "Material storage crate constants and battery-free status match specification");
+        check(SpatialCatalog.MaterialCrateV2Id == "dden.loongnova.material-storage-crate-v2"
+            && SpatialCatalog.MaterialCrateV2Weight == 2f && SpatialCatalog.MaterialCrateV2Capacity == 48f
+            && SpatialCatalog.MaterialCrateV2EncumbranceMult == 0.05f && SpatialCatalog.MaterialCrateV2Armor == 0.2f
+            && !SpatialCatalog.IsDevice(SpatialCatalog.MaterialCrateV2Id),
+            "Material storage crate v2 constants and battery-free status match specification");
     }
     internal static void Inspect(AssemblyDefinition assembly, Action<bool, string> check)
     {
@@ -133,8 +138,9 @@ internal static class SpatialChecks
             && display.Any(i => i.Operand is MethodReference m && m.Name == "get_Energy"),
             "Spatial containers derive native charge display from the separately persisted exact source energy");
         var patches = types.Single(t => t.Name == "SpatialPatches");
-        check(patches.Methods.Single(m => m.Name == "Frozen").Body.Instructions.Any(i => i.Operand is string s && s == SpatialCatalog.MaterialCrateId),
-            "Spatial stasis recognizes contents inside the battery-free material storage crate");
+        check(patches.Methods.Single(m => m.Name == "Frozen").Body.Instructions.Any(i => i.Operand is string s && s == SpatialCatalog.MaterialCrateId)
+            && patches.Methods.Single(m => m.Name == "Frozen").Body.Instructions.Any(i => i.Operand is string s && s == SpatialCatalog.MaterialCrateV2Id),
+            "Spatial stasis recognizes contents inside both battery-free material storage crates v1 and v2");
         check(patches.Methods.Single(m => m.Name == "Decay").CustomAttributes.Any(a => a.AttributeType.Name == "HarmonyPriority")
             && patches.Methods.Single(m => m.Name == "Decay").Body.Instructions.Any(i => i.Operand is MethodReference m && m.Name == "Frozen"),
             "A first-priority decay guard covers native MP's inlined decay as well as ordinary item decay");
@@ -174,6 +180,28 @@ internal static class SpatialChecks
             "Material storage crate recipe appends after fluid recipes to preserve existing recipe indices");
         check(assembly.MainModule.Resources.Any(r => r.Name.EndsWith("material-storage-crate.png", StringComparison.OrdinalIgnoreCase)),
             "Compiled assembly embeds material-storage-crate.png sprite resource");
+        var materialCrateV2 = registration.Methods.Single(m => m.Name == "RegisterMaterialStorageCrateV2").Body.Instructions;
+        check(materialCrateV2.Any(i => i.Operand is string s && s == "material-storage-crate-v2.png")
+            && materialCrateV2.Any(i => i.Operand is string s && s == "materialpouch")
+            && materialCrateV2.Any(i => i.Operand is FieldReference f && f.Name == "wearableHitDurabilityLossMultiplier"),
+            "Material storage crate v2 loads its copied sprite, tag restriction, and zero hit durability loss");
+        var materialV2Recipes = registration.Methods.Single(m => m.Name == "RegisterMaterialStorageV2Recipes").Body.Instructions;
+        foreach (string id in new[] { SpatialCatalog.MaterialCrateV2Id, "dden.loongnova.heavy-engineering-component", SpatialCatalog.ComponentId, "materialpouch", SupplyCrateRules.OpenId, "flexiglass" })
+            check(materialV2Recipes.Any(i => i.Operand is string s && s == id), "Material storage crate v2 recipe retains required id: " + id);
+        var v2Order = registration.Methods.Single(m => m.Name == "Register").Body.Instructions
+            .Where(i => i.Operand is MethodReference m && (m.Name == "RegisterDroneRecipes" || m.Name == "RegisterMaterialStorageV2Recipes"))
+            .Select(i => ((MethodReference)i.Operand).Name).ToList();
+        check(v2Order.Count == 2 && v2Order[0] == "RegisterDroneRecipes" && v2Order[1] == "RegisterMaterialStorageV2Recipes",
+            "Material storage crate v2 recipe appends after drone recipes to preserve existing recipe indices");
+        check(assembly.MainModule.Resources.Any(r => r.Name.EndsWith("material-storage-crate-v2.png", StringComparison.OrdinalIgnoreCase)),
+            "Compiled assembly embeds material-storage-crate-v2.png sprite resource");
+        var pouchTags = registration.Methods.Single(m => m.Name == "MaterialPouchTagRestrictions").Body.Instructions;
+        check(!pouchTags.Any(i => i.Operand is MethodReference m && m.Name == "RemoveAll")
+            && pouchTags.Any(i => i.Operand is string s && s == "bullet"),
+            "MaterialPouchTagRestrictions preserves vanilla bullet tag for small batteries and casings");
+        var compatEnsure = types.Single(t => t.Name == "MaterialCrateCompat").Methods.Single(m => m.Name == "EnsureContainer").Body.Instructions;
+        check(compatEnsure.Any(i => i.Operand is MethodReference m && m.Name == "MaterialPouchTagRestrictions"),
+            "MaterialCrateCompat reuses vanilla materialpouch tag restrictions instead of hardcoding material-only");
         var save = types.Single(t => t.Name == "GunSaveProvider");
         check(save.Methods.Single(m => m.Name == "Capture").Body.Instructions.Any(i => i.Operand is MethodReference m && m.DeclaringType.Name == "SpatialPowerState" && m.Name == "Capture")
             && save.Methods.Single(m => m.Name == "Restore").Body.Instructions.Any(i => i.Operand is MethodReference m && m.DeclaringType.Name == "SpatialPowerState" && m.Name == "Restore"),

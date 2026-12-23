@@ -35,6 +35,7 @@
     <Compile Include="../../src/DDEN.LoongNova/Equipment/PickaxeWear.cs" Link="PickaxeWear.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Weapons/Charge/CannonRackControls.cs" Link="CannonRackControls.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Weapons/Effects/CannonBlast.cs" Link="CannonBlast.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Weapons/Effects/CannonCombatRules.cs" Link="CannonCombatRules.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Weapons/Effects/UtilityGeometry.cs" Link="UtilityGeometry.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Weapons/Charge/ChargeTone.cs" Link="ChargeTone.cs" />
     <Compile Include="../../src/DDEN.LoongNova/Weapons/Charge/ChargeAudioLease.cs" Link="ChargeAudioLease.cs" />

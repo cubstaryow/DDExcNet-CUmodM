@@ -16,27 +16,45 @@ namespace DDEN.LoongNova
             {
                 if (hit.collider == null) continue;
                 if (Utils.GetBody(hit.collider.gameObject, out var hitBody) && hitBody == owner) continue;
-                var building = hit.collider.GetComponent<BuildingEntity>();
+                var building = hit.collider.GetComponentInParent<BuildingEntity>() ?? hit.collider.GetComponent<BuildingEntity>();
                 if (hit.collider.gameObject.layer != 6 && hitBody == null && (building == null || building.cantHit)) continue;
-                Explode(hit.point, profile);
+                Explode(owner, hit.point, profile);
                 return hit.point;
             }
             // A miss has no impact point: no airburst at an arbitrary maximum distance.
             return origin + direction * 200;
         }
-        private static void Explode(Vector2 point, CannonRound profile)
+        private static void Explode(Body owner, Vector2 point, CannonRound profile)
         {
             var seen = new HashSet<BuildingEntity>();
+            var seenBodies = new HashSet<Body>();
             foreach (var collider in Physics2D.OverlapCircleAll(point, profile.BlastRadius))
             {
-                var building = collider.GetComponent<BuildingEntity>();
+                if (collider == null) continue;
+                if (Utils.GetBody(collider.gameObject, out var body) && body != null && seenBodies.Add(body))
+                {
+                    float bodyDist = Vector2.Distance(point, body.transform.position);
+                    float bodyFalloff = CannonCombatRules.ExplosiveFalloff(bodyDist, profile.BlastRadius);
+                    Vector2 dir = body.transform.position.x != point.x || body.transform.position.y != point.y
+                        ? ((Vector2)body.transform.position - point).normalized : Vector2.up;
+                    CannonCombatHelper.TryDamageBody(owner, body, null, point, dir, profile.Creature * bodyFalloff, isBlast: true);
+                }
+                var building = collider.GetComponentInParent<BuildingEntity>() ?? collider.GetComponent<BuildingEntity>();
                 if (building == null || !seen.Add(building) || building.cantHit || building.indestructible || building.health <= 0) continue;
-                float damage = building.animal ? profile.Creature : profile.Structure;
+                float dist = Vector2.Distance(point, building.transform.position);
+                float falloff = CannonCombatRules.ExplosiveFalloff(dist, profile.BlastRadius);
+                bool staff = CannonCombatHelper.IsStaffEntity(building);
+                float damage = (staff ? profile.Creature : profile.Structure) * falloff;
                 building.health -= damage;
-                if (building != null && building.animal) building.gameObject.SendMessage("AnimalHit", damage, SendMessageOptions.DontRequireReceiver);
+                if (building != null)
+                {
+                    if (building.animal) building.gameObject.SendMessage("AnimalHit", damage, SendMessageOptions.DontRequireReceiver);
+                    CannonCombatHelper.MarkGuardHostile(building);
+                    CannonCombatHelper.TriggerScientistEscape(building.gameObject);
+                }
             }
-            // Terrain and blast effects use the native synchronized explosion path. Creature damage is
-            // applied once above, not again by its random structural damage. Humanoid health is untouched.
+            // Terrain and blast effects use the native synchronized explosion path. Damage is applied
+            // once above so Together friendly-fire rules are strictly respected.
             WorldGeneration.CreateExplosion(Parameters(point, profile.BlastRadius));
         }
         internal static ExplosionParams Parameters(Vector2 point, float radius) => new ExplosionParams

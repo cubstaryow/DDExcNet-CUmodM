@@ -106,10 +106,8 @@ namespace DDEN.LoongNova
         }
     }
 
-    [HarmonyPatch(typeof(Body), "Update")]
     internal static class RegenerationComaPatch
     {
-        [HarmonyPostfix, HarmonyPriority(Priority.Last)]
         internal static void Hold(Body __instance)
         {
             // CCL saves this status and supplies host-authoritative values to the affected client.
@@ -146,10 +144,8 @@ namespace DDEN.LoongNova
             __instance.SetDisinfect(status.Remaining);
         }
     }
-    [HarmonyPatch(typeof(Body), "Update")]
     internal static class DragonLifeBlessingPatch
     {
-        [HarmonyPostfix, HarmonyPriority(Priority.Last)]
         internal static void Bless(Body __instance)
         {
             var status = __instance.GetStatus<DragonLifeBlessing>();

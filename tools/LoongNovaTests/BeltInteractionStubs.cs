@@ -40,6 +40,7 @@ public sealed partial class Body
 }
 public sealed class Item
 {
+    public static System.Collections.Generic.Dictionary<string, ItemInfo> GlobalItems = new System.Collections.Generic.Dictionary<string, ItemInfo>();
     public static ItemInfo GetItem(string id)=>new ItemInfo();
     public string id;
     public float condition = 1;
@@ -189,6 +190,7 @@ namespace UnityEngine
     }
     public sealed class GameObject
     {
+        public Transform transform = new Transform();
         public void SetActive(bool active){activeInHierarchy=active;}
         public bool activeInHierarchy = true;
         public int layer;

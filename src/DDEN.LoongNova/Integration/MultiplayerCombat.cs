@@ -136,9 +136,16 @@ namespace DDEN.LoongNova
                 gun.Gun.structureDamage = fire.structureDamage; gun.Gun.animalDamage = fire.animalDamage;
                 TurretScript.Shoot(fire);
                 // A pulse can cross several colliders belonging to one body or building.
+                // Respect Together's PVP friendly-fire setting for multiplayer player bodies.
+                bool pvpEnabled = CannonCombatHelper.IsTogetherPvpEnabled();
                 var uniqueLimbs = new List<Limb>();
                 var bodies = new HashSet<Body>();
-                foreach (Limb limb in limbs) if (limb != null && bodies.Add(limb.body)) uniqueLimbs.Add(limb);
+                foreach (Limb limb in limbs)
+                {
+                    if (limb == null || limb.body == null || limb.body == body) continue;
+                    if (!pvpEnabled && RevivalEffects.IsPlayer(limb.body)) continue;
+                    if (bodies.Add(limb.body)) uniqueLimbs.Add(limb);
+                }
                 var uniqueBuildings = (IList)Activator.CreateInstance(buildings.GetType());
                 var seenBuildings = new HashSet<object>();
                 foreach (object building in buildings) if (seenBuildings.Add(building)) uniqueBuildings.Add(building);

@@ -19,7 +19,7 @@ namespace DsToolExtension
     /// 第二件：实验性等离子束发射器（Experimentalplasmaemitter）——等离子切割器升级版。
     /// CCL 前置、多人兼容、DDEN L1 软接入（实验性 + 中英双语）。
     /// </summary>
-    [BepInPlugin(Guid, "DS Tool Extension", "1.9.9")]
+    [BepInPlugin(Guid, "DS Tool Extension", "1.9.11")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("com.a4kk.enhancedtools", BepInDependency.DependencyFlags.SoftDependency)]
@@ -164,11 +164,18 @@ namespace DsToolExtension
         private static bool AllItemsRegistered(string[] ids)
         {
             if (ids == null || ids.Length == 0) return true;
-            if (Item.GlobalItems == null) return false;
             for (int i = 0; i < ids.Length; i++)
             {
-                if (string.IsNullOrWhiteSpace(ids[i]) || !Item.GlobalItems.TryGetValue(ids[i], out var info) || info == null)
+                if (string.IsNullOrWhiteSpace(ids[i])) return false;
+                // CUCoreLib's ItemRegistry.Register first records ownership in its own RegisteredItems table and
+                // only injects into Item.GlobalItems once that vanilla table exists (it can still be null while
+                // BepInEx runs plugin Awake). Query CCL's lookup instead of the raw vanilla dictionary so a
+                // dependency registered earlier in the same load is recognised even before the injection pass.
+                if (!ItemRegistry.TryGetItemInfo(ids[i], out ItemInfo info) || info == null)
+                {
+                    Plugin.LogWarning("[DS Tool Extension] 龙域武库依赖物品未在 CCL 注册：" + ids[i]);
                     return false;
+                }
             }
             return true;
         }
@@ -276,6 +283,9 @@ namespace DsToolExtension
             }
             // 联机频道注册独立节流，不依赖上面的音效兜底节奏。
             BeltShotgunNetwork.Tick();
+            // Together 的服务端电池处理器只认 Resources 电池；为龙源心量卡挂自定义处理（仅装了 Together 时）。
+            if (BeltShotgunNetwork.Available)
+                DawnDrillBatteryServerFix.Tick();
         }
 
         private void RegisterDrill()
@@ -1518,8 +1528,6 @@ namespace DsToolExtension
         }
     }
 }
-
-
 
 
 

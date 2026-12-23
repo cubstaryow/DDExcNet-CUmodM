@@ -83,7 +83,9 @@ internal static class LocaleChecks
         var refresh = types.Single(t => t.Name == "LoongLocalization").Methods.Single(m => m.Name == "RefreshItem").Body.Instructions;
         check(refresh.Where(i => i.OpCode == Mono.Cecil.Cil.OpCodes.Stfld).All(i => i.Operand is FieldReference f && (f.Name == "fullName" || f.Name == "description")),
             "Localization must never modify item identities, weapon stats, save state or other behavioral fields");
-        check(types.Single(t => t.Name == "LoongNovaPlugin").Methods.Single(m => m.Name == "Awake").Body.Instructions.Any(i => i.Operand is TypeReference t && t.Name == "LoongLocalePatches"),
+        var pluginType = types.Single(t => t.Name == "LoongNovaPlugin");
+        check(pluginType.Methods.Concat(pluginType.NestedTypes.SelectMany(nt => nt.Methods)).Where(m => m.HasBody)
+            .Any(m => m.Body.Instructions.Any(i => i.Operand is TypeReference t && t.Name == "LoongLocalePatches")),
             "The real plugin must install both language hooks");
         var normalize = types.Single(t => t.Name == "DragonGun").Methods.Single(m => m.Name == "Normalize").Body.Instructions;
         check(normalize.Any(i => i.Operand is float value && value == 0.25f) && normalize.Any(i => i.Operand is float value && value == 0.2f),

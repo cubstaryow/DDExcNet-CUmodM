@@ -65,3 +65,45 @@
 - 清理 `CUmod.slnx`、`scripts/release.ps1`、`README.md`、README/docs/features/development/release-page/INSTALL/localization-plan/cucorelib-api/cumodm-integration/description-audit、`src/AGENTS.md`、`EMI-CCL-Fix/AGENTS.md`、`agent/agent-cubstaryow.md` 的现役引用；`交接文档.md` 同步；根 CHANGER 加 12-21 移除条目。
 - `EnhancedTools.Rewrite` 自身内嵌加热笼修复及对旧独立 ET-Fix 的兼容检测保留未动；历史 CHANGER / agent-lead 旧条目 / Git 旧提交保留。
 - 验证：`CUmod.slnx` 全部工程路径存在、`release.ps1` 无 ET-Fix 项、工作树仅预期修改；已推送 `origin/dev`。
+
+## 2026-12-21 · Embedded Shrapnel Overhaul 1.2.6
+
+- 梦角调整分布并新增普通钟乳石破片：MineExplosion 4–5 金属 .6/木 .2/玻璃 .2；TurretExplosion 4–5 金属 .8/木 .1/玻璃 .1；GenericExplosion 木/金属/玻璃各 1/3；其余不变。
+- 新增 `StalactiteHitPatch` 挂 `DamagingCrate.OnCollisionEnter2D`：只识别 `BuildingEntity.id == "stalactite"`（普通），Prefix 快照将命中的 limb 的 musckle/skin，Postfix 仅在生命确实变化后 70% 概率 `Gain(limb, ShardSource.Stalactite)`（1–2 片钟乳石破片），不改原伤害。冰 `icestalactite` 暂不触发。
+- 新内嵌资源 `Resources/Embedded/stalactiteSplinter.png`（取自 `贴图\钟乳石破片.png`，1769 B，26×138 RGBA，SHA256 A03F2572…A41B3275）；新枚举 `ShrapnelVisualCategory.Stalactite = 3`、`ShardSource.Stalactite = 10`；白名单、材质过滤同步。
+- 清 bin/obj 全量重编仓库+工作区 0 警告 0 错误；DLL 1.2.6.0，50176 B，hash 7DBDAE75…9B935912，DLL 内验证三张 PNG 完整字节。已部署客机/专服 `破片大修-Embedded Shrapnel Overhaul.dll` 与 dist；旧 1.2.5 备份 `_backup_破片大修-Embedded Shrapnel Overhaul_1.2.5.dll`。未实机，未推送。
+
+## 2026-12-21 · ESO 1.2.6 补充：钟乳石破片肌肉扣除 ≥15 门槛（版本不变）
+
+- 梦角追加条件：本次普通钟乳石命中实际扣除肌肉健康度 ≥15 点才进入 70% 判定；版本保持 1.2.6。
+- `StalactiteHitPatch`：`musleLoss = _beforeMuscle - limb.muscleHealth; if (musleLoss < 15f) return;` 后再 `Random.value < 0.7f`；移除不再需要的 `_beforeSkin`。README/CHANGE/AGENTS 同步。按“15 点以上”取 ≥15f。
+- 清 bin/obj 全量重编仓库 + 工作区 0 警告 0 错误；DLL 仍 1.2.6.0，50176 B，新 hash E7FAE3C6…504485762，含 `musleLoss=`/`MinMuscleLoss`。已部署客机/专服/dist；替换前 1.2.6 备份 `_backup_破片大修-Embedded Shrapnel Overhaul_1.2.6_before15.dll`。未实机，未推送。
+
+## 2026-12-22 · DS Tool Extension 1.9.10：修龙域武库版黎明重构钻机回退普通版
+
+- 实机日志：加载 DDEN LoongNova 1.2.8 后，DS 1.9.9 输出「龙域武库版配方依赖的物品不完整，黎明重构钻机配方回退普通版」。
+- 根因：龙域武库通过 CUCoreLib `ItemRegistry.Register` 注册四组件（写入 CCL `RegisteredItems`，只有 `Item.GlobalItems` 非空时才立即注入）；BepInEx 逐插件 Awake 时游戏 `Item.GlobalItems` 可能尚未存在/未注入。DS `AllItemsRegistered` 直接查 `Item.GlobalItems.TryGetValue`，于是错误回退。属于加载时序问题，不是龙域武库没注册。
+- 修复：DS `AllItemsRegistered` 改用 CCL 公开 `ItemRegistry.TryGetItemInfo(id, out ItemInfo)`（查 vanilla 表再查 RegisteredItems 并可按需补注入）；缺失时额外打印具体 id。未改 DDEN.LoongNova。
+- 版本 DS 1.9.10（1.9.10.0）；README/CHANGE/AGENTS、工作区源码与 csproj 同步。清 bin/obj 重编仓库+工作区均 0 警告 0 错误；DLL 72192 B hash 28B562D0…3292C916；工作区 dist 已更新。
+- 部署：游戏客机（PID 8160）与专服（PID 13184）仍在运行，两个 `DS Tool Extension.dll`（1.9.9）被映射锁定无法覆盖，已备份 `E:\临时\临时文件\_backup_DS_Tool_Extension_1.9.9.dll`；待关闭后再覆盖安装。未实机，未推送。
+
+## 2026-12-22 · DS Tool Extension 1.9.11：联机卸下龙源心量卡弹回钻机（Together 服务端处理器只认 Resources 电池）
+
+- 实机：DS 1.9.10 + LoongNova 1.2.8 联机，拆黎明重构钻机里的龙源心量卡，客机物品栏闪一下又弹回钻机；单机正常。专服日志反复：`SUS: caused error in Server receiver SERVER_ItemBatteryManipulation (159)` → `System.ArgumentException: The Object you want to instantiate is null.` 堆栈 `Together.PlayerCamera_TryPerformInventoryAction_MultiplayerPatch.Server_ItemBatteryManipulation`。
+- 根因：Together 5.5.9 服务端拆电池处理器 `Object.Instantiate(Resources.Load(item2.battery.batteryType), ...)`；龙源心量卡是 CCL 自定义物品无 Resources 预制体 → null → 异常中断，服务端未执行 `UnloadBattery(true)`，仍认为钻机有电池；状态同步回来把客机刚卸下的卡回滚。DS 本地 `DawnDrillUnloadBatteryPatch` 正常（先用 CCL 生成心量卡，所以会闪一下）。
+- 修复（仅 DS，未改 Together / 龙域武库）：新增 `DawnDrillBatteryServerFix.cs`，Together 存在时反射找上述 private static 接收器并加 Priority.First 前缀（`object[] __args` 注入，`(knetid)__args[0]`、`NetDataReader`）。在 reader 克隆上预读（`new NetDataReader(reader.RawData, reader.Position, reader.RawDataSize)`，注意 maxSize 是绝对末尾）；只接管 `isLoad=false` + 黎明钻机 + `batteryType==dden.loongnova.dragon-breath-cell` + `hasBattery`；其余 return true 原样放行（装载走服务端已有 `DawnDrillLoadBatteryPatch`）。
+- 接管流程复刻原处理器：`ScavPlayer.TryGetPlayerAndNetBodyFromClientId` → `ItemSync.TryGetItemSyncInfo`（internal，反射，重载 knetid/out SyncInfo）→ `ItemSync.CheckIfBodyReachThisItem(SyncInfo, Body, 20f, false)`（反射）→ 工具 tag → CCL `CustomInstantiate` 生成心量卡（继承耐久、收藏）→ `pb.body.AutoPickUpItem(cell)` → `battery.UnloadBattery(true)`。失败保留钻机电池并写警告。`Plugin.Update` 在 `BeltShotgunNetwork.Available` 时调用 `DawnDrillBatteryServerFix.Tick()`（5s 重试安装）；成功日志 `patched: Together server battery manipulation (custom dragon cell unload).`。
+- 版本 1.9.11（1.9.11.0）；README/CHANGE/AGENTS、工作区源码与 `交接文档.md` 同步。工作区 csproj 之前被误用仓库版覆盖，已按 sync-ds.ps1 规则重建工作区专用版（绝对路径 + ..\figure\*.png 等资源），工作区与仓库清 bin/obj 重编均 0 警告 0 错误。最终仓库 DLL 75776 B hash 03AB6664C973227C82A0F5CD79F01F1F4261E77E7E77D2EF1879EFE1911D4592。
+- 部署：游戏已退出（无 CasualtiesUnknown 进程），已覆盖客机 `BepInEx\plugins\DS Tool Extension\DS Tool Extension.dll`、专服 `server\BepInEx\plugins\DS Tool Extension\DS Tool Extension.dll`、工作区 dist 同名 DLL，三者版本 1.9.11.0 / 同 hash。旧 1.9.10 备份 `E:\临时\临时文件\_backup_DS_Tool_Extension_1.9.10.dll`。未实机，未推送。
+- 另查第 1 问（制作黎明钻机掉地后拾取，另一客机仍见在地上，重进才好）：无 DS 侧同步代码参与。掉地源于 DS 物品 `onlyHoldInHands=true`（同旧实验性钻机），原版 `Body.AutoPickUpItem` 只尝试 `FirstEmptySlot()`，非手槽时 `PickUpItem` 条件失败留在原地；制作由 Together `CraftCommit.Commit` 在服务端 `Utils.Create`（CCL 补丁回退到 `CustomInstantiate`）并 `AutoPickUpItem`；拾取由 Together `Body_PickUpItem_MultiplayerPatch` Postfix 调 `MoveCommit.SubmitLive` 同步。专服日志该时段没有 `[inv] move refused ...` 记录，也没有其它相关异常；疑似 Together 的 MoveCommit 同步竞态/丢失（例如 `SubmitLive` 在 `Busy()` 或 `_fromNet > 0` 时静默不提交，或新制作物品的增量库存同步未送达），需开 Together verbose 日志复现确认，非 DS 可改。
+
+## 2026-12-22 · EnhancedTools.Rewrite 1.0.3：升级材料袋恢复 material+bullet、设计图加 material 标签
+
+- 用户要求：小电池/弹壳能进原版材料袋却进不了 ETR 改良/高级/军用材料袋；设计图加 material 标签；版本 1.0.3。先 fetch GitHub origin/dev（到 76da2ef，ETR 在 HEAD..origin/dev 无差异），本地 dev 仍 ahead 4 behind 8，未合并未推送。
+- 核对游戏 resources.assets 原版 materialpouch 预制体 Container MonoBehaviour：tagRestriction 原始字符串为 ['material','bullet']。1.1.0 只是自动拾取跳过 bullet，手动仍可放；1.0.2 把三个 ETR 袋限制为只 material 是收窄过度。
+- `Source/EnhancedTools/CustomItems.cs`：improvedmaterialpouch / materialpouchadvanced / militarymaterialpouch 的 TagRestriction 改回 `{ "material", "bullet" }`（容量/单件上限/减重不动）；schematic 的 tags 由 `cangetwet` → `cangetwet,material`。物品 id/名称/描述/配方/数值未改。
+- `Checks/original-contract.json`：schematic 的标签字符串基线同步为 `cangetwet,material`（Verify.ps1 过滤 material/bullet 的既有规则仍适用）。
+- 版本 1.0.3：Plugin.cs BepInPlugin/ModVersion；AssemblyInfo.cs File/Assembly 1.0.3.0、Informational 1.0.3+fixed-recipe-slots；Template/MyPluginInfo.cs PLUGIN_VERSION。README 顶部加 1.0.3 节并更正 1.0.2 的说明；CHANGE.md 顶部加 2026-12-22 节；交接文档 ETR 版本行改 1.0.3。
+- 环境无 pwsh：用 `dotnet tool install --tool-path E:\临时\临时文件\pwsh_tool PowerShell --version 7.5.2` 安装便携 pwsh 7.5.2，再在 Git Bash 运行 `PWSH=E:/临时/临时文件/pwsh_tool/pwsh.exe ./build.sh all 'E:/Steam/steamapps/common/Casualties Unknown'`。结果：24,744 项配方断言 PASS、65 项实际 HarmonyX 激活检查 PASS、标准版/单文件版均 0 警告 0 错误，Verify.ps1（含组件 material 标签与升级袋单件上限）/ VerifyDden.ps1 / VerifySingleFile.ps1 均 PASS。输出 dist/EnhancedTools.Rewrite/EnhancedTools.Rewrite（标准）与 dist/EnhancedTools.Rewrite-SingleFile。
+- 反编译 1.0.3 标准 DLL 核对：3 处 `TagRestriction = new string[2] { "material", "bullet" }`；`tags = "cangetwet,material"`；标准 DLL 214016 B hash 0BCC7C9549D4E35D7062BA69FB15D1C4B3C8B7849F130DC1441E3F3D13EA1670，单文件 288256 B hash B2A0BAC05734533E0A8012C0576064ED12A8155278405304E25C2D9CADA0600F。
+- 部署：游戏已退出；已备份旧 1.0.2 `E:\临时\临时文件\_backup_EnhancedTools.Rewrite_1.0.2.dll`，并把标准版 1.0.3 DLL 覆盖到客机 `BepInEx\plugins\EnhancedTools.Rewrite\EnhancedTools.Rewrite.dll` 与专服 `server\BepInEx\plugins\EnhancedTools.Rewrite\EnhancedTools.Rewrite.dll`（两边都原为标准版 214016 B；版本 1.0.3.0 / 同 hash）。未实机，未推送。

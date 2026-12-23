@@ -422,6 +422,70 @@ namespace EmbeddedShrapnelOverhaul
         }
     }
 
+    // ------------------------------------------------------------------------------------------------
+    // DamagingCrate.OnCollisionEnter2D: a falling stalactite strikes a player's limb. That method is
+    // the shared hit code of ordinary "stalactite" and ice "icestalactite" (both type == 1), so the
+    // source is identified by the sibling BuildingEntity.id. Only ordinary stalactite is handled here.
+    // The original damage is left untouched; the prefix snapshots the target limb's musleHealth
+    // before it is hit. The postfix only enters the roll when this hit really lowered musleHealth
+    // (the original passed its speed/type guards and applied damage) by at least 15 points.
+    // Then 70% chance, then 1-2 stalactite shards.
+    // ------------------------------------------------------------------------------------------------
+    [HarmonyPatch(typeof(DamagingCrate), "OnCollisionEnter2D")]
+    internal static class StalactiteHitPatch
+    {
+        private const string NormalStalactiteId = "stalactite";
+        private const float ShardChance = 0.7f;
+        private const float MinMuscleLoss = 15f;
+
+        private static Limb _pendingLimb;
+        private static float _beforeMuscle;
+        private static bool _pending;
+
+        [HarmonyPrefix]
+        private static bool Prefix(DamagingCrate __instance, Collision2D collision)
+        {
+            _pending = false;
+            _pendingLimb = null;
+            if (__instance == null || collision == null || collision.gameObject == null) return true;
+            try
+            {
+                BuildingEntity build = __instance.GetComponent<BuildingEntity>();
+                if (build == null || build.id != NormalStalactiteId) return true;
+                Limb limb = Body.LimbFromObject(collision.gameObject, collision.GetContact(0).point);
+                if (limb == null) return true;
+                _pendingLimb = limb;
+                _beforeMuscle = limb.muscleHealth;
+                _pending = true;
+            }
+            catch (Exception ex)
+            {
+                _pending = false;
+                _pendingLimb = null;
+                if (Plugin.DebugLog) Plugin.LogWarning("[Embedded Shrapnel Overhaul] stalactite snapshot failed: " + ex.Message);
+            }
+            return true;
+        }
+
+        [HarmonyPostfix]
+        private static void Postfix(DamagingCrate __instance, Collision2D collision)
+        {
+            if (!_pending) return;
+            _pending = false;
+            Limb limb = _pendingLimb;
+            _pendingLimb = null;
+            if (limb == null) return;
+            // Only a hit that actually lowered musleHealth by at least 15 points may roll.
+            // Early returns of the original (slow fall, relative speed <= 6, ...) leave it unchanged.
+            float musleLoss = _beforeMuscle - limb.muscleHealth;
+            if (musleLoss < MinMuscleLoss) return;
+            if (UnityEngine.Random.value >= ShardChance) return;
+            if (Plugin.DebugLog)
+                Plugin.LogInfo("[Embedded Shrapnel Overhaul] ordinary stalactite hit: limb=" + limb.body.name + " musleLoss=" + musleLoss + " beforeMuscle=" + _beforeMuscle + " afterMuscle=" + limb.muscleHealth);
+            ShrapnelNetwork.Gain(limb, ShardSource.Stalactite);
+        }
+    }
+
     /// <summary>Called every frame from ShrapnelNetwork.Tick; restores limbs parked by a prefix whose postfix did not run (e.g. an exception path).</summary>
     internal static class ShardPatchRecover
     {

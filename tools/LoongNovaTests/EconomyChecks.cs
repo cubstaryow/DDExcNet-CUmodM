@@ -90,7 +90,8 @@ internal static class EconomyChecks
     internal static void Inspect(AssemblyDefinition assembly,Action<bool,string> check)
     {
         var types=assembly.MainModule.Types;
-        var awake=types.Single(t=>t.Name=="LoongNovaPlugin").Methods.Single(m=>m.Name=="Awake").Body.Instructions;
+        var awake=types.Single(t=>t.Name=="LoongNovaPlugin").Methods.Concat(types.Single(t=>t.Name=="LoongNovaPlugin").NestedTypes.SelectMany(nt=>nt.Methods))
+            .Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions).ToList();
         foreach(string name in new[]{"MedicalTradePatch","InjectorGrip","DrillPodSource"})
             check(awake.Any(i=>i.Operand is TypeReference t&&t.Name==name),"The plugin must install the actual trading/pose/drill-pod integration: "+name);
         var give=types.Single(t=>t.Name=="CannonSpawnAmmo").Methods.Single(m=>m.Name=="Give").Body.Instructions;

@@ -531,15 +531,9 @@ namespace DDEN.Shared
                 {
                     DrawDropdownTrigger(field, entry, value, ddOptions, ddLabels, true);
                 }
-                else if (value is int i && entry.SettingType == typeof(int))
+                else if ((value is int && entry.SettingType == typeof(int)) || value is float)
                 {
-                    string txt = TextField(field, i.ToString());
-                    if (int.TryParse(txt, out int ni) && ni != i) entry.BoxedValue = ni;
-                }
-                else if (value is float f)
-                {
-                    string txt = TextField(field, f.ToString("0.###"));
-                    if (float.TryParse(txt, out float nf) && Math.Abs(nf - f) > 0.0001f) entry.BoxedValue = nf;
+                    ConfigNumberField(field, entry, value);
                 }
                 else if (value is KeyboardShortcut ks)
                 {
@@ -709,30 +703,15 @@ namespace DDEN.Shared
         private static IDdenModuleGate _gate;
         private static float _until;
 
-        // 只绑「单键」：不接受组合键，也不能绑成空。这两条是硬约束：
-        //   · 修饰键本身不当主键（Shift/Ctrl/Alt/Win）—— 否则此后按住它就触发；
-        //   · 鼠标键不当主键 —— 界面上点一下就会触发；
-        //   · 捕获里按下任何键都只写一个 KeyCode，写不出组合，也不会写成 None。
-        private static readonly KeyCode[] ModifierKeys =
-        {
-            KeyCode.LeftControl, KeyCode.RightControl, KeyCode.LeftShift, KeyCode.RightShift,
-            KeyCode.LeftAlt, KeyCode.RightAlt, KeyCode.LeftCommand, KeyCode.RightCommand,
-            KeyCode.LeftWindows, KeyCode.RightWindows
-        };
-
-        private static readonly KeyCode[] Reserved =
-        {
-            KeyCode.LeftShift, KeyCode.RightShift, KeyCode.LeftControl, KeyCode.RightControl,
-            KeyCode.LeftAlt, KeyCode.RightAlt, KeyCode.LeftCommand, KeyCode.RightCommand,
-            KeyCode.LeftWindows, KeyCode.RightWindows, KeyCode.AltGr,
-            KeyCode.Mouse0, KeyCode.Mouse1, KeyCode.Mouse2, KeyCode.Mouse3,
-            KeyCode.Mouse4, KeyCode.Mouse5, KeyCode.Mouse6
-        };
+        private static ShortcutCapture _capture;
+        private static readonly Func<KeyCode, bool> KeyDown = Input.GetKeyDown;
+        private static readonly Func<KeyCode, bool> Held = Input.GetKey;
 
         public static bool Active => _target != null;
 
         public static void Begin(ConfigEntryBase entry)
         {
+            _capture = new ShortcutCapture();
             _target = entry;
             _policy = null; _gate = null;
             foreach (var module in DdenHub.Modules)
@@ -750,31 +729,15 @@ namespace DDEN.Shared
             if (_target == null) return;
             bool editable = _gate?.ModuleEnabled ?? true;
             if (!(_policy?.CanEditConfig(_target, editable) ?? editable)) { _target = null; return; }
-            if (Time.realtimeSinceStartup > _until)
+            if (!Application.isFocused || Time.realtimeSinceStartup > _until)
             {
                 _target = null;
                 return;
             }
-            foreach (KeyCode key in Enum.GetValues(typeof(KeyCode)))
-            {
-                if (key == KeyCode.None) continue;
-                if (System.Array.IndexOf(Reserved, key) >= 0) continue;   // 修饰键/鼠标键不当主键，只能当修饰
-                if (!Input.GetKeyDown(key)) continue;
-
-                try
-                {
-                    // 允许组合键：主键 + 当前按住的修饰键（Ctrl/Alt/Shift/Win）
-                    var mods = new List<KeyCode>();
-                    foreach (KeyCode m in ModifierKeys)
-                        if (Input.GetKey(m)) mods.Add(m);
-                    _target.BoxedValue = mods.Count == 0
-                        ? new KeyboardShortcut(key)
-                        : new KeyboardShortcut(key, mods.ToArray());
-                }
-                catch (Exception ex) { Log.Warn("改键失败：" + ex.Message); }
-                _target = null;
-                return;
-            }
+            if (!_capture.TryRead(KeyDown, Held, out var shortcut)) return;
+            try { _target.BoxedValue = shortcut; }
+            catch (Exception ex) { Log.Warn("改键失败：" + ex.Message); }
+            _target = null;
         }
     }
 }

@@ -121,27 +121,36 @@ namespace DDEN.LoongNova
             if (hits == null || hits.Length == 0) return;
             Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
             var seen = new HashSet<BuildingEntity>();
+            var seenBodies = new HashSet<Body>();
             for (int i = 0; i < hits.Length; i++)
             {
                 var hit = hits[i];
                 if (hit.collider == null) continue;
-                if (Utils.GetBody(hit.collider.gameObject, out var hitBody) && hitBody == owner) continue;
+                CannonCombatHelper.TriggerScientistEscape(hit.collider.gameObject);
+                if (Utils.GetBody(hit.collider.gameObject, out var hitBody) && hitBody != null)
+                {
+                    if (hitBody == owner) continue;
+                    if (seenBodies.Add(hitBody))
+                    {
+                        var hitLimb = hit.collider.GetComponent<Limb>();
+                        CannonCombatHelper.TryDamageBody(owner, hitBody, hitLimb, hit.point, dir,
+                            profile.Creature * damageMultiplier, isBlast: false);
+                    }
+                    continue;
+                }
                 var building = hit.collider.GetComponent<BuildingEntity>();
                 if (building == null) building = hit.collider.GetComponentInParent<BuildingEntity>();
                 if (building == null || !seen.Add(building) || building.cantHit || building.indestructible || building.health <= 0)
                     continue;
-                float damage = (building.animal ? profile.Creature : profile.Structure) * damageMultiplier;
+                bool staff = CannonCombatHelper.IsStaffEntity(building);
+                float damage = (staff ? profile.Creature : profile.Structure) * damageMultiplier;
                 building.health -= damage;
                 if (building.animal)
                 {
                     building.gameObject.SendMessage("AnimalHit", damage, SendMessageOptions.DontRequireReceiver);
                     Sound.Play("gore" + UnityEngine.Random.Range(1, 6), hit.point);
-                    if (!Mp.IsRunning)
-                    {
-                        var guard = hit.transform.GetComponent<GuardScript>();
-                        if (guard != null) guard.hurtByPlayer = true;
-                    }
                 }
+                CannonCombatHelper.MarkGuardHostile(building);
                 WorldGeneration.CreateDamageNumber(hit.point, (int)damage);
             }
         }

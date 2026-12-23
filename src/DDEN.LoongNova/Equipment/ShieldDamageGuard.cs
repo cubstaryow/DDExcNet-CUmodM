@@ -44,27 +44,41 @@ namespace DDEN.LoongNova
             var assemblies = new HashSet<Assembly> { typeof(Body).Assembly };
             var mp = Reflect.Type("Together.TrapClaim");
             if (mp != null) assemblies.Add(mp.Assembly);
-            var reader = typeof(PatchProcessor).GetMethods().Single(m => m.Name == "GetOriginalInstructions" && !m.GetParameters()[1].ParameterType.IsByRef);
-            var callers = new Dictionary<MethodBase, MethodInfo[]>();
+            var callers = new Dictionary<MethodBase, List<MethodBase>>();
             var scoped = new HashSet<MethodBase>();
+            var moduleFieldProtected = new Dictionary<Module, Dictionary<int, bool>>();
+            var moduleMethodEffect = new Dictionary<Module, Dictionary<int, bool>>();
+            var moduleTokenBodyLimb = new Dictionary<Module, Dictionary<int, bool>>();
+            var moduleResolvedMethod = new Dictionary<Module, Dictionary<int, MethodBase>>();
+            var turretShoot = AccessTools.Method(typeof(TurretScript), nameof(TurretScript.Shoot));
+            var mpShootType = Reflect.Type("Together.TurretScript_Shoot_MultiplayerPatch");
             foreach (var assembly in assemblies)
             foreach (var type in assembly.GetTypes())
             {
                 // Network DTO structs are state replication, never an external attack source.
                 // HarmonyX on Unity/Mono cannot pass their by-ref instance to our object prefix.
                 if (!ScanType(type)) continue;
+                bool worldSourceType = WorldSourceType(type);
+                bool compilerGenerated = !worldSourceType && type.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false);
+                FieldInfo coroutineOwner = null;
+                if (compilerGenerated)
+                {
+                    coroutineOwner = type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+                        .FirstOrDefault(f => WorldSourceType(f.FieldType));
+                }
+                bool isMpReplay = type == mp || type == mpShootType;
                 foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
                 {
-                    if (method.ContainsGenericParameters || method.GetMethodBody() == null || method.IsSpecialName) continue;
+                    if (method.ContainsGenericParameters || method.IsSpecialName) continue;
+                    var body = method.GetMethodBody();
+                    if (body == null) continue;
                     int source = -1;
                     FieldInfo owner = null;
-                    if (!method.IsStatic && WorldSourceType(type)) source = 0;
-                    else if (!method.IsStatic && type.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false))
+                    if (!method.IsStatic && worldSourceType) source = 0;
+                    else if (!method.IsStatic && coroutineOwner != null)
                     {
-                        // Compiler-generated coroutine: recover its owning world component.
-                        owner = type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
-                            .FirstOrDefault(f => WorldSourceType(f.FieldType));
-                        if (owner != null) source = 0;
+                        owner = coroutineOwner;
+                        source = 0;
                     }
                     if (source < 0)
                     {
@@ -74,31 +88,185 @@ namespace DDEN.LoongNova
                             { source = i + (method.IsStatic ? 0 : 1); break; }
                     }
                     // MP replay helpers may inherit an authenticated attack's source from their caller.
-                    if (source < 0 && type != mp && type != Reflect.Type("Together.TurretScript_Shoot_MultiplayerPatch")
-                        && !(type == typeof(TurretScript) && method.Name == "Shoot")) continue;
-                    var original = ((IEnumerable<CodeInstruction>)reader.Invoke(null, new object[] { method, null })).ToArray();
-                    if (source >= 0) callers[method] = original.Select(c => c.operand).OfType<MethodInfo>().ToArray();
-                    if (!original.Any(ProtectedInstruction)) continue;
-                    // Ignore self-movement/animation loops which have no victim reference at all.
-                    if (!original.Any(c => c.operand is FieldInfo f && (f.DeclaringType == typeof(Body) || f.DeclaringType == typeof(Limb) || f.FieldType == typeof(Body) || f.FieldType == typeof(Limb))
-                        || c.operand is MethodInfo m && (m.DeclaringType == typeof(Body) || m.DeclaringType == typeof(Limb)
-                            || m.ReturnType == typeof(Body) || m.ReturnType == typeof(Limb)
-                            || m.IsGenericMethod && m.GetGenericArguments().Any(t => t == typeof(Body) || t == typeof(Limb))))
-                        && !method.GetParameters().Any(p => p.ParameterType == typeof(Body) || p.ParameterType == typeof(Limb)
-                            || p.ParameterType == typeof(Rigidbody2D) || p.ParameterType == typeof(Collider2D) || p.ParameterType == typeof(Collision2D))) continue;
+                    if (source < 0 && !isMpReplay && method != turretShoot) continue;
+
+                    var il = body.GetILAsByteArray();
+                    if (il == null || il.Length == 0) continue;
+
+                    var module = method.Module;
+                    if (!moduleFieldProtected.TryGetValue(module, out var fieldProtected))
+                        moduleFieldProtected[module] = fieldProtected = new Dictionary<int, bool>();
+                    if (!moduleMethodEffect.TryGetValue(module, out var methodEffect))
+                        moduleMethodEffect[module] = methodEffect = new Dictionary<int, bool>();
+                    if (!moduleTokenBodyLimb.TryGetValue(module, out var tokenBodyLimb))
+                        moduleTokenBodyLimb[module] = tokenBodyLimb = new Dictionary<int, bool>();
+                    if (!moduleResolvedMethod.TryGetValue(module, out var resolvedMethods))
+                        moduleResolvedMethod[module] = resolvedMethods = new Dictionary<int, MethodBase>();
+
+                    bool hasProtected = false;
+                    bool hasVictimRef = false;
+                    bool hasPhysicalSkip = false;
+                    List<int> calledTokens = source >= 0 ? new List<int>() : null;
+                    Type[] typeArgs = type.IsGenericType ? type.GetGenericArguments() : null;
+                    Type[] methodArgs = method.IsGenericMethod ? method.GetGenericArguments() : null;
+
+                    int pos = 0;
+                    int len = il.Length;
+                    while (pos < len)
+                    {
+                        byte op = il[pos++];
+                        bool isPrefix = op == 0xFE;
+                        byte op2 = isPrefix && pos < len ? il[pos++] : (byte)0;
+
+                        if (!isPrefix)
+                        {
+                            if (op == 0x7D && pos + 4 <= len) // stfld
+                            {
+                                int token = BitConverter.ToInt32(il, pos);
+                                pos += 4;
+                                if (!fieldProtected.TryGetValue(token, out bool prot))
+                                {
+                                    bool isBodyLimb = false;
+                                    try
+                                    {
+                                        var f = module.ResolveField(token, typeArgs, methodArgs);
+                                        if (f != null)
+                                        {
+                                            isBodyLimb = IsBodyOrLimbField(f);
+                                            prot = (f.DeclaringType == typeof(Body) || f.DeclaringType == typeof(Limb))
+                                                && ShieldDamageRules.Rule(f.Name) != 0
+                                                && (f.FieldType == typeof(float) || f.FieldType == typeof(int) || f.FieldType == typeof(bool));
+                                            if (f.Name == "hearingLoss" || f.Name == "temperature" || f.Name == "radiationSickness"
+                                                || f.Name == "septicShock" || f.Name == "fibrillationProgress")
+                                                tokenBodyLimb[token] = isBodyLimb;
+                                        }
+                                    }
+                                    catch { prot = false; }
+                                    fieldProtected[token] = prot;
+                                    if (!tokenBodyLimb.ContainsKey(token)) tokenBodyLimb[token] = isBodyLimb;
+                                }
+                                if (prot) hasProtected = true;
+                                if (tokenBodyLimb.TryGetValue(token, out bool bl) && bl) hasVictimRef = true;
+                                if (!hasPhysicalSkip && prot)
+                                {
+                                    try
+                                    {
+                                        var f = module.ResolveField(token, typeArgs, methodArgs);
+                                        if (f != null && (f.Name == "hearingLoss" || f.Name == "temperature" || f.Name == "radiationSickness"
+                                            || f.Name == "septicShock" || f.Name == "fibrillationProgress"))
+                                            hasPhysicalSkip = true;
+                                    }
+                                    catch { }
+                                }
+                                continue;
+                            }
+                            if ((op == 0x7B || op == 0x7C || op == 0x7E || op == 0x7F || op == 0x80) && pos + 4 <= len) // ldfld/ldflda/ldsfld/ldsflda/stsfld
+                            {
+                                int token = BitConverter.ToInt32(il, pos);
+                                pos += 4;
+                                if (!hasVictimRef)
+                                {
+                                    if (!tokenBodyLimb.TryGetValue(token, out bool bl))
+                                    {
+                                        try { bl = IsBodyOrLimbField(module.ResolveField(token, typeArgs, methodArgs)); }
+                                        catch { bl = false; }
+                                        tokenBodyLimb[token] = bl;
+                                    }
+                                    if (bl) hasVictimRef = true;
+                                }
+                                continue;
+                            }
+                            if ((op == 0x28 || op == 0x6F) && pos + 4 <= len) // call / callvirt
+                            {
+                                int token = BitConverter.ToInt32(il, pos);
+                                pos += 4;
+                                if (calledTokens != null) calledTokens.Add(token);
+                                if (!methodEffect.TryGetValue(token, out bool eff))
+                                {
+                                    bool isBodyLimb = false;
+                                    try
+                                    {
+                                        var m = module.ResolveMethod(token, typeArgs, methodArgs) as MethodInfo;
+                                        resolvedMethods[token] = m;
+                                        if (m != null)
+                                        {
+                                            isBodyLimb = IsBodyOrLimbMethod(m);
+                                            eff = op == 0x28 || op == 0x6F;
+                                            eff = eff && !m.IsStatic && m.ReturnType == typeof(void)
+                                                && Effects.Contains(m.Name) && typeof(Component).IsAssignableFrom(m.DeclaringType);
+                                        }
+                                    }
+                                    catch { eff = false; }
+                                    methodEffect[token] = eff;
+                                    tokenBodyLimb[token] = isBodyLimb;
+                                }
+                                if (eff) hasProtected = true;
+                                if (tokenBodyLimb.TryGetValue(token, out bool bl) && bl) hasVictimRef = true;
+                                continue;
+                            }
+                            if (op == 0x45 && pos + 4 <= len) // switch
+                            {
+                                int count = BitConverter.ToInt32(il, pos);
+                                pos += 4 + Math.Max(0, count) * 4;
+                                continue;
+                            }
+                            pos += OperandSize(op);
+                        }
+                        else
+                        {
+                            if (op2 == 0x06 && pos + 4 <= len) // ldftn
+                            {
+                                int token = BitConverter.ToInt32(il, pos);
+                                pos += 4;
+                                if (calledTokens != null) calledTokens.Add(token);
+                                continue;
+                            }
+                            pos += PrefixOperandSize(op2);
+                        }
+                    }
+
+                    if (calledTokens != null && calledTokens.Count > 0)
+                    {
+                        var list = new List<MethodBase>(calledTokens.Count);
+                        for (int i = 0; i < calledTokens.Count; i++)
+                        {
+                            int tok = calledTokens[i];
+                            if (!resolvedMethods.TryGetValue(tok, out var m))
+                            {
+                                try { m = module.ResolveMethod(tok, typeArgs, methodArgs); }
+                                catch { m = null; }
+                                resolvedMethods[tok] = m;
+                            }
+                            if (m != null) list.Add(m);
+                        }
+                        callers[method] = list;
+                    }
+
+                    if (!hasProtected) continue;
+                    if (!hasVictimRef && !method.GetParameters().Any(p => p.ParameterType == typeof(Body) || p.ParameterType == typeof(Limb)
+                        || p.ParameterType == typeof(Rigidbody2D) || p.ParameterType == typeof(Collider2D) || p.ParameterType == typeof(Collision2D))) continue;
+
                     Sources[method] = source;
                     if (owner != null) Owners[method] = owner;
-                    PhysicalMethods[method] = !original.Any(c => c.opcode == OpCodes.Stfld && c.operand is FieldInfo f
-                        && (f.Name == "hearingLoss" || f.Name == "temperature" || f.Name == "radiationSickness"
-                            || f.Name == "septicShock" || f.Name == "fibrillationProgress"));
-                    harmony.Patch(method, transpiler: new HarmonyMethod(typeof(ShieldDamageGuard), nameof(GuardWrites)));
+                    PhysicalMethods[method] = !hasPhysicalSkip;
+                    bool attachFeedback = !(type == typeof(TurretScript) && method.Name == "Shoot")
+                        && !(type == mp && method.Name == "ApplyBoomLimb")
+                        && method.Name != "ApplyShootDamages";
+                    // Single Harmony.Patch call merges transpiler + feedback prefix/finalizer to avoid double DMD rebuilds.
+                    if (attachFeedback)
+                    {
+                        string pfx = !method.IsStatic ? "InstanceSource" : method.GetParameters().Length > 0 ? "StaticSource" : "NoSource";
+                        harmony.Patch(method,
+                            prefix: ShieldFeedback.PrefixMethod(pfx),
+                            transpiler: new HarmonyMethod(typeof(ShieldDamageGuard), nameof(GuardWrites)),
+                            finalizer: ShieldFeedback.FinalizerMethod());
+                    }
+                    else
+                    {
+                        harmony.Patch(method, transpiler: new HarmonyMethod(typeof(ShieldDamageGuard), nameof(GuardWrites)));
+                    }
                     PatchedMethods++;
                     scoped.Add(method);
-                    // These entry points already own a projectile/replay transaction scope.
-                    if (!(type == typeof(TurretScript) && method.Name == "Shoot")
-                        && !(type == mp && method.Name == "ApplyBoomLimb")
-                        && method.Name != "ApplyShootDamages")
-                        ShieldFeedback.Attach(harmony, method, !method.IsStatic ? "InstanceSource" : method.GetParameters().Length > 0 ? "StaticSource" : "NoSource");
                 }
             }
             // Follow calls (including ldftn callbacks) back to their world-source entry point.
@@ -114,6 +282,49 @@ namespace DDEN.LoongNova
                         scoped.Add(pair.Key); changed = true;
                     }
             } while (changed);
+        }
+        private static bool IsBodyOrLimbField(FieldInfo f) => f != null &&
+            (f.DeclaringType == typeof(Body) || f.DeclaringType == typeof(Limb) || f.FieldType == typeof(Body) || f.FieldType == typeof(Limb));
+        private static bool IsBodyOrLimbMethod(MethodInfo m) => m != null &&
+            (m.DeclaringType == typeof(Body) || m.DeclaringType == typeof(Limb)
+             || m.ReturnType == typeof(Body) || m.ReturnType == typeof(Limb)
+             || (m.IsGenericMethod && m.GetGenericArguments().Any(t => t == typeof(Body) || t == typeof(Limb))));
+        private static int OperandSize(byte op)
+        {
+            switch (op)
+            {
+                case 0x0E: case 0x0F: case 0x10: case 0x11: case 0x12: case 0x13:
+                case 0x1F: case 0x2B: case 0x2C: case 0x2D: case 0x2E: case 0x2F:
+                case 0x30: case 0x31: case 0x32: case 0x33: case 0x34: case 0x35:
+                case 0x36: case 0x37: case 0xDE:
+                    return 1;
+                case 0x20: case 0x22: case 0x27: case 0x29:
+                case 0x38: case 0x39: case 0x3A: case 0x3B: case 0x3C: case 0x3D:
+                case 0x3E: case 0x3F: case 0x40: case 0x41: case 0x42: case 0x43:
+                case 0x44: case 0x70: case 0x71: case 0x72: case 0x73: case 0x74:
+                case 0x75: case 0x79: case 0x81: case 0x8C: case 0x8D: case 0x8F:
+                case 0xA3: case 0xA4: case 0xA5: case 0xC2: case 0xC6: case 0xD0:
+                case 0xDD:
+                    return 4;
+                case 0x21: case 0x23:
+                    return 8;
+                default:
+                    return 0;
+            }
+        }
+        private static int PrefixOperandSize(byte op2)
+        {
+            switch (op2)
+            {
+                case 0x09: case 0x0A: case 0x0B: case 0x0C: case 0x0D: case 0x0E:
+                    return 2;
+                case 0x07: case 0x15: case 0x16: case 0x1C:
+                    return 4;
+                case 0x12: case 0x19:
+                    return 1;
+                default:
+                    return 0;
+            }
         }
         private static bool ProtectedInstruction(CodeInstruction code)
         {

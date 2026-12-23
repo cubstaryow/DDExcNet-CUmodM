@@ -20,7 +20,7 @@ namespace UnityEngine
     {
         public static string Focused;
         public static string GetNameOfFocusedControl() => Focused;
-        public static void SetNextControlName(string name) { }
+        public static string NextControl; public static void SetNextControlName(string name) { NextControl = name; }
     }
 }
 namespace DDEN.Shared
@@ -52,12 +52,12 @@ namespace DDEN.Shared
         public static ConfigEntryBase Target;
         public static void Begin(ConfigEntryBase target) { Target = target; Active = true; }
     }
-    public static class DdenUI
+    public static partial class DdenUI
     {
         public const float ConfigRowHeight = 46;
         public static object Row = new(), Sub = new();
         public static UnityEngine.Color Warn = new(1, .6f, .3f), Accent = new(.3f, .7f, 1);
-        public static string NextText;
+        public static string NextText, LastText;
         public static bool ClickButton, ClickCheck;
         public static List<string> Labels = new();
         public static void Section(UnityEngine.Rect r, string text) => Labels.Add(text);
@@ -67,7 +67,7 @@ namespace DDEN.Shared
         public static string ElideToWidth(string text, float w, object style = null) => text;
         public static bool CheckBoxLabeled(UnityEngine.Rect r, bool value, string text) { Labels.Add(text); bool clicked = ClickCheck; ClickCheck = false; return clicked ? !value : value; }
         public static bool Button(UnityEngine.Rect r, string text) { Labels.Add(text); bool clicked = ClickButton; ClickButton = false; return clicked; }
-        public static string TextField(UnityEngine.Rect r, string text) { var next = NextText; NextText = null; return next ?? text; }
+        public static string TextField(UnityEngine.Rect r, string text) { LastText = text; var next = NextText; NextText = null; return next ?? text; }
         public static void Hover(UnityEngine.Rect r, string text) { }
     }
 }

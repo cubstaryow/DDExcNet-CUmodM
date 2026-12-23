@@ -95,7 +95,9 @@ namespace DDEN.LoongNova
                     float angle = profile.Spread > 0 ? UnityEngine.Random.Range(-profile.Spread, profile.Spread) : 0;
                     Vector2 pelletAim = Quaternion.Euler(0, 0, angle) * aim;
                     var fire = new FireInfo { pos = origin, dir = pelletAim, structureDamage = profile.Structure * damageMultiplier,
-                        animalDamage = profile.Creature * damageMultiplier, doTinnitus = false, ignoreBody = !Mp.IsRunning };
+                        animalDamage = profile.Creature * damageMultiplier, doTinnitus = false,
+                        ignoreBody = !Mp.IsRunning,
+                        ignoreTrans = null };
                     Vector2 end;
                     if (profile.Effect == CannonEffect.Revive) end = CannonRevival.Fire(body, origin, pelletAim, profile);
                     else if (profile.Effect != CannonEffect.None) end = CannonUtility.Fire(body, origin, pelletAim, profile);
@@ -103,8 +105,14 @@ namespace DDEN.LoongNova
                     else
                     {
                         PulseVisual.Begin(fire);
-                        try { if (Mp.IsRunning) MultiplayerCombat.Fire(gun, body, fire); else TurretScript.Shoot(fire); }
+                        try
+                        {
+                            if (Mp.IsRunning) MultiplayerCombat.Fire(gun, body, fire);
+                            else TurretScript.Shoot(fire);
+                        }
                         finally { end = PulseVisual.End(); }
+                        if (id == CannonAmmoState.BioId)
+                            CannonCombatHelper.ApplyBioStaffBonus(body, origin, pelletAim, ref end, profile.Creature * damageMultiplier);
                     }
                     segments.Add(new JObject { ["gun"] = NetworkAccess.Id(gun.Item), ["x"] = origin.x, ["y"] = origin.y,
                         ["dx"] = pelletAim.x, ["dy"] = pelletAim.y, ["ex"] = end.x, ["ey"] = end.y, ["feedback"] = pellet == 0, ["cannon"] = true });

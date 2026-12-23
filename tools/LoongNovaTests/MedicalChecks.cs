@@ -415,9 +415,13 @@ internal static class MedicalChecks
             "Both injector sprites must retain their common frame so the gun body stays still during loading");
         check(medicalRegister.Body.Instructions.Count(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="MoodleRegistry")==9,
             "Coma, local treatment, Dragon Life Blessing, healing fields and raw plasma aftereffect must all have native-style status displays");
-        check(types.Single(t=>t.Name=="LoongNovaPlugin").Methods.Single(m=>m.Name=="Awake").Body.Instructions.Any(i=>i.Operand is TypeReference t&&t.Name=="RawDragonPlasmaPatch")
-            && types.Single(t=>t.Name=="LoongNovaPlugin").Methods.Single(m=>m.Name=="Awake").Body.Instructions.Any(i=>i.Operand is TypeReference t&&t.Name=="RawDragonPlasmaLastStandPatch"),
-            "The real plugin must install both raw dragon plasma update and last-stand patches");
+        var pluginInstructions = types.Single(t=>t.Name=="LoongNovaPlugin").Methods.Concat(types.Single(t=>t.Name=="LoongNovaPlugin").NestedTypes.SelectMany(nt=>nt.Methods))
+            .Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions).ToList();
+        var bodyDispatcher = types.Single(t=>t.Name=="BodyUpdateDispatcher").Methods.Single(m=>m.Name=="After").Body.Instructions;
+        check(pluginInstructions.Any(i=>i.Operand is TypeReference t&&t.Name=="BodyUpdateDispatcher")
+            && bodyDispatcher.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="RawDragonPlasmaEffects"&&m.Name=="Tick")
+            && pluginInstructions.Any(i=>i.Operand is TypeReference t&&t.Name=="RawDragonPlasmaLastStandPatch"),
+            "The real plugin must install BodyUpdateDispatcher (ticking raw dragon plasma) and last-stand patches");
         var lsPatch=types.Single(t=>t.Name=="RawDragonPlasmaLastStandPatch");
         check(lsPatch.CustomAttributes.Any(a=>a.AttributeType.Name=="HarmonyPatch"&&a.ConstructorArguments.Any(x=>x.Value as string=="TryLastStand"))
             && lsPatch.Methods.Single(m=>m.Name=="After").Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="RawDragonPlasmaEffects"&&m.Name=="Clear"),

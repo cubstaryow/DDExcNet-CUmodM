@@ -11,6 +11,7 @@
     <Reference Include="Newtonsoft.Json"><HintPath>$(ManagedDir)/Newtonsoft.Json.dll</HintPath><Private>true</Private></Reference>
     <Reference Include="Mono.Cecil"><HintPath>$(BepInExCoreDir)/Mono.Cecil.dll</HintPath><Private>true</Private></Reference>
     <Compile Include="$(ManagerSourceDir)/ManagerText.cs" Link="ManagerText.cs" />
+    <Compile Include="../../src/DDEN.Shared/ConfigNumberField.cs" />
     <Compile Include="$(ManagerSourceDir)/ManagerConfigUI.cs" Link="ManagerConfigUI.cs" />
     <Compile Include="../../src/DDEN.Shared/ModuleVersions.cs" Link="ModuleVersions.cs" />
     <Compile Include="$(ManagerSourceDir)/ModuleVersionCatalog.cs" Link="ModuleVersionCatalog.cs" />

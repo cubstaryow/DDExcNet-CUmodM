@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using BepInEx.Configuration;
 using DDEN.Shared;
 using UnityEngine;
@@ -10,7 +9,6 @@ namespace DDExcNet.CUmodM
     /// <summary>Only the manager's own settings. All controls write the original entries, never translated proxies.</summary>
     internal static class ManagerConfigUI
     {
-        private static readonly Dictionary<ConfigEntryBase, string> NumberBuffers = new Dictionary<ConfigEntryBase, string>();
         internal static bool Experimental(ConfigEntryBase entry) => DdenDocs.IsExperimental(entry);
 
         internal static float Draw(Rect area, IEnumerable<ConfigEntryBase> entries)
@@ -56,19 +54,8 @@ namespace DDExcNet.CUmodM
                     if (DdenUI.Button(field, language == ManagerLanguage.English ? "English" : "简体中文"))
                         entry.BoxedValue = language == ManagerLanguage.English ? ManagerLanguage.Chinese : ManagerLanguage.English;
                 }
-                else if (value is float f)
-                {
-                    string control = "dden.manager." + entry.Definition.Section + "/" + entry.Definition.Key;
-                    if (!NumberBuffers.TryGetValue(entry, out var buffer) || GUI.GetNameOfFocusedControl() != control)
-                        buffer = f.ToString("0.###", CultureInfo.InvariantCulture);
-                    GUI.SetNextControlName(control);
-                    buffer = DdenUI.TextField(field, buffer);
-                    NumberBuffers[entry] = buffer;
-                    if ((float.TryParse(buffer, NumberStyles.Float, CultureInfo.InvariantCulture, out float next)
-                        || float.TryParse(buffer, NumberStyles.Float, CultureInfo.CurrentCulture, out next))
-                        && !float.IsNaN(next) && !float.IsInfinity(next) && Math.Abs(next - f) > 0.0001f)
-                        entry.BoxedValue = next;
-                }
+                else if (value is float || value is int)
+                    DdenUI.ConfigNumberField(field, entry, value);
                 else if (value is KeyboardShortcut shortcut)
                 {
                     if (DdenUI.Button(field, KeyCapture.Active ? ManagerText.Get("control.capture") : shortcut.ToString())) KeyCapture.Begin(entry);

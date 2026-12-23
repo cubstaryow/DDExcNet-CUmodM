@@ -1,5 +1,25 @@
 # Embedded Shrapnel Overhaul 变更记录（原 ShrapnelVariants）
 
+## v1.2.6 · 2026-12-21
+
+按梦角新调整的分布表与普通钟乳石破片需求：
+
+**分布调整（`ShrapnelProfiles`）**
+- 地雷爆炸 `MineExplosion`：4–5 片；80% 金属/20% 木头 → **60% 金属、20% 木头、20% 玻璃**。
+- 受损炮塔自毁 `TurretExplosion`：4–5 片；90% 金属/10% 木头 → **80% 金属、10% 木头、10% 玻璃**。
+- 通用爆炸 `GenericExplosion`：4–5 片，木头/金属/玻璃随机（各 1/3，分布项按此顺序排列，概率不变）。
+- 其余保持不变：踩玻璃 3–5 玻璃；灯泡破碎 2–4 玻璃；炮塔/枪地雷/陷阱 4–5 金属；炸药爆炸 4–5 木头；注射器事故 1 金属；员工手枪命中 1–2 金属。
+
+**普通钟乳石（stalactite）坠落命中破片**
+- 先查实机：普通 `stalactite` 与冰 `icestalactite` 共用 `DamagingCrate.OnCollisionEnter2D`；prefab 中两者的该脚本组件均为 `type = 1`、`stalactiteHitSound = "stalactitehit"`（序列化字节除所属物件引用外完全一致），即命中扣血代码同一份。两者只在另一组件 `StalactiteDropper.behaviour`（普通 0 / 冰 1）、贴图/名称及 `BuildingEntity` 数据（普通血 200 / 冰 100）上有别。
+- 新增 `ShrapnelPatches.cs` 的 `StalactiteHitPatch`：`[HarmonyPatch(typeof(DamagingCrate), "OnCollisionEnter2D")]` Prefix/Postfix。用同一 Gameobject 的 `BuildingEntity.id == "stalactite"` 只认普通钟乳石（冰 `icestalactite` 不触发）。
+- Prefix 用与原方法相同的 `Body.LimbFromObject(collision.gameObject, collission.GetContact(0).point)` 记下目标肢体及 `muscleHealth` 快照；Postfix 计算本次肌肉健康度实际扣除量 `musleLoss = beforeMuscle - afterMuscle`，**只有 `musleLoss >= 15`（扣除 15 点以上）才进入判定**；原方法提前返回/未真正扣血时 `musleLoss` 为 0 不会触发。**不重复扣生命、不改变原伤害**。通过门槛后 `UnityEngine.Random.value < 0.7f`（70%）才 `ShrapnelNetwork.Gain(limb, ShardSource.Stalactite)`；未中则 0 片。
+- 新档位 `ShrapnelProfiles.Stalactite = ShrapnelProfile(1, 2, (Stalactite, 1f))`：命中成功时 1–2 片，100% 钟乳石破片；仍受每肢 15 片上限与主机权威同步约束。
+- 贴图：`Resources/Embedded/stalactiteSplinter.png` 来自 `E:\临时\Embedded Shrapnel Overhaul\贴图\钟乳石破片.png`（1769 B，26×138 RGBA 8-bit 标准 PNG，CRC 正常，SHA256 `A03F2572…A41B3275`）；`Plugin` 增加 `StalactiteSprite` 加载，`ResolveSprite` 对 `ShrapnelVisualCategory.Stalactite` 返回它。
+- 枚举追加（旧值不动）：`ShrapnelVisualCategory.Stalactite = 3`；`ShardSource.Stalactite = 10`；`ProfileOf`、`IsClientSourceAllowed`、主机广播与客机 `HandleState` 的材质过滤（<= Stalactite）同步接受 3/10。
+- 版本 1.2.6（程序集 / 文件 1.2.6.0）；csproj 加入第三个内嵌资源；GUID、频道名、消息字节布局不变。
+- 验证：仓库与工作区清 `bin`/`obj` 全量 Release 重建 0 警告 0 错误；DLL 含三张内嵌 PNG；**尚未实机**。需测：普通钟乳石实际扣血命中且肌肉健康度扣除 ≥15 点时约 70% 留 1–2 片钟乳石破片、30% 不留、无额外扣血；肌肉扣除不足 15 点、未命中、慢速、冰钟乳石都不触发；新贴图在拔片界面显示且能拔出；联机单客机正常；地雷/炮塔自毁材质比例符合新表。
+
 ## v1.2.5 · 2026-12-20
 
 按梦角要求：模组**改为真正的软依赖**（不装 Together 单机也能用），并把上轮代码审计列出的高 / 中优先级问题全部修掉；**每肢体碎片上限 = 15**。

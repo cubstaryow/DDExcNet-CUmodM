@@ -119,8 +119,12 @@ internal static class RegrowthChecks
     internal static void Inspect(AssemblyDefinition assembly,Action<bool,string> check)
     {
         var types=assembly.MainModule.Types;
-        var awake=types.Single(t=>t.Name=="LoongNovaPlugin").Methods.Single(m=>m.Name=="Awake").Body.Instructions;
-        check(awake.Any(i=>i.Operand is TypeReference t&&t.Name=="LimbGrowthPatch"),"The actual plugin must install delayed growth updates");
+        var pluginIns=types.Single(t=>t.Name=="LoongNovaPlugin").Methods.Concat(types.Single(t=>t.Name=="LoongNovaPlugin").NestedTypes.SelectMany(nt=>nt.Methods))
+            .Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions).ToList();
+        var bodyAfter=types.Single(t=>t.Name=="BodyUpdateDispatcher").Methods.Single(m=>m.Name=="After").Body.Instructions;
+        check(pluginIns.Any(i=>i.Operand is TypeReference t&&t.Name=="BodyUpdateDispatcher")
+            && bodyAfter.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="LimbGrowthPatch"&&m.Name=="Grow"),
+            "The actual plugin must install delayed growth updates via BodyUpdateDispatcher");
         var restore=types.Single(t=>t.Name=="PartialRegrowth").Methods.Single(m=>m.Name=="Restore").Body.Instructions;
         check(!restore.Any(i=>i.Operand is MethodReference m&&m.Name=="Reattach")&&restore.Any(i=>i.Operand as string=="RestoreDetachedLimb")
             &&restore.Any(i=>i.Operand as string=="RebindLimbHinges"),"Partial growth must avoid whole-arm recovery and reuse native MP physics repairs");

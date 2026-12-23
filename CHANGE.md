@@ -1,3 +1,12 @@
+## 2026-12-23 · 套件 1.10.2 发布：龙域武库性能优化、组合键热键与数值输入改进
+
+- **版本**：LoongNova 1.2.8→**1.2.9**、Shared 2.0.5→**2.0.6**、管理器 2.1.5→**2.1.6**；MPfix 1.9.5、性能跟踪器 2.3.3／增强 0.2.3-alpha、存档编辑器 2.0.3-beta、UnitListMgr 1.0.0-beta、ServerManager 1.0.3-beta（Support／SteamBridge 0.1.10-alpha、Isolation 0.1.2-alpha）、ModManager 1.0.2（ModLoader 0.1.4-alpha）未改动。同步各 csproj、LoongNova `ReleaseVersion`、管理器 `BepInPlugin`／`ModuleVersionCatalog`（loongnova=1.2.9、ManagerRelease=2.1.6、SharedRelease=2.0.6）、LoongNova 校对版本及 README／component-versions／development／release-page／INSTALL 与离线断言；管理器自身版本不因仅更新目录记录而升级的惯例，本次因纳入管理器代码改动而升到 2.1.6。
+- **龙域武库（LoongNova 1.2.9）性能优化**：新增 `BodyUpdateDispatcher`，把 `Body.Update` 上 8 个独立效果补丁合并为单一入口，减少启动期 Harmony DMD 重编译；`LoongNovaPlugin` 按保存兼容、核心、武器、装备、医疗、护盾、世界与流体分域隔离安装补丁并记录启动耗时。`ShieldDamageGuard` 把转译器与反馈前缀／终结器合并为一次 `Harmony.Patch`，避免重复 DMD 重建。`DronePathfinder` 改用线程静态、代次标记的复用缓冲区，每次寻路避免约 34 KB 临时数组分配；`CompanionDrone` 缓存世界方块网格与 `LayerMask`、寻路节流至约 0.35 秒且目标移动不超过 1.2 格时沿用路径、哨兵索敌约 0.12 秒一次、耗电按 0.1 合批。`MicroSpaceCrate` 电量镜像仅在权威端跨越边界或变化 ≥1% 时写入，避免 60 Hz 浮点漂移触发 Together `ItemSync`；读请求与控制请求分桶，控制操作不再被读请求阻塞。
+- **龙域武库同期改动**：新增材料收纳箱 v2（容量 48u、单件上限 2u、重量 2u、减重 95%、防护 20%、无限耐久、免电池防腐坏）及其配方／图鉴／本地化；龙爪扳手配方帆布 ×2 改柔性玻璃 ×2；材料收纳箱 v1／v2 保留原版材料袋 `bullet` 标签供手动存放小电池与弹壳（自动拾取仍排除）；同步固体食物营养与储备、神经耐受、护盾与炮击规则、重力腰带、微空间补给箱及作业僚机照明／哨兵行为等已提交改动。
+- **Shared 2.0.6／管理器 2.1.6**：纳入此前工作树中未提交的改动。新增 `ConfigNumberField` 统一管理器配置与自身设置的 int／float 草稿输入：编辑中保留空串、负号、小数点结尾等草稿，不被重绘或范围钳制覆盖，仅有效数值写回原配置项，失焦丢弃草稿，浮点拒绝 NaN／Infinity。新增 `ShortcutCapture` 支持单键／组合键采集：修饰键须在本次采集重新按下并保持，忽略窗口切换残留状态，排除鼠标键与修饰键作为主键；`Compat`／`ManagerHotkeyPolicy` 保留组合键冲突避让，环境提示与版本提示展示完整快捷键。`ManagerLocalizationTests`／`ManagerPolicyTests`／`LoongNovaSpatialTests` 夹具同步。
+- **文档与打包**：产物 `dist/DDEN-Suite-v1.10.2.zip`、`dist/DDEN-Perf-v1.10.2.zip`、`dist/DDEN-ServerManager-v1.10.2.zip`、`dist/DDEN.ModManager-v1.0.2.exe`、`dist/DDEN-Suite-v1.10.2-Nexus.zip`、`dist/DDEN-LoongNova-v1.10.2-Nexus.zip`；清单 `dist/MANIFEST-v1.10.2.txt` 与发布说明 `dist/RELEASE-v1.10.2.md`，同内容同步 `docs/release-page.md`（不含 SHA256 段）。Nexus 主包不含 LoongNova，龙域武库单包只含 `DDEN.LoongNova.dll`。
+- **验证（2026-12-23）**：从提交 `b262134` 的干净源码归档构建，`DDExcNet.slnf` Release 0 警告 0 错误；ModLoader、ServerManager（输出 `dist/ServerManager-v1.0.3-beta` 8 文件）与 ModManager 单文件发布成功。离线检查通过：ManagerLocalizationTests 1486、ManagerPolicyTests 80、MPfixSafetyTests 292、EditorTests 542、HostAuthorityTests 40、UnitListTests 422、RuntimeReadinessTests 44、TemplateRecoveryTests 16、BootstrapClientTests 53、PerfTrackerTests 165570、PerfEnhancerTests 409（本机 artifacts 缺 5.5.3～5.5.5 发布 DLL，版本专项跳过）、ModManagerTests 91、LoongNovaTests 347348；netfx：LoongNovaSpatialTests 86、LoongNovaShieldTests 235、LoongNovaNutritionTests 84、ModInterceptionTests 221、ServerSupportTests 52（直接运行夹具 exe 退出码 0；经嵌套 `run-netfx.ps1` 包装返回 -532462766，按夹具本体实跑结果记录）。`SteamBridgeTests` 未运行（本机已知卡在本地回环 `bounded loopback completion` 环境问题，不计通过）；未运行 QolContractCheck。逐包解压校验：五个 zip 的条目集合与每个文件 SHA256 均与对应 Release 产物一致；ServerManager 包内 README 与 `docs/release/INSTALL.md` 一致；Nexus 主包无 LoongNova、单包仅 LoongNova DLL；包内 Shared／管理器／LoongNova 程序集与产品版本为 2.0.6.0／2.1.6.0／1.2.9.0；六个附件 SHA256 与 MANIFEST、RELEASE 一致。未推送、未打 tag、未创建线上 Release、未部署游戏目录、未启动游戏；实机组合键／数值输入与性能收益待验收。
+
 ## 2026-12-21 · 移除外部模组 ET-Fix
 
 - 按用户决定不再维护 `ET-Fix`（独立 ET 加热笼修复）：删除仓库 `src/外部mod/ET-Fix/`（18 个跟踪文件，含 `tests/HeatingCageFixTests/` 与本地 `bin/obj`）。工作区其余位置本来没有 ET-Fix 独立副本。
@@ -26,15 +35,6 @@
 - 新增 [CUCharacterLib API 文档](docs/cucharacterlib-api.md)：注册 API、数据模型、图鉴 UI、配置与 DDEN L1 桥、运行时/存档/联机行为、限制与构建说明；`docs/README.md` 与 `docs/character-lib-plan.md` 已登记入口。
 - 验证：`CUCharacterLib` 从新位置 Release 构建 0 警告 0 错误；`dotnet build CUmod.slnx -c Release` 全解决方案构建成功（0 警告 0 错误）；新文档相对链接检查无缺失。未启动游戏、未重新部署游戏目录（游戏内继续使用已部署的 0.1.4 构建）。
 
-## 2026-12-19 · 自建角色库可行性调研（仅文档）
-
-- 新增 [自建角色库 CUCharacterLib 调研与架构方案](docs/character-lib-plan.md)：比较生态内已有通用库/物种框架（CUCoreLib、ScavLib、ScavSetLib、GSR 通用框架、Gunsaw Genetics、Sawian Constructor、CasUnkGetSomePersonality 等），记录“模板物种 + 身份叠加”架构、公开 API 草案、选角 UI 三方案、联机边界、CCL 依赖与存档风险、MVP 里程碑与待龙主拍板项。
-- 仅在 `docs/` 增补文档并更新索引；未改源码、未构建、未启动游戏、未部署。
-
-## 2026-12-19 · 自定义角色可行性调研（仅文档）
-
-- 新增 [自定义角色（第四角色）方案](docs/custom-character-plan.md)：核对游戏本体、Together 5.5.9、CUCoreLib 1.2.1、LoongNova 与 SkinSyncMod 的角色路径，结论为无现成角色注册接口、可用 Harmony 补丁实现；记录路线 A（原生第四角色）、路线 B（皮肤式复用）、联机适配清单、存档降级设计与未实测项。
-- 仅在 `docs/` 增补文档并更新索引；未改源码、未构建、未启动游戏、未部署。
 
 ## 2026-12-18 · 套件整理：文档校准、离线检查与本地化校对
 
@@ -61,16 +61,3 @@
 - 刷新：保持 `DropPool.None`、`WorldSpawnPerChunk = 0`、`untradeable = true`，且未加入任何补给箱/掉落池，仅可合成获取。
 - 文案：`materialCrateCard` 与 `materialCrateRecipe`（中英）同步为新数值与 INT 14。
 - 验证：Release 构建 0 警告 0 错误；`LoongNovaTests` **PASS 346206**。已部署（SHA256 前缀 `7099DC0E`），dist 同步更新 `dist/LoongNova-v1.2.5-20261214/` 与 `dist/DDEN-LoongNova-v1.2.5-20261214.zip`。游戏内数值/防护/贴图表现待实机确认。
-
-## 2026-12-14 · 材料收纳箱改为可穿戴（对齐材料袋栏位）
-
-- `dden.loongnova.material-storage-crate`（龙域武库-材料收纳箱）由 `wearable = false` 改为可穿戴：`desiredWearLimb = "ThighB"`、`wearSlotId = "thighback"`、`wearableVisualOffset = -5`，与原版材料袋 `materialpouch` 的穿戴栏位与视觉偏移一致；CCL 会按 `wearable=true` 自动挂 `Wearable` 组件，未设 `WornSprite` 时穿戴上使用物品图标。
-- 验证：Release 构建 0 警告 0 错误；`LoongNovaTests` 全量 **PASS 346206**。已部署（SHA256 前缀 `32A284AE`），dist 同步产出 `dist/LoongNova-v1.2.5-20261214/` 与 `dist/DDEN-LoongNova-v1.2.5-20261214.zip`。游戏内穿戴表现待实机确认。
-
-## 2026-12-10 · 狙击炮三种矢量 HUD 与管理器下拉选单
-
-- **`DDEN.Shared` / `DDExcNet.CUmodM` 真实枚举下拉选单**：新增 [DdenDropdown.cs](src/DDEN.Shared/DdenDropdown.cs) 并接入 `DdenUI.ConfigRow` / `DrawTooltip`，为所有 Enum 与 `AcceptableValueList` 配置项提供不裁剪浮动下拉菜单（支持键盘 `Esc` 先关下拉再关面板、中英双语描述分离）。
-- **`DDEN.LoongNova` 蓄能狙击炮三种矢量 HUD**（配置 `HUD/CannonHudStyle`，默认 **A · 精密工业导轨仪**）：
-  - **A · 精密工业导轨仪（`RailGauge`）**：左侧「膛内 + 备弹」双联切角弹槽 + 纯矢量 7 弹种/空壳图标，右侧 24 格蓄力光栅（`0.7s` / `1.0s` 刻度、实时游标、纯矢量倍率格与功能弹恒定样式）。
-  - **B · 准星伴随双弧仪（`ReticleArc`）**：跟随鼠标准星的左右对称收束双弧、动态 4 向准星与微距双弹壳轮廓指示（主菜单/UI 悬停时自动隐藏）。
-  - **C · 龙域棱晶核心翼（`HexCore`）**：六边形主膛核 + 右上备弹副六边形 + 对称展开能量翼（超过 `1.0s` 点亮二次增幅翼、满蓄外扩脉冲六边环）。

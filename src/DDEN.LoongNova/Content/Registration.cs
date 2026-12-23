@@ -104,6 +104,7 @@ namespace DDEN.LoongNova
                 RegisterMaterialStorageRecipes();
                 RegisterAmpouleFluidRecipes();
                 RegisterDroneRecipes();
+                RegisterMaterialStorageV2Recipes();
             }
         }
 
@@ -137,7 +138,7 @@ namespace DDEN.LoongNova
             RegisterRound(CannonAmmoState.BioId, "bio", BioRoundSprite, new CannonRound(1, 750, 1, 0, 4, 1));
             RegisterRound(CannonAmmoState.DemolitionId, "demo", DemolitionRoundSprite, new CannonRound(200, 25, 30, 20, 5, 1));
             var explosiveIcon = LoadSprite("explosive-round.png", "riflemagazine", pixelWidth: 12, worldPixelsPerUnit: 36, preserveFrame: true);
-            RegisterRound(CannonAmmoState.ExplosiveId, "explosive", explosiveIcon, new CannonRound(500, 400, 1, 0, 1, 1, 12), 0.5f);
+            RegisterRound(CannonAmmoState.ExplosiveId, "explosive", explosiveIcon, new CannonRound(800, 750, 1, 0, 1, 1, 12), 0.5f);
             RegisterRound(CannonAmmoState.DrillId, "drill", LoadSprite("drill-round.png", "riflemagazine", pixelWidth: 12, worldPixelsPerUnit: 36, preserveFrame: true),
                 new CannonRound(0, 0, 1, 0, 1, effect: CannonEffect.Drill, range: 150, size: 4), value: 30);
             RegisterRound(CannonAmmoState.DrainId, "drain", LoadSprite("spatial-drain-round.png", "riflemagazine", pixelWidth: 12, worldPixelsPerUnit: 36, preserveFrame: true),
@@ -281,6 +282,8 @@ namespace DDEN.LoongNova
             return false;
         }
 
+        private static readonly Dictionary<string, Sprite> NativeRefCache = new Dictionary<string, Sprite>(StringComparer.Ordinal);
+
         private static Sprite LoadSprite(string resource, string reference, Sprite sizeReference = null, Vector2? pivot = null, float widthScale = 1, int pixelWidth = 0, float worldLength = 0, float worldPixelsPerUnit = 0, bool preserveFrame = false)
         {
             var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
@@ -292,18 +295,32 @@ namespace DDEN.LoongNova
             }
             texture.filterMode = FilterMode.Point;
             texture.wrapMode = TextureWrapMode.Clamp;
-            var pixels = texture.GetPixels32();
-            int minX = texture.width, minY = texture.height, maxX = -1, maxY = -1;
-            for (int y = 0; y < texture.height; y++)
-            for (int x = 0; x < texture.width; x++)
+            int minX, minY, maxX, maxY;
+            if (preserveFrame)
             {
-                if (pixels[y * texture.width + x].a == 0) continue;
-                minX = Math.Min(minX, x); minY = Math.Min(minY, y);
-                maxX = Math.Max(maxX, x); maxY = Math.Max(maxY, y);
+                minX = minY = 0;
+                maxX = texture.width - 1;
+                maxY = texture.height - 1;
             }
-            if (maxX < minX) throw new InvalidDataException("Empty sprite: " + resource);
-            if (preserveFrame) { minX = minY = 0; maxX = texture.width - 1; maxY = texture.height - 1; }
-            var original = sizeReference ?? Resources.Load<GameObject>(reference).GetComponent<SpriteRenderer>().sprite;
+            else
+            {
+                var pixels = texture.GetPixels32();
+                minX = texture.width; minY = texture.height; maxX = -1; maxY = -1;
+                for (int y = 0; y < texture.height; y++)
+                for (int x = 0; x < texture.width; x++)
+                {
+                    if (pixels[y * texture.width + x].a == 0) continue;
+                    minX = Math.Min(minX, x); minY = Math.Min(minY, y);
+                    maxX = Math.Max(maxX, x); maxY = Math.Max(maxY, y);
+                }
+                if (maxX < minX) throw new InvalidDataException("Empty sprite: " + resource);
+            }
+            Sprite original = sizeReference;
+            if (original == null && !NativeRefCache.TryGetValue(reference, out original))
+            {
+                original = Resources.Load<GameObject>(reference).GetComponent<SpriteRenderer>().sprite;
+                NativeRefCache[reference] = original;
+            }
             int width = maxX - minX + 1, height = maxY - minY + 1;
             // pixelWidth describes the old logical render scale, never a request to resample the artwork.
             // Keep every source texel (including faint alpha); CCL snapshots require a readable texture.
@@ -345,7 +362,7 @@ namespace DDEN.LoongNova
                 Material("wrench"), Fluid(100), Material("bundleofwires"), Material("bundleofwires"), Material("bundleofwires"),
                 Material("scrappanel"), Material("scrappanel"), Material("scrappanel"),
                 Material("scraptube"), Material("scraptube"), Material("scraptube"), Material("string"), Material("string"),
-                Material("canvas"), Material("canvas"), Material(DragonId), Tool("hammering"), Tool("cutting")
+                Material("flexiglass"), Material("flexiglass"), Material(DragonId), Tool("hammering"), Tool("cutting")
             }, 14);
             foreach (var recipe in BalancedRecipes.Create()) { recipe.category = CraftingTab; RecipeRegistry.Register(recipe); }
             RegisterSpatialRecipes();
