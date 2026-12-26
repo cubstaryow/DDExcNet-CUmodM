@@ -14,10 +14,8 @@ namespace DDEN.LoongNova
         private readonly Dictionary<int, float> _unreachableUntil = new Dictionary<int, float>();
         private readonly List<int> _expiredKeys = new List<int>();
         private static int _groundMask;
-        private static int _scanMask;
 
         private static int GroundMask => _groundMask != 0 ? _groundMask : (_groundMask = LayerMask.GetMask("Ground"));
-        private static int ScanMask => _scanMask != 0 ? _scanMask : (_scanMask = ~GroundMask);
 
         public BuildingEntity CurrentTarget => _pursuitTarget;
 
@@ -52,7 +50,7 @@ namespace DDEN.LoongNova
             if (!currentValid)
                 _pursuitTarget = null;
 
-            Collider2D[] hits = Physics2D.OverlapCircleAll(ownerCenter, DroneCatalog.SentryScanRadius + 2f, ScanMask);
+            Collider2D[] hits = Physics2D.OverlapCircleAll(ownerCenter, DroneCatalog.SentryScanRadius + 2f, ~0);
             BuildingEntity bestFireTarget = null;
             float bestFireDist = float.MaxValue;
             BuildingEntity bestPursuitTarget = null;
@@ -275,7 +273,7 @@ namespace DDEN.LoongNova
             target = null;
             targetPos = Vector2.zero;
             Vector2 center = owner.transform.position;
-            Collider2D[] hits = Physics2D.OverlapCircleAll(center, DroneCatalog.SentryRadius + 2f, ScanMask);
+            Collider2D[] hits = Physics2D.OverlapCircleAll(center, DroneCatalog.SentryRadius + 2f, ~0);
 
             float bestDist = float.MaxValue;
             bool found = false;

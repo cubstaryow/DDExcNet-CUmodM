@@ -39,7 +39,7 @@
     "dden.loongnova.demolition-round": "龙域武库-暴梨花针弹",
     "dden.loongnova.demolition-rounddsc": "蓄能狙击炮专用弹药，每件1发。每弹丸基础建筑伤害200，生物伤害25；满蓄力1000/125。发射30弹丸，左右各20°散布。1秒后开始增幅，3秒达到5倍伤害。可穿透多层非无限岩方块（满蓄力可贯通约8格普通岩石），并在针尾触发小幅微爆；仅掉落铜矿、钛矿与合并金属废料。",
     "dden.loongnova.explosive-round": "龙域武库-爆炸弹",
-    "dden.loongnova.explosive-rounddsc": "蓄能狙击炮专用爆破弹，每件1发。弹着点立即爆炸，半径12格，非玩家生物伤害400，建筑伤害500，可炸开范围内普通图格。玩家仅受震荡，不直接损伤肢体或脑部。无安全引信；蓄力不增加爆炸伤害或范围。",
+    "dden.loongnova.explosive-rounddsc": "蓄能狙击炮专用高爆弹，每件1发。弹着点立即引爆，固定采用炸药棒级2000基础爆炸伤害（直击额外+250）与12格分层爆破：内圈满伤、外圈线性衰减至45%，隔墙衰减至35%；地形按方块耐久精准削毁（无限岩与不可破坏合金可挡爆）。联机遵守友伤开关；贴脸引爆会造成可控自伤。蓄力不增加伤害或范围。",
     "dden.loongnova.drill-round": "龙域武库-钻地弹",
     "dden.loongnova.drill-rounddsc": "蓄能狙击炮专用弹药，每件1发。沿射击方向钻出最远150格的通道，使用4×4图格截面清除方块，不产生矿物掉落。遇无限岩停止，其余图格均可摧毁。不直接伤害生物；蓄力不增加范围。",
     "dden.loongnova.spatial-drain-round": "龙域武库-空间排水弹",
@@ -91,7 +91,7 @@
     "dden.loongnova.material-storage-crate-v2": "龙域武库-材料收纳箱v2",
     "dden.loongnova.material-storage-crate-v2dsc": "以龙域武库补给箱与二元性空间组件深度重构而成的进阶材料容器。具备免电池防腐坏、无限耐久、超高容量与大幅减重性能，同时提供更可靠的大腿防护。",
     "dden.loongnova.utility-drone": "龙域武库-通用作业僚机",
-    "dden.loongnova.utility-dronedsc": "绑定在前臂的通用微型伴飞作业僚机，提供伴随照明，可自动拾取周围10格内的地面物资并自动合并废料（跳过自身丢弃的物品），可在哨兵模式下扫描20格、对进入15格视野内的敌对生物追击并攻击，亦可在照明模式下跟随鼠标指针提供大范围照明（最远18格）。内置18u货舱（单件8u；有电减重100%/无电50%）。\n模式切换：点击穿戴栏角标或悬停按中键切换（浮游跟随 / 物品拾取 / 哨兵 / 照明 / 关闭）。"
+    "dden.loongnova.utility-dronedsc": "绑定在前臂的通用微型伴飞作业僚机，提供伴随照明，可自动拾取周围10格内的地面物资并自动合并废料（跳过自身丢弃的物品），可在哨兵模式下扫描20格、对进入15格视野内的敌对生物追击并攻击，亦可在照明模式下跟随鼠标指针提供大范围照明（最远36格）。内置18u货舱（单件8u；有电减重100%/无电50%）。\n模式切换：点击穿戴栏角标或悬停按中键切换（浮游跟随 / 物品拾取 / 哨兵 / 照明 / 关闭）。"
   },
   "other": {
     "dden.loongnova.fluidSlots": "槽位 {0}/{1}（上限{2}）· {3} {4}mL ／ 总 {5}mL / {6}mL",
@@ -215,7 +215,7 @@
     "dden.loongnova.bioCard": "单发弹药 · 1/750\n1弹丸 · 满蓄力4倍",
     "dden.loongnova.cannonEmpty": "弹仓：0/1。可装填龙域武库专用弹药。",
     "dden.loongnova.legacyCannonCell": "旧版龙源心量卡待取出，请先退弹；本武器已改用专用弹药。",
-    "dden.loongnova.explosiveCard": "触爆弹 · 半径12格\n生物400 · 玩家震荡",
+    "dden.loongnova.explosiveCard": "高爆弹 · 半径12格\n2000伤害(+250直击) · 精准爆破/可控自伤",
     "dden.loongnova.explosiveRecipe": "龙域武库弹壳×1、炸药棒×1、废料板×1，需要可龙化100单位。产出1发，0.5u。",
     "dden.loongnova.drillCard": "钻地通道 · 最远150格\n4×4截面 · 无限岩阻挡",
     "dden.loongnova.breachCard": "半径24格破阵\n陷阱回收 · 舱门开启",
@@ -327,7 +327,7 @@
     "dden.loongnova.neural-resilience-fluiddsc": "未知医疗原浆，颜色为靛紫色，直接饮用/注射会造成未知后果，建议进行对应特殊处理后使用。",
     "dden.loongnova.rawPlasmaBuffName": "未处理龙原浆后效",
     "dden.loongnova.rawPlasmaBuffDescription": "未经处理的异源龙原浆正在体内扩散，你感到一阵难以名状的异样正在蔓延……",
-    "dden.loongnova.utilityDroneCard": "前臂伴飞 · 浮游/拾取/20格哨兵/18格指针照明\n18u货舱(单件8u) · 有电减重100%/无电50%",
+    "dden.loongnova.utilityDroneCard": "前臂伴飞 · 浮游/拾取/20格哨兵/36格指针照明\n18u货舱(单件8u) · 有电减重100%/无电50%",
     "dden.loongnova.utilityDroneRecipe": "INT 18\nLN-计算芯片 ×2、LN-电磁动力构件 ×2、LN-能源组件 ×1、LN-量子数据寄存器 ×1、LN-重型工程组件 ×2。需要可龙化100单位，产出1件。",
     "dden.loongnova.statusDroneActive": "僚机状态：已部署",
     "dden.loongnova.statusDroneInactive": "僚机状态：已停靠",

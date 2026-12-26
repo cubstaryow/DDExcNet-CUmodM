@@ -124,6 +124,7 @@ namespace DDEN.LoongNova
                 if (item != null && item.id == Registration.ChargeGunId) DragonGun.For(item).ApplyServerState(state);
             }
             bool demolition = string.Equals(data.Value<string>("style"), "demolition", StringComparison.Ordinal);
+            bool explosive = string.Equals(data.Value<string>("style"), "explosive", StringComparison.Ordinal);
             float charge = Mathf.Clamp01(data.Value<float?>("charge") ?? 0f);
             if (data["pellets"] is JArray pellets)
             {
@@ -133,6 +134,8 @@ namespace DDEN.LoongNova
                         PlayPellet(pellet, drawBeam, originGun, demolition, charge);
                 if (demolition && drawBeam && data["bursts"] is JArray bursts)
                     PlayBursts(bursts);
+                if (explosive && drawBeam && data["blast"] is JObject blast)
+                    PlayBlast(blast);
                 return;
             }
             PlayPellet(data, drawBeam, originGun, demolition, charge);
@@ -166,6 +169,64 @@ namespace DDEN.LoongNova
             PendingSounds.Add(new PendingSound { At = now + 0.04f, Name = "rock", Position = center, PitchShift = true });
             PendingSounds.Add(new PendingSound { At = now + 0.08f, Name = "rock", Position = center, PitchShift = true });
             PendingSounds.Add(new PendingSound { At = now + 0.12f, Name = "rock", Position = center, PitchShift = true });
+        }
+
+        private static void PlayBlast(JObject blast)
+        {
+            float bx = blast.Value<float?>("x") ?? float.NaN;
+            float by = blast.Value<float?>("y") ?? float.NaN;
+            float radius = Mathf.Clamp(blast.Value<float?>("r") ?? 12f, 2f, 32f);
+            if (!Finite(bx) || !Finite(by)) return;
+            Vector2 point = new Vector2(bx, by);
+            Sound.Play("explosion", point, twoDimensional: false, pitchShift: false);
+            var particle = Resources.Load("Special/ExplosionParticle");
+            if (particle != null) UnityEngine.Object.Instantiate(particle, point, Quaternion.identity);
+            var blastMark = Resources.Load("Special/blastmark");
+            if (blastMark != null && WorldGeneration.world != null)
+            {
+                var chunk = WorldGeneration.world.GetClosestChunk(WorldGeneration.world.WorldToBlockPos(point));
+                if (chunk != null)
+                {
+                    var mark = UnityEngine.Object.Instantiate(blastMark, chunk.transform) as GameObject;
+                    if (mark != null)
+                    {
+                        mark.transform.position = point;
+                        mark.transform.eulerAngles = new Vector3(0f, 0f, UnityEngine.Random.value * 360f);
+                    }
+                }
+            }
+            var dust = Resources.Load<GameObject>("DustBig");
+            if (dust != null)
+            {
+                for (int i = 0; i < 4; i++)
+                {
+                    float a = i * (Mathf.PI * 0.5f) + 0.4f;
+                    UnityEngine.Object.Instantiate(dust, point + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 2.2f, Quaternion.identity);
+                }
+            }
+            if (PlayerCamera.main != null && PlayerCamera.main.shaker != null)
+                PlayerCamera.main.shaker.Shake(radius * 18f);
+
+            const int segments = 12;
+            float ringR = Mathf.Min(radius * 0.65f, 8f);
+            Color ringStart = new Color(1f, 0.88f, 0.42f, 0.95f);
+            Color ringEnd = new Color(1f, 0.38f, 0.08f, 0.9f);
+            for (int i = 0; i < segments; i++)
+            {
+                float a0 = i * (Mathf.PI * 2f / segments);
+                float a1 = (i + 1) * (Mathf.PI * 2f / segments);
+                SpawnBeam(point + new Vector2(Mathf.Cos(a0), Mathf.Sin(a0)) * ringR,
+                    point + new Vector2(Mathf.Cos(a1), Mathf.Sin(a1)) * ringR,
+                    0.26f, 0.26f, ringStart, ringEnd, 0.28f);
+            }
+            Color sparkStart = new Color(1f, 0.96f, 0.72f, 1f);
+            Color sparkEnd = new Color(1f, 0.26f, 0.04f, 0.85f);
+            for (int i = 0; i < 10; i++)
+            {
+                float a = i * (Mathf.PI * 2f / 10f) + 0.2f;
+                Vector2 dir = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+                SpawnBeam(point + dir * 0.8f, point + dir * (radius * 0.85f), 0.14f, 0.03f, sparkStart, sparkEnd, 0.22f);
+            }
         }
 
         private static void PlayPellet(JToken data, bool drawBeam, Item originGun, bool demolition, float charge)

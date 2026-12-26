@@ -138,7 +138,7 @@ namespace DDEN.LoongNova
             RegisterRound(CannonAmmoState.BioId, "bio", BioRoundSprite, new CannonRound(1, 750, 1, 0, 4, 1));
             RegisterRound(CannonAmmoState.DemolitionId, "demo", DemolitionRoundSprite, new CannonRound(200, 25, 30, 20, 5, 1));
             var explosiveIcon = LoadSprite("explosive-round.png", "riflemagazine", pixelWidth: 12, worldPixelsPerUnit: 36, preserveFrame: true);
-            RegisterRound(CannonAmmoState.ExplosiveId, "explosive", explosiveIcon, new CannonRound(800, 750, 1, 0, 1, 1, 12), 0.5f);
+            RegisterRound(CannonAmmoState.ExplosiveId, "explosive", explosiveIcon, new CannonRound(2000, 2000, 1, 0, 1, 1, 12), 0.5f);
             RegisterRound(CannonAmmoState.DrillId, "drill", LoadSprite("drill-round.png", "riflemagazine", pixelWidth: 12, worldPixelsPerUnit: 36, preserveFrame: true),
                 new CannonRound(0, 0, 1, 0, 1, effect: CannonEffect.Drill, range: 150, size: 4), value: 30);
             RegisterRound(CannonAmmoState.DrainId, "drain", LoadSprite("spatial-drain-round.png", "riflemagazine", pixelWidth: 12, worldPixelsPerUnit: 36, preserveFrame: true),

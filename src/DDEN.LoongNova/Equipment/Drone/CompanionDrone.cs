@@ -27,6 +27,7 @@ namespace DDEN.LoongNova
         private bool _hasPublishedPos;
         private Vector2 _lastPathGoal;
         private bool _hasPathGoal;
+        private bool _lastPathPartial;
 
         private static bool _mpLookupAttempted;
         private static MethodInfo _forceLoadMethod;
@@ -407,19 +408,42 @@ namespace DDEN.LoongNova
                 _waypoints.Clear();
             }
 
-            if (Time.unscaledTime >= _nextPathAt && (_waypoints.Count == 0 || !_hasPathGoal || Vector2.Distance(goalPos, _lastPathGoal) > 1.2f))
+            bool allowPartial = State.IsLightActive;
+            bool goalBlocked = IsWorldCellBlocked(goalPos);
+            bool directLos = !goalBlocked && HasLineOfSight(_dronePos, goalPos);
+            if (directLos)
             {
-                _nextPathAt = Time.unscaledTime + 0.35f;
+                // Open sightline: update live target directly every frame with zero A* latency.
+                if (_waypoints.Count == 1)
+                    _waypoints[0] = goalPos;
+                else
+                {
+                    _waypoints.Clear();
+                    _waypoints.Add(goalPos);
+                }
+                _waypointIndex = 0;
                 _lastPathGoal = goalPos;
                 _hasPathGoal = true;
-                RecomputePath(goalPos, homePos, allowRecallTeleport);
+                _lastPathPartial = false;
             }
-            else if (_waypoints.Count == 0)
+            else if (_waypoints.Count > 0 && !_lastPathPartial && !goalBlocked
+                     && Vector2.Distance(goalPos, _lastPathGoal) <= 2.5f
+                     && HasLineOfSight(_waypoints[_waypoints.Count - 1], goalPos))
             {
-                _nextPathAt = Time.unscaledTime + 0.35f;
+                _waypoints[_waypoints.Count - 1] = goalPos;
                 _lastPathGoal = goalPos;
-                _hasPathGoal = true;
-                RecomputePath(goalPos, homePos, allowRecallTeleport);
+            }
+            else
+            {
+                float cooldown = State.IsLightActive ? 0.08f : 0.15f;
+                bool movedEnough = !_hasPathGoal || Vector2.Distance(goalPos, _lastPathGoal) > 0.6f;
+                if (_waypoints.Count == 0 || (Time.unscaledTime >= _nextPathAt && movedEnough))
+                {
+                    _nextPathAt = Time.unscaledTime + cooldown;
+                    _lastPathGoal = goalPos;
+                    _hasPathGoal = true;
+                    RecomputePath(goalPos, homePos, allowRecallTeleport, allowPartial);
+                }
             }
 
             FollowPath(goalPos, dt, homePos, working);
@@ -461,27 +485,27 @@ namespace DDEN.LoongNova
             }
 
             Vector2 clamped = DroneSentryRules.ComputeLightTarget(ownerPos, rawPointer, DroneCatalog.LightFollowRadius);
-            int groundMask = LayerMask.GetMask("Ground");
+            int groundMask = GroundMask;
             if (Physics2D.OverlapCircle(clamped, 0.25f, groundMask) != null)
             {
-                var head = owner.LimbByName("Head");
-                Vector2 sightOrigin = (head != null && !head.dismembered)
-                    ? (Vector2)head.transform.position
-                    : ownerPos + Vector2.up * 1.2f;
-                Vector2 delta = clamped - sightOrigin;
-                float len = delta.magnitude;
-                if (len > 0.01f)
+                if (_hasDronePos)
                 {
-                    var hit = Physics2D.Linecast(sightOrigin, clamped, groundMask);
-                    if (hit.collider != null)
+                    Vector2 delta = clamped - _dronePos;
+                    float len = delta.magnitude;
+                    if (len > 0.01f)
                     {
-                        Vector2 dir = delta / len;
-                        Vector2 pulled = hit.point - dir * 0.6f;
-                        if (Physics2D.OverlapCircle(pulled, 0.25f, groundMask) == null)
-                            return pulled;
+                        var hit = Physics2D.Linecast(_dronePos, clamped, groundMask);
+                        if (hit.collider != null)
+                        {
+                            Vector2 dir = delta / len;
+                            Vector2 pulled = hit.point - dir * 0.65f;
+                            if (Physics2D.OverlapCircle(pulled, 0.25f, groundMask) == null)
+                                return pulled;
+                        }
                     }
                 }
-                return fallbackPos;
+                // Let DronePathfinder (allowPartial: true) stop at the closest reachable open cell instead of snapping back to player.
+                return clamped;
             }
             return clamped;
         }
@@ -505,19 +529,21 @@ namespace DDEN.LoongNova
                 }
                 else
                 {
-                    _velocity = DroneFlightMotion.StepVelocity(_velocity, _dronePos, target, dist, dt, false, _phase == DroneVisualPhase.Recalling);
+                    bool clientWorking = State.IsLightActive || State.IsPickupActive || State.IsSentryActive;
+                    _velocity = DroneFlightMotion.StepVelocity(_velocity, _dronePos, target, dist, dt, clientWorking, _phase == DroneVisualPhase.Recalling);
                     _dronePos += _velocity * dt;
                 }
             }
             UpdateVisualTransform(State.IsDeployedActive, dt, State.IsLightActive);
         }
 
-        private void RecomputePath(Vector2 goalPos, Vector2 homePos, bool allowRecallTeleport)
+        private void RecomputePath(Vector2 goalPos, Vector2 homePos, bool allowRecallTeleport, bool allowPartial)
         {
             _waypoints.Clear();
             _waypointIndex = 0;
 
-            var result = DronePathfinder.FindPath(_dronePos, goalPos, IsCellBlocked, HasLineOfSight);
+            var result = DronePathfinder.FindPath(_dronePos, goalPos, IsCellBlocked, HasLineOfSight, allowPartial);
+            _lastPathPartial = result.IsPartial;
             if (result.NeedsRecall)
             {
                 if (State.IsPickupActive && _targetItem != null)
@@ -546,7 +572,7 @@ namespace DDEN.LoongNova
             if (result.Waypoints != null && result.Waypoints.Count > 0)
                 _waypoints.AddRange(result.Waypoints);
             else
-                _waypoints.Add(goalPos);
+                _waypoints.Add(allowPartial ? _dronePos : goalPos);
         }
 
         private void FollowPath(Vector2 goalPos, float dt, Vector2 homePos, bool isWorking)
@@ -560,15 +586,39 @@ namespace DDEN.LoongNova
             if (_waypointIndex >= _waypoints.Count)
                 _waypointIndex = _waypoints.Count - 1;
 
+            // Lookahead shortcut: skip intermediate corners once the next waypoint is directly visible.
             while (_waypointIndex < _waypoints.Count - 1 &&
-                   Vector2.Distance(_dronePos, _waypoints[_waypointIndex]) <= 0.65f)
+                   HasLineOfSight(_dronePos, _waypoints[_waypointIndex + 1]))
             {
                 _waypointIndex++;
             }
 
+            float arriveRadius = Mathf.Max(0.75f, _velocity.magnitude * dt * 1.6f);
+            while (_waypointIndex < _waypoints.Count - 1)
+            {
+                Vector2 curWp = _waypoints[_waypointIndex];
+                float distToWp = Vector2.Distance(_dronePos, curWp);
+                if (distToWp <= arriveRadius)
+                {
+                    _waypointIndex++;
+                    continue;
+                }
+                Vector2 nextWp = _waypoints[_waypointIndex + 1];
+                if (distToWp <= 1.8f && Vector2.Dot(nextWp - curWp, _dronePos - curWp) > 0f)
+                {
+                    _waypointIndex++;
+                    continue;
+                }
+                break;
+            }
+
             Vector2 wp = _waypoints[_waypointIndex];
-            float totalDist = Vector2.Distance(_dronePos, goalPos);
-            _velocity = DroneFlightMotion.StepVelocity(_velocity, _dronePos, wp, totalDist, dt, isWorking, false);
+            // Measure remaining distance along the actual smoothed path (handles partial wall-side hovers cleanly).
+            float remainingDist = Vector2.Distance(_dronePos, wp);
+            for (int i = _waypointIndex; i < _waypoints.Count - 1; i++)
+                remainingDist += Vector2.Distance(_waypoints[i], _waypoints[i + 1]);
+
+            _velocity = DroneFlightMotion.StepVelocity(_velocity, _dronePos, wp, remainingDist, dt, isWorking, false);
             _dronePos += _velocity * dt;
 
             if (Vector2.Distance(_dronePos, homePos) > DroneCatalog.MaxTetherRadius)
@@ -601,6 +651,9 @@ namespace DDEN.LoongNova
                 return _groundMask;
             }
         }
+
+        private static bool IsWorldCellBlocked(Vector2 worldPos) =>
+            IsCellBlocked((int)Math.Floor(worldPos.x), (int)Math.Floor(worldPos.y));
 
         private static bool IsCellBlocked(int x, int y)
         {
@@ -850,7 +903,7 @@ namespace DDEN.LoongNova
             float swayX = Mathf.Sin(t * 1.35f) * 0.28f;
             float swayY = Mathf.Sin(t * 2.15f) * 0.22f + Mathf.Cos(t * 0.85f) * 0.10f;
 
-            int groundMask = LayerMask.GetMask("Ground");
+            int groundMask = GroundMask;
             Vector2 candidate = anchor + new Vector2(-_smoothFacing * DroneCatalog.HoverOffsetX + swayX, DroneCatalog.HoverOffsetY + swayY);
             if (Physics2D.OverlapCircle(candidate, 0.35f, groundMask) == null)
                 return candidate;

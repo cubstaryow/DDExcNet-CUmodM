@@ -83,6 +83,7 @@ namespace DDEN.LoongNova
             float damageMultiplier = profile.DamageMultiplier(fraction * ChargeCycle.Maximum);
             JArray segments;
             JArray bursts = null;
+            JObject blast = null;
             if (id == CannonAmmoState.DemolitionId)
             {
                 CannonDemolition.Fire(gun, body, origin, aim, profile, damageMultiplier, out segments, out bursts);
@@ -101,7 +102,12 @@ namespace DDEN.LoongNova
                     Vector2 end;
                     if (profile.Effect == CannonEffect.Revive) end = CannonRevival.Fire(body, origin, pelletAim, profile);
                     else if (profile.Effect != CannonEffect.None) end = CannonUtility.Fire(body, origin, pelletAim, profile);
-                    else if (profile.BlastRadius > 0) end = CannonBlast.Fire(body, origin, pelletAim, profile);
+                    else if (profile.BlastRadius > 0)
+                    {
+                        end = CannonBlast.Fire(body, origin, pelletAim, profile);
+                        if (CannonBlast.LastDetonated)
+                            blast = new JObject { ["x"] = end.x, ["y"] = end.y, ["r"] = profile.BlastRadius };
+                    }
                     else
                     {
                         PulseVisual.Begin(fire);
@@ -125,6 +131,11 @@ namespace DDEN.LoongNova
                 visual["style"] = "demolition";
                 visual["charge"] = fraction;
                 if (bursts != null && bursts.Count > 0) visual["bursts"] = bursts;
+            }
+            else if (blast != null)
+            {
+                visual["style"] = "explosive";
+                visual["blast"] = blast;
             }
             PulseVisual.Play(visual, id == CannonAmmoState.DemolitionId || profile.BlastRadius > 0 || profile.Effect != CannonEffect.None, gun.Item);
             if (Mp.IsRunning) Mp.Broadcast(WeaponService.VisualChannel, visual);

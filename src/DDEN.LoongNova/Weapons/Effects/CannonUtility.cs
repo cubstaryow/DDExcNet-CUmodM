@@ -66,6 +66,7 @@ namespace DDEN.LoongNova
             Context();
             CannonBreach.TickDoors();
             CannonDemolition.Tick();
+            CannonBlastTerrain.Tick();
             if (_world == null || !_world.worldExists || _world.generatingWorld || _blocks == null
                 || Mp.IsRunning && (!Mp.IsServer || !Mp.CoreReady)) { Clear(); return; }
             if (Drills.Count > 0)
@@ -100,7 +101,7 @@ namespace DDEN.LoongNova
         internal static void Clear()
         {
             foreach (var drill in Drills) drill.Dispose();
-            Drills.Clear(); Drains.Clear(); CannonDemolition.Clear(); UtilityNativeSync.Clear();
+            Drills.Clear(); Drains.Clear(); CannonDemolition.Clear(); CannonBlastTerrain.Clear(); UtilityNativeSync.Clear();
         }
     }
 }

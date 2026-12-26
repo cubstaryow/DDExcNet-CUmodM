@@ -74,7 +74,7 @@ Item ordinaryMatch = null;
 Check(CellRefillMatching.Match(new RecipeItem { specific = true, specificId = "largebattery", noMaxCondition = true }, new List<Item>(), new List<Item>(), ref ordinaryMatch), "Other batteries and recipes must keep their native matcher");
 CannonRoundRegistry.Register(CannonAmmoState.BioId, new CannonRound(1, 750, 1, 0, 4, 1).Parameters());
 CannonRoundRegistry.Register(CannonAmmoState.DemolitionId, new CannonRound(200, 25, 30, 20, 5, 1).Parameters());
-CannonRoundRegistry.Register(CannonAmmoState.ExplosiveId, new CannonRound(800, 750, 1, 0, 1, 1, 12).Parameters());
+CannonRoundRegistry.Register(CannonAmmoState.ExplosiveId, new CannonRound(2000, 2000, 1, 0, 1, 1, 12).Parameters());
 CannonRoundRegistry.Register(CannonAmmoState.RevivalId, new CannonRound(0,0,1,0,1,effect:CannonEffect.Revive).Parameters());
 foreach(float temperature in new[]{20f,36.9f,37f,37.1f,45f})
 foreach(float seconds in new[]{0.02f,1f,1000f})
@@ -313,59 +313,86 @@ Check(audioLease.Apply(3,false,0,11) && !audioLease.Apply(2,true,0,11) && !audio
 Check(audioLease.Apply(4,true,0,20) && !audioLease.Active(23.36), "Missing stop packets must not leave a permanent charging sound");
 Check(!audioLease.Apply(5,true,4,30) && !audioLease.Apply(5,true,double.NaN,30), "Invalid charge sound timing must be rejected");
 audioLease.Reset(); Check(audioLease.Apply(1,true,0,40), "A new connection must reset remote audio packet ordering");
-// Combat targeting rules (Together friendly-fire & explosive falloff)
-Check(!CannonCombatRules.CanDamageBody(true, false, false, true), "Shooter never damages self via direct/staff hit");
+// Combat targeting rules (Together friendly-fire, self-blast Option B, & tiered explosive falloff)
+Check(!CannonCombatRules.CanDamageBody(true, false, false, true), "Non-blast direct/staff hit never damages shooter");
+Check(CannonCombatRules.CanDamageBody(true, false, false, true, allowSelfDamage: true), "Explosive Option B allows controllable self-blast damage");
 Check(!CannonCombatRules.CanDamageBody(false, true, true, false), "Together PVP=false must protect multiplayer player bodies");
 Check(CannonCombatRules.CanDamageBody(false, true, true, true), "Together PVP=true allows damaging multiplayer player bodies");
 Check(CannonCombatRules.CanDamageBody(false, true, false, false), "Together PVP=false must still damage non-player NPCs/staff");
 Check(CannonCombatRules.CanDamageBody(false, false, false, false), "Singleplayer always damages non-self bodies");
-Check(CannonCombatRules.ExplosiveFalloff(0f, 12f) == 1f && CannonCombatRules.ExplosiveFalloff(5.4f, 12f) == 1f
-    && CannonCombatRules.ExplosiveFalloff(12f, 12f) == 0.65f, "Explosive falloff keeps full strength inside 45% radius and tapers to 0.65 at edge");
+Check(CannonCombatRules.ExplosiveFalloff(0f, 12f) == 1f && CannonCombatRules.ExplosiveFalloff(5.04f, 12f) == 1f
+    && CannonCombatRules.ExplosiveFalloff(12f, 12f) == 0.45f
+    && CannonCombatRules.BlastOcclusionMultiplier(false) == 1f
+    && CannonCombatRules.BlastOcclusionMultiplier(true) == 0.35f,
+    "Explosive falloff keeps full strength inside 42% core, tapers to 0.45 at edge, and 0.35 behind cover");
+
+// Scheme-1 health-based terrain blast simulation tests
+{
+    var grid = new ushort[32, 32];
+    grid[16, 16] = 1; // soft rock at center
+    grid[18, 16] = 2; // hard wall within core
+    grid[24, 16] = 2; // hard wall near edge (should take residual damage)
+    grid[16, 18] = 14; // infinirock
+    grid[16, 19] = 1; // shielded behind infinirock
+    grid[15, 16] = 42; // indestructible alloy
+    grid[13, 16] = 1; // shielded behind alloy
+    float HealthOf(ushort id) => id == 1 ? 150f : id == 2 ? 1800f : 999999f;
+    var tPlan = BlastTerrainRules.Simulate(grid, HealthOf, 16.5, 16.5, 12f, 2000f);
+    Check(tPlan.Destroyed.Any(c => c.X == 16 && c.Y == 16)
+        && tPlan.Destroyed.Any(c => c.X == 18 && c.Y == 16)
+        && !tPlan.Destroyed.Any(c => c.X == 16 && c.Y == 18)
+        && !tPlan.Destroyed.Any(c => c.X == 16 && c.Y == 19)
+        && !tPlan.Destroyed.Any(c => c.X == 15 && c.Y == 16)
+        && !tPlan.Destroyed.Any(c => c.X == 13 && c.Y == 16)
+        && tPlan.Residuals.Any(r => r.X == 24 && r.Y == 16),
+        "BlastTerrainRules destroys soft/core blocks by health, leaves edge walls as residuals, and shields behind infinirock/alloy");
+}
 
 // Run the full offline check suite
 var blastRound = CannonAmmoState.Profile(CannonAmmoState.ExplosiveId);
-Check(blastRound.BlastRadius == 12 && blastRound.Structure == 800 && blastRound.Creature == 750 && blastRound.Pellets == 1
+Check(blastRound.BlastRadius == 12 && blastRound.Structure == 2000 && blastRound.Creature == 2000 && blastRound.Pellets == 1
     && blastRound.DamageMultiplier(0.7) == 1 && blastRound.DamageMultiplier(3) == 1,
-    "Explosive rounds must retain a twelve-tile radius and fixed 800/750 structure/creature damage");
+    "Explosive rounds must retain a twelve-tile radius and fixed 2000/2000 Dynamite-grade damage");
 foreach (bool multiplayer in new[] {false,true})
 {
     DDEN.Shared.Mp.IsRunning = multiplayer; DDEN.Shared.Mp.IsServer = multiplayer; DDEN.Shared.Mp.CoreReady = true;
     WorldGeneration.Explosions.Clear();
+    CannonBlastTerrain.Enqueued.Clear();
+    CannonCombatHelper.BlastBodyHits = 0;
     var blastOwner = new Body();
     var animal = new BuildingEntity {animal=true};
+    var guard = new BuildingEntity {indestructible=true, isStaff=true, health=450};
     var structure = new BuildingEntity();
     var protectedBuilding = new BuildingEntity {indestructible=true};
     var animalCollider = new UnityEngine.Collider2D(); animalCollider.gameObject.Building=animal;
+    var guardCollider = new UnityEngine.Collider2D(); guardCollider.gameObject.Building=guard;
     var structureCollider = new UnityEngine.Collider2D(); structureCollider.gameObject.Building=structure;
     var protectedCollider = new UnityEngine.Collider2D(); protectedCollider.gameObject.Building=protectedBuilding;
     var ownerCollider = new UnityEngine.Collider2D(); ownerCollider.gameObject.Body=blastOwner;
     var wallCollider = new UnityEngine.Collider2D(); wallCollider.gameObject.layer=6;
-    UnityEngine.Physics2D.Nearby = new[] {animalCollider,animalCollider,structureCollider,protectedCollider};
+    UnityEngine.Physics2D.Nearby = new[] {animalCollider,animalCollider,guardCollider,structureCollider,protectedCollider,ownerCollider};
     UnityEngine.Physics2D.Hits = new[] {
         new UnityEngine.RaycastHit2D {collider=structureCollider,distance=8,point=new UnityEngine.Vector2(8,0)},
         new UnityEngine.RaycastHit2D {collider=wallCollider,distance=0.001f,point=new UnityEngine.Vector2(0.001f,0)},
         new UnityEngine.RaycastHit2D {collider=ownerCollider,distance=0,point=new UnityEngine.Vector2(0,0)}};
     var impact = CannonBlast.Fire(blastOwner,new UnityEngine.Vector2(0,0),new UnityEngine.Vector2(1,0),blastRound);
-    Check(impact.x == 0.001f && WorldGeneration.Explosions.Count == 1 && WorldGeneration.Explosions[0].position.x == impact.x,
-        "Singleplayer and multiplayer host must explode once at the nearest real impact, with no minimum fuse distance");
-    Check(animal.health == 1250 && structure.health == 1200 && protectedBuilding.health == 2000,
-        "Overlapping colliders must deal creature damage only once and preserve indestructible buildings");
-    var parameters = WorldGeneration.Explosions[0];
-    Check(parameters.range == 12 && parameters.structuralDamage == 0 && parameters.muscleDamage.Max == 0
-        && parameters.skinDamage.Max == 0 && parameters.skinDamageChance == 0 && parameters.shrapnelChance == 0
-        && parameters.bleedChance == 0 && parameters.bleedAmount.Max == 0 && parameters.boneBreakChance == 0
-        && parameters.dislocationChance == 0 && parameters.disfigureChance == 0 && parameters.dismemberChance == 0
-        && parameters.velocity == 0,
-        "The synchronized terrain explosion must not add duplicate creature damage or fatal player health damage");
-    WorldGeneration.Explosions.Clear(); UnityEngine.Physics2D.Hits=Array.Empty<UnityEngine.RaycastHit2D>();
+    Check(impact.x == 0.001f && CannonBlast.LastDetonated
+        && CannonBlastTerrain.Enqueued.Count == 1 && CannonBlastTerrain.Enqueued[0].Point.x == impact.x
+        && CannonBlastTerrain.Enqueued[0].Damage == 2000f && WorldGeneration.Explosions.Count == 0,
+        "Singleplayer and multiplayer host must enqueue Scheme-1 terrain blast once at the nearest real impact without calling vanilla CreateExplosion");
+    Check(animal.health == 0 && guard.health == -1550 && structure.health == 0 && protectedBuilding.health == 2000
+        && CannonCombatHelper.BlastBodyHits == 1,
+        "Overlapping colliders must deal damage once, hit indestructible guards, preserve indestructible buildings, and evaluate self-blast Option B");
+    WorldGeneration.Explosions.Clear(); CannonBlastTerrain.Enqueued.Clear(); UnityEngine.Physics2D.Hits=Array.Empty<UnityEngine.RaycastHit2D>();
     Check(CannonBlast.Fire(blastOwner,new UnityEngine.Vector2(0,0),new UnityEngine.Vector2(1,0),blastRound).x == 200
-        && WorldGeneration.Explosions.Count == 0, "A miss must not produce an arbitrary airburst at maximum range");
+        && !CannonBlast.LastDetonated && CannonBlastTerrain.Enqueued.Count == 0, "A miss must not produce an arbitrary airburst at maximum range");
+    UnityEngine.Physics2D.Nearby=Array.Empty<UnityEngine.Collider2D>();
 }
 DDEN.Shared.Mp.IsRunning=true; DDEN.Shared.Mp.IsServer=false;
 bool clientBlastRejected=false;
 try { CannonBlast.Fire(new Body(),new UnityEngine.Vector2(),new UnityEngine.Vector2(1,0),blastRound); }
 catch(InvalidOperationException) { clientBlastRejected=true; }
-Check(clientBlastRejected && WorldGeneration.Explosions.Count == 0, "A multiplayer client must never perform authoritative blast damage");
+Check(clientBlastRejected && CannonBlastTerrain.Enqueued.Count == 0, "A multiplayer client must never perform authoritative blast damage");
 DDEN.Shared.Mp.IsRunning=DDEN.Shared.Mp.IsServer=false;
 var blastAmmo = new CannonAmmoState();
 Check(blastAmmo.Load(CannonAmmoState.ExplosiveId,1,false) && blastAmmo.Rack()
@@ -973,9 +1000,16 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     var blastType = types.Single(t => t.Name == "CannonBlast");
     Check(blastType.Methods.Single(m => m.Name == "Fire").Body.Instructions.Count(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "RaycastAll") == 1,
         "Explosive ammo must use exactly one impact ray instead of adding a second ray to native bullet damage");
-    Check(blastType.Methods.Single(m => m.Name == "Explode").Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "CreateExplosion")
+    var blastExplode = blastType.Methods.Single(m => m.Name == "Explode").Body.Instructions;
+    Check(blastExplode.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.DeclaringType.Name == "CannonBlastTerrain" && m.Name == "Enqueue")
+        && blastExplode.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.DeclaringType.Name == "CannonCombatHelper" && m.Name == "ApplyBuildingDamage")
+        && blastExplode.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.DeclaringType.Name == "CannonCombatHelper" && m.Name == "ApplyDynamiteBlastToBody")
         && cannonFire.Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.DeclaringType.Name == "CannonBlast" && m.Name == "Fire"),
-        "The live firing path must invoke the native explosion API for multiplayer terrain/effect synchronization");
+        "The live explosive firing path must use Scheme-1 terrain demolition and unified building/body blast helpers");
+    var demoDamage = types.Single(t => t.Name == "CannonDemolition").Methods.Single(m => m.Name == "ApplyEntityDamage").Body.Instructions;
+    Check(demoDamage.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.DeclaringType.Name == "CannonCombatHelper" && m.Name == "CanDamageBuilding")
+        && demoDamage.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.DeclaringType.Name == "CannonCombatHelper" && m.Name == "ApplyBuildingDamage"),
+        "Demolition ammo must use unified CanDamageBuilding/ApplyBuildingDamage so indestructible guards take damage");
     Check(chargeBuilder.Body.Instructions.Any(i => i.Operand is string s && s == CannonAmmoState.ExplosiveId),
         "Explosive ammunition must be registered by the actual plugin initialization");
     DemolitionChecks.Inspect(assembly, Check);
@@ -1659,8 +1693,9 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     Check(sentryType.Methods.Single(m => m.Name == "Tick").Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "Shoot")
         && sentryType.Methods.Single(m => m.Name == "Tick").Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "ShowDroneShot")
         && sentryType.Methods.Single(m => m.Name == "HasClearShot").Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "LinecastAll")
-        && !sentryType.Methods.Single(m => m.Name == "HasClearShot").Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "Linecast"),
-        "DroneSentryModule attacks via TurretScript.Shoot, draws ShowDroneShot beam, and checks LOS via LinecastAll");
+        && !sentryType.Methods.Single(m => m.Name == "HasClearShot").Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && m.Name == "Linecast")
+        && !sentryType.Properties.Any(p => p.Name == "ScanMask") && !sentryType.Fields.Any(f => f.Name == "_scanMask"),
+        "DroneSentryModule attacks via TurretScript.Shoot, draws ShowDroneShot beam, checks LOS via LinecastAll, and scans all layers (~0) without filtering out Ground");
     var equipHudType = types.Single(t => t.Name == "ArsenalEquipmentHud");
     Check(equipHudType.Methods.Single(m => m.Name == "Draw").Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference m && (m.Name == "get_ShowDroneHud" || (m.Name == "Worn" && m.DeclaringType.Name == "CompanionDrone"))),
         "ArsenalEquipmentHud renders utility drone badge when ShowDroneHud is enabled");
@@ -1706,9 +1741,12 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
         && !DroneSentryRules.CanTriggerPursuit(16f, 16f, true)
         && DroneSentryRules.CanContinuePursuit(19.5f) && !DroneSentryRules.CanContinuePursuit(20.5f),
         "DroneSentryRules enforces 20-tile scan/pursuit and 15-tile sight trigger");
-    var lightClamped = DroneSentryRules.ComputeLightTarget(new UnityEngine.Vector2(10f, 10f), new UnityEngine.Vector2(40f, 10f), DroneCatalog.LightFollowRadius);
-    Check(Math.Abs(lightClamped.x - 28f) < 0.001f && Math.Abs(lightClamped.y - 10f) < 0.001f,
-        "DroneSentryRules clamps Light target to 18-tile radius");
+    var lightClamped = DroneSentryRules.ComputeLightTarget(new UnityEngine.Vector2(10f, 10f), new UnityEngine.Vector2(60f, 10f), DroneCatalog.LightFollowRadius);
+    Check(Math.Abs(lightClamped.x - 46f) < 0.001f && Math.Abs(lightClamped.y - 10f) < 0.001f
+        && DroneCatalog.LightFollowRadius == 36f && DroneCatalog.MaxTetherRadius == 46f
+        && DroneCatalog.DefaultLightInnerRadius == 3.0f && DroneCatalog.DefaultLightOuterRadius == 14.25f
+        && DroneCatalog.BoostLightInnerRadius == 4.8f && DroneCatalog.BoostLightOuterRadius == 21.0f,
+        "DroneSentryRules clamps Light target to 36-tile radius and DroneCatalog matches buffed lighting/tether specs");
     Check(DroneVisualRules.ShowDockedOnArm(true, DroneVisualPhase.Docked)
         && !DroneVisualRules.ShowDockedOnArm(true, DroneVisualPhase.Active)
         && !DroneVisualRules.ShowDockedOnArm(true, DroneVisualPhase.Recalling)
@@ -1718,9 +1756,11 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
         && DroneFlightMotion.DesiredSpeed(0.2f, false, false) < DroneFlightMotion.DesiredSpeed(1.5f, false, false)
         && DroneFlightMotion.DesiredSpeed(1.5f, false, false) < DroneFlightMotion.DesiredSpeed(5f, false, false)
         && DroneFlightMotion.DesiredSpeed(5f, false, false) < DroneFlightMotion.DesiredSpeed(12f, false, false)
+        && DroneFlightMotion.MaxFlightSpeed == 39f && DroneFlightMotion.MaxRecallSpeed == 42f
+        && DroneFlightMotion.DesiredSpeed(50f, false, false) == 39f
         && DroneFlightMotion.DesiredSpeed(50f, true, false) <= DroneFlightMotion.MaxFlightSpeed
         && DroneFlightMotion.DesiredSpeed(50f, false, true) <= DroneFlightMotion.MaxRecallSpeed,
-        "DroneFlightMotion scales speed monotonically with distance and clamps max speeds");
+        "DroneFlightMotion scales speed monotonically with distance and clamps to buffed max speeds (39/42)");
     var stepped = DroneFlightMotion.StepVelocity(new UnityEngine.Vector2(0f, 0f), new UnityEngine.Vector2(0f, 0f), new UnityEngine.Vector2(10f, 0f), 10f, 0.02f, false, false);
     Check(stepped.x > 0f && stepped.x < DroneFlightMotion.DesiredSpeed(10f, false, false),
         "DroneFlightMotion accelerates gradually rather than snapping to full speed");
@@ -1788,12 +1828,44 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
         new UnityEngine.Vector2(20.5f, 0.5f),
         (x, y) => x == 10 && y >= -2 && y <= 2,
         null);
-    Check(path20.ReachedGoal && !path20.NeedsRecall && path20.Waypoints.Count > 1,
-        "DronePathfinder routes 20-tile paths around walls without recall");
+    Check(path20.ReachedGoal && !path20.NeedsRecall && path20.Waypoints.Count >= 2 && path20.Waypoints.Count <= 6,
+        "DronePathfinder routes 20-tile paths around walls and string-pulls them to smooth corner waypoints");
+
+    var sealedStrict = DronePathfinder.FindPath(
+        new UnityEngine.Vector2(0.5f, 0.5f),
+        new UnityEngine.Vector2(10.5f, 0.5f),
+        (x, y) => x == 5,
+        null,
+        allowPartial: false);
+    Check(!sealedStrict.ReachedGoal && sealedStrict.NeedsRecall,
+        "DronePathfinder keeps NeedsRecall for unreachable sealed goals when allowPartial is false");
+
+    var sealedPartial = DronePathfinder.FindPath(
+        new UnityEngine.Vector2(0.5f, 0.5f),
+        new UnityEngine.Vector2(10.5f, 0.5f),
+        (x, y) => x == 5,
+        null,
+        allowPartial: true);
+    var sealedEnd = sealedPartial.Waypoints.LastOrDefault();
+    Check(!sealedPartial.NeedsRecall && !sealedPartial.ReachedGoal && sealedPartial.IsPartial
+        && sealedPartial.Waypoints.Count > 0 && sealedEnd.x >= 4.0f && sealedEnd.x < 5.0f
+        && Math.Abs(sealedEnd.y - 0.5f) <= 1.5f,
+        "DronePathfinder hovers at the closest reachable spot outside a sealed wall when allowPartial is true");
+
+    var solidPartial = DronePathfinder.FindPath(
+        new UnityEngine.Vector2(0.5f, 0.5f),
+        new UnityEngine.Vector2(14.5f, 0.5f),
+        (x, y) => x >= 6,
+        null,
+        allowPartial: true);
+    var solidEnd = solidPartial.Waypoints.LastOrDefault();
+    Check(!solidPartial.NeedsRecall && solidPartial.IsPartial
+        && solidPartial.Waypoints.Count > 0 && solidEnd.x >= 5.0f && solidEnd.x < 6.0f,
+        "DronePathfinder stops beside solid rock when the cursor is buried deep inside unreachable terrain");
 
     var blocked = DronePathfinder.FindPath(
         new UnityEngine.Vector2(0.5f, 0.5f),
-        new UnityEngine.Vector2(30.5f, 0.5f),
+        new UnityEngine.Vector2(DronePathfinder.GridRadius + 4.5f, 0.5f),
         (x, y) => false,
         null);
     Check(!blocked.ReachedGoal && blocked.NeedsRecall,

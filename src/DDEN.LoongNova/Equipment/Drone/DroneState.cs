@@ -58,7 +58,7 @@ namespace DDEN.LoongNova
         public const string WearLimb = "DownArmF";
         public const string WearSlotId = "armdrone";
         public const float PickupRadius = 10f;
-        public const float MaxTetherRadius = 28f;
+        public const float MaxTetherRadius = 46f;
         public const float Capacity = 18f;
         public const float MaxWeightPerItem = 8f;
         public const float PoweredEncumbranceMult = 0f;
@@ -74,20 +74,20 @@ namespace DDEN.LoongNova
         public const float SentryPursuitTriggerRadius = 15f;
         public const float SentryScanRadius = 20f;
         public const float SentryEngageDistance = 5.5f;
-        public const float LightFollowRadius = 18f;
+        public const float LightFollowRadius = 36f;
         public const float DefaultLightIntensity = 0.85f;
-        public const float DefaultLightInnerRadius = 2.0f;
-        public const float DefaultLightOuterRadius = 9.5f;
+        public const float DefaultLightInnerRadius = 3.0f;
+        public const float DefaultLightOuterRadius = 14.25f;
         public const float DefaultLightFalloff = 0.55f;
         public const float BoostLightIntensity = 1.3f;
-        public const float BoostLightInnerRadius = 4.0f;
-        public const float BoostLightOuterRadius = 17.5f;
+        public const float BoostLightInnerRadius = 4.8f;
+        public const float BoostLightOuterRadius = 21.0f;
         public const float BoostLightFalloff = 0.42f;
         public const float SentryDamage = 100f;
         public const float SentryAttackSpeed = 0.5f;
         public const float SentryCooldownSeconds = 1f / SentryAttackSpeed;
-        public const float FlightSpeed = 18f;
-        public const float RecallSpeed = 24f;
+        public const float FlightSpeed = 27f;
+        public const float RecallSpeed = 36f;
         public const float RecallArriveDistance = 0.45f;
         public const float RecallTimeoutSeconds = 1.5f;
         public const float WorldSize = 1.25f;
@@ -103,8 +103,8 @@ namespace DDEN.LoongNova
 
     public static class DroneFlightMotion
     {
-        public const float MaxFlightSpeed = 26f;
-        public const float MaxRecallSpeed = 28f;
+        public const float MaxFlightSpeed = 39f;
+        public const float MaxRecallSpeed = 42f;
 
         public static float DesiredSpeed(float distance, bool isWorking, bool isRecalling)
         {
@@ -114,24 +114,24 @@ namespace DDEN.LoongNova
             {
                 float r = distance < 0.8f
                     ? 4.0f + (distance / 0.8f) * 6.0f
-                    : 10.0f + Math.Min(distance - 0.8f, 12f) * 1.5f;
+                    : 10.0f + Math.Min(distance - 0.8f, 16f) * 2.0f;
                 return Math.Min(r, MaxRecallSpeed);
             }
 
             float speed;
             if (distance < 0.35f)
-                speed = (distance / 0.35f) * 2.0f;
+                speed = (distance / 0.35f) * 2.4f;
             else if (distance < 2.5f)
-                speed = 2.0f + ((distance - 0.35f) / 2.15f) * 5.5f;
+                speed = 2.4f + ((distance - 0.35f) / 2.15f) * 7.6f;
             else if (distance < 7.0f)
-                speed = 7.5f + ((distance - 2.5f) / 4.5f) * 9.0f;
+                speed = 10.0f + ((distance - 2.5f) / 4.5f) * 14.0f;
             else
-                speed = 16.5f + Math.Min(distance - 7.0f, 9.5f) * 1.0f;
+                speed = 24.0f + Math.Min(distance - 7.0f, 12f) * 1.25f;
 
             if (isWorking)
             {
                 float boosted = speed * 1.25f;
-                speed = distance > 0.3f ? Math.Max(boosted, 4.5f) : boosted;
+                speed = distance > 0.3f ? Math.Max(boosted, 6.0f) : boosted;
             }
 
             return Math.Min(speed, MaxFlightSpeed);
@@ -157,7 +157,7 @@ namespace DDEN.LoongNova
 
             float targetVx = dirX * targetSpeed;
             float targetVy = dirY * targetSpeed;
-            float responsiveness = isRecalling ? 13.0f : (isWorking ? 11.0f : 7.5f);
+            float responsiveness = isRecalling ? 16.0f : (isWorking ? 17.0f : 10.0f);
             float blend = dt > 0f ? (float)(1.0 - Math.Exp(-responsiveness * dt)) : 0f;
 
             return new Vector2(

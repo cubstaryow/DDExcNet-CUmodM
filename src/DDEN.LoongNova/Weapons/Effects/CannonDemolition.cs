@@ -140,18 +140,11 @@ namespace DDEN.LoongNova
                 }
                 var building = hit.collider.GetComponent<BuildingEntity>();
                 if (building == null) building = hit.collider.GetComponentInParent<BuildingEntity>();
-                if (building == null || !seen.Add(building) || building.cantHit || building.indestructible || building.health <= 0)
+                if (building == null || !seen.Add(building) || !CannonCombatHelper.CanDamageBuilding(building))
                     continue;
                 bool staff = CannonCombatHelper.IsStaffEntity(building);
                 float damage = (staff ? profile.Creature : profile.Structure) * damageMultiplier;
-                building.health -= damage;
-                if (building.animal)
-                {
-                    building.gameObject.SendMessage("AnimalHit", damage, SendMessageOptions.DontRequireReceiver);
-                    Sound.Play("gore" + UnityEngine.Random.Range(1, 6), hit.point);
-                }
-                CannonCombatHelper.MarkGuardHostile(building);
-                WorldGeneration.CreateDamageNumber(hit.point, (int)damage);
+                CannonCombatHelper.ApplyBuildingDamage(building, damage, hit.point);
             }
         }
 

@@ -30,24 +30,26 @@ namespace DDEN.LoongNova
         public readonly List<Vector2> Waypoints;
         public readonly bool ReachedGoal;
         public readonly bool NeedsRecall;
+        public readonly bool IsPartial;
 
-        public DronePathResult(List<Vector2> waypoints, bool reachedGoal, bool needsRecall)
+        public DronePathResult(List<Vector2> waypoints, bool reachedGoal, bool needsRecall, bool isPartial = false)
         {
             Waypoints = waypoints ?? new List<Vector2>();
             ReachedGoal = reachedGoal;
             NeedsRecall = needsRecall;
+            IsPartial = isPartial;
         }
     }
 
     public static class DronePathfinder
     {
-        public const int GridRadius = 26;
-        public const int MaxExpansions = 384;
+        public const int GridRadius = 42;
+        public const int MaxExpansions = 768;
 
         private const int GridWidth = GridRadius * 2 + 1;
         private const int GridTotal = GridWidth * GridWidth;
 
-        // Reusable scratch buffers (stamped per call) to avoid ~34KB allocations per path request.
+        // Reusable scratch buffers (stamped per call) to avoid allocations per path request.
         [ThreadStatic] private static int _stamp;
         [ThreadStatic] private static int[] _blockedStamp;
         [ThreadStatic] private static sbyte[] _blockedVal;
@@ -104,19 +106,21 @@ namespace DDEN.LoongNova
             Vector2 startWorld,
             Vector2 goalWorld,
             Func<int, int, bool> isBlocked,
-            Func<Vector2, Vector2, bool> hasLineOfSight = null)
+            Func<Vector2, Vector2, bool> hasLineOfSight = null,
+            bool allowPartial = false)
         {
             if (isBlocked == null)
                 return new DronePathResult(new List<Vector2> { goalWorld }, true, false);
 
-            if (Dist(startWorld, goalWorld) <= 0.35f)
-                return new DronePathResult(new List<Vector2> { goalWorld }, true, false);
-
-            if (hasLineOfSight != null && hasLineOfSight(startWorld, goalWorld))
-                return new DronePathResult(new List<Vector2> { goalWorld }, true, false);
-
             DroneCell start = DroneCell.FromWorld(startWorld);
             DroneCell goal = DroneCell.FromWorld(goalWorld);
+            bool rawGoalBlocked = isBlocked(goal.X, goal.Y);
+
+            if (Dist(startWorld, goalWorld) <= 0.35f && !rawGoalBlocked)
+                return new DronePathResult(new List<Vector2> { goalWorld }, true, false);
+
+            if (!rawGoalBlocked && hasLineOfSight != null && hasLineOfSight(startWorld, goalWorld))
+                return new DronePathResult(new List<Vector2> { goalWorld }, true, false);
 
             int centerX = start.X;
             int centerY = start.Y;
@@ -144,14 +148,28 @@ namespace DDEN.LoongNova
                 return blocked;
             }
 
+            Vector2 finalTargetWorld = goalWorld;
+            bool goalIsBlocked = false;
             if (IsBlockedCached(goal.X, goal.Y))
             {
-                if (!TryFindNearestWalkable(goal, centerX, centerY, IsBlockedCached, out goal))
+                if (TryFindNearestWalkable(goal, goalWorld, centerX, centerY, IsBlockedCached, out DroneCell adjusted))
+                {
+                    goal = adjusted;
+                    finalTargetWorld = adjusted.ToWorldCenter();
+                }
+                else if (allowPartial)
+                {
+                    // Keep the blocked goal as heuristic target and let A* stop at the closest reachable open cell.
+                    goalIsBlocked = true;
+                }
+                else
+                {
                     return new DronePathResult(null, false, true);
+                }
             }
 
             if (start.Equals(goal))
-                return new DronePathResult(new List<Vector2> { goalWorld }, true, false);
+                return new DronePathResult(new List<Vector2> { goalIsBlocked ? startWorld : finalTargetWorld }, !goalIsBlocked, false, goalIsBlocked);
 
             int startIdx = ToIndex(start.X, start.Y);
             int goalIdx = ToIndex(goal.X, goal.Y);
@@ -163,6 +181,11 @@ namespace DDEN.LoongNova
             HeapPush(ref heapCount, startIdx, start.X, start.Y, OctileHeuristic(start.X, start.Y, goal.X, goal.Y));
             _openStamp[startIdx] = curStamp;
 
+            bool startBlocked = IsBlockedCached(start.X, start.Y);
+            int bestIdx = startBlocked ? -1 : startIdx;
+            double bestDistSq = startBlocked ? double.MaxValue : CellDistSqToWorld(start.X, start.Y, goalWorld);
+            int bestG = 0;
+
             int expansions = 0;
             bool found = false;
 
@@ -173,13 +196,24 @@ namespace DDEN.LoongNova
                 _closedStamp[curIdx] = curStamp;
                 expansions++;
 
-                if (curIdx == goalIdx)
+                int curG = _gScore[curIdx];
+                if (!IsBlockedCached(curX, curY))
+                {
+                    double dSq = CellDistSqToWorld(curX, curY, goalWorld);
+                    if (dSq < bestDistSq - 0.0001 || (Math.Abs(dSq - bestDistSq) <= 0.0001 && curG < bestG))
+                    {
+                        bestDistSq = dSq;
+                        bestIdx = curIdx;
+                        bestG = curG;
+                    }
+                }
+
+                if (!goalIsBlocked && curIdx == goalIdx)
                 {
                     found = true;
                     break;
                 }
 
-                int curG = _gScore[curIdx];
                 for (int d = 0; d < Directions.Length; d++)
                 {
                     int nx = curX + Directions[d].dx;
@@ -215,10 +249,33 @@ namespace DDEN.LoongNova
             }
 
             if (!found)
+            {
+                if (!allowPartial || bestIdx == -1)
+                    return new DronePathResult(null, false, true);
+
+                if (bestIdx == startIdx)
+                    return new DronePathResult(new List<Vector2> { startWorld }, false, false, true);
+
+                var partialRaw = Backtrack(bestIdx, startIdx, minX, minY, null);
+                if (partialRaw == null)
+                    return new DronePathResult(new List<Vector2> { startWorld }, false, false, true);
+
+                var partialSmoothed = SmoothWaypoints(startWorld, partialRaw, IsBlockedCached, hasLineOfSight);
+                return new DronePathResult(partialSmoothed, false, false, true);
+            }
+
+            var raw = Backtrack(goalIdx, startIdx, minX, minY, finalTargetWorld);
+            if (raw == null)
                 return new DronePathResult(null, false, true);
 
+            var smoothed = SmoothWaypoints(startWorld, raw, IsBlockedCached, hasLineOfSight);
+            return new DronePathResult(smoothed, !rawGoalBlocked, false, rawGoalBlocked);
+        }
+
+        private static List<Vector2> Backtrack(int targetIdx, int startIdx, int minX, int minY, Vector2? exactEnd)
+        {
             var cells = new List<DroneCell>();
-            int trace = goalIdx;
+            int trace = targetIdx;
             int guard = 0;
             while (trace != -1 && trace != startIdx && guard++ <= GridTotal)
             {
@@ -228,18 +285,84 @@ namespace DDEN.LoongNova
                 trace = _parent[trace];
             }
             if (guard > GridTotal)
-                return new DronePathResult(null, false, true);
+                return null;
 
             cells.Reverse();
-
             var waypoints = new List<Vector2>(cells.Count);
             for (int i = 0; i < cells.Count; i++)
             {
-                waypoints.Add(i == cells.Count - 1 ? goalWorld : cells[i].ToWorldCenter());
+                waypoints.Add(exactEnd.HasValue && i == cells.Count - 1 ? exactEnd.Value : cells[i].ToWorldCenter());
             }
-            if (waypoints.Count == 0) waypoints.Add(goalWorld);
+            if (waypoints.Count == 0 && exactEnd.HasValue)
+                waypoints.Add(exactEnd.Value);
+            return waypoints;
+        }
 
-            return new DronePathResult(waypoints, true, false);
+        private static List<Vector2> SmoothWaypoints(
+            Vector2 startWorld,
+            List<Vector2> raw,
+            Func<int, int, bool> isBlocked,
+            Func<Vector2, Vector2, bool> hasLineOfSight)
+        {
+            if (raw == null || raw.Count <= 1)
+                return raw ?? new List<Vector2>();
+
+            var result = new List<Vector2>(Math.Min(raw.Count, 8));
+            Vector2 anchor = startWorld;
+            int cursor = 0;
+
+            while (cursor < raw.Count)
+            {
+                int farthest = cursor;
+                for (int probe = raw.Count - 1; probe > cursor; probe--)
+                {
+                    if (GridLineClear(anchor, raw[probe], isBlocked) &&
+                        (hasLineOfSight == null || hasLineOfSight(anchor, raw[probe])))
+                    {
+                        farthest = probe;
+                        break;
+                    }
+                }
+                Vector2 next = raw[farthest];
+                result.Add(next);
+                anchor = next;
+                cursor = farthest + 1;
+            }
+
+            if (result.Count > 1 && Dist(startWorld, result[0]) < 0.55f)
+                result.RemoveAt(0);
+
+            return result;
+        }
+
+        private static bool GridLineClear(Vector2 from, Vector2 to, Func<int, int, bool> isBlocked)
+        {
+            float dx = to.x - from.x;
+            float dy = to.y - from.y;
+            float length = (float)Math.Sqrt(dx * dx + dy * dy);
+            if (length <= 0.05f) return true;
+
+            int steps = Math.Max(1, (int)Math.Ceiling(length * 2.5f));
+            float inv = 1f / steps;
+            int prevX = (int)Math.Floor(from.x);
+            int prevY = (int)Math.Floor(from.y);
+
+            for (int i = 1; i <= steps; i++)
+            {
+                float t = i * inv;
+                int cx = (int)Math.Floor(from.x + dx * t);
+                int cy = (int)Math.Floor(from.y + dy * t);
+                if (cx == prevX && cy == prevY) continue;
+                if (isBlocked(cx, cy)) return false;
+                if (cx != prevX && cy != prevY)
+                {
+                    if (isBlocked(cx, prevY) || isBlocked(prevX, cy))
+                        return false;
+                }
+                prevX = cx;
+                prevY = cy;
+            }
+            return true;
         }
 
         private static void HeapPush(ref int count, int idx, int x, int y, int f)
@@ -298,31 +421,42 @@ namespace DDEN.LoongNova
 
         private static bool TryFindNearestWalkable(
             DroneCell goal,
+            Vector2 goalWorld,
             int centerX,
             int centerY,
             Func<int, int, bool> isBlocked,
             out DroneCell adjusted)
         {
             adjusted = goal;
-            for (int r = 1; r <= 2; r++)
+            double bestDistSq = double.MaxValue;
+            bool found = false;
+            for (int dy = -2; dy <= 2; dy++)
             {
-                for (int dy = -r; dy <= r; dy++)
+                for (int dx = -2; dx <= 2; dx++)
                 {
-                    for (int dx = -r; dx <= r; dx++)
+                    if (dx == 0 && dy == 0) continue;
+                    int nx = goal.X + dx;
+                    int ny = goal.Y + dy;
+                    if (Math.Abs(nx - centerX) > GridRadius || Math.Abs(ny - centerY) > GridRadius)
+                        continue;
+                    if (isBlocked(nx, ny)) continue;
+                    double dSq = CellDistSqToWorld(nx, ny, goalWorld);
+                    if (dSq < bestDistSq)
                     {
-                        int nx = goal.X + dx;
-                        int ny = goal.Y + dy;
-                        if (Math.Abs(nx - centerX) > GridRadius || Math.Abs(ny - centerY) > GridRadius)
-                            continue;
-                        if (!isBlocked(nx, ny))
-                        {
-                            adjusted = new DroneCell(nx, ny);
-                            return true;
-                        }
+                        bestDistSq = dSq;
+                        adjusted = new DroneCell(nx, ny);
+                        found = true;
                     }
                 }
             }
-            return false;
+            return found;
+        }
+
+        private static double CellDistSqToWorld(int cellX, int cellY, Vector2 world)
+        {
+            double dx = (cellX + 0.5) - world.x;
+            double dy = (cellY + 0.5) - world.y;
+            return dx * dx + dy * dy;
         }
 
         private static float Dist(Vector2 a, Vector2 b)
