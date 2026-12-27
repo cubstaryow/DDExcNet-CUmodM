@@ -39,9 +39,12 @@ namespace DDEN.UnitListMgr
         private Vector2 _listScroll, _detailScroll, _entityListScroll, _entityDetailScroll;
         private float _detailHeight = 900, _entityDetailHeight = 700;
         private readonly List<(string Id, string Amount)> _liquids = new List<(string, string)>();
-        private string _picker, _pickSearch = "";
-        private int _liquidIndex;
-        private float _nextRefresh;
+        private string _picker, _pickSearch = "", _lastPickSearch;
+        private int _liquidIndex, _pickerRegistryCount;
+        private object _pickerRegistry;
+        private string[] _pickerIds;
+        private (string Id, string Title)[] _visibleChoices;
+        private float _nextRefresh, _retryEmptyEntitiesAt;
         private int _knownCount = -1;
         private static string T(string zh, string en) => UnitListPlugin.T(zh, en);
         private static string Number(float value) => value.ToString("0.####", CultureInfo.InvariantCulture);
@@ -66,13 +69,15 @@ namespace DDEN.UnitListMgr
                 int count = Item.GlobalItems?.Count ?? 0;
                 if (count != _knownCount) Refresh();
             }
-            if (_languageRevision != DdenLocalization.Revision) { _languageRevision = DdenLocalization.Revision; _lastSearch = null; _lastEntitySearch = null; }
+            if (_languageRevision != DdenLocalization.Revision)
+            {
+                _languageRevision = DdenLocalization.Revision;
+                _lastSearch = _lastEntitySearch = null;
+                _pickerIds = null;
+            }
             if (DdenUI.Button(new Rect(area.x, area.y, 92, 28), T("物品", "Items"), _tab == ViewTab.Items)) _tab = ViewTab.Items;
             if (DdenUI.Button(new Rect(area.x + 98, area.y, 120, 28), T("单位 / 生物", "Units & Hostiles"), _tab == ViewTab.Entities))
-            {
                 _tab = ViewTab.Entities;
-                if (_allEntities.Count == 0) RefreshEntities();
-            }
             if (DdenUI.Button(new Rect(area.x + 224, area.y, 108, 28), T("生成记录", "Spawn history"), _tab == ViewTab.Journal)) _tab = ViewTab.Journal;
             string armedId = _getArmedId?.Invoke();
             if (!string.IsNullOrWhiteSpace(armedId) && area.width > 480)
@@ -109,7 +114,7 @@ namespace DDEN.UnitListMgr
             var right = new Rect(left.xMax + 12, area.y, Mathf.Max(150, area.width - leftWidth - 12), area.height);
             if (_tab == ViewTab.Entities)
             {
-                if (_allEntities.Count == 0) RefreshEntities();
+                if (_allEntities.Count == 0 && Time.unscaledTime >= _retryEmptyEntitiesAt) RefreshEntities();
                 DrawEntityList(left);
                 DdenUI.Fill(right, DdenUI.Panel);
                 var evp = new Rect(right.x + 8, right.y + 8, right.width - 16, right.height - 16);
@@ -127,12 +132,15 @@ namespace DDEN.UnitListMgr
         }
         private void RefreshEntities()
         {
+            // The registry can still be empty while loading. Avoid Resources.LoadAll on every GUI event.
+            _retryEmptyEntitiesAt = Time.unscaledTime + 5f;
             Catalog.RefreshEntities();
             _allEntities = Catalog.Entities();
             _lastEntitySearch = null;
         }
         private void Refresh()
         {
+            _pickerIds = null;
             _all = Catalog.Items(); _knownCount = Item.GlobalItems?.Count ?? 0; _lastSearch = null;
             var ccl = Catalog.CclIds(); _origins.Clear(); _types.Clear();
             foreach (string id in _all)
@@ -224,7 +232,7 @@ namespace DDEN.UnitListMgr
         }
         private void Select(string id)
         {
-            _selected = id; _error = ""; _spec = null; _picker = null; _detailScroll = Vector2.zero;
+            _selected = id; _error = ""; _spec = null; SetPicker(null); _detailScroll = Vector2.zero;
             try { _spec = Catalog.Inspect(id); Reset(); }
             catch (Exception ex) { _error = ex.GetBaseException().Message; }
         }
@@ -281,7 +289,7 @@ namespace DDEN.UnitListMgr
                 if (_editBattery)
                 {
                     if (DdenUI.Button(new Rect(0, y, width, 25), string.IsNullOrEmpty(_battery) ? T("无电池", "No battery") : Catalog.Name(_battery)))
-                    { _picker = "battery"; _pickSearch = ""; }
+                        SetPicker("battery");
                     y += 31;
                 }
             }
@@ -293,10 +301,10 @@ namespace DDEN.UnitListMgr
                     for (int i = 0; i < _liquids.Count; i++)
                     {
                         var entry = _liquids[i];
-                        if (DdenUI.Button(new Rect(0, y, width * 0.55f, 25), Catalog.LiquidName(entry.Id))) { _picker = "liquid"; _liquidIndex = i; _pickSearch = ""; }
+                        if (DdenUI.Button(new Rect(0, y, width * 0.55f, 25), Catalog.LiquidName(entry.Id))) SetPicker("liquid", i);
                         string value = DdenUI.TextField(new Rect(width * 0.57f, y, width * 0.32f - 5, 25), entry.Amount);
                         _liquids[i] = (entry.Id, value);
-                        if (DdenUI.Button(new Rect(width * 0.89f, y, width * 0.11f, 25), "×")) { _liquids.RemoveAt(i); _picker = null; i--; }
+                        if (DdenUI.Button(new Rect(width * 0.89f, y, width * 0.11f, 25), "×")) { _liquids.RemoveAt(i); SetPicker(null); i--; }
                         y += 31;
                     }
                     if (_liquids.Count < SpawnRules.MaxLiquids && DdenUI.Button(new Rect(0, y, width, 25), T("添加液体", "Add liquid")))
@@ -474,23 +482,50 @@ namespace DDEN.UnitListMgr
             }
             _entityDetailHeight = y + 10;
         }
+        private void SetPicker(string picker, int index = 0)
+        {
+            _picker = picker;
+            _liquidIndex = index;
+            _pickSearch = "";
+            _pickerIds = null;
+            _pickerRegistry = null;
+            _visibleChoices = null;
+        }
+
+        private string ChoiceName(string id) => _picker == "battery" ? Catalog.Name(id) : Catalog.LiquidName(id);
+
         private void DrawPicker(float width, ref float y)
         {
             _pickSearch = DdenUI.TextField(new Rect(0, y, width - 60, 25), _pickSearch);
-            if (DdenUI.Button(new Rect(width - 55, y, 55, 25), T("关闭", "Close"))) _picker = null;
+            if (DdenUI.Button(new Rect(width - 55, y, 55, 25), T("关闭", "Close"))) SetPicker(null);
             y += 31;
             if (_picker == null) return;
-            var ids = _picker == "battery" ? Catalog.Batteries().Where(id => ((BatteryInfo)Item.GlobalItems[id]).maxCharge <= _spec.BatteryLimit).Prepend("") : Catalog.LiquidIds();
-            // Bounded selection page, with a filter for long CCL registries.
-            foreach (var id in ids.Where(id => id.IndexOf(_pickSearch, StringComparison.OrdinalIgnoreCase) >= 0
-                || (_picker == "battery" ? Catalog.Name(id) : Catalog.LiquidName(id)).IndexOf(_pickSearch, StringComparison.OrdinalIgnoreCase) >= 0).Take(24))
+            bool battery = _picker == "battery";
+            object registry = battery ? Item.GlobalItems : global::Liquids.Registry;
+            int count = (battery ? Item.GlobalItems?.Count : global::Liquids.Registry?.Count) ?? 0;
+            if (_pickerIds == null || _pickerRegistryCount != count || !ReferenceEquals(_pickerRegistry, registry))
             {
-                string title = id.Length == 0 ? T("无电池", "No battery") : (_picker == "battery" ? Catalog.Name(id) : Catalog.LiquidName(id)) + " · " + id;
+                _pickerIds = battery
+                    ? Catalog.Batteries().Where(id => ((BatteryInfo)Item.GlobalItems[id]).maxCharge <= _spec.BatteryLimit).Prepend("").ToArray()
+                    : Catalog.LiquidIds().ToArray();
+                _pickerRegistryCount = count;
+                _pickerRegistry = registry;
+                _lastPickSearch = null;
+            }
+            if (_lastPickSearch != _pickSearch)
+            {
+                _visibleChoices = _pickerIds.Where(id => id.IndexOf(_pickSearch, StringComparison.OrdinalIgnoreCase) >= 0
+                        || ChoiceName(id).IndexOf(_pickSearch, StringComparison.OrdinalIgnoreCase) >= 0)
+                    .Take(24).Select(id => (id, id.Length == 0 ? T("无电池", "No battery") : ChoiceName(id) + " · " + id)).ToArray();
+                _lastPickSearch = _pickSearch;
+            }
+            foreach (var (id, title) in _visibleChoices)
+            {
                 if (DdenUI.Button(new Rect(0, y, width, 24), title))
                 {
                     if (_picker == "battery") _battery = id;
                     else if (_liquidIndex >= 0 && _liquidIndex < _liquids.Count) _liquids[_liquidIndex] = (id, _liquids[_liquidIndex].Amount);
-                    _picker = null; y += 29; break;
+                    SetPicker(null); y += 29; break;
                 }
                 y += 29;
             }

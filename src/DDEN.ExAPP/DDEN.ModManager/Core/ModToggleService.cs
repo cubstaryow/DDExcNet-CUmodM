@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
 
 namespace DDEN.ModManager.Core;
 
@@ -130,12 +131,12 @@ public static class ModToggleService
     private static bool PathsEqual(string a, string b)
         => string.Equals(Path.GetFullPath(a).TrimEnd('\\', '/'), Path.GetFullPath(b).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
 
-    public static void DeleteMod(string gameRoot, ModEntry entry)
+    public static void DeleteMod(string gameRoot, ModEntry entry, bool useRecycleBin = true)
     {
         if (entry.IsFolderUnit)
         {
             if (Directory.Exists(entry.UnitPath))
-                Directory.Delete(entry.UnitPath, recursive: true);
+                DeletePath(entry.UnitPath, isDirectory: true, useRecycleBin);
 
             string? topSeg = entry.RelativePath.Replace('\\', '/').Split('/')[0];
             if (!string.IsNullOrEmpty(topSeg))
@@ -152,10 +153,10 @@ public static class ModToggleService
             if (File.Exists(entry.FullPath))
             {
                 File.SetAttributes(entry.FullPath, FileAttributes.Normal);
-                File.Delete(entry.FullPath);
+                DeletePath(entry.FullPath, isDirectory: false, useRecycleBin);
             }
             string pdb = Path.ChangeExtension(entry.FullPath, ".pdb");
-            if (File.Exists(pdb)) File.Delete(pdb);
+            if (File.Exists(pdb)) DeletePath(pdb, isDirectory: false, useRecycleBin);
 
             string mirrorFile = HardlinkLibraryService.GetMirrorFilePath(gameRoot, entry.Kind, entry.RelativePath);
             if (File.Exists(mirrorFile))
@@ -168,6 +169,60 @@ public static class ModToggleService
                 }
                 catch { }
             }
+        }
+    }
+
+    private const uint FO_DELETE = 0x0003;
+    private const ushort FOF_SILENT = 0x0004;
+    private const ushort FOF_NOCONFIRMATION = 0x0010;
+    private const ushort FOF_ALLOWUNDO = 0x0040;
+    private const ushort FOF_NOERRORUI = 0x0400;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct SHFILEOPSTRUCT
+    {
+        public IntPtr hwnd;
+        public uint wFunc;
+        public string pFrom;
+        public string? pTo;
+        public ushort fFlags;
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool fAnyOperationsAborted;
+        public IntPtr hNameMappings;
+        public string? lpszProgressTitle;
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern int SHFileOperation(ref SHFILEOPSTRUCT fileOp);
+
+    internal static void DeletePath(string path, bool isDirectory, bool useRecycleBin)
+    {
+        if (useRecycleBin && OperatingSystem.IsWindows())
+        {
+            try
+            {
+                var op = new SHFILEOPSTRUCT
+                {
+                    wFunc = FO_DELETE,
+                    pFrom = Path.GetFullPath(path) + "\0\0",
+                    fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI
+                };
+                if (SHFileOperation(ref op) == 0 && !op.fAnyOperationsAborted
+                    && !(isDirectory ? Directory.Exists(path) : File.Exists(path)))
+                {
+                    return;
+                }
+            }
+            catch { }
+        }
+
+        if (isDirectory)
+        {
+            if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+        }
+        else
+        {
+            if (File.Exists(path)) File.Delete(path);
         }
     }
 

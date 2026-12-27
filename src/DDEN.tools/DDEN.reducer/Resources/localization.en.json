@@ -47,6 +47,7 @@
   "需同时启用观察并在目录逐项允许。物理、网络、输入、计时等已识别关键路径保留原频率；未知调用不代表安全。": "Requires observation and explicit per-entry permission. Identified physics, network, input and time-dependent paths retain their original frequency; unknown calls are not proven safe.",
   "模组执行中间层": "Mod execution middleware",
   "前置组件未加载": "Bootstrap component not loaded",
+  "线程观察可独立使用。观察模组入口需要将 DDEN.ModLoader.dll 放入 BepInEx/patchers 并重启游戏。": "Thread monitoring works independently. To observe mod callbacks, put DDEN.ModLoader.dll in BepInEx/patchers and restart the game.",
   "前置接入未完成": "Bootstrap interception not ready",
   "自动观察中": "Observing automatically",
   "已登记，观察关闭": "Registered; observation off",

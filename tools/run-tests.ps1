@@ -44,8 +44,12 @@ $nova = Join-Path $root 'src/DDEN.LoongNova/bin/Release'
 $coreChecks = @(
     'DualProcessTests', 'LoongNovaExoTests.Assembly', 'LoongNovaExoTests.NetFx',
     'LoongNovaFluidCheck', 'ModInterceptionTests', 'MPfixSafetyTests',
-    'PerfEnhancerTests', 'QolContractCheck', 'SteamBridgeTests', 'ServerSupportTests.NetFx'
+    'ReducerTests', 'ModInterceptionTests.NetFx', 'ModManagerTests', 'PerfTrackerTests', 'SaveCodecTests',
+    'QolContractCheck', 'RuntimeReadinessTests', 'SteamBridgeTests', 'ServerSupportTests.NetFx'
 )
+# The character library is an optional, separately versioned submodule.
+$cooldownTests = Join-Path $root 'CUCharacterLib/tests/CooldownTests/CooldownTests.csproj'
+if (Test-Path -LiteralPath $cooldownTests -PathType Leaf) { $coreChecks += 'CooldownTests' }
 $onlyCoreChecks = !$Full -and !$PSBoundParameters.ContainsKey('Filter')
 function New-Check($Name, $Runtime, $Project, [string[]]$Arguments) {
     if ($onlyCoreChecks -and $Name -notin $coreChecks) { return }
@@ -55,10 +59,11 @@ function New-Check($Name, $Runtime, $Project, [string[]]$Arguments) {
 }
 
 $checks = @(
-    foreach ($project in Get-ChildItem "$PSScriptRoot/*/*.csproj") {
+    $testProjects = @(Get-ChildItem "$PSScriptRoot/*/*.csproj")
+    if ('CooldownTests' -in $coreChecks) { $testProjects += Get-Item -LiteralPath $cooldownTests }
+    foreach ($project in $testProjects) {
         $name = $project.BaseName
-        # PerfEnhancerHookTests needs real Framework Harmony, even though it has a csproj.
-        if ($name -notmatch '(Tests|Check)$' -or $name -eq 'PerfEnhancerHookTests') { continue }
+        if ($name -notmatch '(Tests|Check)$') { continue }
         $dll = Join-Path $project.DirectoryName "bin/Release/$name.dll"
         $cli = @($dll)
         switch ($name) {
@@ -77,9 +82,6 @@ $checks = @(
         $name = $scriptFile.Directory.Name
         $cli = @('-NoProfile','-NonInteractive','-File',$scriptFile.FullName,'-GameDir',$GameDir)
         New-Check "$name.NetFx" NetFx $null $cli
-        if ($name -eq 'PerfEnhancerHookTests') {
-            New-Check "$name.NetFxLegacy" NetFx $null ($cli + '-LegacyTargets')
-        }
     }
 )
 if ($onlyCoreChecks -and $Suite -eq 'All') {

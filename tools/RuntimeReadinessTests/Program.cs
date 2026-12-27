@@ -39,6 +39,8 @@ Compat.HasCore = true; Together.Plugin.Initialized = false;
 Dormant("readiness lost after being active");
 Together.Plugin.Initialized = true;
 Check(Mp.TogetherReady && Mp.CoreReady, "readiness is live, not cached false or permanently disabled");
+Check(StaticFlag.Bind(null, "Flag") == null && StaticFlag.Bind(typeof(string), "Empty") == null,
+    "missing type and non-boolean field are not valid runtime flags");
 
 string root = args.Length == 0 ? Path.GetFullPath(".") : args[0];
 using (var fix = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.MPfix/bin/Release/DDEN.MPfix.dll")))
@@ -49,6 +51,11 @@ using (var fix = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(root, "
     Check(Calls(plugin.Methods.Single(m => m.Name == "get_Ready"), "get_TogetherReady"), "manager availability uses native readiness independently of CCL");
     var install = plugin.Methods.Single(m => m.Name == "InstallRuntimeSupport");
     Check(Calls(install, "get_TogetherReady") && Calls(install, "get_CoreReady"), "deferred patch/channel installation has both readiness gates");
+    var update = plugin.Methods.Single(m => m.Name == "Update");
+    Check(!Calls(update, "HasGateFlag") && !Calls(update, "System.IO.File::Exists")
+        && Calls(plugin.Methods.Single(m => m.Name == "Awake"), "HasGateFlag"), "read the persistent gate flag at startup, never per frame");
+    Check(update.Body.ExceptionHandlers.Any(handler => handler.HandlerType == Mono.Cecil.Cil.ExceptionHandlerType.Finally)
+        && Calls(update, "ReportTickCost"), "Update timing also covers early exits");
     foreach (string name in new[] { "ForceApply", "RequestNow", "ToggleHostState", "ApplyLocal", "OnHostState" })
         Check(Calls(plugin.Methods.Single(m => m.Name == name), "get_CoreReady"), "manual/state chip entry gate: " + name);
 }

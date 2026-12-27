@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Remove="@(Reference)" />
+    <Reference Include="Newtonsoft.Json"><HintPath>$(ManagedDir)/Newtonsoft.Json.dll</HintPath><Private>true</Private></Reference>
+    <ProjectReference Include="../../src/DDEN.Shared/DDEN.Shared.csproj" />
+    <Compile Include="../../src/DDEN.Shared/SaveFile.cs" Link="SaveFile.cs" />
+  </ItemGroup>
+</Project>

@@ -7,6 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Reference Remove="0Harmony" />
     <ProjectReference Include="..\..\DDEN.Shared\DDEN.Shared.csproj">
       <Private>true</Private>
     </ProjectReference>

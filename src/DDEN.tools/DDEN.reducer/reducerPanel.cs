@@ -22,6 +22,10 @@ namespace DDEN.reducer
             if (area.width <= 0 || area.height <= 0) return;
             if (_cardTitle == null) _cardTitle = new GUIStyle(DdenUI.Title) { wordWrap = true };
             if (_buttonText == null) _buttonText = new GUIStyle(DdenUI.Center) { wordWrap = true };
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (now >= _interceptionVisibleUntil) _bootstrap.Refresh();
+            _interceptionVisibleUntil = now + .5;
+            if (!ModuleEnabled || !_bootstrap.Mode.HasValue) _showInterception = false;
             if (_showInterception) { DrawInterceptionDirectory(area); return; }
             float width = Mathf.Max(1, area.width - 18);
             float titleHeight = TextHeight(DisplayName + " · " + Version, width, _cardTitle);
@@ -90,6 +94,7 @@ namespace DDEN.reducer
         private void DrawCardControls(int kind, Rect rect) => DrawInterceptionControls(rect);
         private float ControlsHeight(int kind, float width)
         {
+            if (!ModuleEnabled || !_bootstrap.Mode.HasValue) return 0;
             float half = (width - 6) / 2;
             return Mathf.Max(ButtonHeight(SwitchLabel("自动观察", _interceptObserve.Value), half), ButtonHeight(SwitchLabel("试验调度", _interceptSchedule.Value), half))
                 + 6 + ButtonHeight(L("打开自动发现目录"), width);

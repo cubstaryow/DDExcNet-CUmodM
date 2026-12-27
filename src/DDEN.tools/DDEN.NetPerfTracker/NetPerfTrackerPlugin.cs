@@ -9,7 +9,6 @@ using System.Reflection;
 using System.Text;
 using BepInEx;
 using BepInEx.Configuration;
-using BepInEx.Logging;
 using DDEN.Shared;
 using UnityEngine;
 
@@ -22,8 +21,6 @@ namespace DDEN.NetPerfTracker
     {
         public const string Guid = "com.dden.perf";
         public const string Title = "性能分析";
-        internal static NetPerfTrackerPlugin Instance;
-        internal static ManualLogSource LogSource;
         internal static LogChannel Log;
         internal static ConfigEntry<bool> CfgEnabled;
         internal static ConfigEntry<float> CfgSampleSeconds, CfgHeavySeconds, CfgSlowFps, CfgWindowSeconds, CfgAutoStopMinutes;
@@ -38,10 +35,6 @@ namespace DDEN.NetPerfTracker
         private readonly FrameStages _stages = new FrameStages();
         private readonly PerfAlerts _alerts = new PerfAlerts();
         private readonly TogetherProbe _probe = new TogetherProbe();
-        private readonly DeepTimingClient _deep = new DeepTimingClient();
-        private readonly CoordinationClient _coordination = new CoordinationClient();
-        private Action<double> _itemSlice, _sceneSlice;
-        private float _censusNow;
         private readonly PerfChart[] _charts = new PerfChart[4];
         private readonly Dictionary<string, FieldInfo> _dictionaryFields = new Dictionary<string, FieldInfo>();
         private readonly float[][] _series = new float[12][];
@@ -76,8 +69,6 @@ namespace DDEN.NetPerfTracker
         private int _languageRevision = -1;
         private static readonly string[] Titles = { "帧耗时 ms", "2D模拟 / 跟踪器 ms", "物品状态（区间清点）", "CPU / GPU / 呈现等待 ms" };
         private bool Recording => CfgEnabled != null && CfgEnabled.Value && !_paused && !_stopped;
-        public static int DeepCaptureCapacity => 64;
-        public static bool CanDeepCapture => Instance != null && Instance.isActiveAndEnabled && Instance.Recording && Instance._probe.Active;
         private static double ElapsedMs(long start) => (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
 
         public string Id => "perf";
@@ -111,12 +102,9 @@ namespace DDEN.NetPerfTracker
 
         private void Awake()
         {
-            _itemSlice = RunCoordinatedItems;
-            _sceneSlice = RunCoordinatedScene;
             DdenLocalization.Register(Config, ModuleText.Catalog);
             try
             {
-                Instance = this; LogSource = Logger;
                 DDEN.Shared.Log.RegisterSink("com.dden.perf", Logger, 20);
                 ConfigMigration.Retire(Config, "日志/WriteLog", "Debug/Verbose");
                 CfgEnabled = Config.Bind("总开关", "启用采样（Enabled）", false, "是否记录新的性能数据。");
@@ -225,7 +213,7 @@ namespace DDEN.NetPerfTracker
         {
             if (Recording && _togetherProbe.Value)
             { _probe.Start(now - _startedAt); _physics.Start(); }
-            else { _probe.Stop(); _deep.Stop(); if (!_pageOpened || !Recording) _physics.Dispose(); }
+            else { _probe.Stop(); if (!_pageOpened || !Recording) _physics.Dispose(); }
         }
         private void FixedUpdate()
         {
@@ -250,7 +238,7 @@ namespace DDEN.NetPerfTracker
                 }
                 float self = _selfThisFrame; _selfThisFrame = 0;
                 if (!recording) return;
-                if (CfgAutoStopMinutes.Value > 0 && now - _startedAt >= CfgAutoStopMinutes.Value * 60f) { _stopped = true; _probe.Stop(); _deep.Stop(); return; }
+                if (CfgAutoStopMinutes.Value > 0 && now - _startedAt >= CfgAutoStopMinutes.Value * 60f) { _stopped = true; _probe.Stop(); return; }
                 float elapsed = Math.Max(0, now - _lastNow); _lastNow = now;
                 if (elapsed > 0)
                 {
@@ -278,66 +266,26 @@ namespace DDEN.NetPerfTracker
             bool sceneDue = _detailed.Value && !_scene.Running && now >= _nextScene;
             if (!_items.Running && !_scene.Running && !itemDue && !sceneDue) return;
             long start = Stopwatch.GetTimestamp();
-            _censusNow = now;
-            bool itemOwned = false, sceneOwned = false;
-            bool itemsPending = _items.Running || itemDue, scenePending = _scene.Running || sceneDue;
-            // Requests are synchronous or deferred without retaining the delegates.
-            // Alternate request order so two ready tasks share the coordinator budget.
-            if (!_alternate)
-            {
-                if (itemsPending) itemOwned = _coordination.TryRun("perf.items", _budgetMs.Value, _itemSlice);
-                if (scenePending) sceneOwned = _coordination.TryRun("perf.scene", _budgetMs.Value, _sceneSlice);
-            }
-            else
-            {
-                if (scenePending) sceneOwned = _coordination.TryRun("perf.scene", _budgetMs.Value, _sceneSlice);
-                if (itemsPending) itemOwned = _coordination.TryRun("perf.items", _budgetMs.Value, _itemSlice);
-            }
-            // If the bridge is absent, disabled or declines a request, retain the
-            // original shared deadline. An owned/deferred task is never run twice.
-            if (!itemOwned && itemDue)
+            if (itemDue)
             { _items.Begin(now, _inspectCollision.Value); _nextObjects = now + (now < _eventUntil ? 1f : CfgHeavySeconds.Value); }
-            if (!sceneOwned && sceneDue)
+            if (sceneDue)
             { _scene.Begin(now, gameObject.scene); _nextScene = now + CfgHeavySeconds.Value; }
+            // Alternate priority while sharing one deadline, including snapshot discovery.
             long budget = (long)(_budgetMs.Value * Stopwatch.Frequency / 1000.0);
             _alternate = !_alternate;
             if (_alternate)
             {
-                if (!itemOwned) _items.Step(start, budget, now);
-                if (!sceneOwned) _scene.Step(start, budget, now);
+                _items.Step(start, budget, now);
+                _scene.Step(start, budget, now);
             }
             else
             {
-                if (!sceneOwned) _scene.Step(start, budget, now);
-                if (!itemOwned) _items.Step(start, budget, now);
+                _scene.Step(start, budget, now);
+                _items.Step(start, budget, now);
             }
             _lastPumpMs = (float)ElapsedMs(start);
             // Even snapshot copy/root discovery is measured. Slow native operations back off instead of repeating every frame.
             if (_lastPumpMs > Math.Max(2f, _budgetMs.Value * 4f)) _nextPump = now + 0.1f;
-        }
-        private void RunCoordinatedItems(double grantedMs)
-        {
-            if (!(grantedMs > 0) || double.IsInfinity(grantedMs)) return;
-            long start = Stopwatch.GetTimestamp();
-            float now = _censusNow;
-            if (!_items.Running && now >= _nextObjects)
-            {
-                _items.Begin(now, _inspectCollision.Value);
-                _nextObjects = now + (now < _eventUntil ? 1f : CfgHeavySeconds.Value);
-            }
-            _items.Step(start, (long)(Math.Min(grantedMs, _budgetMs.Value) * Stopwatch.Frequency / 1000.0), now);
-        }
-        private void RunCoordinatedScene(double grantedMs)
-        {
-            if (!(grantedMs > 0) || double.IsInfinity(grantedMs)) return;
-            long start = Stopwatch.GetTimestamp();
-            float now = _censusNow;
-            if (_detailed.Value && !_scene.Running && now >= _nextScene)
-            {
-                _scene.Begin(now, gameObject.scene);
-                _nextScene = now + CfgHeavySeconds.Value;
-            }
-            _scene.Step(start, (long)(Math.Min(grantedMs, _budgetMs.Value) * Stopwatch.Frequency / 1000.0), now);
         }
         private int DictionaryCount(string typeName, string fieldName)
         {
@@ -369,7 +317,7 @@ namespace DDEN.NetPerfTracker
             { _event |= 1; _nextObjects = now; _eventUntil = now + 10f; }
             _lastPlayers = players;
             bool running = Mp.IsRunning;
-            if (running != _lastRunning) { _lastRunning = running; _event |= 8; _items.Reset(); _scene.Reset(); _alerts.ResetBaselines(); _probe.ResetContext(); _deep.Clear(); }
+            if (running != _lastRunning) { _lastRunning = running; _event |= 8; _items.Reset(); _scene.Reset(); _alerts.ResetBaselines(); _probe.ResetContext(); }
             var world = WorldGeneration.world;
             int id = world != null ? world.GetInstanceID() : 0, depth = world != null ? world.biomeDepth : int.MinValue;
             if (id != _worldId || depth != _depth)
@@ -380,7 +328,6 @@ namespace DDEN.NetPerfTracker
                 _stages.Dispose(); if (_pageOpened && (_stageTiming.Value || _stageTestActive)) _stages.Start();
                 _alerts.ResetBaselines();
                 _probe.ResetContext();
-                _deep.Clear();
             }
             if (_frames / _windowSeconds < CfgSlowFps.Value) _event |= 4;
             var sample = new PerfSample
@@ -403,8 +350,7 @@ namespace DDEN.NetPerfTracker
                 Focused = Application.isFocused,
                 Sync = Mp.TogetherReady ? DictionaryCount("Together.NetObjectRegistry", "SyncRegistry") : -1, Event = _event,
                 Objects = _items.Result, Scene = _scene.Result, Stages = _stages.Snapshot(),
-                FluctuationAlerts = _fluctuationAlerts.Value, Probe = _probe.Capture(now - _startedAt),
-                Deep = _probe.Active ? _deep.Capture() : null
+                FluctuationAlerts = _fluctuationAlerts.Value, Probe = _probe.Capture(now - _startedAt)
             };
             _alerts.Sample(sample, _startedAt, CfgSlowFps.Value);
             if (_lastAlertRevision != _alerts.Revision) { sample.Event |= 128; _lastAlertRevision = _alerts.Revision; }
@@ -451,10 +397,6 @@ namespace DDEN.NetPerfTracker
                         _fluctuationAlerts.Value = !_fluctuationAlerts.Value;
                     if (DdenUI.Button(new Rect(area.x + halfControl + 8, y, halfControl, 24), _togetherProbe.Value ? L("Together探针：开") : L("Together探针：关"), _togetherProbe.Value))
                         _togetherProbe.Value = !_togetherProbe.Value;
-                    y += 29;
-                    string deepLabel = !_deep.Available ? (_deep.Failed ? L("增强模块：接口不兼容") : L("增强模块：未安装"))
-                        : _deep.Enabled ? L("深层计时：开") : L("深层计时：关");
-                    if (DdenUI.Button(new Rect(area.x, y, area.width, 24), deepLabel, _deep.Enabled)) { _deep.Toggle(); _nextText = 0; }
                     y += 29;
                     float listHeight = Math.Max(70, area.yMax - y - 92);
                     _alertScroll = DdenUI.BeginScrollView(new Rect(area.x, y, area.width, listHeight), _alertScroll, new Rect(0, 0, area.width - 20, _eventContentHeight));
@@ -526,14 +468,6 @@ namespace DDEN.NetPerfTracker
                 AddEventRow(L("Together探针当前未采集；下方保留此前的观察结果。"), width);
             AddEventRow(_buf.Count > 0 ? ProbeReport.Format(_buf[_buf.Count - 1])
                 : L("Together探针已关闭；开启后记录报错样本、同步状态与线程CPU，不改变联机行为。"), width);
-            var deep = _buf.Count > 0 ? _buf[_buf.Count - 1].Deep : null;
-            if (!_deep.Enabled && deep != null) AddEventRow(L("深层计时当前已关闭，下方保留此前的观察结果。"), width);
-            AddEventRow(DeepTimingReport.Header(deep), width);
-            if (deep != null)
-            {
-                foreach (var row in deep.Rows) AddEventRow(DeepTimingReport.Row(row), width);
-                string counts = DeepTimingReport.Counts(deep); if (counts.Length > 0) AddEventRow(counts, width);
-            }
             var messages = _probe.Messages();
             int recentStart = Math.Max(0, messages.Length - 8);
             for (int i = 0; i < messages.Length; i++)
@@ -559,11 +493,11 @@ namespace DDEN.NetPerfTracker
             _eventsButton = _showEvents ? L("返回曲线") : L("告警与联机反馈");
             if (DdenUI.Button(new Rect(area.x, y, 65, 23), _stopped ? L("清空重启") : _paused ? L("继续") : L("暂停"), true))
             {
-                if (_stopped) { _probe.Stop(); _probe.Clear(); _deep.Stop(); _deep.Clear(); _buf.Clear(); _alerts.Clear(); _version++; _startedAt = Time.realtimeSinceStartup; _nextObjects = _nextScene = _startedAt; _items.Reset(); _scene.Reset(); _stopped = _paused = false; }
+                if (_stopped) { _probe.Stop(); _probe.Clear(); _buf.Clear(); _alerts.Clear(); _version++; _startedAt = Time.realtimeSinceStartup; _nextObjects = _nextScene = _startedAt; _items.Reset(); _scene.Reset(); _stopped = _paused = false; }
                 else _paused = !_paused;
                 _nextText = 0;
             }
-            if (DdenUI.Button(new Rect(area.x + 70, y, 65, 23), L("清空"))) { _buf.Clear(); _alerts.Clear(); _probe.Clear(); _deep.Clear(); _version++; _nextText = 0; _summary = L("等待采样"); }
+            if (DdenUI.Button(new Rect(area.x + 70, y, 65, 23), L("清空"))) { _buf.Clear(); _alerts.Clear(); _probe.Clear(); _version++; _nextText = 0; _summary = L("等待采样"); }
             if (DdenUI.Button(new Rect(area.x + 140, y, 100, 23), L("标记并清点"))) { _event |= 16; _nextObjects = _nextScene = Time.realtimeSinceStartup; }
             if (DdenUI.Button(new Rect(area.x + 245, y, 110, 23), _detailed.Value ? L("详细统计：开") : L("详细统计：关"))) _detailed.Value = !_detailed.Value;
             if (DdenUI.Button(new Rect(area.x + 360, y, 90, 23), L("导出日志"))) ExportLog();
@@ -667,18 +601,10 @@ namespace DDEN.NetPerfTracker
                     writer.WriteLine("# event bits:1=players,2=world,4=lowFPS,8=connection,16=manual,32=resume,64=selftest,128=alerts; observer timing covers sampling+page code, not log callbacks or GPU/engine recorder work");
                     writer.WriteLine("# stage times are independent, not additive; native counters may lag several frames; event t=observation/completed-census time, baselineT=previous observation; repeated events include lastT/peak/count");
                     writer.WriteLine("# stageMarkerSources=" + _stages.Sources);
-                    writer.WriteLine("# physics2dLoop is the Unity 2D fixed-update stage, not the exact simulation marker; script stages and nested method times overlap and must not be added");
+                    writer.WriteLine("# physics2dLoop covers the Unity 2D fixed-update stage. Native and script stages can overlap.");
                     writer.WriteLine("# stage counters: CPU Total Frame Time, CPU Main Thread Frame Time, CPU Render Thread Frame Time, GPU Frame Time, Gfx.WaitForPresentOnGfxThread, WaitForTargetFPS, PlayerLoop; times in ms; ValidReads counts successful reads, not unique native frames");
                     _probe.WriteEvidence(writer);
                     PluginEvidence.Write(writer);
-                    string patchEvidence = _deep.Evidence();
-                    if (patchEvidence != null) writer.WriteLine("DEEP_EVIDENCE payload=" + patchEvidence);
-                    string frameEvidence = _deep.FrameEvidence();
-                    if (frameEvidence != null) writer.WriteLine("DEEP_FRAMES payload=" + frameEvidence);
-                    writer.WriteLine("# DEEP_WINDOW: optional Enhanced module, completed rendered frames only, main-thread inclusive method wall times (other patches and waits included). Parent/child rows overlap; missing=-1. Setup and hook overhead are not included in base observer timing.");
-                    for (int i = 0; i < _buf.Count; i++)
-                        if (_buf[i].Deep != null) writer.WriteLine("DEEP_WINDOW t=" + _buf[i].T.ToString("0.000", CultureInfo.InvariantCulture)
-                            + " payload=" + Newtonsoft.Json.JsonConvert.SerializeObject(_buf[i].Deep));
                     PerfLog.WriteTimeline(writer, _buf, _alerts.Events, Describe);
                 }
                 Log.Info("已导出 " + _buf.Count + " 条记录：" + _file); return _buf.Count;
@@ -716,12 +642,12 @@ namespace DDEN.NetPerfTracker
         {
             DDEN.Shared.Log.UnregisterSink("com.dden.perf");
             DdenLocalization.Unregister(Config);
-            try { _probe.Dispose(); _deep.Stop(); _physics.Dispose(); _stages.Dispose(); _items.Cancel(); _scene.Cancel(); foreach (var chart in _charts) chart?.Dispose(); _process?.Dispose(); }
+            try { _probe.Dispose(); _physics.Dispose(); _stages.Dispose(); _items.Cancel(); _scene.Cancel(); foreach (var chart in _charts) chart?.Dispose(); _process?.Dispose(); }
             catch (Exception ex) { Log.Debug("结束跟踪失败：" + ex.Message); }
         }
         private void OnDisable()
         {
-            _probe.Stop(); _deep.Stop(); _physics.Dispose(); _stages.Dispose(); _items.Cancel(); _scene.Cancel(); _wasRecording = false;
+            _probe.Stop(); _physics.Dispose(); _stages.Dispose(); _items.Cancel(); _scene.Cancel(); _wasRecording = false;
         }
     }
 }

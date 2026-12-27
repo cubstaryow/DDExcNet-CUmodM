@@ -174,23 +174,32 @@ namespace DDEN.Shared
                 string plugins = Paths.PluginPath;
                 if (string.IsNullOrEmpty(plugins) || !Directory.Exists(plugins)) return;
 
-                List<string> ours = Directory.GetFiles(plugins, "DDEN.*.dll", SearchOption.AllDirectories)
-                    .Concat(Directory.GetFiles(plugins, "DDExcNet-*.dll", SearchOption.AllDirectories))
-                    .ToList();
-
-                foreach (string legacy in Directory.GetFiles(plugins, "CUmod.*.dll", SearchOption.AllDirectories))
+                var ours = new List<string>();
+                foreach (string file in Directory.EnumerateFiles(plugins, "*.dll", SearchOption.AllDirectories))
                 {
+                    string name = Path.GetFileName(file);
+                    if (name.StartsWith("DDEN.", StringComparison.OrdinalIgnoreCase)
+                        || name.StartsWith("DDExcNet-", StringComparison.OrdinalIgnoreCase))
+                        ours.Add(file);
+                    if (!name.StartsWith("CUmod.", StringComparison.OrdinalIgnoreCase)) continue;
                     _rows.Add(new CompatRow
                     {
-                        Name = Path.GetFileName(legacy),
+                        Name = name,
                         Version = "-",
                         Level = CompatLevel.Problem,
                         Note = "旧版本文件还在插件目录里：会和新版同时加载，界面会出现两份，请删掉它"
                     });
                 }
 
-                // 同一程序集出现在多个子目录（例如 plugins/ 与 plugins/DDEN/ 各一份）
-                foreach (IGrouping<string, string> group in ours.GroupBy(p => Path.GetFileName(p), StringComparer.OrdinalIgnoreCase))
+                // The historical reducer filenames share com.dden.morethreadonmp.
+                static string Identity(string path)
+                {
+                    string name = Path.GetFileName(path);
+                    return name.Equals("DDEN.MPreducer.dll", StringComparison.OrdinalIgnoreCase)
+                        || name.Equals("DDEN.MoreThreadOnMP.dll", StringComparison.OrdinalIgnoreCase)
+                        ? "DDEN.reducer.dll" : name;
+                }
+                foreach (IGrouping<string, string> group in ours.GroupBy(Identity, StringComparer.OrdinalIgnoreCase))
                 {
                     if (group.Count() <= 1) continue;
                     _rows.Add(new CompatRow
@@ -198,7 +207,7 @@ namespace DDEN.Shared
                         Name = group.Key,
                         Version = "-",
                         Level = CompatLevel.Problem,
-                        Note = "同一个文件出现在多个目录：" + string.Join(" | ", group.Select(p => Shorten(p, plugins)))
+                        Note = "同一组件有多个副本：" + string.Join(" | ", group.Select(p => Shorten(p, plugins)))
                     });
                 }
             }

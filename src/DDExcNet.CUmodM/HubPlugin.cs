@@ -93,7 +93,7 @@ namespace DDExcNet.CUmodM
                 new ConfigDescription("挡点击时那层暗色的深浅（0 = 完全透明，只是挡住点击）。",
                     new AcceptableValueRange<float>(0f, 0.8f)));
             CfgIgnoreEnv = Config.Bind("兼容性", "忽略核对环境版本（IgnoreEnvVersion）", false,
-                "默认关闭。本次核对联机组件 5.5.9，保留 5.5.5／5.5.6／5.5.8 兼容；未知版本下相关模块会停手。各实验功能仍独立检查兼容性。");
+                "默认关闭。忽略版本提示不影响各功能自己的兼容性检查。");
             CfgVerbose = Config.Bind("调试", "详细日志（Verbose）", false, "输出更详细的日志。");
             CfgLanguage = Config.Bind("UI", "Language", ManagerLanguage.Chinese,
                 "界面语言 / UI language: Chinese, English. 管理器、MPfix、性能跟踪器共用；不改游戏语言、配置键或联机设置。");
@@ -691,10 +691,11 @@ namespace DDExcNet.CUmodM
             else
             {
                 var ok = new Rect(area.x, y, area.width, 30f);
-                DdenUI.Fill(ok, new Color(0.10f, 0.20f, 0.10f, 0.75f));
+                bool verified = DdenGate.VersionOk;
+                DdenUI.Fill(ok, verified ? new Color(0.10f, 0.20f, 0.10f, 0.75f) : DdenUI.Panel);
                 DdenUI.Frame(ok, DdenUI.Good);
                 DdenUI.Label(new Rect(ok.x + 10f, ok.y + 5f, ok.width - 260f, 20f),
-                    T("env.verified", DisplayVersion(DdenGate.GameVersion), DisplayVersion(DdenGate.MpVersion)), DdenUI.Row);
+                    T(verified ? "env.verified" : "env.unverified", DisplayVersion(DdenGate.GameVersion), DisplayVersion(DdenGate.MpVersion)), DdenUI.Row);
                 bool ignore = DdenUI.CheckBoxLabeled(new Rect(ok.xMax - 250f, ok.y + 6f, 240f, 18f),
                     CfgIgnoreEnv.Value, T("env.ignore"));
                 if (ignore != CfgIgnoreEnv.Value) CfgIgnoreEnv.Value = ignore;

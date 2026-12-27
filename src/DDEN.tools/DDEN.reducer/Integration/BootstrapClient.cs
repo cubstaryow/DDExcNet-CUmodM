@@ -21,8 +21,8 @@ namespace DDEN.reducer.Integration
     internal sealed class InterceptionSnapshot
     {
         [JsonProperty(Required = Required.Always)] public bool Registered, Observe, Scheduling;
-        public double BudgetMs;
-        public int MaxDeferredFrames;
+        public double? BudgetMs;
+        public int? MaxDeferredFrames;
         public string Problem;
         public InterceptionCatalog Catalog;
         [JsonProperty(Required = Required.Always)] public InterceptionEntry[] Entries = Array.Empty<InterceptionEntry>();
@@ -42,22 +42,28 @@ namespace DDEN.reducer.Integration
     // Optional preloader bridge. All reflection and JSON stay in low-frequency control/UI work.
     internal sealed class BootstrapClient
     {
+        private readonly Func<string, Type> _resolve;
+        internal BootstrapClient(Func<string, Type> resolve = null) => _resolve = resolve ?? Reflect.Type;
         private Action<bool, bool, double, int> _configure;
         private Func<string, bool, bool> _allow;
-        private Func<string> _snapshot;
+        private Func<string> _snapshot, _startupProblem;
+        private Func<bool> _registered;
         private Action _reset;
-        private double _nextResolve;
+        private double _nextResolve, _nextSnapshot, _nextReady;
+        private bool _needsStop;
         internal bool Available => _configure != null;
+        internal bool NeedsStop => _needsStop;
+        internal (bool Observe, bool Schedule, float Budget, int Delay)? Mode { get; private set; }
         internal string Problem { get; private set; }
 
-        internal void Resolve(double now)
+        private void Resolve(double now)
         {
             if (Available || now < _nextResolve) return;
-            _nextResolve = now + 1;
+            _nextResolve = now + 5;
             try
             {
-                Type bridge = Reflect.Type("DDEN.ModLoader.RuntimeBridge");
-                if (bridge == null) return;
+                Type bridge = _resolve("DDEN.ModLoader.RuntimeBridge");
+                if (bridge == null) { Problem = null; return; }
                 const BindingFlags flags = BindingFlags.Public | BindingFlags.Static;
                 if (!Equals(bridge.GetProperty("ApiVersion", flags)?.GetValue(null), 1))
                 { Problem = "bootstrap_api_mismatch"; return; }
@@ -65,6 +71,12 @@ namespace DDEN.reducer.Integration
                 var allow = Bind<Func<string, bool, bool>>(bridge, "SetAllowed", typeof(string), typeof(bool));
                 var snapshot = Bind<Func<string>>(bridge, "GetSnapshotJson");
                 var reset = Bind<Action>(bridge, "ResetLearning");
+                // Early API v1 builds only exposed registration in their snapshot.
+                var getter = bridge.GetProperty("BootstrapRegistered", flags)?.GetGetMethod();
+                if (getter != null) _registered = (Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>), getter);
+                var problem = bridge.GetProperty("BootstrapProblem", flags)?.GetGetMethod();
+                if (problem?.ReturnType == typeof(string))
+                    _startupProblem = (Func<string>)Delegate.CreateDelegate(typeof(Func<string>), problem);
                 _allow = allow; _snapshot = snapshot; _reset = reset; _configure = configure; Problem = null;
             }
             catch (Exception error) { Problem = error.GetType().Name; }
@@ -76,13 +88,60 @@ namespace DDEN.reducer.Integration
             if (method == null) throw new MissingMethodException(name);
             return (T)Delegate.CreateDelegate(typeof(T), method);
         }
-        internal void Configure(bool observe, bool scheduling, double budget, int maximumDelay)
-        { _configure?.Invoke(observe, scheduling, budget, maximumDelay); }
-        internal bool SetAllowed(string key, bool enabled) => _allow != null && _allow(key, enabled);
-        internal void ResetLearning() { _reset?.Invoke(); }
-        internal InterceptionSnapshot Capture()
+        internal void Refresh() => _nextSnapshot = 0;
+
+        // A delegate only proves that the assembly is present. Never send controls
+        // until the preloader has actually installed its loader hook.
+        internal InterceptionSnapshot Poll(double now, bool visible, (bool Observe, bool Schedule, float Budget, int Delay) mode)
         {
-            if (_snapshot == null) return null;
+            if (!mode.Observe && !visible) { Stop(); return null; }
+            if (now < _nextReady || (Mode == mode && now < _nextSnapshot)) return null;
+            Resolve(now);
+            if (!Available) return null;
+            InterceptionSnapshot snapshot = null;
+            if (Mode != mode)
+            {
+                bool ready = _registered != null ? _registered() : (snapshot = Capture()).Registered;
+                if (!ready)
+                {
+                    Stop();
+                    _nextReady = now + 2;
+                    if (snapshot != null) return snapshot;
+                    string reason = _startupProblem?.Invoke();
+                    return new InterceptionSnapshot { Problem = string.IsNullOrWhiteSpace(reason) ? null : reason };
+                }
+            }
+            if (Mode != mode && (mode.Observe || _needsStop))
+            {
+                // Even a throwing Configure may have installed some hooks.
+                _needsStop = true;
+                _configure(mode.Observe, mode.Schedule, mode.Budget, mode.Delay);
+                snapshot = null;
+            }
+            snapshot ??= Capture();
+            if (!snapshot.Registered || snapshot.Observe != mode.Observe || snapshot.Scheduling != mode.Schedule
+                || (mode.Observe && snapshot.BudgetMs is double budget && (!FiniteCost(budget) || Math.Abs(budget - mode.Budget) > .000001))
+                || (mode.Observe && snapshot.MaxDeferredFrames is int delay && delay != mode.Delay)
+                || snapshot.Problem == "configuration_requires_main_thread")
+                throw new InvalidOperationException(snapshot.Problem ?? "bootstrap_mode_not_applied");
+            Mode = mode;
+            _needsStop = mode.Observe;
+            _nextSnapshot = now + (visible && mode.Observe ? 1 : 5);
+            return snapshot;
+        }
+
+        internal void Stop()
+        {
+            Mode = null;
+            if (!_needsStop) return;
+            _configure(false, false, .4, 2);
+            _needsStop = false;
+        }
+
+        internal bool SetAllowed(string key, bool enabled) => Mode.HasValue && _allow(key, enabled);
+        internal void ResetLearning() { if (Mode.HasValue) _reset(); }
+        private InterceptionSnapshot Capture()
+        {
             string json = _snapshot();
             if (string.IsNullOrEmpty(json) || json.Length > 1024 * 1024) throw new InvalidOperationException("bootstrap_snapshot_bounds");
             var result = JsonConvert.DeserializeObject<InterceptionSnapshot>(json, new JsonSerializerSettings
@@ -131,14 +190,22 @@ namespace DDEN.reducer.Integration
     internal sealed class InterceptionPermissions
     {
         private readonly Dictionary<string, bool> _attempted = new Dictionary<string, bool>(StringComparer.Ordinal);
+        private readonly HashSet<string> _configured = new HashSet<string>(StringComparer.Ordinal);
+        private string _configuration;
         internal void Remember(string key, bool allowed) => _attempted[key] = allowed;
         internal string Restore(InterceptionSnapshot snapshot, string configuration, Func<string, bool, bool> apply)
         {
-            var configured = new HashSet<string>((configuration ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
+            if (_configuration != configuration)
+            {
+                _configuration = configuration;
+                _configured.Clear();
+                if (!string.IsNullOrEmpty(configuration))
+                    _configured.UnionWith(configuration.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries));
+            }
             string rejected = null;
             foreach (var entry in snapshot.Entries)
             {
-                bool desired = configured.Contains(entry.Key);
+                bool desired = _configured.Contains(entry.Key);
                 if (_attempted.TryGetValue(entry.Key, out bool prior) && prior == desired) continue;
                 _attempted[entry.Key] = desired;
                 if (entry.Allowed == desired) continue;

@@ -11,10 +11,10 @@ namespace DDExcNet.CUmodM
         internal const int SupportedApi = 1;
         private static readonly Dictionary<string, string> Recorded = new Dictionary<string, string>(System.StringComparer.Ordinal)
         {
-            ["mpfix"] = "1.9.5", ["perf"] = "2.3.3", ["perfdeep"] = "0.2.3-alpha", ["saveeditor"] = "2.0.3-beta",
+            ["mpfix"] = "1.9.5", ["perf"] = "2.3.3", ["saveeditor"] = "2.0.3-beta",
             ["unitlistmgr"] = "1.0.0-beta", ["loongnova"] = "1.2.9", ["morethreadonmp"] = "0.4.1-alpha"
         };
-        internal static readonly IReadOnlyList<string> KnownIds = new[] { "mpfix", "perf", "perfdeep", "saveeditor", "unitlistmgr", "loongnova", "morethreadonmp" };
+        internal static readonly IReadOnlyList<string> KnownIds = new[] { "mpfix", "perf", "saveeditor", "unitlistmgr", "loongnova", "morethreadonmp" };
         internal static string Latest(string id) => id != null && Recorded.TryGetValue(id, out var version) ? version : null;
         private static readonly Dictionary<IDdenModule, DdenVersionResult> Results = new Dictionary<IDdenModule, DdenVersionResult>();
         static ModuleVersionCatalog() { DdenHub.Changed += Invalidate; }

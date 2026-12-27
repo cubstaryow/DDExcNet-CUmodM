@@ -6,7 +6,6 @@
       "src/DDExcNet.CUmodM/DDExcNet.CUmodM.csproj",
       "src/DDEN.MPfix/DDEN.MPfix.csproj",
       "src/DDEN.tools/DDEN.NetPerfTracker/DDEN.NetPerfTracker.csproj",
-      "src/DDEN.tools/DDEN.NetPerfTracker.Enhanced/DDEN.NetPerfTracker.Enhanced.csproj",
       "src/DDEN.tools/DDEN.reducer/DDEN.reducer.csproj",
       "src/DDEN.tools/DDEN.ModLoader/DDEN.ModLoader.csproj",
       "src/DDEN.SaveEditor/DDEN.SaveEditor.csproj",

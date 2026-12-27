@@ -26,9 +26,17 @@
 
   <ItemGroup>
     <Resource Include="Assets\app.ico" />
-    <ProjectReference Include="..\..\DDEN.tools\DDEN.ModLoader\DDEN.ModLoader.csproj" ReferenceOutputAssembly="false" Private="false" />
-    <EmbeddedResource Include="..\..\DDEN.tools\DDEN.ModLoader\bin\Release\DDEN.ModLoader.dll"
-                      LogicalName="DDEN.ModLoader.dll"
-                      Condition="Exists('..\..\DDEN.tools\DDEN.ModLoader\bin\Release\DDEN.ModLoader.dll')" />
+    <InternalsVisibleTo Include="ModManagerTests" />
+    <ProjectReference Include="..\..\DDEN.tools\DDEN.ModLoader\DDEN.ModLoader.csproj"
+                      ReferenceOutputAssembly="false" Private="false" OutputItemType="LoaderBinary" />
   </ItemGroup>
+
+  <!-- ResolveProjectReferences supplies the actual output even on a clean first build. -->
+  <Target Name="EmbedModLoader" AfterTargets="ResolveProjectReferences" BeforeTargets="PrepareResourceNames"
+          Condition="'$(DesignTimeBuild)' != 'true'">
+    <Error Condition="'@(LoaderBinary)' == '' Or !Exists('@(LoaderBinary)')" Text="Missing DDEN.ModLoader build output: @(LoaderBinary)" />
+    <ItemGroup>
+      <EmbeddedResource Include="@(LoaderBinary)" LogicalName="DDEN.ModLoader.dll" WithCulture="false" />
+    </ItemGroup>
+  </Target>
 </Project>

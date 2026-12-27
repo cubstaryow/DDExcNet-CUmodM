@@ -24,15 +24,17 @@ public partial class ImportPreviewDialog : Window
     private static Brush BrushErrBg => ThemeManager.ConflictBgErr;
 
     private readonly List<PackageImportPlan> _plans;
+    private readonly bool _proMode;
     private List<MappingRowViewModel> _currentRows = new();
     private bool _syncingOptions;
     private bool _isInitialized;
 
     public IReadOnlyList<PackageImportPlan> SelectedPlans => _plans.Where(p => p.SelectedForImport && p.Inspection.Success).ToList();
 
-    public ImportPreviewDialog(IReadOnlyList<PackageInspectionResult> inspections, DeployMode deployMode)
+    public ImportPreviewDialog(IReadOnlyList<PackageInspectionResult> inspections, DeployMode deployMode, bool proMode = false)
     {
         InitializeComponent();
+        _proMode = proMode;
         ThemeManager.UpdateWindowChromeCaption(this, 40, ThemeManager.CurrentScalePercent);
         _plans = inspections.Select(i => new PackageImportPlan(i, deployMode)).ToList();
 
@@ -126,7 +128,11 @@ public partial class ImportPreviewDialog : Window
     private void ShowPlan(PackageImportPlan plan)
     {
         var ins = plan.Inspection;
-        PkgTitleText.Text = ins.PackageName;
+        bool isSingleModClean = !_proMode
+            && ins.Success
+            && ins.Kind is PackageKind.SingleModArchive or PackageKind.SingleDll
+            && ins.DetectedPlugins.Count == 1;
+
         PkgKindText.Text = plan.KindLabel;
         PkgKindBadge.Background = plan.KindBg;
         PkgKindBadge.BorderBrush = plan.KindBorder;
@@ -134,17 +140,54 @@ public partial class ImportPreviewDialog : Window
 
         if (!ins.Success)
         {
+            PkgTitleText.Text = ins.PackageName;
+            PkgSubtitleText.Visibility = Visibility.Collapsed;
+            PkgVersionDeltaBadge.Visibility = Visibility.Collapsed;
             PkgStatsText.Text = "无法识别";
             PkgLayoutText.Text = ins.ErrorMessage;
             PkgPluginsText.Visibility = Visibility.Collapsed;
             ComponentChipsPanel.Children.Clear();
+            ComponentChipsPanel.Visibility = Visibility.Collapsed;
             WarningsCard.Visibility = Visibility.Visible;
             WarningsText.Text = ins.ErrorMessage;
             OptCoreCheck.Visibility = OptPluginsCheck.Visibility = OptLangCheck.Visibility = OptAssetsCheck.Visibility = OptOverwriteCfgCheck.Visibility = OptFullReplaceCheck.Visibility = Visibility.Collapsed;
+            OptionsBar.Visibility = Visibility.Collapsed;
+            TargetPrefixText.Visibility = Visibility.Collapsed;
             _currentRows = new List<MappingRowViewModel>();
             MappingsList.ItemsSource = _currentRows;
             FileSelectionCountText.Text = "0/0 已选";
             return;
+        }
+
+        if (isSingleModClean)
+        {
+            var (cleanName, parsedVer) = SplitPluginNameAndVersion(ins.DetectedPlugins[0]);
+            PkgTitleText.Text = cleanName;
+            PkgSubtitleText.Text = $"来源：{ins.PackageName}";
+            PkgSubtitleText.Visibility = Visibility.Visible;
+            PkgPluginsText.Visibility = Visibility.Collapsed;
+            ComponentChipsPanel.Children.Clear();
+            ComponentChipsPanel.Visibility = Visibility.Collapsed;
+            ApplyVersionDeltaBadge(ins, parsedVer);
+        }
+        else
+        {
+            PkgTitleText.Text = ins.PackageName;
+            PkgSubtitleText.Visibility = Visibility.Collapsed;
+            PkgVersionDeltaBadge.Visibility = Visibility.Collapsed;
+            ComponentChipsPanel.Visibility = Visibility.Visible;
+
+            if (ins.DetectedPlugins.Count > 0)
+            {
+                PkgPluginsText.Visibility = Visibility.Visible;
+                PkgPluginsText.Text = "包含插件：" + string.Join("、", ins.DetectedPlugins);
+            }
+            else
+            {
+                PkgPluginsText.Visibility = Visibility.Collapsed;
+            }
+
+            BuildComponentChips(ins);
         }
 
         PkgStatsText.Text = $"{ins.TotalFileCount} 文件 · {ExportTreeNode.FormatBytes(ins.TotalBytes)}";
@@ -153,17 +196,6 @@ public partial class ImportPreviewDialog : Window
             : "";
         PkgLayoutText.Text = $"识别布局：{ins.LayoutDescription}{manifestNote}";
 
-        if (ins.DetectedPlugins.Count > 0)
-        {
-            PkgPluginsText.Visibility = Visibility.Visible;
-            PkgPluginsText.Text = "包含插件：" + string.Join("、", ins.DetectedPlugins);
-        }
-        else
-        {
-            PkgPluginsText.Visibility = Visibility.Collapsed;
-        }
-
-        BuildComponentChips(ins);
         RefreshWarnings(plan);
 
         _syncingOptions = true;
@@ -175,6 +207,15 @@ public partial class ImportPreviewDialog : Window
             OptAssetsCheck.Visibility = ins.ContainsCustomSprites ? Visibility.Visible : Visibility.Collapsed;
             OptOverwriteCfgCheck.Visibility = (ins.ContainsConfig || ins.ConfigConflictCount > 0) ? Visibility.Visible : Visibility.Collapsed;
             OptFullReplaceCheck.Visibility = ins.HasManifest ? Visibility.Visible : Visibility.Collapsed;
+
+            int visibleOpts = 0;
+            if (OptCoreCheck.Visibility == Visibility.Visible) visibleOpts++;
+            if (OptPluginsCheck.Visibility == Visibility.Visible) visibleOpts++;
+            if (OptLangCheck.Visibility == Visibility.Visible) visibleOpts++;
+            if (OptAssetsCheck.Visibility == Visibility.Visible) visibleOpts++;
+            if (OptOverwriteCfgCheck.Visibility == Visibility.Visible) visibleOpts++;
+            if (OptFullReplaceCheck.Visibility == Visibility.Visible) visibleOpts++;
+            OptionsBar.Visibility = (isSingleModClean && visibleOpts <= 1) ? Visibility.Collapsed : Visibility.Visible;
 
             OptCoreCheck.IsChecked = plan.Options.IncludeBepInExCoreAndDoorstop;
             OptPluginsCheck.IsChecked = plan.Options.IncludePluginsAndPatchers;
@@ -189,6 +230,114 @@ public partial class ImportPreviewDialog : Window
         }
 
         RefreshMappingsPreview(plan);
+    }
+
+    private void ApplyVersionDeltaBadge(PackageInspectionResult ins, string fallbackVersion)
+    {
+        var verMapping = ins.Mappings.FirstOrDefault(m => !string.IsNullOrWhiteSpace(m.IncomingVersion));
+        string incoming = verMapping?.IncomingVersion?.Trim() ?? fallbackVersion;
+        string installed = verMapping?.InstalledVersion?.Trim() ?? "";
+
+        if (string.IsNullOrEmpty(incoming) && string.IsNullOrEmpty(installed))
+        {
+            PkgVersionDeltaBadge.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        string text;
+        Brush fg;
+        Brush bg;
+        if (string.IsNullOrEmpty(installed))
+        {
+            text = $"新增安装 v{incoming}";
+            fg = BrushMint;
+            bg = BrushMintBg;
+        }
+        else if (TryParseVersion(incoming, out var vNew) && TryParseVersion(installed, out var vOld))
+        {
+            int cmp = vNew.CompareTo(vOld);
+            if (cmp > 0)
+            {
+                text = $"版本升级 v{installed} → v{incoming}";
+                fg = BrushMint;
+                bg = BrushMintBg;
+            }
+            else if (cmp < 0)
+            {
+                text = $"⚠ 版本降级 v{installed} → v{incoming}";
+                fg = BrushAmber;
+                bg = BrushAmberBg;
+            }
+            else
+            {
+                text = $"覆盖同版本 v{incoming}";
+                fg = BrushCyan;
+                bg = BrushCyanBg;
+            }
+        }
+        else
+        {
+            text = $"覆盖 v{installed} → v{incoming}";
+            fg = BrushAmber;
+            bg = BrushAmberBg;
+        }
+
+        PkgVersionDeltaText.Text = text;
+        PkgVersionDeltaText.Foreground = fg;
+        PkgVersionDeltaBadge.BorderBrush = fg;
+        PkgVersionDeltaBadge.Background = bg;
+        PkgVersionDeltaBadge.Visibility = Visibility.Visible;
+    }
+
+    private static (string Name, string Version) SplitPluginNameAndVersion(string raw)
+    {
+        string s = (raw ?? "").Trim();
+        int idx = s.LastIndexOf(" v", StringComparison.OrdinalIgnoreCase);
+        if (idx > 0 && idx + 2 < s.Length)
+        {
+            string candidate = s.Substring(idx + 2).Trim();
+            if (candidate.Length > 0 && char.IsDigit(candidate[0]))
+                return (s.Substring(0, idx).Trim(), candidate);
+        }
+        return (s, "");
+    }
+
+    private static bool TryParseVersion(string? raw, out Version version)
+    {
+        version = new Version(0, 0);
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+        string s = raw.Trim().TrimStart('v', 'V');
+        int dash = s.IndexOfAny(new[] { '-', '+', ' ' });
+        if (dash >= 0) s = s.Substring(0, dash);
+        return Version.TryParse(s, out version!);
+    }
+
+    private static string GetCommonDirectoryPrefix(IReadOnlyList<PlannedFileMapping> mappings)
+    {
+        if (mappings.Count == 0) return "";
+        var dirs = mappings
+            .Select(m =>
+            {
+                string norm = NormalizeRel(m.TargetRelPath);
+                int last = norm.LastIndexOf('/');
+                return last >= 0 ? norm.Substring(0, last + 1) : "";
+            })
+            .ToList();
+
+        string prefix = dirs[0];
+        for (int i = 1; i < dirs.Count; i++)
+        {
+            string d = dirs[i];
+            int len = Math.Min(prefix.Length, d.Length);
+            int k = 0;
+            while (k < len && char.ToUpperInvariant(prefix[k]) == char.ToUpperInvariant(d[k]))
+                k++;
+            prefix = prefix.Substring(0, k);
+            int lastSlash = prefix.LastIndexOf('/');
+            prefix = lastSlash >= 0 ? prefix.Substring(0, lastSlash + 1) : "";
+            if (prefix.Length == 0) break;
+        }
+        return prefix;
     }
 
     private void RefreshWarnings(PackageImportPlan plan)
@@ -252,13 +401,29 @@ public partial class ImportPreviewDialog : Window
 
     private void RefreshMappingsPreview(PackageImportPlan plan)
     {
+        var ins = plan.Inspection;
         var opt = plan.Options;
-        var rows = new List<MappingRowViewModel>();
-        foreach (var m in plan.Inspection.Mappings)
+        bool isSingleModClean = !_proMode
+            && ins.Kind is PackageKind.SingleModArchive or PackageKind.SingleDll
+            && ins.DetectedPlugins.Count == 1;
+
+        var filtered = ins.Mappings.Where(m => IsCategorySelected(m.Category, opt)).ToList();
+        string stripPrefix = isSingleModClean ? GetCommonDirectoryPrefix(filtered) : "";
+        bool hideCategory = isSingleModClean && filtered.Select(m => m.Category).Distinct(StringComparer.OrdinalIgnoreCase).Count() <= 1;
+
+        if (!string.IsNullOrEmpty(stripPrefix))
         {
-            if (!IsCategorySelected(m.Category, opt)) continue;
-            rows.Add(new MappingRowViewModel(m, opt));
+            TargetPrefixText.Text = $"目标目录：{stripPrefix}";
+            TargetPrefixText.Visibility = Visibility.Visible;
         }
+        else
+        {
+            TargetPrefixText.Visibility = Visibility.Collapsed;
+        }
+
+        var rows = new List<MappingRowViewModel>(filtered.Count);
+        foreach (var m in filtered)
+            rows.Add(new MappingRowViewModel(m, opt, stripPrefix, hideCategory));
         _currentRows = rows;
         MappingsList.ItemsSource = _currentRows;
         UpdateFileSelectionCount();
@@ -372,16 +537,25 @@ public partial class ImportPreviewDialog : Window
     {
         private readonly PlannedFileMapping _m;
         private readonly InstallOptions _options;
+        private readonly string _displayPath;
+        private readonly bool _hideCategory;
         public event PropertyChangedEventHandler? PropertyChanged;
 
-        public MappingRowViewModel(PlannedFileMapping m, InstallOptions options)
+        public MappingRowViewModel(PlannedFileMapping m, InstallOptions options, string stripPrefix = "", bool hideCategory = false)
         {
             _m = m;
             _options = options;
+            _hideCategory = hideCategory;
+            string norm = NormalizeRel(m.TargetRelPath);
+            _displayPath = !string.IsNullOrEmpty(stripPrefix) && norm.StartsWith(stripPrefix, StringComparison.OrdinalIgnoreCase)
+                ? norm.Substring(stripPrefix.Length)
+                : m.TargetRelPath;
         }
 
         public string Category => _m.Category;
+        public Visibility CategoryColVisibility => _hideCategory ? Visibility.Collapsed : Visibility.Visible;
         public string TargetRelPath => _m.TargetRelPath;
+        public string DisplayPath => _displayPath;
         public string SizeText => ExportTreeNode.FormatBytes(_m.SizeBytes);
 
         public bool IsIncluded

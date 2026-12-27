@@ -223,6 +223,7 @@ internal static class Program
         using var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.tools/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll"));
         Check(assembly.Name.Version == new Version(2, 3, 3, 0), "tracker has an independent 2.3.3 component version");
         Check(!assembly.MainModule.AssemblyReferences.Any(reference => reference.Name == "CasualtiesMP" || reference.Name == "LiteEntitySystem" || reference.Name == "LiteNetLib"), "optional probe never hard-references Together or its network libraries");
+        CheckStandaloneTracker(assembly.MainModule);
         foreach (var type in AllTypes(assembly.MainModule.Types))
         foreach (var method in type.Methods)
         {
@@ -247,6 +248,31 @@ internal static class Program
             && sparse.NestedTypes.Single(type => type.Name == "SparseEntry").Fields.Any(field => field.Name == "Value"), "read-only peer storage bindings match installed SparseMap metadata");
         var player = les.MainModule.Types.Single(type => type.FullName == "LiteEntitySystem.NetPlayer");
         Check((player.Fields.Any(field => field.Name == "State") || player.Properties.Any(property => property.Name == "State")) && player.Fields.Any(field => field.Name == "ServerTickChangedTime" && field.FieldType.FullName == "System.DateTime"), "installed peer state and acknowledgement timestamp bindings exist");
+    }
+    private static void CheckStandaloneTracker(Mono.Cecil.ModuleDefinition module)
+    {
+        string[] excluded = { "0Harmony", "DDEN.NetPerfTracker.Enhanced", "DDEN.MPreducer", "DDEN.reducer", "DDEN.ModLoader" };
+        Check(!module.AssemblyReferences.Any(reference => excluded.Contains(reference.Name, StringComparer.OrdinalIgnoreCase)),
+            "base sampling has no patcher or scheduling dependencies");
+        var types = AllTypes(module.Types).ToArray();
+        var plugin = types.Single(type => type.Name == "NetPerfTrackerPlugin");
+        Check(!types.Any(type => type.Name.StartsWith("Deep", StringComparison.Ordinal) || type.Name == "CoordinationClient")
+            && !plugin.Properties.Any(property => property.Name.Contains("DeepCapture")),
+            "base tracker exposes no retired bridge clients or capture gates");
+        var strings = types.SelectMany(type => type.Methods).Where(method => method.HasBody)
+            .SelectMany(method => method.Body.Instructions).Select(instruction => instruction.Operand).OfType<string>();
+        Check(!strings.Any(value => value.Contains("DeepProbeBridge") || value.Contains("CoordinationBridge") || value.Contains("DEEP_")),
+            "base tracker never resolves retired bridges or writes their payloads");
+        var census = plugin.Methods.Single(method => method.Name == "PumpCensuses").Body.Instructions
+            .Select(instruction => instruction.Operand).OfType<Mono.Cecil.MethodReference>().Where(call => call.Name == "Step")
+            .Select(call => call.DeclaringType.Name).ToArray();
+        Check(census.Contains("ItemCensus") && census.Contains("SceneCensus"), "both local censuses retain their budgeted steps");
+        var export = plugin.Methods.Single(method => method.Name == "ExportLog").Body.Instructions
+            .Select(instruction => instruction.Operand).OfType<Mono.Cecil.MethodReference>().ToArray();
+        Check(export.Any(call => call.DeclaringType.Name == "TogetherProbe" && call.Name == "WriteEvidence")
+            && export.Any(call => call.DeclaringType.Name == "PluginEvidence" && call.Name == "Write")
+            && export.Any(call => call.DeclaringType.Name == "PerfLog" && call.Name == "WriteTimeline"),
+            "manual exports retain probe evidence, plugin inventory and the sample timeline");
     }
     private static System.Collections.Generic.IEnumerable<Mono.Cecil.TypeDefinition> AllTypes(System.Collections.Generic.IEnumerable<Mono.Cecil.TypeDefinition> types)
     {
@@ -283,12 +309,6 @@ internal static class Program
             && inbox.Messages().Length == 8, "Unity error storms preserve totals with the same bounded detail budget");
         inbox.Enable(false); inbox.AddUnity("NullReferenceException", decay, 6);
         Check(inbox.Totals.UnityErrors == 10000, "Unity capture stops when the probe is disabled");
-        var data = new DDEN.Diagnostics.DeepWindow { Active = true, Status = "active", Frames = 120, Patched = 12, Expected = 12 };
-        Check(DeepTimingReport.Header(data).Contains("互相包含") && DeepTimingReport.Header(data).Contains("完整帧 120"), "deep feedback explains overlapping scopes and completed-frame counts");
-        Check(DeepTimingReport.Row(new DDEN.Diagnostics.DeepRow { Name = "<size=999>bad", Available = false }).IndexOf('<') < 0, "method labels cannot inject UI markup");
-        DDEN.Shared.DdenLocalization.Language = DDEN.Shared.DdenLanguage.English;
-        Check(DeepTimingReport.Header(data).Contains("Completed frames"), "deep diagnostics UI is localized");
-        DDEN.Shared.DdenLocalization.Language = DDEN.Shared.DdenLanguage.Chinese;
         using var binary = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(Path.GetFullPath("."), "src/DDEN.tools/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll"));
         var probe = binary.MainModule.Types.Single(type => type.Name == "TogetherProbe");
         Check(probe.Methods.Single(method => method.Name == "Start").Body.Instructions.Any(instruction => instruction.Operand is Mono.Cecil.MethodReference method && method.Name == "add_logMessageReceivedThreaded")

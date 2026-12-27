@@ -379,6 +379,8 @@ public static class ZipModInstaller
             }
 
             string pluginGuid = "";
+            string installedVersion = "";
+            string incomingVersion = "";
             bool replacesDifferentPath = false;
             var replacedModPaths = new List<string>();
             var replacedExistingMods = new List<ModEntry>();
@@ -387,6 +389,7 @@ public static class ZipModInstaller
             {
                 var meta = ModScanner.InspectAssembly(raw.SourceFullPath);
                 pluginGuid = meta.Guid;
+                incomingVersion = meta.Version ?? "";
                 if (meta.IsPlugin)
                 {
                     string id = !string.IsNullOrWhiteSpace(meta.Guid) ? meta.Guid : Path.GetFileName(raw.SourceFullPath);
@@ -410,6 +413,7 @@ public static class ZipModInstaller
                 {
                     replaced = true;
                     replacedExistingMods = matches;
+                    installedVersion = matches[0].Version ?? "";
                     foreach (var m in matches)
                     {
                         string mFull = NormalizeFullPath(m.FullPath);
@@ -433,6 +437,8 @@ public static class ZipModInstaller
                 TargetExists = exists,
                 IsConfig = isConfig,
                 PluginGuid = pluginGuid,
+                InstalledVersion = installedVersion,
+                IncomingVersion = incomingVersion,
                 ReplacesDifferentPath = replacesDifferentPath,
                 ReplacedModPaths = replacedModPaths,
                 ReplacedExistingMods = replacedExistingMods
@@ -465,6 +471,8 @@ public static class ZipModInstaller
                         TargetExists = p.TargetExists,
                         IsConfig = p.IsConfig,
                         PluginGuid = p.PluginGuid,
+                        InstalledVersion = p.InstalledVersion,
+                        IncomingVersion = p.IncomingVersion,
                         ReplacesDifferentPath = true,
                         ReplacedModPaths = repPaths,
                         ReplacedExistingMods = p.ReplacedExistingMods

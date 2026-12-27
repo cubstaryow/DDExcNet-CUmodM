@@ -96,39 +96,68 @@ public sealed class ModLoaderBridge : IDisposable
     }
 
     public static (bool Success, string Message) InstallOrUpdateEmbeddedModLoader(string gameRoot, bool preferHardlink = false)
+        => InstallOrUpdateEmbeddedModLoader(gameRoot, preferHardlink, () => CheckGameRunning() != false);
+
+    internal static (bool Success, string Message) InstallOrUpdateEmbeddedModLoader(string gameRoot, bool preferHardlink, Func<bool> gameRunning)
     {
-        if (string.IsNullOrWhiteSpace(gameRoot)) return (false, "未选择游戏目录。");
+        const string running = "未确认游戏已退出，请退出游戏后再同步 ModLoader。";
+        if (!GameLocator.IsValidGameRoot(gameRoot)) return (false, "未选择有效游戏目录。");
+        if (gameRunning()) return (false, running);
         using Stream? stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(EmbeddedLoaderName);
         if (stream == null) return (false, "当前可执行文件内未嵌入 DDEN.ModLoader.dll。");
 
         string patchersDir = GameLocator.GetPatchersDir(gameRoot);
-        Directory.CreateDirectory(patchersDir);
-        string targetPath = Path.Combine(patchersDir, "DDEN.ModLoader.dll");
-
-        string disabledCopy = Path.Combine(GameLocator.GetDisabledRoot(gameRoot), "patchers", "DDEN.ModLoader.dll");
-        if (File.Exists(disabledCopy))
+        string target = Path.Combine(patchersDir, EmbeddedLoaderName);
+        string mirror = HardlinkLibraryService.GetMirrorFilePath(gameRoot, ModKind.Patcher, EmbeddedLoaderName);
+        string suffix = "." + Guid.NewGuid().ToString("N") + ".tmp";
+        string staged = target + suffix;
+        string stagedMirror = mirror + suffix;
+        bool installed = false;
+        try
         {
-            try { File.Delete(disabledCopy); } catch { }
+            // Never truncate an existing hardlink. Stage both names on their own volumes.
+            Directory.CreateDirectory(patchersDir);
+            using (var fs = new FileStream(staged, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                stream.CopyTo(fs);
+            if (ModScanner.ComputeSha256(staged) != GetEmbeddedModLoaderSha256())
+                return (false, "内置 ModLoader 写入校验失败。");
+
+            if (preferHardlink)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(mirror)!);
+                if (!HardlinkUtil.TryCreateHardlink(staged, stagedMirror)) File.Copy(staged, stagedMirror);
+            }
+            if (gameRunning()) return (false, running);
+            File.Move(staged, target, overwrite: true);
+            installed = true;
+            lock (InspectCacheGate) { _cachedInspectPath = ""; }
+            if (preferHardlink) File.Move(stagedMirror, mirror, overwrite: true);
+            string disabled = Path.Combine(GameLocator.GetDisabledRoot(gameRoot), "patchers", EmbeddedLoaderName);
+            if (File.Exists(disabled)) File.Delete(disabled);
+            return (true, "已将内置 DDEN.ModLoader.dll 部署到 BepInEx/patchers/。");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return installed
+                ? (true, "ModLoader 已安装，但未完成镜像同步或停用副本清理。" + ex.Message)
+                : (false, "同步 ModLoader 失败，原文件已保留。" + ex.Message);
+        }
+        finally
+        {
+            if (!installed) RemoveStaged(staged);
+            if (preferHardlink) RemoveStaged(stagedMirror);
         }
 
-        if (preferHardlink)
+        static void RemoveStaged(string path)
         {
-            string libPath = Path.Combine(GameLocator.GetLibraryRoot(gameRoot), "BepInEx", "patchers", "DDEN.ModLoader.dll");
-            Directory.CreateDirectory(Path.GetDirectoryName(libPath)!);
-            using (var fs = File.Create(libPath)) stream.CopyTo(fs);
-            HardlinkUtil.DeployFile(libPath, targetPath, preferHardlink: true, out _);
+            try { File.Delete(path); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
-        else
-        {
-            using var fs = File.Create(targetPath);
-            stream.CopyTo(fs);
-        }
-
-        lock (InspectCacheGate) { _cachedInspectPath = ""; }
-        return (true, "已将内置 DDEN.ModLoader.dll 部署到 BepInEx/patchers/。");
     }
 
-    public static bool IsGameRunning()
+    public static bool IsGameRunning() => CheckGameRunning() == true;
+
+    private static bool? CheckGameRunning()
     {
         try
         {
@@ -137,7 +166,7 @@ public sealed class ModLoaderBridge : IDisposable
             foreach (var p in procs) p.Dispose();
             return running;
         }
-        catch { return false; }
+        catch { return null; }
     }
 
     public static (bool Success, string Message) LaunchGame(string gameRoot, bool disableMultiplayer, bool suppressNativeSplash, out string pipeName)

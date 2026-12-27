@@ -68,9 +68,10 @@ namespace DDEN.ServerManager.Support
                 string lesLabel = ReviewedLesOrderLabel(
                     net?.Assembly.ManifestModule.ModuleVersionId.ToString("D"),
                     server?.Assembly.ManifestModule.ModuleVersionId.ToString("D"));
-                if (lesLabel != null || net?.GetProperty("IsDedicatedServer") != null)
+                var dedicated = StaticFlag.Bind(net, "IsDedicatedServer");
+                if (dedicated != null && (lesLabel != null || net.GetProperty("IsDedicatedServer") != null))
                 {
-                    DedicatedLesOrder.Active = () => _lesOrder.Value && (bool)net.GetProperty("IsDedicatedServer").GetValue(null);
+                    DedicatedLesOrder.Active = () => _lesOrder.Value && dedicated();
                     _lesHarmony = new Harmony(Guid + ".les-order");
                     DedicatedLesOrder.Install(_lesHarmony, server, Reflect.Type("LiteEntitySystem.Internal.InternalEntity"),
                         Reflect.Type("Together.SyncInfo"), Reflect.Type("LiteEntitySystem.SyncableField"));
@@ -85,13 +86,14 @@ namespace DDEN.ServerManager.Support
                 if (menu == null) { _status = "未安装 QoL，多存档适配未启用"; return; }
                 string qolMvid = menu.Assembly.ManifestModule.ModuleVersionId.ToString("D");
                 string mpMvid = _net?.Assembly.ManifestModule.ModuleVersionId.ToString("D");
-                if (_net == null)
+                var dedicated = StaticFlag.Bind(_net, "IsDedicatedServer");
+                if (dedicated == null)
                     throw new NotSupportedException($"MP 契约缺失（{mpMvid}），保留原存档逻辑。");
                 if (!QolBuildValidator.TryAccept(menu.Assembly, out string qolLabel, out bool contractFallback, out string qolReason))
                     throw new NotSupportedException(qolReason);
                 if (contractFallback)
                     _log.Warn("QoL MVID 未在白名单，已通过 15/15 反射契约校验并按 1.1.x 兼容模式启用：" + qolLabel + " · " + qolMvid);
-                QolDedicatedHooks.Active = () => _enabled.Value && (bool)_net.GetProperty("IsDedicatedServer").GetValue(null);
+                QolDedicatedHooks.Active = () => _enabled.Value && dedicated();
                 QolDedicatedHooks.UseSlotLayout = () => Static(Reflect.Type("Together.SavesystemPatch"), "UsesSlotLayout") is true;
                 QolDedicatedHooks.OwnerId = OwnerSteamId;
                 QolDedicatedHooks.SaveRoot = () => Application.persistentDataPath;
@@ -115,10 +117,6 @@ namespace DDEN.ServerManager.Support
             : mpMvid == "a7ff0e26-0642-4ca2-92d6-660abe5130ce" && lesMvid == "c220114e-f2e2-485b-b00b-aec422ac9195" ? "Together 5.5.8"
             : mpMvid == "d98d46bf-d556-4f1d-8163-0a97ad081a09" && lesMvid == "c220114e-f2e2-485b-b00b-aec422ac9195" ? "Together 5.5.9"
             : null;
-        internal static bool ReviewedMpBuild(string mvid) => mvid == "b3b58466-cc0d-42b6-910c-d744dd135db2"
-            || mvid == "bc7fb9ce-a635-410e-87b8-006459d9580a"
-            || mvid == "a7ff0e26-0642-4ca2-92d6-660abe5130ce"
-            || mvid == "d98d46bf-d556-4f1d-8163-0a97ad081a09";
         private ulong OwnerSteamId()
         {
             if (_ownerId.Value != 0) return _ownerId.Value;

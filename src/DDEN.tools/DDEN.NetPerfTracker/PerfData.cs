@@ -79,7 +79,6 @@ namespace DDEN.NetPerfTracker
         internal StageTimings Stages;
         internal bool FluctuationAlerts;
         internal TogetherSnapshot Probe;
-        internal DDEN.Diagnostics.DeepWindow Deep;
     }
     internal struct TimingValue
     {

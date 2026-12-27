@@ -26,7 +26,7 @@ namespace DDEN.reducer
         private GUIStyle _heatBadge;
         public string Id => "morethreadonmp";
         public string DisplayName => L("减速器");
-        public string Version => "0.4.0-alpha";
+        public string Version => "0.4.1-alpha";
         public string MinimumManagerVersion => "2.0.0";
         public string TestedManagerVersion => "2.1.4";
         public string MinimumSharedVersion => "2.0.1";
@@ -36,8 +36,8 @@ namespace DDEN.reducer
         public bool ModuleEnabled => _enabled?.Value == true;
         public string MasterKey => "实验线程/Enabled";
         public bool IsRunning => ModuleEnabled && (_sampler != null || _interception?.Observe == true);
-        public DdenHealth Health => ModuleEnabled && (_failure != null || _sampler?.Snapshot.Error != null || _interceptionProblem != null) ? DdenHealth.Warn : DdenHealth.Ok;
-        public string HealthNote => Health == DdenHealth.Ok ? "" : _failure ?? _sampler?.Snapshot.Error ?? InterceptionProblemText(_interceptionProblem) ?? "";
+        public DdenHealth Health => ModuleEnabled && (_failure != null || _sampler?.Snapshot.Error != null || _interceptionProblem != null || _bootstrap.Problem != null) ? DdenHealth.Warn : DdenHealth.Ok;
+        public string HealthNote => Health == DdenHealth.Ok ? "" : _failure ?? _sampler?.Snapshot.Error ?? InterceptionProblemText(_interceptionProblem ?? _bootstrap.Problem) ?? "";
         public string Summary => L("让超速的接口减速");
         public IEnumerable<ConfigEntryBase> ConfigEntries => Config.Entries();
         private static string L(string text) => Text.Text(text);

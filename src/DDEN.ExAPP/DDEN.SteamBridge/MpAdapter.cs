@@ -12,17 +12,16 @@ namespace DDEN.SteamBridge
         {
             Assembly = AppDomain.CurrentDomain.GetAssemblies().Single(a => a.GetName().Name == "CasualtiesMP");
         }
-        internal static bool ReviewedBuild(string mvid) => mvid == "b3b58466-cc0d-42b6-910c-d744dd135db2"
-            || mvid == "bc7fb9ce-a635-410e-87b8-006459d9580a"
-            || mvid == "a7ff0e26-0642-4ca2-92d6-660abe5130ce"
-            || mvid == "d98d46bf-d556-4f1d-8163-0a97ad081a09";
         internal Type Type(string name) => Assembly.GetType("Together." + name, true);
         internal MethodInfo Method(string type, string name) => Type(type).GetMethods(All).Single(m => m.Name == name);
         internal object Call(string type, string name, params object[] args) => Method(type, name).Invoke(null, args);
         internal object Value(string type, string name) => Type(type).GetProperty(name, All)?.GetValue(null) ?? Type(type).GetField(name, All)?.GetValue(null);
-        internal bool Running => (bool)Value("Net", "IsRunning");
-        internal bool Dedicated => (bool)Value("Net", "IsDedicatedServer");
-        internal bool Client => (bool)Value("Net", "IsClient");
+        private Func<bool> _running, _dedicated, _client;
+        private Func<bool> NetFlag(string name) => Shared.StaticFlag.Bind(Type("Net"), name)
+            ?? throw new MissingMemberException("Together.Net", name);
+        internal bool Running => (_running ??= NetFlag("IsRunning"))();
+        internal bool Dedicated => (_dedicated ??= NetFlag("IsDedicatedServer"))();
+        internal bool Client => (_client ??= NetFlag("IsClient"))();
         internal void Join(int port)
         {
             if (Running) throw new InvalidOperationException("请先退出当前联机，再连接本机专服。");

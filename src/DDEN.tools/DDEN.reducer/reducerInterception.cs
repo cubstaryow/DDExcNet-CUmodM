@@ -17,9 +17,8 @@ namespace DDEN.reducer
         private ConfigEntry<float> _interceptBudget;
         private ConfigEntry<int> _interceptDelay;
         private ConfigEntry<string> _interceptAllowed;
-        private (bool Observe, bool Schedule, float Budget, int Delay)? _interceptMode;
         private InterceptionSnapshot _interception;
-        private double _nextInterceptionSnapshot, _nextInterceptionReport, _nextInterceptionRetry;
+        private double _interceptionVisibleUntil, _nextInterceptionReport, _nextInterceptionRetry;
         private string _interceptionProblem, _interceptionPermissionProblem;
         private bool _showInterception;
         private readonly Dictionary<string, int> _interceptionOrder = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -44,38 +43,45 @@ namespace DDEN.reducer
 
         private void UpdateInterception()
         {
+            bool enabled = ModuleEnabled;
+            if (!enabled && !_bootstrap.NeedsStop && _interception == null) return;
             double now = Time.realtimeSinceStartupAsDouble;
-            _bootstrap.Resolve(now);
-            if (!_bootstrap.Available || now < _nextInterceptionRetry) return;
+            if (now < _nextInterceptionRetry) return;
+            _nextInterceptionRetry = 0;
             try
             {
-                var mode = (Observe: ModuleEnabled && _interceptObserve.Value,
-                    Schedule: ModuleEnabled && _interceptObserve.Value && _interceptSchedule.Value,
-                    Budget: _interceptBudget.Value, Delay: _interceptDelay.Value);
-                if (_interceptMode != mode)
+                bool visible = enabled && now < _interceptionVisibleUntil;
+                if (!visible && (!enabled || !_interceptObserve.Value))
                 {
-                    _bootstrap.Configure(mode.Observe, mode.Schedule, mode.Budget, mode.Delay);
-                    _interceptMode = mode; _nextInterceptionSnapshot = 0;
+                    if (_interception != null || _bootstrap.NeedsStop) StopInterception();
+                    return;
+                }
+                var mode = (Observe: _interceptObserve.Value,
+                    Schedule: _interceptObserve.Value && _interceptSchedule.Value,
+                    Budget: _interceptBudget.Value, Delay: _interceptDelay.Value);
+                var previous = _bootstrap.Mode;
+                var snapshot = _bootstrap.Poll(now, visible, mode);
+                if (snapshot == null) return;
+                _interception = snapshot; _interceptionProblem = snapshot.Problem;
+                if (!snapshot.Registered) return;
+                if (previous != mode)
+                {
                     _log.Info("Mod interception mode: observe=" + mode.Observe + "; scheduling=" + mode.Schedule
                         + "; budgetMs=" + mode.Budget.ToString("0.###", CultureInfo.InvariantCulture) + "; maxDeferredFrames=" + mode.Delay);
                 }
-                if (now < _nextInterceptionSnapshot) return;
-                _nextInterceptionSnapshot = now + (mode.Observe || _showInterception ? 1 : 5);
-                var snapshot = _bootstrap.Capture();
-                string rejected = _interceptionPermissions.Restore(snapshot, _interceptAllowed.Value, _bootstrap.SetAllowed);
+                string rejected = mode.Observe ? _interceptionPermissions.Restore(snapshot, _interceptAllowed.Value, _bootstrap.SetAllowed) : null;
                 if (rejected != null)
                 {
                     _interceptionPermissionProblem = "部分入口未获调度许可，请查看目录状态后重新选择。";
                     _log.Warn("Mod interception permission restore rejected: key=" + rejected);
                 }
-                if (_showInterception)
+                if (visible && _showInterception)
                 {
                     foreach (var entry in snapshot.Entries)
                         if (!_interceptionOrder.ContainsKey(entry.Key)) _interceptionOrder.Add(entry.Key, _interceptionOrder.Count);
                     Array.Sort(snapshot.Entries, (left, right) => _interceptionOrder[left.Key].CompareTo(_interceptionOrder[right.Key]));
                 }
-                else Array.Sort(snapshot.Entries, (left, right) => right.AverageMs.CompareTo(left.AverageMs));
-                _interception = snapshot; _interceptionProblem = snapshot.Problem;
+                else if (visible) Array.Sort(snapshot.Entries, (left, right) => right.AverageMs.CompareTo(left.AverageMs));
                 if (mode.Observe && now >= _nextInterceptionReport)
                 {
                     _nextInterceptionReport = now + 30;
@@ -95,20 +101,20 @@ namespace DDEN.reducer
             {
                 if (_interceptionProblem != error.Message) _log.Exception(error, "Mod interception control failed");
                 _interceptionProblem = error.Message;
-                try { StopInterception(); } catch { }
-                _interceptMode = null;
+                StopInterception();
                 _nextInterceptionRetry = now + 5;
             }
         }
 
         private void StopInterception()
         {
-            try
+            _interception = null;
+            try { _bootstrap.Stop(); }
+            catch (Exception error)
             {
-                _bootstrap.Configure(false, false, .4, 2); _interceptMode = null;
-                if (_interception != null) { _interception.Observe = false; _interception.Scheduling = false; }
+                _nextInterceptionRetry = Time.realtimeSinceStartupAsDouble + 5;
+                _log.Exception(error, "Mod interception shutdown failed");
             }
-            catch (Exception error) { _log.Exception(error, "Mod interception shutdown failed"); }
         }
 
         private PanelCard InterceptionCard()
@@ -118,13 +124,14 @@ namespace DDEN.reducer
             return new PanelCard
             {
                 Kind = 5, Title = L("模组执行中间层"), Active = active,
-                Status = !_bootstrap.Available ? L("前置组件未加载") : _interception?.Registered != true ? L("前置接入未完成")
-                    : !ModuleEnabled && _interceptObserve.Value ? L("等待总开关")
+                Status = !ModuleEnabled ? L("等待总开关")
+                    : !_bootstrap.Available ? L("前置组件未加载") : _interception?.Registered != true ? L("前置接入未完成")
                     : scheduling ? L("观察与试验调度已启用") : active ? L("自动观察中")
                     : ModuleEnabled && _interceptObserve.Value ? L("等待启用") : L("已登记，观察关闭"),
                 Problem = InterceptionProblemText(_interceptionProblem)
                     ?? (_interceptionPermissionProblem == null ? null : L(_interceptionPermissionProblem)) ?? InterceptionProblemText(_bootstrap.Problem),
-                Details = string.Format(L("发现 {0} 个更新入口 · 按平均耗时查看目录。"), _interception?.Entries.Length ?? 0)
+                Details = !_bootstrap.Mode.HasValue ? L("线程观察可独立使用。观察模组入口需要将 DDEN.ModLoader.dll 放入 BepInEx/patchers 并重启游戏。")
+                    : string.Format(L("发现 {0} 个更新入口 · 按平均耗时查看目录。"), _interception?.Entries.Length ?? 0)
                     + "\n" + L("调度需在目录逐项允许；关键入口保留原频率。")
                     + (_interception?.Catalog?.Limited == true ? "\n" + CatalogNotice(false) : ""),
                 Help = L("前置组件在普通模组创建前自动发现入口，不需要逐个模组适配。能力标签不能证明延期安全。")
@@ -133,6 +140,7 @@ namespace DDEN.reducer
 
         private void DrawInterceptionControls(Rect rect)
         {
+            if (!ModuleEnabled || !_bootstrap.Mode.HasValue) return;
             float half = (rect.width - 6) / 2;
             float first = Mathf.Max(ButtonHeight(SwitchLabel("自动观察", _interceptObserve.Value), half), ButtonHeight(SwitchLabel("试验调度", _interceptSchedule.Value), half));
             if (PanelButton(new Rect(rect.x, rect.y, half, first), SwitchLabel("自动观察", _interceptObserve.Value), _interceptObserve.Value))
@@ -143,7 +151,7 @@ namespace DDEN.reducer
             {
                 _interceptionOrder.Clear();
                 foreach (var entry in _interception?.Entries ?? Array.Empty<InterceptionEntry>()) _interceptionOrder[entry.Key] = _interceptionOrder.Count;
-                _showInterception = true; _nextInterceptionSnapshot = 0;
+                _showInterception = true; _bootstrap.Refresh();
             }
         }
 
@@ -151,7 +159,12 @@ namespace DDEN.reducer
         {
             float width = Mathf.Max(1, area.width - 18), y = 0;
             var entries = _interception?.Entries ?? Array.Empty<InterceptionEntry>();
-            var groups = InterceptionGroups(entries);
+            if (!ReferenceEquals(entries, _groupEntries))
+            {
+                _groups = InterceptionGroups(entries);
+                _groupEntries = entries;
+            }
+            var groups = _groups;
             const int pageSize = 6;
             int pages = Math.Max(1, (groups.Count + pageSize - 1) / pageSize);
             _interceptionPage = Math.Max(0, Math.Min(_interceptionPage, pages - 1));
@@ -162,6 +175,7 @@ namespace DDEN.reducer
             for (int i = _interceptionPage * pageSize; i < Math.Min(groups.Count, (_interceptionPage + 1) * pageSize); i++)
             {
                 var group = groups[i];
+                group.Rows.Clear();
                 group.Expanded = _expandedInterceptionGroups.Contains(group.Key);
                 group.Title = (group.Expanded ? "− " : "+ ") + string.Format(L("{0} · {1} 个入口"), SafeEntryText(group.Key), group.Entries.Count);
                 group.HeaderHeight = ButtonHeight(group.Title, width);
@@ -215,7 +229,7 @@ namespace DDEN.reducer
                 if (PanelButton(new Rect(0, y, width, clearHeight), clear)) ClearInterceptionPermissions();
                 y += clearHeight + 6;
                 if (PanelButton(new Rect(0, y, width, resetHeight), reset))
-                { try { _bootstrap.ResetLearning(); _nextInterceptionSnapshot = 0; } catch (Exception error) { _interceptionProblem = error.Message; } }
+                { try { _bootstrap.ResetLearning(); _bootstrap.Refresh(); } catch (Exception error) { _interceptionProblem = error.Message; } }
                 y += resetHeight + 10;
                 if (emptyHeight > 0) { GUI.Label(new Rect(0, y, width, emptyHeight - 10), empty, DdenUI.Wrap); y += emptyHeight; }
                 foreach (var group in visibleGroups)
@@ -265,6 +279,8 @@ namespace DDEN.reducer
             internal readonly List<InterceptionEntry> Entries = new List<InterceptionEntry>();
             internal readonly List<InterceptionRow> Rows = new List<InterceptionRow>();
         }
+        private InterceptionEntry[] _groupEntries;
+        private List<InterceptionGroup> _groups;
         private static List<InterceptionGroup> InterceptionGroups(InterceptionEntry[] entries)
         {
             var result = new List<InterceptionGroup>();
@@ -315,14 +331,14 @@ namespace DDEN.reducer
             if (problem == "timing_patch_unavailable") return L("部分入口无法安装计时，请查看日志。");
             if (problem == "timing_cleanup_failed") return L("部分入口的计时清理未完成，请查看日志。");
             if (problem == "snapshot_limit_reached") return L("目录输出不完整，请查看日志。");
-            if (problem == "configuration_requires_main_thread") return L("中间层控制请求未执行，请查看日志。");
+            if (problem == "configuration_requires_main_thread" || problem == "bootstrap_mode_not_applied") return L("中间层控制请求未执行，请查看日志。");
             if (problem.StartsWith("scan_failed:", StringComparison.Ordinal)) return L("部分程序集未能完成扫描，请查看日志。");
             return string.Format(L("中间层运行提示：{0}（详见日志）"), SafeEntryText(problem));
         }
 
         private void ClearInterceptionPermissions()
         {
-            _interceptAllowed.Value = ""; _nextInterceptionSnapshot = 0; _interceptionPermissionProblem = null;
+            _interceptAllowed.Value = ""; _bootstrap.Refresh(); _interceptionPermissionProblem = null;
             try
             {
                 if (_interception != null && _interceptionPermissions.Restore(_interception, "", _bootstrap.SetAllowed) != null)
@@ -360,10 +376,10 @@ namespace DDEN.reducer
                     _interceptionPermissionProblem = enabled ? "此入口未获调度许可，保留原频率。" : "部分入口许可撤销失败，中间层已暂停。请查看日志。";
                     _log.Warn("Mod interception permission rejected: key=" + entry.Key + "; requested=" + enabled);
                     if (!enabled) StopInterception();
-                    _nextInterceptionSnapshot = 0; return;
+                    _bootstrap.Refresh(); return;
                 }
                 if (enabled) keys.Add(entry.Key); else keys.Remove(entry.Key);
-                _interceptAllowed.Value = string.Join(";", keys); _nextInterceptionSnapshot = 0;
+                _interceptAllowed.Value = string.Join(";", keys); _bootstrap.Refresh();
                 entry.Allowed = enabled; _interceptionPermissions.Remember(entry.Key, enabled); _interceptionPermissionProblem = null;
                 _log.Info("Mod interception permission: key=" + entry.Key + "; allowed=" + enabled);
             }

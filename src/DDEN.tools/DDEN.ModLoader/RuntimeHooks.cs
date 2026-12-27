@@ -21,10 +21,6 @@ namespace DDEN.ModLoader
         static RuntimeHooks() { }
 
         internal const string Owner = "com.dden.mpreducer.bootstrap";
-        private const string TestedBep54235Mvid = "d1b92069-86c2-41dc-ad96-bb21eee55a97";
-        private const string TestedBep54236Mvid = "83313e36-e388-498e-a597-9931cf0d08bb";
-        private static bool IsReviewedBepMvid(string mvid) =>
-            mvid == TestedBep54235Mvid || mvid == TestedBep54236Mvid;
         private const int MaximumMethods = 256, MaximumAssemblies = 256;
         private const BindingFlags Static = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
         private static readonly Harmony Harmony = new Harmony(Owner);
@@ -49,6 +45,7 @@ namespace DDEN.ModLoader
         private sealed class EntryState
         {
             internal CapabilityEntry Capability;
+            internal string MetadataJson;
             internal int Index;
             internal bool Allowed, Installed, Foreign, NeedsCleanup;
             internal long Calls, Deferrals, Failures;
@@ -73,7 +70,7 @@ namespace DDEN.ModLoader
             internal bool Entered, AccountBudget;
         }
 
-        internal static void InstallBootstrap(bool verifyIdentity = true)
+        internal static void InstallBootstrap()
         {
             if (Bootstrap.Registered) return;
             var target = typeof(BepInEx.Bootstrap.Chainloader).GetMethod("Start", Static, null, Type.EmptyTypes, null);
@@ -158,6 +155,7 @@ namespace DDEN.ModLoader
                 if (string.IsNullOrEmpty(Bootstrap.Problem)) Problem("configuration_requires_main_thread");
                 return;
             }
+            if (Bootstrap.Problem == "configuration_requires_main_thread") Bootstrap.Problem = "";
             bool schedule = observe && scheduling;
             double budget = Finite(budgetMs) ? Math.Max(.05, Math.Min(2, budgetMs)) : .4;
             int frames = Math.Max(0, Math.Min(8, maxDeferredFrames));
@@ -359,10 +357,9 @@ namespace DDEN.ModLoader
                 // Low-frequency control snapshots also notice foreign patches being removed from unallowed entries.
                 NoForeignPatches(entry, entry.Installed);
                 if (i != 0) text.Append(',');
-                text.Append('{'); Property(text, "key", capability.Key, 96); Property(text, "assembly", capability.AssemblyName, 128);
-                Property(text, "type", capability.TypeName, 256); Property(text, "method", capability.MethodName, 32);
-                Property(text, "phase", capability.Phase, 32); Property(text, "flags", capability.Flags, 256);
-                Property(text, "reason", capability.Reason, 128);
+                // Entry identities and scan results never change. Cache only the
+                // escaped metadata; protection and counters must always be live.
+                text.Append(entry.MetadataJson ??= MetadataJson(capability));
                 text.Append("\"protected\":").Append(capability.Protected || entry.Foreign ? "true" : "false")
                     .Append(",\"allowed\":").Append(entry.Allowed ? "true" : "false")
                     .Append(",\"calls\":").Append(entry.Calls).Append(",\"deferrals\":").Append(entry.Deferrals)
@@ -373,6 +370,15 @@ namespace DDEN.ModLoader
             text.Append("],\"problem\":");
             Quote(text, OnMain() || _mainThread == 0 ? Bootstrap.Problem : "snapshot_requires_main_thread", 256);
             return text.Append('}').ToString();
+        }
+        private static string MetadataJson(CapabilityEntry capability)
+        {
+            var text = new StringBuilder(384);
+            text.Append('{'); Property(text, "key", capability.Key, 96); Property(text, "assembly", capability.AssemblyName, 128);
+            Property(text, "type", capability.TypeName, 256); Property(text, "method", capability.MethodName, 32);
+            Property(text, "phase", capability.Phase, 32); Property(text, "flags", capability.Flags, 256);
+            Property(text, "reason", capability.Reason, 128);
+            return text.ToString();
         }
         private static void Property(StringBuilder text, string name, string value, int limit)
         { Quote(text, name, 32); text.Append(':'); Quote(text, value, limit); text.Append(','); }

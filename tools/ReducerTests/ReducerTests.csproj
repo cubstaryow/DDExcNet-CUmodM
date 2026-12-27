@@ -4,6 +4,8 @@
     <Reference Remove="@(Reference)" />
     <Reference Include="Mono.Cecil"><HintPath>$(BepInExCoreDir)/Mono.Cecil.dll</HintPath><Private>true</Private></Reference>
     <Compile Include="../../src/DDEN.tools/DDEN.reducer/Core/*.cs" Link="Core/%(Filename)%(Extension)" />
-    <Compile Remove="HookFixture/**/*.cs" />
+    <Reference Include="Newtonsoft.Json"><HintPath>$(ManagedDir)/Newtonsoft.Json.dll</HintPath><Private>true</Private></Reference>
+    <Compile Include="../../src/DDEN.Shared/Reflect.cs" Link="Reflect.cs" />
+    <Compile Include="../../src/DDEN.tools/DDEN.reducer/Integration/BootstrapClient.cs" Link="BootstrapClient.cs" />
   </ItemGroup>
 </Project>

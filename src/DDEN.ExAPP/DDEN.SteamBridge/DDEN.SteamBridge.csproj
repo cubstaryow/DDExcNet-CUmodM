@@ -2,6 +2,7 @@
   <PropertyGroup><AssemblyName>DDEN.SteamBridge</AssemblyName><Version>0.1.10-alpha</Version></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../DDEN.Shared/DDEN.Shared.csproj" />
+    <Compile Include="../../DDEN.Shared/StaticFlag.cs" Link="StaticFlag.cs" />
     <Reference Include="com.rlabrecque.steamworks.net"><HintPath>$(ManagedDir)/com.rlabrecque.steamworks.net.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="LiteNetLib"><HintPath>$(BepInExPluginsDir)/Together/LiteNetLib.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>

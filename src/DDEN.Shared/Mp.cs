@@ -18,28 +18,15 @@ namespace DDEN.Shared
         {
             try
             {
-                if (read == null)
-                {
-                    const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
-                    var type = Reflect.Type(typeName);
-                    var getter = type?.GetProperty(name, flags)?.GetGetMethod(true);
-                    if (getter != null)
-                        read = (Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>), getter);
-                    else
-                    {
-                        var field = type?.GetField(name, flags);
-                        if (field?.FieldType != typeof(bool)) return null;
-                        read = () => (bool)field.GetValue(null);
-                    }
-                }
-                return read();
+                read ??= StaticFlag.Bind(Reflect.Type(typeName), name);
+                return read?.Invoke();
             }
             catch { return null; }
         }
         public static bool TogetherReady => Compat.PluginLoaded("CasualtiesMP")
             && Flag(ref _initialized, "Together.Plugin", "SUCCESFULLY_INITIALIZED") == true
             && Flag(ref _forceDisabled, "Together.Plugin", "FORCE_DISABLE_MP_MOD") == false;
-        public static bool CoreReady => CoreAvailable && BridgeReady;
+        public static bool CoreReady => CoreAvailable && ReceiversInstalled;
 
         private static object Bridge(string method, Type[] types, params object[] args)
         {
@@ -56,7 +43,8 @@ namespace DDEN.Shared
             object result = call.Invoke(null, args);
             return call.ReturnType == typeof(void) ? (object)true : result;
         }
-        public static bool BridgeReady => TogetherReady && Compat.PluginLoaded("net.cucorelib") && Flag(ref _bridgeReady, "CUCoreLib.Networking.MultiplayerApi", "BridgeReceiversInstalled") == true;
+        private static bool ReceiversInstalled => Flag(ref _bridgeReady, "CUCoreLib.Networking.MultiplayerApi", "BridgeReceiversInstalled") == true;
+        public static bool BridgeReady => TogetherReady && Compat.PluginLoaded("net.cucorelib") && ReceiversInstalled;
         public static bool CoreAvailable
         {
             get

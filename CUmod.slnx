@@ -16,7 +16,6 @@
     <Project Path="src/DDEN.tools/DDEN.reducer/DDEN.reducer.csproj" />
     <Project Path="src/DDEN.tools/DDEN.ModLoader/DDEN.ModLoader.csproj" />
     <Project Path="src/DDEN.tools/DDEN.NetPerfTracker/DDEN.NetPerfTracker.csproj" />
-    <Project Path="src/DDEN.tools/DDEN.NetPerfTracker.Enhanced/DDEN.NetPerfTracker.Enhanced.csproj" />
   </Folder>
   <Folder Name="/src/DDEN.ExAPP/">
     <Project Path="src/DDEN.ExAPP/DDEN.ServerManager/DDEN.ServerManager.csproj" />

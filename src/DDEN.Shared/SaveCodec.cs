@@ -17,28 +17,9 @@ namespace DDEN.Shared
     {
         public static string SaveFolder => UnityEngine.Application.persistentDataPath;
 
-        public static JObject Read(string path)
-        {
-            byte[] compressed = File.ReadAllBytes(path);
-            using (var ms = new MemoryStream(compressed))
-            using (var gz = new GZipStream(ms, CompressionMode.Decompress))
-            using (var reader = new StreamReader(gz, Encoding.ASCII))
-            {
-                string json = reader.ReadToEnd();
-                return JObject.Parse(json);
-            }
-        }
+        public static JObject Read(string path) => JObject.Parse(ReadJson(path));
 
-        public static string ReadJson(string path)
-        {
-            byte[] compressed = File.ReadAllBytes(path);
-            using (var ms = new MemoryStream(compressed))
-            using (var gz = new GZipStream(ms, CompressionMode.Decompress))
-            using (var reader = new StreamReader(gz, Encoding.ASCII))
-            {
-                return reader.ReadToEnd();
-            }
-        }
+        public static string ReadJson(string path) => SaveFile.Decode(File.ReadAllBytes(path));
 
         public static byte[] Encode(JObject save)
         {
@@ -59,24 +40,7 @@ namespace DDEN.Shared
         /// <summary>原子写：临时文件 → 备份旧档(.cumod.bak) → 顶替。返回备份路径。</summary>
         public static string Write(string path, JObject save)
         {
-            byte[] data = Encode(save);
-            string dir = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-
-            string tmp = path + ".cumod-tmp";
-            File.WriteAllBytes(tmp, data);
-
-            string backup = File.Exists(path) ? path + ".cumod.bak" : null;
-            try
-            {
-                if (backup != null) File.Replace(tmp, path, backup, true);
-                else File.Move(tmp, path);
-            }
-            finally
-            {
-                // Never delete/truncate the original as a fallback. Failed replacement leaves it intact.
-                try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
-            }
+            SaveFile.TryWrite(path, Encode(save), null, out string backup);
             return backup;
         }
 

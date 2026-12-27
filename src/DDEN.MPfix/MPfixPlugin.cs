@@ -1,6 +1,7 @@
 using static DDEN.MPfix.ModuleText;
 using System;
 using System.Collections.Generic;
+using Stopwatch = System.Diagnostics.Stopwatch;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
@@ -199,14 +200,15 @@ namespace DDEN.MPfix
             }
         }
 
-        private static bool _autoDisabledByGate;
+        private bool _autoDisabledByGate, _persistedGateFlag;
 
         /// <summary>“因闸门自动关掉总开关”的持久化标记：进程重启后仍能自动恢复（内存标志会丢）。</summary>
         private static string GateFlagPath =>
             System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "DDEN", "gate-autodisabled.flag");
 
-        private static void SetGateFlag(bool on)
+        private void SetGateFlag(bool on)
         {
+            _persistedGateFlag = on;
             try
             {
                 string path = GateFlagPath;
@@ -377,6 +379,8 @@ namespace DDEN.MPfix
             Instance = this;
             LogSource = base.Logger;
             AuthoritySettings.All.Clear();
+            // Only this plugin writes the marker. Read it once per plugin lifetime, even if Together starts later.
+            _persistedGateFlag = HasGateFlag();
 
             CfgMasterEnabled = Config.Bind("总开关", "启用本模块（MasterEnabled）", true,
                 "整个多人修复的总开关；关掉后所有修复都不动手。");
@@ -1006,7 +1010,7 @@ namespace DDEN.MPfix
                 DoublePurchase.Install(harmony);
                 _runtimeInstalled = true;
             }
-            if (Mp.CoreReady && !_coreSupportInstalled)
+            if (!_coreSupportInstalled && Mp.CoreReady)
             {
                 Harmony harmony = new Harmony(Guid);
                 TryPatch(harmony, typeof(WorldGeneration_SetUnchipped_Patch), "无芯片变更广播");
@@ -1024,37 +1028,35 @@ namespace DDEN.MPfix
 
         private void Update()
         {
+            long started = Stopwatch.GetTimestamp();
             try
             {
-                InstallRuntimeSupport();
+                if (!_runtimeInstalled || !_coreSupportInstalled) InstallRuntimeSupport();
                 _authority?.Tick(); // Must run even when the repair master switch or a repair branch is disabled.
                 PlayerNameRepair.UpdateLifecycle(); // Cleanup only; native MP callbacks drive name display.
                 // 闸门联动（用户口径 2026-11）：版本对不上 → 自动把总开关关掉；核对通过/被忽略 → 自动恢复。
                 if (Mp.TogetherReady && CfgMasterEnabled != null)
                 {
-                    if (DdenGate.Blocked && CfgMasterEnabled.Value && !_autoDisabledByGate)
+                    bool blocked = DdenGate.Blocked;
+                    if (blocked && CfgMasterEnabled.Value && !_autoDisabledByGate)
                     {
                         _autoDisabledByGate = true;
                         SetGateFlag(true);                 // 持久化：进程重启后也能自动恢复
                         CfgMasterEnabled.Value = false;
                         Log.Warn("[版本核对] 已自动关闭本模块总开关（版本不一致）；到「总览 → 忽略核对环境版本」可恢复。");
                     }
-                    else if (!DdenGate.Blocked && CfgMasterEnabled.Value && HasGateFlag())
-                    {
-                        _autoDisabledByGate = false;       // 陈旧标记：这次环境正常了，清掉
-                        SetGateFlag(false);
-                    }
-                    else if (!DdenGate.Blocked && !CfgMasterEnabled.Value && (HasGateFlag() || _autoDisabledByGate))
+                    else if (!blocked && (_persistedGateFlag || _autoDisabledByGate))
                     {
                         _autoDisabledByGate = false;
                         SetGateFlag(false);
-                        CfgMasterEnabled.Value = true;
-                        Log.Info("[版本核对] 已自动恢复本模块总开关。");
+                        if (!CfgMasterEnabled.Value)
+                        {
+                            CfgMasterEnabled.Value = true;
+                            Log.Info("[版本核对] 已自动恢复本模块总开关。");
+                        }
                     }
                 }
 
-                // 周期处理：这里只量"本模块每帧吃了多少"，
-                // 每 60 秒汇总一条日志 —— 让"巡检是不是卡顿源"有数据，而不是靠感觉。
                 bool coreSessionRunning = Mp.CoreReady && Mp.IsRunning;
                 if (_coreSessionRunning != coreSessionRunning)
                 {
@@ -1065,11 +1067,6 @@ namespace DDEN.MPfix
                     _forcePushNextTick = true;
                     _nextWatchdog = 0f;
                 }
-                float t0 = Time.realtimeSinceStartup;
-                float t2 = Time.realtimeSinceStartup;
-
-                ReportTickCost((t2 - t0) * 1000f);
-
                 if (!coreSessionRunning || !Active || !CfgChipEnabled.Value) return;
 
                 if (Mp.IsServer) { TickHost(); return; }
@@ -1081,6 +1078,10 @@ namespace DDEN.MPfix
             catch (Exception ex)
             {
                 Log.Exception(ex, "Update 异常");
+            }
+            finally
+            {
+                ReportTickCost((float)((Stopwatch.GetTimestamp() - started) * 1000d / Stopwatch.Frequency));
             }
         }
 

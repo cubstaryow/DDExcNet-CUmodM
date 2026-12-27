@@ -17,16 +17,19 @@ internal static partial class Program
     }
     private static void Main(string[] args)
     {
-        Heatmap(); Observation();
+        BridgeChecks(); Heatmap(); Observation();
         using var binary = ModuleDefinition.ReadModule(Path.Combine(FindRepository(), "src/DDEN.tools/DDEN.reducer/bin/Release/DDEN.reducer.dll"));
         Check(binary.Assembly.Name.Name == "DDEN.reducer", "renamed assembly");
         Check(!binary.AssemblyReferences.Any(a => a.Name == "CasualtiesMP" || a.Name == "0Harmony"), "viewer has no MP or Harmony dependency");
+        Check(!binary.AssemblyReferences.Any(a => a.Name == "DDEN.ModLoader") && binary.AssemblyReferences.Any(a => a.Name == "DDEN.Shared"), "ModLoader is optional, Shared is required");
         Check(!binary.Types.Any(t => t.Name.Contains("Checkpoint") || t.Name.Contains("Regression") || t.Name.Contains("Coordination") || t.Name.Contains("BuildingScan")), "removed gameplay adapters are absent");
         var plugin = binary.Types.Single(t => t.Name == "ReducerPlugin");
+        string release = ((string)binary.Assembly.CustomAttributes.Single(a => a.AttributeType.Name == "AssemblyInformationalVersionAttribute").ConstructorArguments[0].Value).Split('+')[0];
+        Check(plugin.Methods.Single(m => m.Name == "get_Version").Body.Instructions.Any(i => Equals(i.Operand, release)), "manager version matches compiled release");
         Check(plugin.CustomAttributes.Single(a => a.AttributeType.Name == "BepInPlugin").ConstructorArguments[0].Value.Equals("com.dden.morethreadonmp"), "configuration identity retained");
         var defaults = plugin.Methods.Single(m => m.Name == "Awake").Body.Instructions.Where(i => i.OpCode == OpCodes.Ldstr).Select(i => (string)i.Operand).ToArray();
         Check(!defaults.Contains("CheckpointSaveWorker") && !defaults.Contains("HostSimulationRadius"), "retired configuration no longer bound");
-        Console.WriteLine("PASS " + _checks + " reducer checks; real test-process thread observation, heatmap and compiled scope; no game started");
+        Console.WriteLine("PASS " + _checks + " reducer checks; optional bridge, thread observation, heatmap and compiled scope; no game started");
     }
     private static string FindRepository()
     {

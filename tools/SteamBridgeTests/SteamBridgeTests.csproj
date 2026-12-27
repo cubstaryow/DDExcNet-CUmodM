@@ -14,5 +14,6 @@
     <Compile Include="../../src/DDEN.ExAPP/DDEN.SteamBridge/LobbyPolicy.cs" Link="LobbyPolicy.cs" />
     <Compile Include="../../src/DDEN.ExAPP/DDEN.SteamBridge/PersonaExchange.cs" Link="PersonaExchange.cs" />
     <Compile Include="../../src/DDEN.ExAPP/DDEN.SteamBridge/MpAdapter.cs" Link="MpAdapter.cs" />
+    <Compile Include="../../src/DDEN.Shared/StaticFlag.cs" Link="StaticFlag.cs" />
   </ItemGroup>
 <ItemGroup><Compile Include="../../src/DDEN.ExAPP/ExText.cs" /><Compile Include="../../src/DDEN.ExAPP/DDEN.SteamBridge/RelayLatency.cs" /></ItemGroup></Project>

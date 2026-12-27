@@ -76,6 +76,7 @@ public sealed class ModEntry
     public ModKind Kind { get; init; }
     public bool Enabled { get; set; }
     public bool IsLegacyDisabledSuffix { get; init; }
+    public bool RequiresShared { get; init; }
     public bool IsFolderUnit { get; set; }
     public bool IsHardlinked { get; set; }
     public string RelativePath { get; init; } = "";
@@ -103,6 +104,9 @@ public sealed class ConflictIssue
     public string Title { get; init; } = "";
     public string Detail { get; init; } = "";
     public string Suggestion { get; init; } = "";
+    public string ActionType { get; init; } = "";
+    public string ActionTargetKey { get; init; } = "";
+    public string ActionLabel { get; init; } = "";
     public List<string> InvolvedModKeys { get; init; } = new();
     public List<string> InvolvedModNames { get; init; } = new();
 }
@@ -132,6 +136,8 @@ public sealed class PlannedFileMapping
     public bool TargetExists { get; init; }
     public bool IsConfig { get; init; }
     public string PluginGuid { get; init; } = "";
+    public string InstalledVersion { get; init; } = "";
+    public string IncomingVersion { get; init; } = "";
     public bool ReplacesDifferentPath { get; init; }
     public List<string> ReplacedModPaths { get; init; } = new();
     public List<ModEntry> ReplacedExistingMods { get; init; } = new();
@@ -218,6 +224,8 @@ public sealed class ExportTreeNode : INotifyPropertyChanged
     private bool _isExpanded;
     private bool _isVisible = true;
     private bool _updating;
+    private int _cachedFileCount = -1;
+    private long _cachedTotalBytes = -1;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -310,16 +318,20 @@ public sealed class ExportTreeNode : INotifyPropertyChanged
     private int CountFiles()
     {
         if (!IsDirectory) return 1;
+        if (_cachedFileCount >= 0) return _cachedFileCount;
         int n = 0;
         foreach (var c in Children) n += c.CountFiles();
+        _cachedFileCount = n;
         return n;
     }
 
     private long SumBytes()
     {
         if (!IsDirectory) return SizeBytes;
+        if (_cachedTotalBytes >= 0) return _cachedTotalBytes;
         long total = 0;
         foreach (var c in Children) total += c.SumBytes();
+        _cachedTotalBytes = total;
         return total;
     }
 
@@ -345,6 +357,10 @@ public sealed class ManagerSettings
     public bool MonitorHarmonyOverlaps { get; set; } = true;
     public AppTheme Theme { get; set; } = AppTheme.TacticalCyan;
     public int UiScalePercent { get; set; } = 100;
+    public bool ProMode { get; set; } = false;
+    public bool GroupByFolder { get; set; } = true;
+    public bool CollapseGroupsByDefault { get; set; } = false;
+    public List<string> CollapsedFolders { get; set; } = new();
 }
 
 public sealed class PresetExportProfile

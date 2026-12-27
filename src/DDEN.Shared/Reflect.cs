@@ -1,7 +1,8 @@
 using System;
-using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 
 namespace DDEN.Shared
 {
@@ -11,7 +12,13 @@ namespace DDEN.Shared
     /// </summary>
     public static class Reflect
     {
-        private static readonly Dictionary<string, Type> TypeCache = new Dictionary<string, Type>(StringComparer.Ordinal);
+        private static readonly ConcurrentDictionary<string, Type> TypeCache = new ConcurrentDictionary<string, Type>(StringComparer.Ordinal);
+        private static readonly ConcurrentDictionary<string, (int Generation, int Tick)> Missing = new ConcurrentDictionary<string, (int, int)>(StringComparer.Ordinal);
+        private static int _generation;
+
+        // Loading a plugin can satisfy any previous miss. Never reflect or take a
+        // managed lock in the loader callback. Expiry also covers emitted types.
+        static Reflect() => AppDomain.CurrentDomain.AssemblyLoad += (_, __) => Interlocked.Increment(ref _generation);
 
         public static Assembly FindAssembly(string simpleName)
         {
@@ -23,10 +30,20 @@ namespace DDEN.Shared
         public static Type Type(string fullName)
         {
             if (string.IsNullOrEmpty(fullName)) return null;
-            if (TypeCache.TryGetValue(fullName, out Type cached) && cached != null) return cached;
+            if (TypeCache.TryGetValue(fullName, out Type cached)) return cached;
+            int generation = Volatile.Read(ref _generation);
+            int now = Environment.TickCount;
+            if (Missing.TryGetValue(fullName, out var miss) && miss.Generation == generation
+                && unchecked((uint)(now - miss.Tick)) < 30000u) return null;
 
             Type t = Resolve(fullName);
-            if (t != null) TypeCache[fullName] = t;
+            if (t != null)
+            {
+                TypeCache[fullName] = t;
+                Missing.TryRemove(fullName, out _);
+            }
+            else if (Missing.Count < 512 || Missing.ContainsKey(fullName))
+                Missing[fullName] = (generation, now);
             return t;
         }
 
@@ -34,8 +51,14 @@ namespace DDEN.Shared
         {
             foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
             {
-                Type t = asm.GetType(fullName, false);
-                if (t != null) return t;
+                try
+                {
+                    Type t = asm.GetType(fullName, false);
+                    if (t != null) return t;
+                }
+                catch (Exception ex) when (ex is TypeLoadException || ex is System.IO.FileNotFoundException
+                    || ex is System.IO.FileLoadException || ex is BadImageFormatException || ex is NotSupportedException)
+                { /* An unrelated optional assembly may have unresolved references. */ }
             }
             return null;
         }

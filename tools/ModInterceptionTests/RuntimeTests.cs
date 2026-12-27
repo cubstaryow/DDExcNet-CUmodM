@@ -41,11 +41,11 @@ internal static class RuntimeTests
             var loader = typeof(BepInEx.Bootstrap.Chainloader).GetMethod("Start");
             foreign.Patch(loader, prefix: new HarmonyMethod(typeof(RuntimeTests).GetMethod("Foreign", BindingFlags.Static | BindingFlags.NonPublic)));
             bool rejected = false;
-            try { RuntimeHooks.InstallBootstrap(false); } catch (NotSupportedException) { rejected = true; }
+            try { RuntimeHooks.InstallBootstrap(); } catch (NotSupportedException) { rejected = true; }
             Check(rejected && Harmony.GetPatchInfo(loader).Prefixes.Any(patch => patch.owner == "fixture.foreign-interception"),
                 "existing foreign loader modifications reject interception without removing that owner");
             foreign.Unpatch(loader, HarmonyPatchType.All, "fixture.foreign-interception");
-            RuntimeHooks.InstallBootstrap(false);
+            RuntimeHooks.InstallBootstrap();
             BepInEx.Bootstrap.Chainloader.PluginTypes = new[] { typeof(OwnedPlugin) };
             Next(0); BepInEx.Bootstrap.Chainloader.Start();
             Check(Bootstrap.Registered && GameObject.AddCalls == 1 && Awakes == 1 && SeenBeforeAwake,
@@ -58,7 +58,12 @@ internal static class RuntimeTests
             first.Update(); second.Update();
             Check(first.Calls == 1 && second.Calls == 1 && (long)Row("Update")["calls"] == 0,
                 "catalog-only mode preserves native calls without pretending it observed execution");
+            Task.Run(() => RuntimeBridge.Configure(true, true, .1, 2)).GetAwaiter().GetResult();
+            Check(!(bool)Snapshot()["observe"] && (string)Snapshot()["problem"] == "configuration_requires_main_thread",
+                "a worker cannot start observation or scheduling");
             RuntimeBridge.Configure(true, false, .1, 2);
+            Check((bool)Snapshot()["observe"] && (string)Snapshot()["problem"] == "",
+                "successful main-thread retry clears the transient rejection");
             first.Update(); first.LateUpdate(); first.FixedUpdate(); first.FixedUpdate();
             Check((long)Row("Update")["calls"] == 1 && (long)Row("LateUpdate")["calls"] == 1 && (long)Row("FixedUpdate")["calls"] == 2,
                 "real hooks independently observe Update/LateUpdate and multiple fixed steps in one rendered frame");

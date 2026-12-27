@@ -250,13 +250,13 @@ namespace DDEN.SaveEditor
         {
             try
             {
-                string beforeHash = FileHash(path);
-                JObject loaded = SaveCodec.Read(path);
-                string afterHash = FileHash(path);
-                if (beforeHash != afterHash) throw new IOException("读取期间存档发生变化，请重试。");
+                byte[] data = File.ReadAllBytes(path);
+                string sourceHash = SaveFile.Hash(data);
+                JObject loaded = JObject.Parse(SaveFile.Decode(data));
+                if (!SaveFile.Matches(path, sourceHash)) throw new IOException("读取期间存档发生变化，请重试。");
                 Doc = loaded;
                 Path = path;
-                SessionLoaded(afterHash);
+                SessionLoaded(sourceHash);
                 Dirty = false;
                 SelectedItem = -1;
                 SelectedLimb = -1;
@@ -490,10 +490,16 @@ namespace DDEN.SaveEditor
 
             try
             {
-                string backup = SaveCodec.Write(Path, Doc);
+                byte[] data = SaveCodec.Encode(Doc);
+                string writtenHash = SaveFile.Hash(data);
+                if (_sourceHash == null || !SaveFile.TryWrite(Path, data, _sourceHash, out string backup))
+                {
+                    SetStatus("存档文件已在外部更新。请先重新读取，避免覆盖新的游戏进度。", true);
+                    return Status;
+                }
                 SaveCodec.SyncMeta(Path, Doc);
                 Dirty = false;
-                SessionLoaded();
+                SessionLoaded(writtenHash);
                 string msg = backup != null
                     ? $"已写入 {System.IO.Path.GetFileName(Path)}（备份 {System.IO.Path.GetFileName(backup)}）"
                     : $"已写入 {System.IO.Path.GetFileName(Path)}";
