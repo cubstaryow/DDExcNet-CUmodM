@@ -28,7 +28,8 @@ namespace DDEN.MPfix
             if (!_mpReady()) return "Together 未就绪";
             bool needsCore = authority || section == "无芯片同步" || section == "联机合成"
                 || key.Contains("TraderSnapshotOnOpen") || key.Contains("QuietTraderUIModItems");
-            if (needsCore && !_loaded("net.cucorelib")) return "缺少社区前置，已停用。";
+            bool needsCorePackageOnly = key.Contains("CclMpSaveFix");
+            if ((needsCore || needsCorePackageOnly) && !_loaded("net.cucorelib")) return "缺少社区前置，已停用。";
             if (needsCore && !_coreReady()) return "CCL MP 未就绪";
             return null;
         }
