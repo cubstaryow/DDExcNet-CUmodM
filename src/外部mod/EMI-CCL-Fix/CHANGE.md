@@ -1,5 +1,20 @@
 # EMI-CCL-Fix 变更记录
 
+## v1.0.2 · 2026-12-26
+
+代码审查修复与优化，无新增功能、配置键不变。
+
+- **修复：没装 CCL 时“软依赖”会反噬 EMI。** 旧版在 EMI 存在时仍会挂载引用 CCL 类型的两个 Postfix；CCL 缺失时第一次调用就 JIT 抛 `FileNotFoundException`，把 EMI 原生的图标/产出条件判断也打断。现在挂载前用 `CclAvailable()` 反射确认 `CustomItemInfo.Icon/ID/capacity` 与 `ItemRegistry.TryGetCustomInfo(string, out CustomItemInfo)` 可用；不可用就不挂这两个 Postfix，只保留不引用 CCL 的目录重建。重试上限的日志也会区分“未检测到 EMI 或 CCL”和“只挂上一部分”。
+- **修复：开关与目录重建后，已经打开的界面不刷新。** 旧版只清 EMI 的图标缓存并重建索引，已经建好的图鉴格子和合成树模型仍显示旧结果。现在新增 `RefreshEmiUi()`，反射调用 EMI 的 `CraftingTreeHud.Active.HandleRecipesRebuilt()`（清图标缓存、清模型、重绘图鉴/合成树），`Enabled.SettingChanged`、`SetUpRecipes` 重建后以及新挂上补丁后都会调用。
+- **修复：固体 CCL 物品算出 `+Infinity` 时仍不可生产。** `capacity <= 0` 时 EMI 原算法是 `sum(defaultContents) / 0`：空的是 `NaN`，非空是 `+Infinity`。旧版 `if (__result > 0f) return;` 把正无穷当成有效条件而提前返回。现在所有 `capacity <= 0` 的 `CustomItemInfo` 都一律使用配方声明的 `resultCondition`；真液体容器（`capacity > 0`）和普通 `ItemInfo` 仍保持 EMI 原逻辑。
+- **修复：液体图标可能被同 id 的自定义物品覆盖。** 图标 Postfix 现在先读 `ResourceKey.IsLiquid`，液体资源直接放行，保留 EMI 的液滴与颜色；字段布局不匹配时也不再只把颜色改成白色。
+- **修复：`DebugLog` 关闭时真实异常完全静默。** 现在每类异常首次无条件记一条警告（含异常类型），`DebugLog` 只决定是否附完整堆栈。
+- **优化：挂载与刷新。** 复用同一个 `Harmony` 实例；部分挂载成功会重置重试预算；只在挂载状态变化时打印“已挂载”，不再每 5 秒刷屏；目录重建方法与 HUD 反射成员只解析一次。
+- **优化：DDEN 配置说明。** `DdenDocs()` 幂等，并由 `DdenSummary` 读取时补登记，覆盖本模组 `Awake` 早于 `DDEN.Shared` 加载时说明丢失的情况。
+- **构建：** 移除 csproj 中指向旧位置 `plugins\CUCoreLib.dll` 的重复引用（CCL 现装于 `plugins\Together\`），统一使用仓库 `Directory.Build.props` 的 `$(CoreLibDll)`；Release 0 警告 0 错误。
+
+验证边界：Release 清 bin/obj 重编 0 警告 0 错误；反编译确认上述分支已编入；离线探针对 1.0.1 / 1.0.2 实跑确认——无 CCL 时旧版 Postfix 抛 `FileNotFoundException`、新版 `CclAvailable()` 为 False 且不挂载；`capacity=0` 且 `defaultContents` 非空的固体物品旧版 `∞ → ∞`、新版 `∞ → 0.5`，液体容器与普通物品不变。**未进行游戏内实测**：开关即时重绘、无 CCL 时 EMI 原生行为、实际界面效果需在游戏里确认。
+
 ## v1.0.1 · 2026-12-07
 
 代码审查与修复，无新增功能、配置键不变。
