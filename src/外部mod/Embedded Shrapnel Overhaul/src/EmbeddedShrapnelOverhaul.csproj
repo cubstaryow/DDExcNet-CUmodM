@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Embedded Shrapnel Overhaul (formerly ShrapnelVariants) project.
-    Path variables come from the repository Directory.Build.props (GameDir / ManagedDir / BepInExCoreDir / BepInExPluginsDir / CoreLibDll).
+    Embedded Shrapnel Overhaul 1.0.2 — clean rewrite (new identity).
+    Repository copy synced from the rewrite workspace on 2026-12-28.
+    Paths come from the repository Directory.Build.props (GameDir / ManagedDir / BepInExCoreDir / BepInExPluginsDir / CoreLibDll).
   -->
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
@@ -9,9 +10,11 @@
     <RootNamespace>EmbeddedShrapnelOverhaul</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
-    <Version>1.2.6</Version>
-    <AssemblyVersion>1.2.6.0</AssemblyVersion>
-    <FileVersion>1.2.6.0</FileVersion>
+    <Version>1.0.2</Version>
+    <AssemblyVersion>1.0.2.0</AssemblyVersion>
+    <FileVersion>1.0.2.0</FileVersion>
+    <InformationalVersion>1.0.2</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Company>Embedded Shrapnel Overhaul</Company>
     <TogetherDir>$(BepInExPluginsDir)\Together</TogetherDir>
   </PropertyGroup>
@@ -26,15 +29,18 @@
     <Reference Include="Unity.RenderPipelines.Universal.Runtime"><HintPath>$(ManagedDir)\Unity.RenderPipelines.Universal.Runtime.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(ManagedDir)\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.AudioModule"><HintPath>$(ManagedDir)\UnityEngine.AudioModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UIElementsModule"><HintPath>$(ManagedDir)\UnityEngine.UIElementsModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UI"><HintPath>$(ManagedDir)\UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.ImageConversionModule"><HintPath>$(ManagedDir)\UnityEngine.ImageConversionModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="CasualtiesMP"><HintPath>$(TogetherDir)\CasualtiesMP.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="LiteNetLib"><HintPath>$(TogetherDir)\LiteNetLib.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="LiteEntitySystem"><HintPath>$(TogetherDir)\LiteEntitySystem.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="CUCoreLib"><HintPath>$(CoreLibDll)</HintPath><Private>false</Private></Reference>
+    <Reference Include="CUCoreLib"><HintPath>$(TogetherDir)\CUCoreLib.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Resources/Embedded/metalSplinter.png" LogicalName="metalSplinter.png" />
-    <EmbeddedResource Include="Resources/Embedded/glassSplinter.png" LogicalName="glassSplinter.png" />
-    <EmbeddedResource Include="Resources/Embedded/stalactiteSplinter.png" LogicalName="stalactiteSplinter.png" />
+    <EmbeddedResource Include="..\Resources\Embedded\metalSplinter.png" LogicalName="eso.metal.png" />
+    <EmbeddedResource Include="..\Resources\Embedded\glassSplinter.png" LogicalName="eso.glass.png" />
+    <EmbeddedResource Include="..\Resources\Embedded\stalactiteSplinter.png" LogicalName="eso.stalactite.png" />
   </ItemGroup>
 </Project>

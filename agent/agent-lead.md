@@ -119,3 +119,12 @@
 - 版本 1.0.2（1.0.2.0）；README/CHANGE/AGENTS、工作区 dist 简介/Nexus 文案同步。
 - 验证：清 bin/obj Release 重编 0 警告 0 错误；新 DLL 16384 B hash 0F6D1BDC994E947AAC12F2612629EA281996CC8CA86142E42CAFDFAE8DEA5C54；反编译确认改动；离线探针：1.0.1 无 CCL 调用 Postfix 抛 FileNotFoundException，1.0.2 CclAvailable=False 且不挂载；1.0.2 固体 ∞→0.5，液体 0.5→0.5，vanilla 0.25→0.25。
 - 部署：游戏与专服 plugins\EMI-CCL-Fix.dll、工作区 dist 均为 1.0.2.0 同 hash；旧 1.0.1 备份 `E:\临时\临时文件\_backup_EMI-CCL-Fix_1.0.1.dll`。未实机，未提交/未推送。
+
+## 2026-12-27 · ESO 1.0.2：修复拔片后碎片立刻消失、松手后音效不停
+
+- 梦角实机反馈（1.0.1）：碎片拔出来后直接消失，松手后拔片音效仍一直播放。服务端日志同一肢体反复 `WoundSpecialAction` / `session layout ready`（如 wanted=2 连续 6 次），像是小游戏被立刻关掉后重开。
+- 根因：1.0.0 布局同步修复里的 `HideMissingPieces` 在线分支每帧把布局内 `0xFF`（含已拔出片）以及布局外对象压到 `y=9000`，与 Together 每 0.065 秒写回的 `shrapnel_locations` 互搏。位置包每次有变化 → Together `last_packet_was_a_change` 保持真 → Postfix 在未手持时把拔片音效音量推向 1；迟到客机本地回退可见下标与主机存活下标不同时，活片可能被藏光，原版 Update 数到 0 直接 EndMinigame。
+- 修复：`HideMissingPieces` 改为 `HideOutsideLayout(pool, layout)`，只隐藏 `i >= layout.Length` 的多余克隆对象；布局内已拔出片不再写 9000，位置交给 Together。布局字节扩展（仍 TagLayout=3）：0..3 存活材质、4..7 已拔出保留材质、255 无槽位；`ExtractLayoutBook.TryKind` 统一解码，`HostBridges.RefreshLayouts` 对已拔出片写 `kind+4`，`ApplyLayoutSprites`/在线 `ExtractionTickHook` 对 4..7 只套贴图不计存活。版本 1.0.2（1.0.2.0），GUID/频道/配置/分布不变。
+- 验证：清 bin/obj Release 重编 0 警告 0 错误；最终 DLL 55296 B，SHA256 `CF8599522614C12598187B8884CE06D3E567158F3715086CF34D26FDDC137511`；反编译确认 `HideOutsideLayout` 从 layout.Length 起循环、DLL 内无 `HideMissingPieces`；Cecil 核对版本 1.0.2.0、三张内嵌 PNG 哈希不变、9 个类级钩子、只有 `TogetherGateway` 引用 Together/LiteNetLib。梦角日志显示 Together 5.5.9 下 `[ESO] 1.0.2 ready` 且桥接挂载正常。
+- 部署：客机、专服、工作区 dist 均已为 1.0.2 同 hash（专服原先进程锁定，关闭后更新并核对）。旧 1.0.1 备份 `E:\临时\临时文件\_backup_ESO_1.0.1.dll`。
+- 2026-12-28 梦角确认要测的都测完了；本轮按授权把工作区重写版同步入仓库 `src/外部mod/Embedded Shrapnel Overhaul/`（替换旧 1.2.6 的源码/工程/贴图/文档，`CUmod.slnx` 改指 `src/EmbeddedShrapnelOverhaul.csproj`；仓库版 csproj 改用 Directory.Build.props 路径变量并关闭 InformationalVersion 源码修订后缀）。仓库版重编 0 警告 0 错误；本地源码路径/引用版本不同会得到不同 hash，属正常构建元数据差异。
