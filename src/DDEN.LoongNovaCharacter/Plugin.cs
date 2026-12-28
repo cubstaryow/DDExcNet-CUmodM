@@ -13,7 +13,7 @@ namespace DDEN.LoongNovaCharacter
     public sealed class LoongNovaCharacterPlugin : BaseUnityPlugin
     {
         public const string Guid = "com.dden.loongnovacharacter";
-        public const string Version = "0.1.26";
+        public const string Version = "0.1.27";
 
         internal static bool AutoUnlockRecipes = true;
         internal static bool UnchippedInSinglePlayer = true;

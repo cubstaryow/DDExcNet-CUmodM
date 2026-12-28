@@ -26,5 +26,6 @@
   <Folder Name="/src/外部mod/">
     <Project Path="src/外部mod/DS Tool Extension/DS Tool Extension.csproj" />
     <Project Path="src/外部mod/Embedded Shrapnel Overhaul/src/EmbeddedShrapnelOverhaul.csproj" />
+    <Project Path="src/外部mod/WhiteDragon/WhiteDragon.csproj" />
   </Folder>
 </Solution>

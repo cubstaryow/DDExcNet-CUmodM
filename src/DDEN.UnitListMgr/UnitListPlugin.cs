@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace DDEN.UnitListMgr
 {
-    [BepInPlugin(Guid, "DDEN Unit List Manager", "1.0.0")]
+    [BepInPlugin(Guid, "DDEN Unit List Manager", "1.1.0")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class UnitListPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion, IDdenModuleActivity, IDdenConfigPolicy, IDdenConfigPresentation, IDdenConfigAvailability
     {
@@ -47,14 +47,14 @@ namespace DDEN.UnitListMgr
 
         public string Id => "unitlistmgr";
         public string DisplayName => T("物品工具", "Item tools");
-        public string Version => "1.0.0-beta";
+        public string Version => "1.1.0-beta";
         public string Summary => T("物品/单位生成、属性与快捷轮盘 · 实验性", "Item & entity catalog, properties and quick wheel · Experimental");
         public bool Ready => true;
         public bool IsRunning => _radial || _service.Busy;
         public string MinimumManagerVersion => "2.0.0";
-        public string TestedManagerVersion => "2.1.4";
+        public string TestedManagerVersion => "2.2.0";
         public string MinimumSharedVersion => "2.0.1";
-        public string TestedSharedVersion => "2.0.1";
+        public string TestedSharedVersion => "2.1.0";
         public int RequiredSharedApiVersion => DdenApi.Version;
         public IEnumerable<ConfigEntryBase> ConfigEntries => Config.Entries();
         public bool CanEditConfig(ConfigEntryBase entry, bool normallyInteractive) => normallyInteractive && ConfigUnavailableReason(entry) == null;

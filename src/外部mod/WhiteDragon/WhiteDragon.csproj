@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Version>1.2.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Unity.RenderPipelines.Universal.Runtime" HintPath="$(ManagedDir)\Unity.RenderPipelines.Universal.Runtime.dll" Private="false" />
+    <Reference Include="UnityEngine.AudioModule" HintPath="$(ManagedDir)\UnityEngine.AudioModule.dll" Private="false" />
+    <Reference Include="UnityEngine.AnimationModule" HintPath="$(ManagedDir)\UnityEngine.AnimationModule.dll" Private="false" />
+    <EmbeddedResource Include="Dragonfire.png" LogicalName="WhiteDragon.Dragonfire.png" />
+    <EmbeddedResource Include="Locales/*.json" LogicalName="WhiteDragon.Locales.%(Filename).json" WithCulture="false" />
+    <ProjectReference Include="../../../CUCharacterLib/CUCharacterLib.csproj" Private="false" />
+  </ItemGroup>
+</Project>

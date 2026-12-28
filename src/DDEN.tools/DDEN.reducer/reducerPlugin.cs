@@ -7,7 +7,7 @@ using DDEN.Shared;
 using UnityEngine;
 namespace DDEN.reducer
 {
-    [BepInPlugin(Guid, "DDEN reducer", "0.4.1")]
+    [BepInPlugin(Guid, "DDEN reducer", "0.4.2")]
     public sealed partial class ReducerPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion, IDdenModuleGate, IDdenModuleActivity, IDdenModuleHealth
     {
         // Keep the persisted identity during the assembly/directory rename.
@@ -26,11 +26,11 @@ namespace DDEN.reducer
         private GUIStyle _heatBadge;
         public string Id => "morethreadonmp";
         public string DisplayName => L("减速器");
-        public string Version => "0.4.1-alpha";
+        public string Version => "0.4.2-alpha";
         public string MinimumManagerVersion => "2.0.0";
-        public string TestedManagerVersion => "2.1.4";
+        public string TestedManagerVersion => "2.2.0";
         public string MinimumSharedVersion => "2.0.1";
-        public string TestedSharedVersion => "2.0.2";
+        public string TestedSharedVersion => "2.1.0";
         public int RequiredSharedApiVersion => DdenApi.Version;
         public bool Ready => true;
         public bool ModuleEnabled => _enabled?.Value == true;

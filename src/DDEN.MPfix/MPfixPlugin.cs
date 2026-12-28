@@ -23,7 +23,7 @@ namespace DDEN.MPfix
     ///  ⑦ 娱乐：道生一 一生二（商人购买多给一份，只在主机生效）。
     /// 界面与配置统一交给 DDExcNet-CUmodM 显示（模块 id = mpfix）。
     /// </summary>
-    [BepInPlugin(Guid, "DDEN MP Fix", "1.9.5")]
+    [BepInPlugin(Guid, "DDEN MP Fix", "2.0.0")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("com.local.cpuoptimizationadv", BepInDependency.DependencyFlags.SoftDependency)]
@@ -361,12 +361,13 @@ namespace DDEN.MPfix
         }
 
         public string DisplayName => L(Title);
+        public const string ReleaseVersion = "2.0-5511";
         public string MinimumManagerVersion => "2.0.0";
-        public string TestedManagerVersion => "2.1.5";
-        public string MinimumSharedVersion => "2.0.2";
-        public string TestedSharedVersion => "2.0.2";
+        public string TestedManagerVersion => "2.2.0";
+        public string MinimumSharedVersion => "2.1.0";
+        public string TestedSharedVersion => "2.1.0";
         public int RequiredSharedApiVersion => DdenApi.Version;
-        public string Version => Info.Metadata.Version.ToString();
+        public string Version => ReleaseVersion;
         public bool IsRunning => Active && Ready && Mp.IsRunning;
         public bool Ready => Mp.TogetherReady;
         public string Summary
