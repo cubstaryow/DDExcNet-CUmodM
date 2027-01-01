@@ -17,7 +17,7 @@ namespace DDEN.NetPerfTracker
     /// <summary>Read-only, zero patches. Wall-frame timing, optional exact 2D marker and budgeted object censuses.</summary>
     [BepInPlugin(Guid, "DDEN NetPerfTracker", "2.4.0")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.SoftDependency)]
-    public class NetPerfTrackerPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion, IDdenModuleActivity, IDdenModuleGate
+    public partial class NetPerfTrackerPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion, IDdenModuleActivity, IDdenModuleGate, IDdenModuleHealth, IDdenConfigPolicy
     {
         public const string Guid = "com.dden.perf";
         public const string Title = "性能分析";
@@ -79,9 +79,21 @@ namespace DDEN.NetPerfTracker
         public string TestedSharedVersion => "2.1.0";
         public int RequiredSharedApiVersion => DdenApi.Version;
         public string Version => Info.Metadata.Version.ToString();
-        public bool IsRunning => Recording;
+        private ThreadControls _threads;
+        private bool _showThreads;
+        public bool IsRunning => Recording || _threads?.IsRunning == true;
+        public DdenHealth Health => _threads?.Health ?? DdenHealth.Warn;
+        public string HealthNote => _threads?.HealthNote ?? L("检测到旧版减速器，请移除后重启游戏");
         public bool Ready => true;
-        public bool ModuleEnabled => CfgEnabled != null && CfgEnabled.Value;
+        public bool ModuleEnabled => CfgEnabled?.Value == true || _threads?.ModuleEnabled == true;
+        private static bool ThreadSetting(ConfigEntryBase entry) =>
+            entry.Definition.Section is "实验线程" or "线程观察" or "模组中间层";
+        public bool CanEditConfig(ConfigEntryBase entry, bool normallyInteractive) =>
+            ThreadSetting(entry) ? _threads != null && (_threads.ModuleEnabled ||
+                entry.Definition.Section == "实验线程" && entry.Definition.Key == "Enabled")
+                : entry.Definition.Section == "总开关" || CfgEnabled.Value;
+        public object ConfigDisplayValue(ConfigEntryBase entry) => entry.BoxedValue;
+        public string ConfigNotice => null;
         public string MasterKey => "总开关/启用采样（Enabled）";
         private int _summaryVersion = -1, _summaryLanguage = -1;
         public string Summary
@@ -126,7 +138,12 @@ namespace DDEN.NetPerfTracker
                 _spikeCount = Config.Bind("诊断", "数量突变最小增量", 50, new ConfigDescription("物品、刚体、网络条目变化的最小绝对数量。", new AcceptableValueRange<int>(1, 10000)));
                 _spikeCooldown = Config.Bind("诊断", "重复事件合并秒数", 3f, new ConfigDescription("同一指标在此间隔内重复异常时合并记录。", new AcceptableValueRange<float>(0.5f, 60)));
                 Log = DDEN.Shared.Log.For(Logger, "Perf");
-                Config.SettingChanged += (_, __) => OnSettingsChanged();
+                Config.SettingChanged += (_, e) => { if (!ThreadSetting(e.ChangedSetting)) OnSettingsChanged(); };
+                if (!BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey("com.dden.morethreadonmp"))
+                {
+                    ConfigImport.ImportMissing(Config, "com.dden.morethreadonmp.cfg", "实验线程", "线程观察", "模组中间层");
+                    _threads = new ThreadControls(Config, DDEN.Shared.Log.For(Logger, "Threads"), Version);
+                }
                 RegisterDocs(); DdenHub.Register(this);
                 _buf.SetCapacity(CfgMaxSamples.Value);
                 _charts[0] = new PerfChart(new float[2][], new[] { DdenUI.Good, DdenUI.Warn }, new[] { "平均", "最长" });
@@ -222,6 +239,7 @@ namespace DDEN.NetPerfTracker
         }
         private void Update()
         {
+            _threads?.Update();
             long start = Stopwatch.GetTimestamp();
             try
             {
@@ -287,18 +305,6 @@ namespace DDEN.NetPerfTracker
             // Even snapshot copy/root discovery is measured. Slow native operations back off instead of repeating every frame.
             if (_lastPumpMs > Math.Max(2f, _budgetMs.Value * 4f)) _nextPump = now + 0.1f;
         }
-        private int DictionaryCount(string typeName, string fieldName)
-        {
-            string key = typeName + "." + fieldName;
-            if (!_dictionaryFields.TryGetValue(key, out var field))
-            {
-                Type type = Reflect.Type(typeName);
-                if (type == null) return -1; // Do not permanently cache a plugin that is not loaded yet.
-                field = type.GetField(fieldName, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
-                _dictionaryFields[key] = field;
-            }
-            return (field?.GetValue(null) as IDictionary)?.Count ?? -1;
-        }
         private float Cpu(float now)
         {
             try
@@ -312,11 +318,11 @@ namespace DDEN.NetPerfTracker
         }
         private void LightSample(float now)
         {
-            int players = Mp.TogetherReady ? DictionaryCount("Together.ScavPlayer", "ClientIdToPlayerDict") : -1;
+            int players = PlayerCount;
             if (_lastPlayers >= 0 && players >= 0 && players != _lastPlayers)
             { _event |= 1; _nextObjects = now; _eventUntil = now + 10f; }
             _lastPlayers = players;
-            bool running = Mp.IsRunning;
+            bool running = NetworkRunning;
             if (running != _lastRunning) { _lastRunning = running; _event |= 8; _items.Reset(); _scene.Reset(); _alerts.ResetBaselines(); _probe.ResetContext(); }
             var world = WorldGeneration.world;
             int id = world != null ? world.GetInstanceID() : 0, depth = world != null ? world.biomeDepth : int.MinValue;
@@ -348,7 +354,7 @@ namespace DDEN.NetPerfTracker
                 ReferenceFps = _referenceFps.Value, WarningFps = CfgSlowFps.Value, SpikeRatio = _spikeRatio.Value, SpikeMinMs = _spikeMs.Value, SpikeCount = _spikeCount.Value, SpikeCooldown = _spikeCooldown.Value,
                 Detailed = _detailed.Value, Collision = _inspectCollision.Value,
                 Focused = Application.isFocused,
-                Sync = Mp.TogetherReady ? DictionaryCount("Together.NetObjectRegistry", "SyncRegistry") : -1, Event = _event,
+                Sync = SyncCount, Event = _event,
                 Objects = _items.Result, Scene = _scene.Result, Stages = _stages.Snapshot(),
                 FluctuationAlerts = _fluctuationAlerts.Value, Probe = _probe.Capture(now - _startedAt)
             };
@@ -362,6 +368,14 @@ namespace DDEN.NetPerfTracker
 
         public void DrawPage(Rect area)
         {
+            if (DdenUI.Button(new Rect(area.x, area.y, area.width, 28), _showThreads ? L("性能监控") : L("线程与调度"), false)) _showThreads = !_showThreads;
+            area.yMin += 34;
+            if (_showThreads)
+            {
+                if (_threads != null) _threads.DrawPage(area);
+                else GUI.Label(area, HealthNote, DdenUI.Wrap);
+                return;
+            }
             long started = Stopwatch.GetTimestamp();
             try
             {
@@ -638,8 +652,10 @@ namespace DDEN.NetPerfTracker
             catch (Exception ex) { Log.Exception(ex, "[PERFTEST] FAIL 完成"); }
             finally { _scene.Reset(); _stageTestActive = false; if (!_stageTiming.Value) _stages.Dispose(); } // Does not alter saved settings.
         }
+        private void OnApplicationQuit() => _threads?.Stop();
         private void OnDestroy()
         {
+            _threads?.Dispose();
             DDEN.Shared.Log.UnregisterSink("com.dden.perf");
             DdenLocalization.Unregister(Config);
             try { _probe.Dispose(); _physics.Dispose(); _stages.Dispose(); _items.Cancel(); _scene.Cancel(); foreach (var chart in _charts) chart?.Dispose(); _process?.Dispose(); }
@@ -647,6 +663,7 @@ namespace DDEN.NetPerfTracker
         }
         private void OnDisable()
         {
+            _threads?.Stop();
             _probe.Stop(); _physics.Dispose(); _stages.Dispose(); _items.Cancel(); _scene.Cancel(); _wasRecording = false;
         }
     }

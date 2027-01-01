@@ -1296,12 +1296,11 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
     Check(equipment.Body.Instructions.Any(instruction => instruction.Operand is string text && text == "cutting")
         && equipment.Body.Instructions.Any(instruction => instruction.Operand is string text && text == "hammering")
         && equipment.Body.Instructions.Any(instruction => instruction.Operand is string text && text == "loongnova.dragonization"), "Wrench must provide cutting, hammering and dragonization");
-    string spriteRoot=Path.Combine(root,"src/DDEN.LoongNova/images");
+    string spriteRoot=Path.Combine(root,"src/DDEN.LoongNova/Resources/images");
     var sourceSprites=Directory.EnumerateFiles(spriteRoot,"*.png")
         .Concat(Directory.EnumerateFiles(Path.Combine(spriteRoot,"hoodie"),"*.png"))
-        .Select(file=>"DDEN.LoongNova.images."+Path.GetRelativePath(spriteRoot,file).Replace('\\','.').Replace('/','.'));
-    sourceSprites=sourceSprites.Concat(Directory.EnumerateFiles(Path.Combine(root,"src/DDEN.LoongNova/nova/PoweredExoskeleton/images"),"*.png")
-        .Select(file=>"DDEN.LoongNova.nova.PoweredExoskeleton.images."+Path.GetFileName(file)));
+        .Concat(Directory.EnumerateFiles(Path.Combine(spriteRoot,"exoskeleton"),"*.png"))
+        .Select(file=>"DDEN.LoongNova.Resources.images."+Path.GetRelativePath(spriteRoot,file).Replace('\\','.').Replace('/','.'));
     var embeddedSprites=assembly.MainModule.Resources.Where(resource=>resource.Name.EndsWith(".png",StringComparison.OrdinalIgnoreCase)).Select(resource=>resource.Name);
     Check(new HashSet<string>(sourceSprites,StringComparer.Ordinal).SetEquals(embeddedSprites),
         "Embedded sprite names must match root, hoodie and exoskeleton source PNGs without missing or obsolete assets");
@@ -1870,6 +1869,20 @@ using (var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(ro
         null);
     Check(!blocked.ReachedGoal && blocked.NeedsRecall,
         "DronePathfinder requests recall when target is outside GridRadius");
+
+    // Architectural isolation guard: zero direct Together/CasualtiesMP symbol strings outside Multiplayer/
+    string loongRoot = Path.Combine(root, "src", "DDEN.LoongNova");
+    string mpDir = Path.Combine(loongRoot, "Multiplayer") + Path.DirectorySeparatorChar;
+    var mpLeaks = new List<string>();
+    foreach (string file in Directory.GetFiles(loongRoot, "*.cs", SearchOption.AllDirectories))
+    {
+        if (file.StartsWith(mpDir, StringComparison.OrdinalIgnoreCase)) continue;
+        string text = File.ReadAllText(file);
+        if (text.Contains("\"Together.") || text.Contains("\"CasualtiesTogetherUtils.") || text.Contains("\"CasualtiesMP\""))
+            mpLeaks.Add(Path.GetRelativePath(loongRoot, file));
+    }
+    Check(mpLeaks.Count == 0,
+        "All Together/CasualtiesMP reflection symbols must stay isolated in Multiplayer/: " + string.Join(", ", mpLeaks));
 }
 Console.WriteLine($"PASS {checks} LoongNova gun/belt energy/save/recipes/prices/hearing/performance checks");
 

@@ -9,8 +9,8 @@
   <ItemGroup>
     <Reference Remove="@(Reference)" />
     <ProjectReference Include="../../src/DDEN.ExAPP/DDEN.ModManager/DDEN.ModManager.csproj" />
-    <ProjectReference Include="../../src/DDEN.tools/DDEN.reducer/DDEN.reducer.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../src/DDExcNet.CUmodM/DDExcNet.CUmodM.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/DDEN.tools/DDEN.NetPerfTracker/DDEN.NetPerfTracker.csproj" ReferenceOutputAssembly="false" />
     <Content Include="$(BepInExCoreDir)/BepInEx.dll" Link="fixtures/BepInEx.dll" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -95,9 +95,11 @@ internal static class UtilityAmmoChecks
         var fire=types.Single(t=>t.Name=="CannonService").Methods.Single(m=>m.Name=="Fire");
         check(fire.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="CannonUtility"&&m.Name=="Fire"),"The production firing path must dispatch registered utility ammo");
         var salvage=types.Single(t=>t.Name=="CannonBreach").Methods.Single(m=>m.Name=="Salvage");
+        var destroyNet=types.Single(t=>t.Name=="TogetherCompat").Methods.Single(m=>m.Name=="TryDestroyNetworkObject").Body.Instructions;
         check(!salvage.Body.Instructions.Any(i=>i.Operand is MethodReference m&&(m.Name=="set_health"||m.Name=="CreateExplosion"))
             &&salvage.Body.Instructions.Any(i=>i.Operand as string=="exploded")
-            &&salvage.Body.Instructions.Any(i=>i.Operand as string=="Destroy"),"Disarming must neutralize mines and use native network destruction while retaining safe nonzero health");
+            &&salvage.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="TogetherCompat"&&m.Name=="TryDestroyNetworkObject")
+            &&destroyNet.Any(i=>i.Operand as string=="Destroy"),"Disarming must neutralize mines and use native network destruction via TogetherCompat while retaining safe nonzero health");
         var apply=types.Single(t=>t.Name=="CannonBreach").Methods.Single(m=>m.Name=="Apply");
         check(apply.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="get_animal")==false
             &&apply.Body.Instructions.Any(i=>i.Operand is FieldReference f&&f.Name=="animal"),"Breach target selection must exclude creatures");

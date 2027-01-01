@@ -44,7 +44,7 @@ $nova = Join-Path $root 'src/DDEN.LoongNova/bin/Release'
 $coreChecks = @(
     'DualProcessTests', 'LoongNovaExoTests.Assembly', 'LoongNovaExoTests.NetFx',
     'LoongNovaFluidCheck', 'ModInterceptionTests', 'MPfixSafetyTests',
-    'ReducerTests', 'ModInterceptionTests.NetFx', 'ModManagerTests', 'PerfTrackerTests', 'SaveCodecTests',
+    'ThreadControlTests', 'ModInterceptionTests.NetFx', 'ModManagerTests', 'PerfTrackerTests', 'SaveCodecTests',
     'QolContractCheck', 'RuntimeReadinessTests', 'SteamBridgeTests', 'ServerSupportTests.NetFx'
 )
 # The character library is an optional, separately versioned submodule.
@@ -99,6 +99,9 @@ if ($projects.Count -and !$NoBuild) {
     # Build one graph so project references and shared dependencies are built once.
     $solution = Join-Path $logs 'Offline.slnx'
     $components = (Get-Content "$root/DDEN.Build.slnf" -Raw | ConvertFrom-Json).solution.projects
+    if (($components -match 'DDEN\.reducer') -or (Test-Path "$root/src/DDEN.tools/DDEN.reducer/DDEN.reducer.csproj")) {
+        throw 'Thread controls must be compiled into NetPerfTracker only.'
+    }
     $paths = @($components | ForEach-Object { Join-Path $root $_ }) + $projects
     @(
         '<Solution><Configurations><BuildType Name="Release" /></Configurations>'
@@ -117,6 +120,16 @@ if ($projects.Count -and !$NoBuild) {
     if ($LASTEXITCODE) {
         Get-Content "$logs/build.log" -Tail 12
         throw "Release build failed. See $logs/build.log"
+    }
+    $server = 'src/DDEN.ExAPP/DDEN.ServerManager'
+    [xml]$app = Get-Content "$root/$server/App/DDEN.ServerManager.csproj" -Raw
+    $version = $app.SelectSingleNode("/Project/PropertyGroup/Version").InnerText
+    $output = Join-Path $root "dist/ServerManager-v$version"
+    foreach ($assembly in 'DDEN.ServerManager.exe','DDEN.ServerManager.dll','DDEN.ServerManager.Support.dll',
+        'DDEN.DualProcess.Isolation.dll','DDEN.SteamBridge.dll','DDEN.Shared.dll') {
+        if (!(Test-Path -LiteralPath (Join-Path $output $assembly) -PathType Leaf)) {
+            throw "Missing ServerManager output: $assembly"
+        }
     }
 }
 

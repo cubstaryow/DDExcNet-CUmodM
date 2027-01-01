@@ -8,6 +8,6 @@
     <Reference Remove="@(Reference)" />
     <Reference Include="Newtonsoft.Json"><HintPath>$(ManagedDir)/Newtonsoft.Json.dll</HintPath><Private>true</Private></Reference>
     <ProjectReference Include="../../src/DDEN.Shared/DDEN.Shared.csproj" />
-    <Compile Include="../../src/DDEN.Shared/SaveFile.cs" Link="SaveFile.cs" />
+    <Compile Include="../../src/DDEN.Shared/Config/SaveFile.cs" Link="SaveFile.cs" />
   </ItemGroup>
 </Project>

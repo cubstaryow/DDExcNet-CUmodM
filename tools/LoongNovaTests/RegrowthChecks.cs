@@ -126,8 +126,12 @@ internal static class RegrowthChecks
             && bodyAfter.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="LimbGrowthPatch"&&m.Name=="Grow"),
             "The actual plugin must install delayed growth updates via BodyUpdateDispatcher");
         var restore=types.Single(t=>t.Name=="PartialRegrowth").Methods.Single(m=>m.Name=="Restore").Body.Instructions;
-        check(!restore.Any(i=>i.Operand is MethodReference m&&m.Name=="Reattach")&&restore.Any(i=>i.Operand as string=="RestoreDetachedLimb")
-            &&restore.Any(i=>i.Operand as string=="RebindLimbHinges"),"Partial growth must avoid whole-arm recovery and reuse native MP physics repairs");
+        var repairHelper=types.Single(t=>t.Name=="TogetherCompat").Methods.Single(m=>m.Name=="RepairPartialLimb").Body.Instructions;
+        check(!restore.Any(i=>i.Operand is MethodReference m&&m.Name=="Reattach")
+            &&restore.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="TogetherCompat"&&m.Name=="RepairPartialLimb")
+            &&repairHelper.Any(i=>i.Operand as string=="RestoreDetachedLimb")
+            &&repairHelper.Any(i=>i.Operand as string=="RebindLimbHinges"),
+            "Partial growth must avoid whole-arm recovery and reuse native MP physics repairs via TogetherCompat");
         var hint=types.Single(t=>t.Name=="MedicalPatches").Methods.Single(m=>m.Name=="SlotHint").Body.Instructions;
         check(hint.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="EquipmentStatusText"&&m.Name=="Line")
             && hint.Any(i=>i.Operand is FieldReference f&&f.Name=="Known"),

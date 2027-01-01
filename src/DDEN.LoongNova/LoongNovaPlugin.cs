@@ -12,7 +12,7 @@ namespace DDEN.LoongNova
 {
     [BepInPlugin(Guid, "DDEN LoongNova", ReleaseVersion)]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.HardDependency)]
-    [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency(TogetherSymbols.AssemblyCasualtiesMp, BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class LoongNovaPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion, IDdenModuleHealth
     {
         public const string Guid = "com.dden.loongnova";
@@ -149,6 +149,7 @@ namespace DDEN.LoongNova
 
                 CannonHudConfig.Initialize(Config);
                 ExoFeature.Initialize(Config);
+                SafePatch("MultiplayerDiagnostics", TogetherCompat.LogDiagnostics);
                 Log.Info($"LoongNova startup complete in {totalSw.ElapsedMilliseconds}ms (register={regMs}ms, corePatches={corePatchMs}ms, shield={shieldMs}ms/{ShieldDamageGuard.PatchedMethods} methods, world={worldMs}ms).");
             }
             catch (Exception error)

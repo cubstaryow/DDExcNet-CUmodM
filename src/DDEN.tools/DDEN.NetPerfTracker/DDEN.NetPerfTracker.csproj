@@ -11,6 +11,7 @@
     <ProjectReference Include="..\..\DDEN.Shared\DDEN.Shared.csproj">
       <Private>true</Private>
     </ProjectReference>
+    <Compile Include="../../DDEN.Shared/Config/ConfigImport.cs" Link="ConfigImport.cs" />
   </ItemGroup>
 
   <Target Name="DeployPlugin" AfterTargets="Build" Condition="'$(DeployOnBuild)' == 'true'">

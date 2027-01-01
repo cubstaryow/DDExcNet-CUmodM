@@ -125,6 +125,8 @@ namespace DDExcNet.CUmodM
             DdenHub.OpenRequested += OnOpenRequested;
             try { new Harmony(Guid).PatchAll(typeof(AdaptiveButton_ClickGuard)); }
             catch (Exception ex) { Log.Exception(ex, "菜单按钮拦截补丁失败"); }
+            try { new Harmony(Guid).PatchAll(typeof(PanelAttackGuard)); }
+            catch (Exception ex) { Log.Exception(ex, "面板攻击输入隔离失败"); }
             _rect = LoadRect();
 
             _effectiveKey = Compat.ResolveManagerHotkey(CfgToggleKey, Guid, CfgAutoFixHotkeys.Value);
@@ -322,6 +324,7 @@ namespace DDExcNet.CUmodM
         private void UpdateBlocker()
         {
             bool want = _visible && CfgModalBlocker.Value;
+            PanelAttackGuard.Update(want);
             DdenHub.SetPanelVisible("hub", _visible);
             if (want) DdenBlocker.Show(CfgBlockerDim.Value);
             else DdenBlocker.Hide();
@@ -1197,6 +1200,8 @@ namespace DDExcNet.CUmodM
 
         private void OnDisable()
         {
+            PanelAttackGuard.Reset();
+            DdenHub.SetPanelVisible("hub", false);
             try
             {
                 DdenBlocker.Hide();

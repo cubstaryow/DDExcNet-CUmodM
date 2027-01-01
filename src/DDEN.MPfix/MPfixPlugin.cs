@@ -798,13 +798,13 @@ namespace DDEN.MPfix
             {
                 if (!Active || !CfgChipEnabled.Value || !Mp.IsRunning || !Mp.IsServer)
                     return new JObject { ["enabled"] = false };
-                bool value = Mp.IsServer ? Mp.HostUnchipped() : _lastHostValue;
+                bool value = Mp.IsServer ? MpRules.HostUnchipped() : _lastHostValue;
                 if (Mp.IsServer) OnHostValueSeen(value);
                 return JObject.FromObject(new
                 {
                     unchipped = value,
                     forced = CfgForceHost.Value,
-                    host = Mp.PeerName() ?? "host",
+                    host = MpRules.PeerName() ?? "host",
                     ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
                 });
             });
@@ -813,7 +813,7 @@ namespace DDEN.MPfix
         private JObject CaptureState()
         {
             if (!Active || !CfgChipEnabled.Value || !Mp.CoreReady || !Mp.IsRunning || !Mp.IsServer) return null;
-            bool value = Mp.HostUnchipped();
+            bool value = MpRules.HostUnchipped();
             OnHostValueSeen(value);
             return new JObject
             {
@@ -854,7 +854,7 @@ namespace DDEN.MPfix
         private void ApplyLocal(bool value, string reason)
         {
             if (!Active || !Mp.CoreReady || !Mp.IsRunning) return;
-            if (CfgOverrideIndividualRule.Value) Mp.UnchippedIsIndividual = false;
+            if (CfgOverrideIndividualRule.Value) MpRules.UnchippedIsIndividual = false;
 
             WorldGeneration world = WorldGeneration.world;
             if (world != null)
@@ -1154,13 +1154,13 @@ namespace DDEN.MPfix
         {
             _wasClient = false;
 
-            if (CfgOverrideIndividualRule.Value && Mp.UnchippedIsIndividual)
+            if (CfgOverrideIndividualRule.Value && MpRules.UnchippedIsIndividual)
             {
-                Mp.UnchippedIsIndividual = false;
+                MpRules.UnchippedIsIndividual = false;
                 Log.Info("已把 Together 规则 UnchippedIsIndividual 置为 false（全员跟随主机裁决）。");
             }
 
-            bool value = Mp.HostUnchipped();
+            bool value = MpRules.HostUnchipped();
             OnHostValueSeen(value);
 
             float now = Time.unscaledTime;

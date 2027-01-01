@@ -87,11 +87,11 @@ internal static class AssemblyChecks
         Check(!fit.Body.Instructions.Any(i=>i.Operand is MethodReference call && call.DeclaringType.FullName.Contains("Collider")),"fit leaves collider geometry untouched");
         Check(game.MainModule.GetType("Body").Methods.Where(m=>m.Name=="DropWearable").Any(m=>Calls(m,"UnityEngine.Vector3","get_one") && Calls(m,"UnityEngine.Transform","set_localScale")),"native unequip resets item scale");
 
-        var resources=plugin.MainModule.Resources.OfType<EmbeddedResource>().Where(r=>r.Name.StartsWith("DDEN.LoongNova.nova.PoweredExoskeleton.images.",StringComparison.Ordinal)).ToArray();
+        var resources=plugin.MainModule.Resources.OfType<EmbeddedResource>().Where(r=>r.Name.StartsWith("DDEN.LoongNova.Resources.images.exoskeleton.",StringComparison.Ordinal)).ToArray();
         Check(resources.Length==12,"all twelve prototype textures are embedded");
         foreach(var file in new[]{"exo-item.png","exo-torso.png","exo-hips.png","exo-upperarm.png","exo-forearm.png","exo-thigh.png","exo-shin.png","exo-helmet.png","exo-helmet-milky.png","exo-helmet-dune.png","exo-claw.png","exo-boot.png"})
         {
-            var name="DDEN.LoongNova.nova.PoweredExoskeleton.images."+file;
+            var name="DDEN.LoongNova.Resources.images.exoskeleton."+file;
             var resource=resources.SingleOrDefault(r=>r.Name==name);
             Check(resource!=null,"sprite resource matches loader path: "+file);
             var bytes=resource.GetResourceData();

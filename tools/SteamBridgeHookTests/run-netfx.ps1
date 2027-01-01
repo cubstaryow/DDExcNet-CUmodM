@@ -14,12 +14,12 @@ $arguments = @('/nologo','/noconfig','/langversion:10','/optimize+',
     "/reference:$framework/mscorlib.dll", "/reference:$framework/System.dll", "/reference:$framework/System.Core.dll",
     "/reference:$facades/netstandard.dll", "/reference:$facades/System.Runtime.dll", "/reference:$facades/Newtonsoft.Json.dll", "/reference:$core/0Harmony.dll")
 $executable = Join-Path $outputPath 'SteamBridgeHookTests.exe'
-$sources = @((Join-Path $PSScriptRoot 'Fixture.cs'),(Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.SteamBridge/BridgeHooks.cs'),(Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.SteamBridge/BridgeProtocol.cs'))
-$sources += Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.SteamBridge/BridgeMenu.cs'
-$sources += Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.SteamBridge/LocalJoinName.cs'
-$sources += Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.SteamBridge/PersonaExchange.cs'
+$sources = @((Join-Path $PSScriptRoot 'Fixture.cs'),(Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.ServerManager/SteamBridge/Multiplayer/BridgeHooks.cs'),(Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.ServerManager/SteamBridge/Multiplayer/BridgeProtocol.cs'))
+$sources += Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.ServerManager/SteamBridge/BridgeMenu.cs'
+$sources += Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.ServerManager/SteamBridge/LocalJoinName.cs'
+$sources += Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.ServerManager/SteamBridge/Multiplayer/PersonaExchange.cs'
 $sources += Join-Path $repoRoot 'src/DDEN.ExAPP/ExText.cs'
-$sources += Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.SteamBridge/RelayLatency.cs'
+$sources += Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.ServerManager/SteamBridge/Multiplayer/RelayLatency.cs'
 & $dotnetPath $compiler @arguments '/target:exe' "/out:$executable" @sources
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 foreach ($dependency in @('0Harmony.dll','Mono.Cecil.dll','MonoMod.RuntimeDetour.dll','MonoMod.Utils.dll')) { Copy-Item -LiteralPath (Join-Path $core $dependency) -Destination $outputPath -Force }

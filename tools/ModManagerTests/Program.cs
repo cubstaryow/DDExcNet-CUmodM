@@ -10,7 +10,7 @@ void Check(bool ok, string reason)
 string Component(string folder, string name) => Path.GetFullPath(Path.Combine("src", folder, "bin", "Release", name));
 const string loader = "DDEN.ModLoader.dll";
 const string shared = "DDEN.Shared.dll";
-const string reducer = "DDEN.reducer.dll";
+const string tracker = "DDEN.NetPerfTracker.dll";
 string hash = ModScanner.ComputeSha256(Component("DDEN.tools/DDEN.ModLoader", loader));
 Check(hash.Length == 64 && ModLoaderBridge.HasEmbeddedModLoader() && ModLoaderBridge.GetEmbeddedModLoaderSha256() == hash,
     "WPF build embeds the current ModLoader artifact");
@@ -26,7 +26,7 @@ try
     string group = Directory.CreateDirectory(Path.Combine(plugins, "DDEN")).FullName;
     string support = Path.Combine(group, shared);
     string manager = Path.Combine(group, "DDExcNet-CUmodM.dll");
-    File.Copy(Component("DDEN.tools/DDEN.reducer", reducer), Path.Combine(plugins, reducer));
+    File.Copy(Component("DDEN.tools/DDEN.NetPerfTracker", tracker), Path.Combine(plugins, tracker));
     File.Copy(Component("DDExcNet.CUmodM", Path.GetFileName(manager)), manager);
     File.WriteAllText(support, "invalid");
     var mods = ModScanner.ScanAll(game, out bool hasShared);
@@ -41,8 +41,8 @@ try
     foreach (var mode in new[] { DeployMode.StandardReplace, DeployMode.HardlinkLibrary })
     {
         mods = ModScanner.ScanAll(game, out hasShared);
-        Check(hasShared && !mods.Any(m => m.FileName == shared) && mods.Single(m => m.FileName == reducer).RequiresShared,
-            "Shared is detected as a library outside the reducer folder");
+        Check(hasShared && !mods.Any(m => m.FileName == shared) && mods.Single(m => m.FileName == tracker).RequiresShared,
+            "Shared is detected as a library outside the tracker folder");
         var mod = mods.Single(m => m.FullPath == manager);
         Check(!mod.IsFolderUnit, "single plugin sharing a directory with Shared is file-scoped");
         ModToggleService.SetEnabled(game, mod, false, mode);

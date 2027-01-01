@@ -1,19 +1,19 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><Nullable>disable</Nullable></PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/DDEN.ExAPP/DDEN.SteamBridge/LocalJoinName.cs" Link="LocalJoinName.cs" />
-    <Compile Include="../../src/DDEN.ExAPP/DDEN.SteamBridge/ReliableBacklog.cs" Link="ReliableBacklog.cs" />
+    <Compile Include="../../src/DDEN.ExAPP/DDEN.ServerManager/SteamBridge/LocalJoinName.cs" Link="LocalJoinName.cs" />
+    <Compile Include="../../src/DDEN.ExAPP/DDEN.ServerManager/SteamBridge/Multiplayer/ReliableBacklog.cs" Link="ReliableBacklog.cs" />
     <Compile Include="../QolContractCheck/QolContracts.cs" />
-    <Compile Include="../../src/DDEN.ExAPP/DDEN.ServerManager.Support/QolBuildValidator.cs" />
+    <Compile Include="../../src/DDEN.ExAPP/DDEN.ServerManager/Support/QolBuildValidator.cs" />
     <Reference Remove="@(Reference)" />
     <Reference Include="Mono.Cecil"><HintPath>$(BepInExCoreDir)/Mono.Cecil.dll</HintPath></Reference>
     <Reference Include="Newtonsoft.Json"><HintPath>$(ManagedDir)/Newtonsoft.Json.dll</HintPath></Reference>
     <Reference Include="LiteNetLib"><HintPath>$(BepInExPluginsDir)/Together/LiteNetLib.dll</HintPath></Reference>
-    <Compile Include="../../src/DDEN.ExAPP/DDEN.SteamBridge/BridgeProtocol.cs" Link="BridgeProtocol.cs" />
-    <Compile Include="../../src/DDEN.ExAPP/DDEN.SteamBridge/SteamReceiveBuffer.cs" Link="SteamReceiveBuffer.cs" />
-    <Compile Include="../../src/DDEN.ExAPP/DDEN.SteamBridge/LobbyPolicy.cs" Link="LobbyPolicy.cs" />
-    <Compile Include="../../src/DDEN.ExAPP/DDEN.SteamBridge/PersonaExchange.cs" Link="PersonaExchange.cs" />
-    <Compile Include="../../src/DDEN.ExAPP/DDEN.SteamBridge/MpAdapter.cs" Link="MpAdapter.cs" />
-    <Compile Include="../../src/DDEN.Shared/StaticFlag.cs" Link="StaticFlag.cs" />
+    <Compile Include="../../src/DDEN.ExAPP/DDEN.ServerManager/SteamBridge/Multiplayer/BridgeProtocol.cs" Link="BridgeProtocol.cs" />
+    <Compile Include="../../src/DDEN.ExAPP/DDEN.ServerManager/SteamBridge/Multiplayer/SteamReceiveBuffer.cs" Link="SteamReceiveBuffer.cs" />
+    <Compile Include="../../src/DDEN.ExAPP/DDEN.ServerManager/SteamBridge/Multiplayer/LobbyPolicy.cs" Link="LobbyPolicy.cs" />
+    <Compile Include="../../src/DDEN.ExAPP/DDEN.ServerManager/SteamBridge/Multiplayer/PersonaExchange.cs" Link="PersonaExchange.cs" />
+    <Compile Include="../../src/DDEN.ExAPP/DDEN.ServerManager/SteamBridge/Multiplayer/MpAdapter.cs" Link="MpAdapter.cs" />
+    <Compile Include="../../src/DDEN.Shared/Core/StaticFlag.cs" Link="StaticFlag.cs" />
   </ItemGroup>
-<ItemGroup><Compile Include="../../src/DDEN.ExAPP/ExText.cs" /><Compile Include="../../src/DDEN.ExAPP/DDEN.SteamBridge/RelayLatency.cs" /></ItemGroup></Project>
+<ItemGroup><Compile Include="../../src/DDEN.ExAPP/ExText.cs" /><Compile Include="../../src/DDEN.ExAPP/DDEN.ServerManager/SteamBridge/Multiplayer/RelayLatency.cs" /></ItemGroup></Project>

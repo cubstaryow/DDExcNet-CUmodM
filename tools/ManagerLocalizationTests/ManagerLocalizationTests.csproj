@@ -11,13 +11,13 @@
     <Reference Include="Newtonsoft.Json"><HintPath>$(ManagedDir)/Newtonsoft.Json.dll</HintPath><Private>true</Private></Reference>
     <Reference Include="Mono.Cecil"><HintPath>$(BepInExCoreDir)/Mono.Cecil.dll</HintPath><Private>true</Private></Reference>
     <Compile Include="$(ManagerSourceDir)/ManagerText.cs" Link="ManagerText.cs" />
-    <Compile Include="../../src/DDEN.Shared/ConfigNumberField.cs" />
-    <Compile Include="$(ManagerSourceDir)/ManagerConfigUI.cs" Link="ManagerConfigUI.cs" />
+    <Compile Include="../../src/DDEN.Shared/UI/ConfigNumberField.cs" />
+    <Compile Include="$(ManagerSourceDir)/UI/ManagerConfigUI.cs" Link="ManagerConfigUI.cs" />
     <Compile Include="../../src/DDEN.Shared/ModuleVersions.cs" Link="ModuleVersions.cs" />
     <Compile Include="$(ManagerSourceDir)/ModuleVersionCatalog.cs" Link="ModuleVersionCatalog.cs" />
-    <Compile Include="$(ManagerSourceDir)/OverviewCardStyle.cs" Link="OverviewCardStyle.cs" />
-    <Compile Include="$(ManagerSourceDir)/ConfigNavigation.cs" Link="ConfigNavigation.cs" />
-    <Compile Include="../../src/DDEN.Shared/ExternalConfig.cs" Link="ExternalConfig.cs" />
+    <Compile Include="$(ManagerSourceDir)/UI/OverviewCardStyle.cs" Link="OverviewCardStyle.cs" />
+    <Compile Include="$(ManagerSourceDir)/UI/ConfigNavigation.cs" Link="ConfigNavigation.cs" />
+    <Compile Include="../../src/DDEN.Shared/Config/ExternalConfig.cs" Link="ExternalConfig.cs" />
     <Compile Include="../../src/DDEN.Shared/DdenLocalization.cs" Link="DdenLocalization.cs" />
     <Compile Include="../../src/DDEN.MPfix/ModuleText.cs" Link="MPfixText.cs" />
     <Compile Include="../../src/DDEN.tools/DDEN.NetPerfTracker/ModuleText.cs" Link="PerfText.cs" />

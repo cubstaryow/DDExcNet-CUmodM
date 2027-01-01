@@ -16,9 +16,9 @@
     <Reference Include="UnityEngine.GridModule"><HintPath>$(ManagedDir)/UnityEngine.GridModule.dll</HintPath><Private>false</Private></Reference>
     <EmbeddedResource Include="Locales/*.json" WithCulture="false" />
     <EmbeddedResource Include="Locales/beeper-lines.txt" />
-    <EmbeddedResource Include="Structures/*.json" WithCulture="false" />
-    <EmbeddedResource Include="images/*.png" />
-    <EmbeddedResource Include="images/hoodie/*.png" />
-    <EmbeddedResource Include="nova/PoweredExoskeleton/images/*.png" />
+    <EmbeddedResource Include="Modules/World/Structures/*.json" WithCulture="false" />
+    <EmbeddedResource Include="Resources/images/*.png" />
+    <EmbeddedResource Include="Resources/images/hoodie/*.png" />
+    <EmbeddedResource Include="Resources/images/exoskeleton/*.png" />
   </ItemGroup>
 </Project>

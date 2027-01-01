@@ -121,7 +121,10 @@ internal static class SpatialChecks
         check(!consume.Any(i => i.Operand is MethodReference m && m.Name == "set_health"), "Pod reclamation never invokes native death/loot by setting zero health");
         foreach (string field in new[] { "itemsDropOnDestroy", "alwaysDrop", "guaranteedDropAmount", "dropChanceMultiplier" })
             check(consume.Any(i => i.Operand is FieldReference f && f.Name == field), "No-drop reclamation clears every native loot route");
-        check(pod.Methods.Any(m => m.Name == "Sync") && consume.Any(i => i.Operand is string s && s == "Destroy"), "MP pod removal resolves and calls native entity destruction");
+        var podConsume = pod.Methods.Single(m => m.Name == "Consume").Body.Instructions;
+        check(pod.Methods.Any(m => m.Name == "Sync")
+            && podConsume.Any(i => i.Operand is MethodReference m && m.DeclaringType.Name == "TogetherCompat" && m.Name == "TryDestroyNetworkObject"),
+            "MP pod removal resolves and calls native entity destruction via TogetherCompat");
         var drill = types.Single(t => t.Name == "DrillPodSource").Methods.Single(m => m.Name == "Give").Body.Instructions;
         int removed = drill.ToList().FindIndex(i => i.Operand is MethodReference m && m.DeclaringType.Name == "PodSalvage" && m.Name == "Consume");
         int charged = drill.ToList().FindIndex(i => i.Operand is FieldReference f && f.Name == "condition" && i.OpCode == Mono.Cecil.Cil.OpCodes.Stfld);

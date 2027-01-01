@@ -5,6 +5,10 @@
     <Reference Include="Newtonsoft.Json"><HintPath>$(ManagedDir)/Newtonsoft.Json.dll</HintPath><Private>true</Private></Reference>
     <Reference Include="Mono.Cecil"><HintPath>$(BepInExCoreDir)/Mono.Cecil.dll</HintPath><Private>true</Private></Reference>
     <Compile Include="../../src/DDEN.Shared/Mp.cs" Link="Mp.cs" />
-    <Compile Include="../../src/DDEN.Shared/StaticFlag.cs" Link="StaticFlag.cs" />
+    <Compile Include="../../src/DDEN.MPfix/Multiplayer/MpRules.cs" Link="MpRules.cs" />
+    <Compile Include="../../src/DDEN.Shared/Core/StaticFlag.cs" Link="StaticFlag.cs" />
+    <Compile Include="../../src/DDEN.UnitListMgr/Multiplayer/SpawnRequest.cs" />
+    <Compile Include="../../src/DDEN.UnitListMgr/Modules/BlockRules.cs" />
+    <Compile Include="../../src/DDEN.UnitListMgr/Multiplayer/RequestLedger.cs" />
   </ItemGroup>
 </Project>

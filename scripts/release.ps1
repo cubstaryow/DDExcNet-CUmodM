@@ -62,7 +62,7 @@ try {
         'DDExcNet-CUmodM.dll'       = 'src/DDExcNet.CUmodM/bin/Release/DDExcNet-CUmodM.dll'
         'DDEN.MPfix.dll'            = 'src/DDEN.MPfix/bin/Release/DDEN.MPfix.dll'
         'DDEN.NetPerfTracker.dll'   = 'src/DDEN.tools/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll'
-        'DDEN.SaveEditor.dll'       = 'src/DDEN.SaveEditor/bin/Release/DDEN.SaveEditor.dll'
+        'DDEN.SaveEditor.dll'       = 'src/DDEN.tools/DDEN.SaveEditor/bin/Release/DDEN.SaveEditor.dll'
         'DDEN.UnitListMgr.dll'      = 'src/DDEN.UnitListMgr/bin/Release/DDEN.UnitListMgr.dll'
         'DDEN.LoongNova.dll'       = 'src/DDEN.LoongNova/bin/Release/DDEN.LoongNova.dll'
     }

@@ -47,7 +47,7 @@ command -v dotnet >/dev/null || { echo 'dotnet SDK is required.' >&2; exit 1; }
 native_path() { if command -v cygpath >/dev/null; then cygpath -am "$1"; else echo "$1"; fi; }
 GAME_NATIVE="$(native_path "$GAME_DIR")"
 PROJECT="$ROOT/DDEN.Build.slnf"
-if [[ "$SERVER_ONLY" == 1 ]]; then PROJECT="$ROOT/src/DDEN.ExAPP/DDEN.ServerManager/DDEN.ServerManager.csproj"; fi
+if [[ "$SERVER_ONLY" == 1 ]]; then PROJECT="$ROOT/src/DDEN.ExAPP/DDEN.ServerManager/App/DDEN.ServerManager.csproj"; fi
 echo "== Build: $CONFIG  Game dependencies: $GAME_NATIVE"
 MSYS_NO_PATHCONV=1 dotnet build "$(native_path "$PROJECT")" -c "$CONFIG" -v minimal -m:1 -nodeReuse:false \
   -p:DeployOnBuild=false -p:NuGetAudit=false "-p:GameDir=$GAME_NATIVE"
@@ -62,7 +62,7 @@ if [[ "$DEPLOY" == 1 ]]; then
   [[ -d "$GAME_DIR/BepInEx/core" ]] || { echo 'BepInEx game directory not found.' >&2; exit 1; }
   projects=(DDEN.Shared DDExcNet.CUmodM DDEN.MPfix DDEN.tools/DDEN.NetPerfTracker)
   files=(DDEN.Shared.dll DDExcNet-CUmodM.dll DDEN.MPfix.dll DDEN.NetPerfTracker.dll)
-  if [[ "$WITH_SAVEEDITOR" == 1 ]]; then projects+=(DDEN.SaveEditor); files+=(DDEN.SaveEditor.dll); fi
+  if [[ "$WITH_SAVEEDITOR" == 1 ]]; then projects+=(DDEN.tools/DDEN.SaveEditor); files+=(DDEN.SaveEditor.dll); fi
   for i in "${!files[@]}"; do [[ -f "$ROOT/src/${projects[$i]}/bin/$CONFIG/${files[$i]}" ]] || { echo "Missing ${files[$i]}" >&2; exit 1; }; done
   mkdir -p "$DDEN_DIR"
   for i in "${!files[@]}"; do cp -v "$ROOT/src/${projects[$i]}/bin/$CONFIG/${files[$i]}" "$DDEN_DIR/${files[$i]}"; done

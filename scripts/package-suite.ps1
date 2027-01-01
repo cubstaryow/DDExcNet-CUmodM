@@ -19,7 +19,7 @@ try {
         'DDExcNet-CUmodM.dll'  = 'src/DDExcNet.CUmodM/bin/Release/DDExcNet-CUmodM.dll'
         'DDEN.MPfix.dll'       = 'src/DDEN.MPfix/bin/Release/DDEN.MPfix.dll'
         'DDEN.UnitListMgr.dll' = 'src/DDEN.UnitListMgr/bin/Release/DDEN.UnitListMgr.dll'
-        'DDEN.SaveEditor.dll'  = 'src/DDEN.SaveEditor/bin/Release/DDEN.SaveEditor.dll'
+        'DDEN.SaveEditor.dll'  = 'src/DDEN.tools/DDEN.SaveEditor/bin/Release/DDEN.SaveEditor.dll'
         'DDEN.LoongNova.dll'   = 'src/DDEN.LoongNova/bin/Release/DDEN.LoongNova.dll'
     }
     $suiteNexus = [ordered]@{
@@ -41,10 +41,10 @@ try {
             'src/DDExcNet.CUmodM/DDExcNet.CUmodM.csproj',
             'src/DDEN.MPfix/DDEN.MPfix.csproj',
             'src/DDEN.UnitListMgr/DDEN.UnitListMgr.csproj',
-            'src/DDEN.SaveEditor/DDEN.SaveEditor.csproj',
+            'src/DDEN.tools/DDEN.SaveEditor/DDEN.SaveEditor.csproj',
             'src/DDEN.LoongNova/DDEN.LoongNova.csproj',
             'src/DDEN.tools/DDEN.NetPerfTracker/DDEN.NetPerfTracker.csproj',
-            'src/DDEN.ExAPP/DDEN.ServerManager/DDEN.ServerManager.csproj'
+            'src/DDEN.ExAPP/DDEN.ServerManager/App/DDEN.ServerManager.csproj'
         )
         foreach ($p in $projects) {
             Write-Host "== 构建 $p" -ForegroundColor Cyan
@@ -61,7 +61,7 @@ try {
     }
 
     # ServerManager：取项目自己输出的文件夹（版本号来自 csproj）
-    [xml]$smProject = [IO.File]::ReadAllText((Join-Path $Root 'src/DDEN.ExAPP/DDEN.ServerManager/DDEN.ServerManager.csproj'))
+    [xml]$smProject = [IO.File]::ReadAllText((Join-Path $Root 'src/DDEN.ExAPP/DDEN.ServerManager/App/DDEN.ServerManager.csproj'))
     $smVersion = @($smProject.SelectNodes('/Project/PropertyGroup/Version') | ForEach-Object { $_.InnerText.Trim() })[0]
     $smDir = Join-Path $dist "ServerManager-v$smVersion"
     if (-not (Test-Path $smDir)) { throw "缺少 ServerManager 输出目录：$smDir" }

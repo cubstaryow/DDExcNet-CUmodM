@@ -222,10 +222,10 @@ internal static class SupplyCrateChecks
             .Any(i => i.Operand is TypeReference t && t.Name == "SupplyCratePatches"), "The use-delegate repair must be installed");
         foreach (var pair in new[] { ("supply-crate-open.png", "打开的箱子.png"), ("supply-crate-sealed.png", "关闭的箱子.png") })
         {
-            var resource = (EmbeddedResource)assembly.MainModule.Resources.Single(r => r.Name == "DDEN.LoongNova.images." + pair.Item1);
+            var resource = (EmbeddedResource)assembly.MainModule.Resources.Single(r => r.Name == "DDEN.LoongNova.Resources.images." + pair.Item1);
             using var stream = resource.GetResourceStream(); using var bytes = new MemoryStream(); stream.CopyTo(bytes);
             string reference = Path.Combine(root, "arts", pair.Item2);
-            if (!File.Exists(reference)) reference = Path.Combine(root, "src/DDEN.LoongNova/images", pair.Item1);
+            if (!File.Exists(reference)) reference = Path.Combine(root, "src/DDEN.LoongNova/Resources/images", pair.Item1);
             check(bytes.ToArray().SequenceEqual(File.ReadAllBytes(reference)),
                 "Crate artwork must match the supplied PNG byte-for-byte: " + pair.Item2);
         }

@@ -24,7 +24,7 @@ internal static class RelicLayerChecks
             check(fraction is >=0.17 and <=0.23,
                 "The maintenance chance is independent of the existing small-relay budget: relays="+relayBudget+", fraction="+fraction);
         }
-        var templates=JObject.Parse(File.ReadAllText("src/DDEN.LoongNova/Structures/relay-rooms.json"));
+        var templates=JObject.Parse(File.ReadAllText("src/DDEN.LoongNova/Modules/World/Structures/relay-rooms.json"));
         foreach(var module in (JArray)templates["modules"])module["chance"]=0;
         var compact=new RelicPlan(templates,17);
         check(compact.Rooms.Count==1&&compact.Rooms[0].Name=="core","Fallback retains the required core and its rewards");

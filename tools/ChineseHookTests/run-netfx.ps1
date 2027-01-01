@@ -12,7 +12,7 @@ $arguments = @('/nologo','/noconfig','/langversion:10','/optimize+','/determinis
     "/reference:$framework/mscorlib.dll", "/reference:$framework/System.dll", "/reference:$framework/System.Core.dll",
     "/reference:$sdkRoot/TestHostNetFramework/netstandard.dll", "/reference:$sdkRoot/TestHostNetFramework/System.Runtime.dll",
     "/reference:$core/0Harmony.dll", "/out:$outputPath/ChineseHookTests.exe")
-& $dotnetPath (Join-Path $sdkRoot 'Roslyn/bincore/csc.dll') @arguments (Join-Path $PSScriptRoot 'Program.cs') (Join-Path $repoRoot 'src/DDEN.MPfix/TogetherChineseRepair.cs')
+& $dotnetPath (Join-Path $sdkRoot 'Roslyn/bincore/csc.dll') @arguments (Join-Path $PSScriptRoot 'Program.cs') (Join-Path $repoRoot 'src/DDEN.MPfix/Multiplayer/Names/TogetherChineseRepair.cs')
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 foreach ($dependency in @('0Harmony.dll','Mono.Cecil.dll','MonoMod.RuntimeDetour.dll','MonoMod.Utils.dll')) { Copy-Item -LiteralPath (Join-Path $core $dependency) -Destination $outputPath -Force }
 & (Join-Path $outputPath 'ChineseHookTests.exe')

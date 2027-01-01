@@ -18,7 +18,8 @@ $common = @('/nologo', '/noconfig', '/langversion:10', '/optimize+', '/debug:por
 $executable = Join-Path $outputPath 'ExoClawWearTests.exe'
 $sources = @((Join-Path $PSScriptRoot 'ClawNetFx/Fixture.cs'),
     (Join-Path $PSScriptRoot 'ClawNetFx/ActualIlChecks.cs'),
-    (Join-Path $repoRoot 'src/DDEN.LoongNova/nova/PoweredExoskeleton/ExoClawWear.cs'))
+    (Join-Path $repoRoot 'src/DDEN.LoongNova/Multiplayer/Together/TogetherSymbols.cs'),
+    (Join-Path $repoRoot 'src/DDEN.LoongNova/Modules/Experimental/PoweredExoskeleton/ExoClawWear.cs'))
 & $dotnetPath $compiler @common '/target:exe' "/out:$executable" "/reference:$core/0Harmony.dll" "/reference:$core/Mono.Cecil.dll" @sources
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 foreach ($dependency in @('0Harmony.dll', 'Mono.Cecil.dll', 'MonoMod.RuntimeDetour.dll', 'MonoMod.Utils.dll'))

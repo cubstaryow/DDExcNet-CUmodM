@@ -34,7 +34,7 @@ Check(ManagerText.CompatibilityVersion("4 个模组同时改它") == "4 mods pat
 Check(ManagerText.ModuleName("mpfix", "多人修复") == "Multiplayer fixes" && ManagerText.ModuleName("other", "自定义名称") == "自定义名称", "module titles use stable IDs without translating unknown names");
 
 string root = args.Length > 0 ? Path.GetFullPath(args[0]) : Path.GetFullPath(".");
-string ProjectDir(string binary) => binary is "DDEN.NetPerfTracker" or "DDEN.reducer" ? "src/DDEN.tools/" + binary : "src/" + binary;
+string ProjectDir(string binary) => binary is "DDEN.NetPerfTracker" or "DDEN.SaveEditor" ? "src/DDEN.tools/" + binary : "src/" + binary;
 string temp = Path.Combine(Path.GetTempPath(), "DDEN-manager-language-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(temp);
 try
@@ -284,7 +284,7 @@ using (var mp = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.MPf
 }
 using (var perf = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.tools/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll")))
     Check(perf.Name.Version == new Version(2,4,0,0), "tracker independent assembly version");
-using (var editor = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.SaveEditor/bin/Release/DDEN.SaveEditor.dll")))
+using (var editor = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.tools/DDEN.SaveEditor/bin/Release/DDEN.SaveEditor.dll")))
 {
     Check(editor.Name.Version == new Version(2,1,0,0), "editor numeric assembly version");
     Check(((string)editor.CustomAttributes.Single(a => a.AttributeType.Name == "AssemblyInformationalVersionAttribute").ConstructorArguments[0].Value).StartsWith("2.1.0-beta"), "editor preserves beta release metadata");
@@ -293,7 +293,7 @@ using (var editor = AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN
     Check((string)editorPlugin.Fields.Single(f => f.Name == "ReleaseVersion").Constant == "2.1.0-beta", "editor module display preserves beta");
 }
 Check(shared.MainModule.Types.Single(t => t.Name == "DdenApi").Fields.Single(f => f.Name == "Version").Constant.Equals(1), "Shared v2 exports API generation 1");
-foreach (string file in new[] { "src/DDEN.MPfix/bin/Release/DDEN.MPfix.dll", "src/DDEN.tools/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll", "src/DDEN.SaveEditor/bin/Release/DDEN.SaveEditor.dll" })
+foreach (string file in new[] { "src/DDEN.MPfix/bin/Release/DDEN.MPfix.dll", "src/DDEN.tools/DDEN.NetPerfTracker/bin/Release/DDEN.NetPerfTracker.dll", "src/DDEN.tools/DDEN.SaveEditor/bin/Release/DDEN.SaveEditor.dll" })
 {
     using var assembly = AssemblyDefinition.ReadAssembly(Path.Combine(root, file));
     var module = assembly.MainModule.Types.Single(t => t.Interfaces.Any(i => i.InterfaceType.Name == "IDdenModule"));
@@ -307,7 +307,7 @@ Check(ModuleVersionCatalog.Check(brokenVersion).InvalidDeclaration && ModuleVers
 Check(ModuleVersionCatalog.ManagerRelease == manager.Name.Version.ToString(3) && ModuleVersionCatalog.SupportedApi == DdenApi.CurrentVersion, "manager catalog matches its independent release and supported API");
 Check(new BepInEx.BepInPlugin("test.dden.version", "fixture", "2.0.0-alpha").Version == null && new BepInEx.BepInPlugin("test.dden.version", "fixture", "2.0.0").Version != null, "installed loader requires numeric version; alpha remains release metadata");
 Check(plugin.Methods.Single(m => m.Name == "OnGUI").Body.Instructions.Any(i => i.Operand is MethodReference m && m.Name == "DrawModuleVersionWarning"), "module requirements warn even with the manager panel closed");
-foreach (string binary in new[] { "DDEN.MPfix", "DDEN.NetPerfTracker", "DDEN.SaveEditor", "DDEN.reducer", "DDEN.LoongNova", "DDEN.UnitListMgr" })
+foreach (string binary in new[] { "DDEN.MPfix", "DDEN.NetPerfTracker", "DDEN.SaveEditor", "DDEN.LoongNova", "DDEN.UnitListMgr" })
 {
     using var component = AssemblyDefinition.ReadAssembly(Path.Combine(root, ProjectDir(binary), "bin/Release", binary + ".dll"));
     var moduleType = component.MainModule.Types.Single(t => t.Interfaces.Any(i => i.InterfaceType.Name == "IDdenModule"));
@@ -326,7 +326,7 @@ Check(!DdenVersionPolicy.Evaluate("1.7.4", "1.7.4", "2.0", "2.1", declaration, 1
 Check(DdenVersionPolicy.Evaluate("1.7.4", "1.7.4", "2.0", "2.0.0-alpha", declaration, 1).SharedTooOld, "Shared prerelease is below required stable release");
 declaration.MinimumSharedVersion = "invalid";
 Check(DdenVersionPolicy.Evaluate("1.7.4", "1.7.4", "2.0", "2.0", declaration, 1).InvalidDeclaration, "invalid Shared requirement is explicit");
-foreach (string binary in new[] { "DDEN.MPfix", "DDEN.NetPerfTracker", "DDEN.SaveEditor", "DDEN.reducer", "DDEN.LoongNova", "DDEN.UnitListMgr" })
+foreach (string binary in new[] { "DDEN.MPfix", "DDEN.NetPerfTracker", "DDEN.SaveEditor", "DDEN.LoongNova", "DDEN.UnitListMgr" })
 {
     using var component = AssemblyDefinition.ReadAssembly(Path.Combine(root, ProjectDir(binary), "bin/Release", binary + ".dll"));
     var moduleType = component.MainModule.Types.Single(t => t.Interfaces.Any(i => i.InterfaceType.Name == "IDdenModule"));

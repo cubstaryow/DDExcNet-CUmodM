@@ -16,9 +16,9 @@ $arguments = @('/nologo','/noconfig','/langversion:10','/optimize+',
     "/reference:$facades/netstandard.dll", "/reference:$facades/System.Runtime.dll", "/reference:$facades/Newtonsoft.Json.dll",
     "/reference:$core/0Harmony.dll", "/reference:$core/BepInEx.dll", "/reference:$core/Mono.Cecil.dll")
 $executable = Join-Path $outputPath 'ServerSupportTests.exe'
-$sources = @((Join-Path $PSScriptRoot 'Fixture.cs'),(Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.ServerManager.Support/QolDedicatedHooks.cs'),(Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.ServerManager.Support/QolBuildValidator.cs'),(Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.ServerManager.Support/SlotTransaction.cs'))
-$sources += (Join-Path $PSScriptRoot 'RoleTests.cs'), (Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.ServerManager.Support/DedicatedRoleGuard.cs')
-$sources += (Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.DualProcess.Isolation/Patcher.cs'), (Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.DualProcess.Isolation/ProfileRuntime.cs')
+$sources = @((Join-Path $PSScriptRoot 'Fixture.cs'),(Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.ServerManager/Support/QolDedicatedHooks.cs'),(Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.ServerManager/Support/QolBuildValidator.cs'),(Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.ServerManager/Support/SlotTransaction.cs'))
+$sources += (Join-Path $PSScriptRoot 'RoleTests.cs'), (Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.ServerManager/Support/DedicatedRoleGuard.cs')
+$sources += (Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.ServerManager/Isolation/Patcher.cs'), (Join-Path $repoRoot 'src/DDEN.ExAPP/DDEN.ServerManager/Isolation/ProfileRuntime.cs')
 $sources += Join-Path $repoRoot 'src/DDEN.ExAPP/ExText.cs'
 & $dotnetPath $compiler @arguments '/target:exe' "/out:$executable" @sources
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

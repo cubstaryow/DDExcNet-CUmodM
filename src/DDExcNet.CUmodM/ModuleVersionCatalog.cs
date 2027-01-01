@@ -12,9 +12,9 @@ namespace DDExcNet.CUmodM
         private static readonly Dictionary<string, string> Recorded = new Dictionary<string, string>(System.StringComparer.Ordinal)
         {
             ["mpfix"] = "2.0-5511", ["perf"] = "2.4.0", ["saveeditor"] = "2.1.0-beta",
-            ["unitlistmgr"] = "1.1.0-beta", ["loongnova"] = "1.3.0", ["morethreadonmp"] = "0.4.2-alpha"
+            ["unitlistmgr"] = "1.1.0-beta", ["loongnova"] = "1.3.0"
         };
-        internal static readonly IReadOnlyList<string> KnownIds = new[] { "mpfix", "perf", "saveeditor", "unitlistmgr", "loongnova", "morethreadonmp" };
+        internal static readonly IReadOnlyList<string> KnownIds = new[] { "mpfix", "perf", "saveeditor", "unitlistmgr", "loongnova" };
         internal static string Latest(string id) => id != null && Recorded.TryGetValue(id, out var version) ? version : null;
         private static readonly Dictionary<IDdenModule, DdenVersionResult> Results = new Dictionary<IDdenModule, DdenVersionResult>();
         static ModuleVersionCatalog() { DdenHub.Changed += Invalidate; }

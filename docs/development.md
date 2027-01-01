@@ -9,17 +9,16 @@ CHANGE.md                         当前版本变更与验证记录
 agent.md                          多协作者公共协作说明
 agent/agent-<协作者标识>.md         不同协作者的 agent 工作说明
 src/DDEN.Shared/                  DDEN 公共层
-src/DDEN.ExAPP/                   ServerManager、SteamBridge、ServerManager.Support、DualProcess.Isolation
+src/DDEN.ExAPP/DDEN.ModManager/   桌面模组管理器
+src/DDEN.ExAPP/DDEN.ServerManager/  App、Support、SteamBridge、Isolation 四工程联合构建
 src/DDExcNet.CUmodM/              管理器
 src/DDEN.MPfix/                   多人修复
-src/DDEN.SaveEditor/              存档编辑器
+src/DDEN.tools/DDEN.SaveEditor/   存档编辑器（Vanilla、QoL、Multiplayer）
 src/DDEN.UnitListMgr/             物品工具
 src/DDEN.LoongNova/               龙域武库
 CUCharacterLib/                 独立角色库 Git 子模块
 src/DDEN.LoongNovaCharacter/      龙裔扩展角色（依赖 CUCharacterLib 与 DDEN.LoongNova）
-src/DDEN.tools/DDEN.NetPerfTracker/          性能跟踪器
-src/DDEN.tools/DDEN.NetPerfTracker.Enhanced/ 性能跟踪器增强（可选）
-src/DDEN.tools/DDEN.reducer/                 减速器（不随套件插件包发布）
+src/DDEN.tools/DDEN.NetPerfTracker/          性能跟踪器、线程观察和调度控制
 src/DDEN.tools/DDEN.ModLoader/               前置模组入口登记／观察／试验调度，装在 patchers
 src/外部mod/                      独立外部模组（DS Tool Extension、Embedded Shrapnel Overhaul、EMI-CCL-Fix 等），各自维护文档／检查／许可
 tools/                            跨模块及 DDEN 组件的离线检查
@@ -46,7 +45,7 @@ docs/                             当前说明、接入协议与历史记录
 dotnet build DDExcNet.slnf -c Release -m:1 -nodeReuse:false -p:DeployOnBuild=false
 ```
 
-减速器（`src/DDEN.tools/DDEN.reducer/`）、ModLoader（`src/DDEN.tools/DDEN.ModLoader/`）、ServerManager 等不在 `DDExcNet.slnf` 发布组件内；开发解决方案 `CUmod.slnx` 与 `DDEN.Build.slnf` 已包含它们，可分别用对应 csproj 或 `DDEN.Build.slnf` 构建。`src/DDEN.LoongNovaCharacter/` 由 `CUmod.slnx` 收录并依赖外部 `CUCharacterLib`，不在默认构建筛选器中，先在根目录执行 `git submodule update --init CUCharacterLib`，再单独构建其 csproj。
+ModLoader（`src/DDEN.tools/DDEN.ModLoader/`）、ServerManager 等不在 `DDExcNet.slnf` 发布组件内；开发解决方案 `CUmod.slnx` 与 `DDEN.Build.slnf` 已包含它们，可分别用对应 csproj 或 `DDEN.Build.slnf` 构建。`src/DDEN.LoongNovaCharacter/` 由 `CUmod.slnx` 收录并依赖外部 `CUCharacterLib`，不在默认构建筛选器中，先在根目录执行 `git submodule update --init CUCharacterLib`，再单独构建其 csproj。
 
 可选前置单独构建 `src/DDEN.tools/DDEN.ModLoader/DDEN.ModLoader.csproj`，同样使用 Release 和 `DeployOnBuild=false`。它只包含自有代码，交付 DLL 应放 `BepInEx/patchers`；减速器与管理器仍放 `plugins`。默认不自动部署或修改真实配置。ModLoader 只在已核对的加载器／Unity 核心 MVID 与 IL 形状下接管，解析不符时跳过，保持原加载；实际原生绑定与冷启动仍以实机表现为准，托管 Unity 夹具不能替代。
 
@@ -62,11 +61,11 @@ dotnet build DDExcNet.slnf -c Release -m:1 -nodeReuse:false -p:DeployOnBuild=fal
 ./scripts/build.sh Release --deploy --no-saveeditor
 ```
 
-`scripts/build.sh` 使用 Git Bash，默认只构建 `DDEN.Build.slnf` 的14个自有项目，不部署。`DDEN.Build.slnf` 与 `DDExcNet.slnf` 都是 `CUmod.slnx` 的筛选器，项目清单只在 `CUmod.slnx` 维护；外部模组保留在 `CUmod.slnx` 中但未纳入默认构建，避免外部项目硬编码依赖路径阻塞自有组件。`GAME_DIR` 环境变量可覆盖游戏依赖位置。`--servermanager-only` 只构建独立工具及四个依赖；工具自动输出 `dist/ServerManager-v1.0.3-beta/`，包含 exe、工具 DLL、deps/runtimeconfig 和 SteamBridge、Shared、Isolation、ServerManager.Support 四个自有 DLL，共8个文件，不包含第三方 DLL。
+`scripts/build.sh` 使用 Git Bash，默认只构建 `DDEN.Build.slnf` 的12个自有项目，不部署。`DDEN.Build.slnf` 与 `DDExcNet.slnf` 都是 `CUmod.slnx` 的筛选器，项目清单只在 `CUmod.slnx` 维护；外部模组保留在 `CUmod.slnx` 中但未纳入默认构建，避免外部项目硬编码依赖路径阻塞自有组件。`GAME_DIR` 环境变量可覆盖游戏依赖位置。`--servermanager-only` 只构建独立工具及四个依赖；工具自动输出 `dist/ServerManager-v1.0.3-beta/`，包含 exe、工具 DLL、deps/runtimeconfig 和 SteamBridge、Shared、Isolation、ServerManager.Support 四个自有 DLL，共8个文件，不包含第三方 DLL。
 
 显式 `--deploy` 才部署 Shared、管理器、MPfix、性能跟踪器、存档编辑器五个核心产物；`--no-saveeditor` 跳过编辑器部署，保留已安装文件。独立工具与转接插件通过服务器管理器配置，不混入核心部署。**等待用户游戏退出后再部署，不为部署强制结束进程**。部署目录为 `BepInEx/plugins/DDEN/`，不删除旧文件，不操作其它作者插件。
 
-套件发布由 `scripts/package-suite.ps1` 完成：GitHub 三包（Suite 含 Shared、管理器、MPfix、UnitListMgr、SaveEditor、LoongNova；Perf 含跟踪器与增强；ServerManager 含专服工具与 Support／SteamBridge／Isolation 等）和 Nexus 两包（Suite 不含龙域武库；龙域武库单独包），以及 MANIFEST。`docs/release/INSTALL.md` 会作为专服包 README；配置、存档、第三方依赖和游戏文件不打包。详情见 [工作流程](workflow.md)。
+套件发布由 `scripts/package-suite.ps1` 完成：GitHub 三包（Suite 含 Shared、管理器、MPfix、UnitListMgr、SaveEditor、LoongNova；Perf 含跟踪器、线程观察与可选调度控制；ServerManager 含专服工具与 Support／SteamBridge／Isolation 等）和 Nexus 两包（Suite 不含龙域武库；龙域武库单独包），以及 MANIFEST。`docs/release/INSTALL.md` 会作为专服包 README；配置、存档、第三方依赖和游戏文件不打包。详情见 [工作流程](workflow.md)。
 
 ## 离线检查
 

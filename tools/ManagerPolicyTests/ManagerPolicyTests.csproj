@@ -6,10 +6,12 @@
     <Reference Include="UnityEngine"><HintPath>$(ManagedDir)/UnityEngine.dll</HintPath><Private>true</Private></Reference>
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(ManagedDir)/UnityEngine.CoreModule.dll</HintPath><Private>true</Private></Reference>
     <Reference Include="Mono.Cecil"><HintPath>$(BepInExCoreDir)/Mono.Cecil.dll</HintPath><Private>true</Private></Reference>
-    <Compile Include="../../src/DDEN.Shared/Log.cs" Link="Log.cs" />
-    <Compile Include="../../src/DDEN.Shared/ConfigMigration.cs" Link="ConfigMigration.cs" />
-    <Compile Include="../../src/DDEN.Shared/ShortcutCapture.cs" />
+    <Compile Include="../../src/DDEN.Shared/Core/Log.cs" Link="Log.cs" />
+    <Compile Include="../../src/DDEN.Shared/Config/ConfigMigration.cs" Link="ConfigMigration.cs" />
+    <Compile Include="../../src/DDEN.Shared/UI/ShortcutCapture.cs" />
     <Compile Include="../../src/DDEN.Shared/ManagerHotkeyPolicy.cs" Link="ManagerHotkeyPolicy.cs" />
-    <Compile Include="../../src/DDExcNet.CUmodM/ManagerHotkeyInput.cs" Link="ManagerHotkeyInput.cs" />
+    <Compile Include="../../src/DDExcNet.CUmodM/Input/ManagerHotkeyInput.cs" Link="ManagerHotkeyInput.cs" />
+    <Compile Include="../../src/DDExcNet.CUmodM/Input/PanelMouseState.cs" />
+    <Compile Include="../../src/DDEN.Shared/Config/ConfigImport.cs" Link="ConfigImport.cs" />
   </ItemGroup>
 </Project>

@@ -224,7 +224,7 @@ Check(T("ScavPlayer").Methods.Count(m => m.Name == "GetPersistentId") == 1, "uni
 Check(T("ScavPlayer").Fields.Single(f => f.Name == "SteamId").FieldType.FullName == "System.UInt64", "save identity field");
 Check(T("UIMainMenu").Fields.Single(f => f.Name == "_USE_STEAM_MENU").FieldType.FullName == "System.Boolean", "local menu toggle contract");
 Check(T("UIMainMenu").Methods.Single(m => m.Name == "_GUI__DirectConnect").Parameters.Single().ParameterType.FullName == "UnityEngine.Rect", "local menu drawing contract");
-using var plugin = AssemblyDefinition.ReadAssembly(Path.GetFullPath("src/DDEN.ExAPP/DDEN.SteamBridge/bin/Release/DDEN.SteamBridge.dll"));
+using var plugin = AssemblyDefinition.ReadAssembly(Path.GetFullPath("src/DDEN.ExAPP/DDEN.ServerManager/SteamBridge/bin/Release/DDEN.SteamBridge.dll"));
 Check(!plugin.MainModule.AssemblyReferences.Any(a => a.Name == "CasualtiesMP"), "no MP hard reference");
 string qolPath = Path.Combine(game, "BepInEx/plugins/QoL.Unknown.dll");
 if (!File.Exists(qolPath)) qolPath = Path.Combine(game, "BepInEx/plugins/QoL Unknown.dll");
@@ -258,7 +258,7 @@ Check(T("SaveSystem_LoadGame_MultiplayerPatch").Fields.Any(f => f.Name == "force
 Check(T("SaveSystem_LoadGame_MultiplayerPatch").Methods.Single(m => m.Name == "Prefix").Parameters.Single().ParameterType.FullName == "System.Boolean&", "root load state signature");
 Check(T("ServerMain").Methods.Count(m => m.Name == "FixedUpdate") == 1, "dedicated dummy cleanup entry");
 Check(T("ScavPlayer").Fields.Any(f => f.Name == "body") && T("ScavPlayer").Fields.Any(f => f.Name == "ClientIdToPlayerDict"), "dedicated save body lookup contract");
-using (var support = AssemblyDefinition.ReadAssembly(Path.GetFullPath("src/DDEN.ExAPP/DDEN.ServerManager.Support/bin/Release/DDEN.ServerManager.Support.dll")))
+using (var support = AssemblyDefinition.ReadAssembly(Path.GetFullPath("src/DDEN.ExAPP/DDEN.ServerManager/Support/bin/Release/DDEN.ServerManager.Support.dll")))
     Check(!support.MainModule.AssemblyReferences.Any(a => a.Name == "CasualtiesMP" || a.Name.Contains("QoL")), "dedicated adapter has no MP or QoL hard reference");
 Console.WriteLine($"PASS {count} bridge checks; loopback {(args.Contains("--skip-loopback") ? "SKIPPED (environment blocks UDP)" : "exercised")}; no Steam API/game started.");
 
