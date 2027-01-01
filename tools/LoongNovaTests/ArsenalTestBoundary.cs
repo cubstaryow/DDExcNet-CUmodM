@@ -17,6 +17,8 @@ namespace DDEN.Shared
             : name == "CasualtiesTogetherUtils.Util" ? typeof(OfflineLimbRepair) : null;
         internal static object GetInstance(object value,string name) => value?.GetType().GetField(name)?.GetValue(value)
             ?? value?.GetType().GetProperty(name)?.GetValue(value);
+        internal static object GetStatic(System.Type type,string name) => type?.GetField(name, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)?.GetValue(null)
+            ?? type?.GetProperty(name, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)?.GetValue(null);
     }
 }
 public static class OfflineReachCheck

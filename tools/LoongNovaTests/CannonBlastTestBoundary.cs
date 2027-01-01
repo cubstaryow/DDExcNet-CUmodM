@@ -1,14 +1,36 @@
 // Offline physics/terrain doubles. CannonBlast.cs itself is linked unchanged.
 public sealed class BuildingEntity
 {
-    public bool animal, cantHit, indestructible;
+    public bool animal, cantHit, indestructible, isStaff;
     public float health = 2000;
     public UnityEngine.GameObject gameObject = new UnityEngine.GameObject();
     public UnityEngine.Transform transform => gameObject.transform;
 }
+public static class CannonBlastTerrain
+{
+    public static readonly System.Collections.Generic.List<(UnityEngine.Vector2 Point, float Radius, float Damage)> Enqueued
+        = new System.Collections.Generic.List<(UnityEngine.Vector2, float, float)>();
+    public static void Enqueue(UnityEngine.Vector2 point, float radius, float structuralDamage)
+        => Enqueued.Add((point, radius, structuralDamage));
+}
 public static class CannonCombatHelper
 {
-    public static bool IsStaffEntity(BuildingEntity b) => b != null && b.animal;
+    public static int BlastBodyHits;
+    public static bool IsStaffEntity(BuildingEntity b) => b != null && (b.animal || b.isStaff);
+    public static bool CanDamageBuilding(BuildingEntity b) => b != null && !b.cantHit && b.health > 0f && (!b.indestructible || b.animal || b.isStaff);
+    public static bool ApplyBuildingDamage(BuildingEntity b, float damage, UnityEngine.Vector2 hitPoint, bool playGore = true)
+    {
+        if (!CanDamageBuilding(b) || damage <= 0f) return false;
+        b.health -= damage;
+        return true;
+    }
+    public static bool IsBlastOccluded(UnityEngine.Vector2 origin, UnityEngine.Vector2 targetPos, UnityEngine.Transform targetRoot) => false;
+    public static void ApplyBlastImpulse(UnityEngine.Collider2D collider, UnityEngine.Vector2 origin, float radius, float falloff) { }
+    public static bool ApplyDynamiteBlastToBody(Body shooter, Body target, UnityEngine.Vector2 origin, float falloff, bool occluded, float directBonus = 0f)
+    {
+        BlastBodyHits++;
+        return true;
+    }
     public static void MarkGuardHostile(BuildingEntity b) { }
     public static void TriggerScientistEscape(UnityEngine.GameObject obj) { }
     public static bool TryDamageBody(Body shooter, Body target, object limb, UnityEngine.Vector2 point, UnityEngine.Vector2 dir, float baseDamage, bool isBlast) => false;
@@ -48,6 +70,7 @@ namespace UnityEngine
     public sealed class Collider2D
     {
         public GameObject gameObject = new GameObject();
+        public Transform transform => gameObject.transform;
         public T GetComponent<T>() where T : class => gameObject.Building as T;
         public T GetComponentInParent<T>() where T : class => gameObject.Building as T;
     }

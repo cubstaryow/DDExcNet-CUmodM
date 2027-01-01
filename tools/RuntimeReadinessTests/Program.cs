@@ -1,8 +1,33 @@
+using DDEN.UnitListMgr;
 using System.Reflection;
 using DDEN.Shared;
+using DDEN.MPfix;
 using Newtonsoft.Json.Linq;
 
 int checks = 0;
+SpawnRequest Block() => new SpawnRequest { Protocol = 2, RequestId = Guid.NewGuid().ToString("N"),
+    BlockId = 5, ItemId = "block:5", AtCursor = true, DefaultOnly = true };
+Check(SpawnRules.Validate(Block()) == null, "valid block request");
+foreach (var change in new Action<SpawnRequest>[] {
+    r => r.Protocol = 1, r => r.Count = 2, r => r.IsEntity = true, r => r.GiveToSelf = true,
+    r => r.X = float.NaN, r => r.Y = float.PositiveInfinity, r => r.ItemId = "block:6",
+    r => r.AtCursor = false, r => r.Condition = .5f, r => r.DefaultOnly = false,
+    r => r.Rounds = 1, r => r.HasMagazine = true, r => r.Battery = "x",
+    r => r.Liquids = new() { new LiquidAmount { Id = "water", Amount = 1f } } })
+{
+    var request = Block(); change(request);
+    Check(SpawnRules.Validate(request) != null, "reject malformed block request");
+}
+foreach (var id in new[] { 0, 14, 22, 36, 39, 42, 65535 }) Check(!BlockRules.Allowed(id), "deny special tile " + id);
+Check(BlockRules.InBounds(1, 8, 10, 10) && !BlockRules.InBounds(9, 1, 10, 10)
+    && !BlockRules.InBounds(-1, 1, 10, 10) && !BlockRules.InBounds(1, 0, 10, 10), "terrain edges");
+Check(SpawnRules.Allowed(false, false, false, false) && !SpawnRules.Allowed(true, true, true, false)
+    && !SpawnRules.Allowed(true, false, false, true), "terrain permissions");
+var ledger = new RequestLedger<int>();
+ledger.Put("7:block", 1, 0);
+Check(ledger.TryGet("7:block", out var count) && count == 1 && !ledger.TryGet("8:block", out _), "sender-scoped replay");
+ledger.Clear();
+Check(!ledger.TryGet("7:block", out _), "session boundary");
 void Check(bool pass, string why) { checks++; if (!pass) throw new Exception(why); }
 void Dormant(string label)
 {
@@ -10,8 +35,8 @@ void Dormant(string label)
     Check(!Mp.TogetherReady && !Mp.IsRunning && !Mp.IsServer && !Mp.IsClient && !Mp.CoreAvailable && !Mp.BridgeReady && !Mp.CoreReady, label + ": flags fail closed");
     Check(!Mp.RegisterClientHandler("test", _ => {}) && !Mp.RegisterServerHandler("test", _ => null) && !Mp.RegisterSyncModule("test", () => new JObject(), _ => {}), label + ": no registrations");
     Check(!Mp.RequestServer("test", new object(), _ => {}) && !Mp.Broadcast("test", new object()) && !Mp.SendToServer("test", new object()), label + ": no sends");
-    Check(!Mp.UnchippedIsIndividual && Mp.PeerName() == null && !Mp.RunSettingUnchipped(), label + ": no native MP rule reads");
-    Mp.UnchippedIsIndividual = true;
+    Check(!MpRules.UnchippedIsIndividual && MpRules.PeerName() == null && !MpRules.RunSettingUnchipped(), label + ": no native MP rule reads");
+    MpRules.UnchippedIsIndividual = true;
     Check(Together.Net.Reads == net && CUCoreLib.Networking.MultiplayerApi.Reads == core && CUCoreLib.Networking.MultiplayerBridge.Calls == bridge, label + ": dormant APIs were never called");
 }
 Compat.HasMp = false; Compat.HasCore = true; Together.Plugin.Initialized = true;
@@ -39,6 +64,8 @@ Compat.HasCore = true; Together.Plugin.Initialized = false;
 Dormant("readiness lost after being active");
 Together.Plugin.Initialized = true;
 Check(Mp.TogetherReady && Mp.CoreReady, "readiness is live, not cached false or permanently disabled");
+Check(StaticFlag.Bind(null, "Flag") == null && StaticFlag.Bind(typeof(string), "Empty") == null,
+    "missing type and non-boolean field are not valid runtime flags");
 
 string root = args.Length == 0 ? Path.GetFullPath(".") : args[0];
 using (var fix = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(root, "src/DDEN.MPfix/bin/Release/DDEN.MPfix.dll")))
@@ -49,6 +76,11 @@ using (var fix = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(root, "
     Check(Calls(plugin.Methods.Single(m => m.Name == "get_Ready"), "get_TogetherReady"), "manager availability uses native readiness independently of CCL");
     var install = plugin.Methods.Single(m => m.Name == "InstallRuntimeSupport");
     Check(Calls(install, "get_TogetherReady") && Calls(install, "get_CoreReady"), "deferred patch/channel installation has both readiness gates");
+    var update = plugin.Methods.Single(m => m.Name == "Update");
+    Check(!Calls(update, "HasGateFlag") && !Calls(update, "System.IO.File::Exists")
+        && Calls(plugin.Methods.Single(m => m.Name == "Awake"), "HasGateFlag"), "read the persistent gate flag at startup, never per frame");
+    Check(update.Body.ExceptionHandlers.Any(handler => handler.HandlerType == Mono.Cecil.Cil.ExceptionHandlerType.Finally)
+        && Calls(update, "ReportTickCost"), "Update timing also covers early exits");
     foreach (string name in new[] { "ForceApply", "RequestNow", "ToggleHostState", "ApplyLocal", "OnHostState" })
         Check(Calls(plugin.Methods.Single(m => m.Name == name), "get_CoreReady"), "manual/state chip entry gate: " + name);
 }

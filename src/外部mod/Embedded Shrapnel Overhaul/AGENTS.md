@@ -1,49 +1,60 @@
-# Embedded Shrapnel Overhaul 维护说明
+# Embedded Shrapnel Overhaul 1.0.2 维护说明（重写第二稿）
 
-独立外部模组：重置自旧 `更多破片-ShrapnelVariants.dll` 并补多人同步。显示名 / 程序集名 `Embedded Shrapnel Overhaul`（原名 `ShrapnelVariants`）；GUID `local.casualtiesunknown.randomshrapnelpieces` 与网络频道保持不变；版本 **1.2.6**。**Together 是真正的软依赖**：除 `TogetherBridge.cs` 外任何文件都不得出现 Together / LiteNetLib 的类型（类级 `[HarmonyPatch]` 也不得 `typeof` Together 类型）；桥方法必须标 `[MethodImpl(MethodImplOptions.NoInlining)]` 且只在 `ShrapnelNetwork.Available` 为真后调用。
+本目录 `E:\临时\Embedded Shrapnel Overhaul\` 是从零重写的版本（当前 **1.0.2**）；旧版 1.2.6 在 `E:\临时\Embedded Shrapnel Overhaul (旧)\`，仅作行为参考，不要从中复制代码回来。第二稿为降低与旧版结构的相似度，已整体改成 Model / Hooks / Net 分层并重命名大部分类型与入口（第一稿源码备份在 `E:\临时\临时文件\_eso_rewrite_v1_src_backup`）。工作区与 GitHub 仓库 `src/外部mod/Embedded Shrapnel Overhaul` 已同步（2026-12-28：重写版 1.0.2 替换旧 1.2.6）。
 
-## 文件入口
+## 身份（全新，不可与旧版混用）
 
-- `ShrapnelVariants.cs`：核心数据。
-  - `Plugin`：加载内嵌 `metalSplinter.png` / `glassSplinter.png` / `stalactiteSplinter.png`，`new Harmony(Guid).PatchAll(typeof(Plugin).Assembly)` 后调 `TogetherShrapnelPatches.Install(harmony)`，`Update()` 驱动 `ShrapnelNetwork.Tick()`。BepInEx 配置 `General.DebugLog`（默认 true）控制 `[Embedded Shrapnel Overhaul]` 日志。
-  - `ShrapnelProfile` / `ShrapnelProfiles`：各来源数量/材质分布（1.2.6：MineExplosion 4–5 金属 .6/木 .2/玻璃 .2；TurretExplosion 4–5 金属 .8/木 .1/玻璃 .1；GenericExplosion 4–5 木/金属/玻璃各 1/3；新增 Stalactite 1–2 钟乳石 1f）。
-  - `ShrapnelState`：上限常量 `MaxShrapnel = 15`；按 `Limb` 记录材质列表；`Reconcile`（钳 0..15、把材质列表对齐 `limb.shrapnel`、缺项补金属、-1 哨兵值不动）、`ApplyProfile`（只加 `min(15, before + roll)`，材质只加实际增量）、`TrimToCount`、`GetVisuals`（只读不写，返回副本，参数钳 0..15）、`SetRemote`（钳 0..15）、`ResolveSprite`（金属/玻璃/钟乳石换内嵌贴图、木保留原版）、`PruneStale`（清已销毁肢体）。已无 `ChooseFallbackCategory` 随机回填。
-  - `ShrapnelSessionInitPatch`：**不再有类级 `[HarmonyPatch]`**；由 `TogetherShrapnelPatches.Install` 在 Together 存在时反射找到 `MinigameMPManager.ShrapnelMinigameSession.Init` 并手动 `harmony.Patch`，`Prefix(object __instance)` 经 `PropertyInfo`/`FieldInfo` 取 `limb` / `shrapnel_locations`；主机侧在 `Init` 算 `5 - shrapnel` 前把位置扩到 `min(shrapnel, 15)`。
-  - `ShrapnelMinigameStartPatch` / `ShrapnelMinigameUpdatePatch`：`ShrapnelMinigame.Start`/`Update` 的普通 Postfix。联机时对象和 `client_shrapnel_owners` 总是预备 15 个（`TogetherBridge.ExtendShrapnelSessionOwners`）；可见对象/贴图/`SessionVisuals` 保持原版顺序：≤5 片可见尾部 `[5-n, 5)`，>5 片可见 `[0, n)`，其余 y 置 9000。按种类套贴图（假肢保留原版 `shrapnelprosthesis`；木保留原版）。联机 `Update` 按主机同一阈值 `y < 34f` 计剩余片并写回 `limb.shrapnel`，单机保持 `< 35f`。
-  - `ShrapnelMinigameEndPatch`：`MinigameBase.EndMinigame` 的 `[HarmonyPrefix]`，小游戏结束即移除该 `ShrapnelMinigame` 的 `SessionVisuals`；`PruneStale` 再按当前小游戏兜底。
-- `ShrapnelPatches.cs`：1.2.1 起的**现代 HarmonyX 补丁**（无 IL 转译器）。
-  - `GroundGlassPatch`：`[HarmonyPriority(Priority.First)] [HarmonyPrefix]` 快照（记录各 Limb 的 `shrapnel`/`pain`）+ `[HarmonyPostfix]` 调整。Together 5.5.9 自己的 GroundGlass 多人前缀或单机原版照常运行；后置只对本地 Body 中 `pain` 确实升高的非假肢 Limb 还原旧 `shrapnel` 再 `Gain(limb, GroundGlass)`。`GroundGlassPatch.RecoverPending` 兜底还原。
-  - `CustomItemBehaviourUpdatePatch`：`CustomItemBehaviour.Update` Prefix/Postfix，仅 `lightbulb`（哨兵 -1 检测爆裂 → `Gain(Lightbulb)`）。
-  - `TurretShootPatch`：`TurretScript.Shoot`（静态）Prefix 只用与 Shoot 相同的 `Physics2D.RaycastAll` 找出本次可能命中的最近肢体（`forceHead` 取头）并哨兵为 -1；Postfix 还原后按原版写下的数量选 profile：≤2 → `Gain(SmallBullet)`（1–2 金属），≥3 → `Gain(Bullet)`（4–5 金属）；联机客机仅在 `TogetherShrapnelPatches.BulletInstalled` 时跳过本地 Gain（Together claim 由主机 `Stolen_ShootApplyDamageLimb` 桥处理）。
-  - `SyringeMinigamePatch`：`SyringeMinigame.Update` Prefix/Postfix，经 `AccessTools.Field(typeof(SyringeMinigame), "limb")` 取目标 → 事故后 `Gain(Syringe)`。
-  - `WorldGenerationCreateExplosionPatch`：`WorldGeneration.CreateExplosion`（静态）Prefix 快照；只有单机 / 主机才 `ResolveExplosionSource`（StackTrace）并登记 `ExplosionParams → ShardSource`（`Sources` 为普通字典 + FIFO `SourcesOrder`，上限 256，超出只丢最旧，不整表 Clear；`SourceFor(param)` 供 Together 桥复用）；Postfix 只认 `now > prev` 的肢体，还原后按来源 `Gain`（`TrapClaim.ConsumeMine` → 地雷）。
-- `StalactiteHitPatch`：`[HarmonyPatch(typeof(DamagingCrate), "OnCollisionEnter2D")]` Prefix/Postfix。只识别同一物件 `BuildingEntity.id == "stalactite"`（普通钟乳石；冰 `icestalactite` 不触发）。Prefix 记下原方法将命中的肢体（`Body.LimbFromObject(collision.gameObject, collision.GetContact(0).point)`）及 `muscleHealth`；Postfix 算本次肌肉健康度实际扣除量 `musleLoss = beforeMuscle - afterMuscle`，**必须 `musleLoss >= 15f`（扣除 15 点以上）**才继续；然后以 `UnityEngine.Random.value < 0.7f` 判 70%，成功则 `ShrapnelNetwork.Gain(limb, ShardSource.Stalactite)`（1–2 片钟乳石破片）。不改原伤害、不额外扣血。
-  - `ShardPatchRecover`：每帧由 `Tick` 调用，还原未配对前缀留下的哨兵值。
-  - `ShardPatchUtil.CollectLimbs`：收集 `ScavPlayer.AllPlayers` 与本地 `PlayerCamera.main.body` 的所有肢体。
-- `ShrapnelNetwork.cs`：纯逻辑多人层（不引用 Together / LiteNetLib 类型）：`Gain`、频道 `shrapnelvariants.shard.sync.v1`、消息 1=请求 / 2=状态；`HandleRequest`（来源白名单 GroundGlass/Lightbulb/Bullet/SmallBullet/Syringe/Stalactite、发送者与目标肢体 ≤20、30 次/秒令牌桶、当前 <15）、`HandleState`（钳 ≤15、过滤非法材质，`Stalactite = 3` 合法）、`BroadcastState`、`Tick` 注册（经桥）、每 5 秒 `FullSync` 重发所有带片肢体、0.2 秒 `SweepPlayers` 巡扫、每 5 秒 `PruneStale` 清 `LastBroadcast` / 预算 / 状态 / 会话。
-- `TogetherBridge.cs`：**唯一**出现 Together / LiteNetLib 类型的文件，全部方法标 `[MethodImpl(MethodImplOptions.NoInlining)]`，只在 `Available` 为真后调用：`IsRunning/IsServer/IsClient`、注册收发器、`SendRequest/SendState`、`ForEachPlayerBody`、`CollectPlayerLimbs`、`ExtendShrapnelSessionOwners`、消息读取与转发到 `ShrapnelNetwork`。
-- `ShrapnelTogetherPatches.cs`：仅当 `ShrapnelNetwork.Available` 时 `Install`；类型按名字查找（`AccessTools.TypeByName` + 程序集扫描）并手动 `Harmony.Patch`，分成 `BulletInstalled` / `BoomInstalled` / `GlassInstalled` / `BrokeInstalled` / `SessionInitInstalled`：`Stolen_ShootApplyDamageLimb`（炮塔/枪地雷/PvP 枪击，带 `use_pvp_damage_model` 语义）、`ApplyBoomLimb`（爆炸 claim）、`ApplyGlassLimb`（踩玻璃 claim，远端肢体抑制后由 `HandleGroundGlass` 调 `AllowApplyOnce` 跑一次原版伤害）、`MinigameBase_EndMinigame_MultiplayerPatch.Server_SyringMinigame_BrokeNeedle`（注射器断针：快照/还原 Together 的 `Math.Max(shrapnel,1)`，保留 `pain += 20`，`SyringeBrokePatch`）、`ShrapnelMinigameSession.Init`（`ShrapnelSessionInitPatch`）。`RecoverPending` 由 `ShardPatchRecover` 调用。
-- `Resources/Embedded/`：内嵌的金属（`metalSplinter.png`，1071 B）、玻璃（`glassSplinter.png`，1515 B）与钟乳石（`stalactiteSplinter.png`，1769 B，1.2.6 起取自 `贴图\钟乳石破片.png`）碎片贴图，都是 26×138 RGBA 8-bit 标准 PNG（块名 IHDR/IDAT/IEND、CRC 正常，可直接用图片查看器看，也可编辑后原样重嵌）；游戏原版破片贴图 `shrapnelPiece`（26×138）以及新旧贴图副本在 `E:\临时\Embedded Shrapnel Overhaul\贴图\`。
-- `Embedded Shrapnel Overhaul.csproj`、[README.md](README.md)、[CHANGE.md](CHANGE.md)。
+- 插件显示名：`Embedded Shrapnel Overhaul`
+- GUID：`local.laisiruiwa.embeddedshrapneloverhaul`
+- 程序集 / DLL：`Embedded Shrapnel Overhaul`（`Embedded Shrapnel Overhaul.dll`）
+- 版本：**1.0.2**（Assembly / File 1.0.2.0）
+- 网络频道：`embeddedshrapneloverhaul.shard.sync.v2`
+- 旧版 GUID `local.casualtiesunknown.randomshrapnelpieces`、旧频道 `shrapnelvariants.shard.sync.v1` 一律不复用；程序集/DLL 名虽与显示名一致，GUID/频道/文件均与旧版不同；游戏内必须没有旧 `破片大修-Embedded Shrapnel Overhaul.dll`。
+
+## 文件入口（第二稿）
+
+- `src/Entry.cs`：`ShardOverhaulPlugin`（`[BepInPlugin(ModGuid, ModTitle, ModVersion)]`、`[BepInDependency("CasualtiesMP", SoftDependency)]`）。`Awake` 读取 `Config.Bind("General","DebugLog",true,...)` → `VerboseLog`，用 `EmbeddedImage.Decode` 加载三张内嵌贴图到 `MetalShardSprite` / `GlassShardSprite` / `StalactiteShardSprite`；`new Harmony(ModGuid)` + `PatchAll(Assembly)` + `TogetherBinding.Install(patchSet)`；`Update` 驱动 `TogetherBinding.Maintain()` 与 `ShardHub.Pump()`。日志前缀 `[ESO]`。
+- `src/Model/Materials.cs`：`MaterialKind`（Wood0/Glass1/Metal2/Stalactite3）、`DamageCause`（GlassStep1/Bulb2/Gunshot3/MineBlast4/DynamiteBlast5/TurretBlast6/OtherBlast7/Needle8/LightGunshot9/Stalactite10）、`MaterialOdds`、`ShardRule`（DrawCount/DrawKind）、`CauseTable`（固定表 + `GuestMayReport`）。
+- `src/Model/LimbInventory.cs`：`MaxShards = 15`；`Dictionary<Limb,List<MaterialKind>> Stacks`；`Normalize`（对齐 limb.shrapnel、缺项补 Metal、负值哨兵放过）、`AddRoll`（按 ShardRule 抽数量并累加，不超上限）、`ShrinkTo`、`ReplaceKinds`、`KindsCount`、`OverwriteFromHost`、`ReadKinds`（只读视图）、`PickSprite`、`DropDead`。
+- `src/Model/EmbeddedImage.cs`：`EmbeddedImage.Decode(resourceName, spriteName)`，把 csproj 内嵌 PNG 解码成 Texture2D + Sprite。
+- `src/Hooks/SentinelSlot.cs`：`Limb` 单槽 -1 哨兵（`Park` / `Unpark(out Limb, out int written, out int saved)` / `Restore`）。
+- `src/Hooks/LimbBaseline.cs`：`LimbBaseline` 多肢体基线（`Capture` / `RestoreGrown` / `RestoreChanged` / `RestoreAll`）。
+- `src/Hooks/LimbSentinelBatch.cs`：`LimbSentinelBatch` 批量置 -1（`Arm` / `ReleaseWritten` 返回 `List<LimbWrite>` / `RestoreAll`）。
+- `src/Hooks/GlassFootstepHook.cs`：`[HarmonyPatch(typeof(GroundGlass), "OnCollisionEnter2D")]`，`Before` 快照目标 Body 各肢体 `shrapnel`/`pain`，`After` 仅本地 Body 且非假肢、`pain` 升高的肢体还原旧值后 `ShardHub.Inject(GlassStep)`。`Undo` 恢复。
+- `src/Hooks/BulbBurstHook.cs`：`[HarmonyPatch(typeof(CustomItemBehaviour), nameof(CustomItemBehaviour.Update))]`，只对 `lightbulb` 用 `SentinelSlot`，写入发生则 `Inject(Bulb)`。
+- `src/Hooks/NeedleHook.cs`：`[HarmonyPatch(typeof(SyringeMinigame), nameof(SyringeMinigame.Update))]`，反射字段 `limb`，写入不是 -1 则 `Inject(Needle)`。
+- `src/Hooks/GunHitHook.cs`：`[HarmonyPatch(typeof(TurretScript), nameof(TurretScript.Shoot))]`，`CollectReachable` 复刻 `Physics2D.RaycastAll` 取最近/头肢体，`LimbSentinelBatch` 暂存；`After` 还原写入后按 `written <= 2 ? LightGunshot : Gunshot` 注入；联机客机且 `TogetherBinding.BulletBridgeReady` 时跳过本地注入（由 Together 主机桥负责，避免双倍）。
+- `src/Hooks/BlastHook.cs`：`[HarmonyPatch(typeof(WorldGeneration), nameof(WorldGeneration.CreateExplosion))]`，`Before` 记来源并 `LimbBaseline.Capture` 所有玩家肢体，`After` 用 `RestoreGrown` 取得本次升高的肢体并注入对应爆炸档。`ReadCallStack` / `ClassifyFrame` 分类：`TrapClaim.ConsumeMine`、`MineScript.Update|OnDestroy` → MineBlast；`CustomItemBehaviour.DynamiteExplode` → DynamiteBlast；`TurretScript.Update` → TurretBlast；其余 OtherBlast。`CauseLookup` 缓存每 `ExplosionParams` 的来源，`CauseOrder` 是 FIFO，容量 256，只淘汰最旧；`CauseOf(param)` 给 Together 主机桥用。
+- `src/Hooks/IcicleHook.cs`：`[HarmonyPatch(typeof(DamagingCrate), "OnCollisionEnter2D")]`，仅 `BuildingEntity.id == "stalactite"`（普通钟乳石，冰 `icestalactite` 不触发）；`Before` 记肢体与 `muscleHealth`；`After` 仅当 `_muscleBefore - limb.muscleHealth >= 15f` 且 `UnityEngine.Random.value < 0.7f` 时 `Inject(Stalactite)`；不改原伤害。
+- `src/Hooks/ExtractionView.cs`：`ShardPieceView`、`ExtractionViewBook`、`ExtractLayoutBook`（每肢体主机布局：下标→材质种类，`NoPiece=255`）、`ExtractionBases`（每个碎片对象的原始底图）、`ExtractionStartHook`（`[HarmonyPatch(typeof(ShrapnelMinigame), "Start")]`，GrowPool 克隆超过原版 5 个的对象，联机始终到 15 并扩展 `client_shrapnel_owners`；按本机初始 wanted 设布局只作无布局包时的首帧回退，收到主机 `TagLayout` 后按主机下标套贴图；`HideOutsideLayout` 只隐藏 `i >= layout.Length` 的多余克隆对象，布局内的已拔出片不再由本模组写 `y=9000`；布局字节 `0..3`=存活、`4..7`=已拔出保留材质、`255`=无槽位，由 `ExtractLayoutBook.TryKind` 解码）、`ExtractionTickHook`（在线：只按 `ExtractLayoutBook` 套贴图与统计 `y＜34` 的视图，只隐藏布局外对象，**不回写** `limb.shrapnel` 或账本；单机：保留 `y＜35` 计数与 `ReplaceKinds`/`ShardLedger` 逻辑）、`ExtractionEndHook`（`MinigameBase.EndMinigame` 前缀清 `ExtractionViewBook` 与 `ExtractLayoutBook`）。
+- `src/Hooks/Recovery.cs`：`LimbScan.Fill`（玩家肢体去重收集）；`PendingRestore.RecoverAll()`（每帧调各 hook `Undo` 与 `TogetherBinding.RecoverBridges()`）。
+- `src/Net/ShardHub.cs`：纯逻辑主机权威层，不引用 Together/LiteNetLib 类型。`WireChannel="embeddedshrapneloverhaul.shard.sync.v2"`、`TagIntent=1`、`TagSnapshot=2`、`TagLayout=3`；`TransportAvailable`（CasualtiesMP 在 Chainloader 插件表）、`InSession = TransportAvailable && (TogetherGateway.Query() & LinkRole.Alive) != 0`、`ActiveHost`、`ActiveGuest`；`Inject`（满片时客机 `GlassStep` 仍发 intent，主机 `ReceiveIntent` 对 `GlassStep` 放行到 `ResolveGlassIntent`，GlassStep 还校验 `limb.body == sender`；哨兵 -1 不处理）、`Publish`（`SendSnapshot` 异常捕获，发送成功才更新 `SentCount`）、`ReceiveSnapshot`、`ReceiveLayout`（存 `ExtractLayoutBook`）、`ResolveGlassIntent`、`SpendToken`（30 次/秒令牌桶）、`Pump`（恢复、清理、分开注册 server/client 监听、主机 `HostBridges.RefreshLayouts` + `PushAll` 每 5 秒 + `ScanAllBodies`/`SpreadLayouts` 每 0.2 秒 + `Cleanup` 每 5 秒）。
+- `src/Net/TogetherGateway.cs`：**唯一**允许出现 Together / LiteNetLib 类型的文件。`LinkRole` 位枚举（Offline0/Alive1/Host2/Guest4）与 `Query()` 是角色判断唯一入口；`OpenServerChannel` / `OpenClientChannel` 分别注册服务端与客端接收器（由 `ShardHub` 的 `_serverListening` / `_clientListening` 分开重试，避免重复注册）；`SendIntent` / `SendSnapshot` / `SendLayout`（广播 `TagLayout` 布局包）、`ForEachBody`、`AppendPlayerLimbs`、`GrowClientOwnerList`。`OnHostSnapshot` 解析 `TagLayout` 与 `TagSnapshot`。所有入口标 `[MethodImpl(MethodImplOptions.NoInlining)]`，只在 `TransportAvailable` 为真后调用。
+- `src/Net/HostBridges.cs`：Together 主机写入点回调（不引用 Together 类型）：`BoomBefore/After`（爆炸 claim → `BlastHook.CauseOf`）、`GlassBefore/After`（远端 limb 且非 `_glassAllowed` 时返回 false 抑制 claim；`ApplyGlassOnce` 设 `_glassAllowed=true` 调一次原 `ApplyGlassLimb`）、`BulletBefore/After`（PvP `use_pvp_damage_model` 且写入 ≤ 旧值时不叠加；`written <= 2 ? LightGunshot : Gunshot`）、`SyringeBefore/After`（`LimbBaseline` 还原 Together 的 `Max(shrapnel,1)` 写值，保留 pain/音效）、`SessionInitBefore`（`Priority.First`，扩 `shrapnel_locations` 到 `min(shrapnel,15)` 并建立 `SessionSeat` 下标→种类映射 `KindAt`）、`SessionFixedAfter`（`ShrapnelMinigameSession.FixedUpdate` postfix 心跳）、`RefreshLayouts(now)`（按主机 `shrapnel_locations[i].y＜34` 更新主机账本并按升序生成布局字节，1 秒无心跳淘汰；`ActiveLayoutLimbs` 供广播）、`HasActiveLayout`（ShardHub 活跃会话时跳过 `ShrinkTo`）。
+- `src/Net/TogetherBinding.cs`：反射查找并手动挂载。`Install(patchSet)`、`Maintain()`（每 5 秒重试，四组分别 try/catch）；`WireClaimGroup`（TrapClaim.ApplyBoomLimb / ApplyGlassLimb）、`WireGunGroup`（TurretScript_Shoot_MultiplayerPatch.Stolen_ShootApplyDamageLimb）、`WireNeedleGroup`（MinigameBase_EndMinigame_MultiplayerPatch.Server_SyringMinigame_BrokeNeedle）、`WireSessionGroup`（嵌套 `MinigameMPManager+ShrapnelMinigameSession.Init` 前缀 + `FixedUpdate` 后置）；标志 `BulletBridgeReady` / `BoomBridgeReady` / `GlassBridgeReady` / `SyringeBridgeReady` / `SessionBridgeReady` / `SessionTickBridgeReady`。`ApplyGlassOnce` / `InvokeApplyGlass` / `RecoverBridges`。
+- `Resources/Embedded/`：三张 26×138 RGBA PNG（metalSplinter.png 1396 B＝`贴图\金属碎片v2.png`、glassSplinter.png 1447 B＝`贴图\玻璃碎片v2.png`、stalactiteSplinter.png 1769 B），csproj 以逻辑名 `eso.metal.png`、`eso.glass.png`、`eso.stalactite.png` 内嵌。
+- `贴图/`：原件副本与说明（不参与构建）。
+- `src/EmbeddedShrapnelOverhaul.csproj`、`README.md`、`CHANGE.md`。
 
 ## 不变量
 
-1. 分布的数值与材质概率（GroundGlass 3–5 玻璃；Lightbulb 2–4 玻璃；Bullet 4–5 金属；SmallBullet 1–2 金属；MineExplosion 4–5 金属 .6/木 .2/玻璃 .2；DynamiteExplosion 4–5 木；TurretExplosion 4–5 金属 .8/木 .1/玻璃 .1；GenericExplosion 4–5 三材质各 1/3；Syringe 1 金属；Stalactite 1–2 钟乳石，只在普通钟乳石命中实际扣除 ≥15 点肌肉健康度后，再过 70% 概率判定）；**每肢体上限 `ShrapnelState.MaxShrapnel = 15`**，达到后不再累加。
-2. 碎片累加（`limb.shrapnel += num`）；木材质保留原版碎片贴图，金属/玻璃/钟乳石替换成内嵌贴图。钟乳石破片只在普通 `stalactite` 的命中实际扣除了 ≥15 点 `muscleHealth` 后，按 70% 概率给出 1–2 片，不额外扣任何生命值。
-3. 现代补丁的原方法挂点、参数名须与原方法一致（`GroundGlass.OnCollisionEnter2D(Collision2D collision)`、`CustomItemBehaviour.Update()`、`TurretScript.Shoot(FireInfo info)`、`SyringeMinigame.Update(List<RaycastResult> uiCasts)`、`WorldGeneration.CreateExplosion(ExplosionParams param)`、`DamagingCrate.OnCollisionEnter2D(Collision2D collision)`）。
-4. `ShrapnelNetwork` 的频道名、消息字节、枚举 `ShardSource` 的值保持稳定（1.2.2 追加 `SmallBullet = 9`、1.2.6 追加 `Stalactite = 10`，旧值未改）；`ShrapnelVisualCategory` 1.2.6 追加 `Stalactite = 3`，旧值 Wood0/Glass1/Metal2 未改；客机白名单与状态过滤需同步接受新值。
-5. `bin/`、`obj/` 为生成物，不提交。
+1. 分布数值（不可改）：GroundGlass 3–5 玻璃；Lightbulb 2–4 玻璃；Bullet 4–5 金属；SmallBullet 1–2 金属；MineExplosion 4–5 金属 .6/木 .2/玻璃 .2；DynamiteExplosion 4–5 木；TurretExplosion 4–5 金属 .8/木 .1/玻璃 .1；GenericExplosion 4–5 木/金属/玻璃各 1/3；Syringe 1 金属；Stalactite 1–2 钟乳石。每肢上限 15。
+2. 钟乳石只认 `BuildingEntity.id == "stalactite"`；`beforeMuscle - afterMuscle >= 15` 才进入 70% 判定；不额外扣生命。
+3. 客机来源白名单只含 GlassStep / Bulb / Gunshot / LightGunshot / Needle / Stalactite；爆炸由主机自己判定。客机永不本地随机。
+4. 软依赖隔离：除 `TogetherGateway.cs` 外任何类型（含类级 `[HarmonyPatch]`）不得引用 Together / LiteNetLib 类型或 `typeof` 它们；未装 Together 时单机可用。
+5. 游戏挂点方法/参数名保持：`GroundGlass.OnCollisionEnter2D(Collision2D)`、`CustomItemBehaviour.Update()`、`TurretScript.Shoot(FireInfo)`、`SyringeMinigame.Update(List<RaycastResult>)`、`WorldGeneration.CreateExplosion(ExplosionParams)`、`DamagingCrate.OnCollisionEnter2D(Collision2D)`、`ShrapnelMinigame.Start/Update`、`MinigameBase.EndMinigame`。
+6. Together 主机桥接目标：`TrapClaim.ApplyBoomLimb(Limb,ExplosionParams,bool)`、`TrapClaim.ApplyGlassLimb(Limb)`、`TurretScript_Shoot_MultiplayerPatch.Stolen_ShootApplyDamageLimb(Limb,bool)`、`MinigameBase_EndMinigame_MultiplayerPatch.Server_SyringMinigame_BrokeNeedle()`、`MinigameMPManager+ShrapnelMinigameSession.Init`。
+7. `bin/`、`obj/` 是生成物，不交付、不复制进 dist。
+8. **联机布局内下标的位置由 Together 的 `shrapnel_locations` 包控制**：在线不要每帧把 `0xFF`/已拔出片压到 `y=9000`——会与 0.065 秒的位置包互搏，触发 Together 的 `last_packet_was_a_change` 让拔片音效不停，并可能让迟到客机本地计数为 0 直接关掉小游戏。只隐藏 `i >= layout.Length` 的多余克隆片（`HideOutsideLayout`）。
 
-## 构建
-
-仓库根目录下：
+## 构建与检查
 
 ```powershell
-dotnet build "src\外部mod\Embedded Shrapnel Overhaul\Embedded Shrapnel Overhaul.csproj" -c Release --nologo -m:1 -nodeReuse:false -p:GameDir="E:\Steam\steamapps\common\Casualties Unknown" -p:DeployOnBuild=false
+dotnet build "E:\临时\Embedded Shrapnel Overhaul\src\EmbeddedShrapnelOverhaul.csproj" -c Release --nologo -m:1 -nodeReuse:false
 ```
 
-工作区副本 `E:\临时\Embedded Shrapnel Overhaul\src\Embedded Shrapnel Overhaul.csproj` 用自己的绝对路径引用（额外含 UI/ImageConversion 等引用），同样可独立编译。
-
-## 检查要点
-
-改完清 `bin`/`obj` 全量重编，Release 0 警告 0 错误；产物含三个 PNG 图像块与 `metalSplinter.png` / `glassSplinter.png` / `stalactiteSplinter.png` 资源名。游戏内重点看日志 `patched:` 是否列出上面现代挂点（含 `DamagingCrate.OnCollisionEnter2D`）+ `MinigameBase.EndMinigame`，以及 `Together.TrapClaim.ApplyBoomLimb`、`Together.TrapClaim.ApplyGlassLimb`、`Together.TurretScript_Shoot_MultiplayerPatch.Stolen_ShootApplyDamageLimb`、`Together.MinigameBase_EndMinigame_MultiplayerPatch.Server_SyringMinigame_BrokeNeedle`、`Together.MinigameMPManager+ShrapnelMinigameSession.Init`；再验无 Together 单机加载、踩玻璃只出玻璃且能累加、各爆炸来源分布、普通钟乳石命中且肌肉扣除 ≥15 点才进 70% 判定留 1–2 片钟乳石破片且不额外扣血、扣除 <15 点或冰钟乳石不触发、拔出（含 6–15 片与新贴图）、15 上限、联机两端同步。中文字符的 C# 文件只能经 Python 读写；当前 `.cs` 为纯英文标识与注释。
+- 产物 `src\bin\Release\netstandard2.1\Embedded Shrapnel Overhaul.dll`，复制到 `dist\Embedded Shrapnel Overhaul\Embedded Shrapnel Overhaul.dll` 并部署到客机/专服 `BepInEx\plugins\Embedded Shrapnel Overhaul.dll`。
+- 改完清 `bin`/`obj` 重编，必须 0 警告 0 错误；用 Mono.Cecil 核对程序集/版本/`BepInPlugin`、三张 PNG 内嵌哈希、9 个挂点、只有 `TogetherGateway` 引用 Together/LiteNetLib 类型、DLL 不含旧 GUID/旧频道。
+- 现行 1.0.2 最终 DLL（玻璃/金属 v2 贴图 + 拔片显示/音效修复）：55296 B，SHA256 `CF8599522614C12598187B8884CE06D3E567158F3715086CF34D26FDDC137511`；Together 5.5.9 嵌套 `ShrapnelMinigameSession.FixedUpdate()` 已由 Cecil 核对存在。此前 1.0.1 55296 B / `631A1E15…`、1.0.0 修复版 54784 B / `940CE317…` 已被替代。
+- 源码相似度（相对旧版 1.2.6）当前自查：全量规范化原始字符相似度 4.3%；token 5-gram Jaccard 0.149（旧覆盖 26.7% / 新覆盖 25.1%）；8-gram Jaccard 0.089；12-gram 0.048；单文件最高原始 0.16（`TogetherGateway.cs` 0.52 因共用 Together API）。以后改动不要回退成旧版结构/命名。
+- 实机验收项见 `README.md`；当前 1.0.2 修复待梦角实机复测。

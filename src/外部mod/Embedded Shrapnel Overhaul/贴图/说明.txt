@@ -1,0 +1,19 @@
+破片贴图（Embedded Shrapnel Overhaul 1.0.1 重写版）
+
+本目录是贴图原件与说明；实际内嵌资源在 ..\Resources\Embedded\（源文件名）并以逻辑名嵌入 DLL。
+三张内嵌破片贴图均为 26×138 RGBA 8-bit 标准 PNG，CRC 正常。
+
+原版破片_shrapnelPiece.png
+  游戏原版破片贴图（Texture2D shrapnelPiece），26×138，来自游戏资源 resources.assets（pathID 765）；破片小游戏默认贴图，木材质/原版碎片用的就是它。
+
+玻璃碎片v2.png（1.0.1 起使用）
+  玻璃碎片新贴图。源文件 Resources\Embedded\glassSplinter.png（1447 B，SHA256 FF2B131E…DD4CB98E），DLL 内嵌逻辑名 eso.glass.png。
+  旧版为 新玻璃碎片.png / Resources\Embedded\glassSplinter.png（1515 B，已不再内嵌）。
+
+金属碎片v2.png（1.0.1 起使用）
+  金属碎片新贴图。源文件 Resources\Embedded\metalSplinter.png（1396 B，SHA256 5E4001EE…31DB0CD0），DLL 内嵌逻辑名 eso.metal.png。
+  旧版为 新金属碎片.png / Resources\Embedded\metalSplinter.png（1071 B，已不再内嵌）。
+
+钟乳石破片.png
+  钟乳石破片贴图。源文件 Resources\Embedded\stalactiteSplinter.png（1769 B，SHA256 A03F2572…A41B3275），DLL 内嵌逻辑名 eso.stalactite.png；
+  普通钟乳石（stalactite）坠落命中且实际扣除 ≥15 点肌肉健康度的肢体按 70% 概率留下 1–2 片时使用。

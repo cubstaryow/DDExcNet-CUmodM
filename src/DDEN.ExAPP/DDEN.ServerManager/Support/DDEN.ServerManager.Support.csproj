@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><AssemblyName>DDEN.ServerManager.Support</AssemblyName><Version>0.1.11-alpha</Version></PropertyGroup>
+  <ItemGroup><EmbeddedResource Include="en.json" LogicalName="DDEN.ServerManager.Support.en.json" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="../../../DDEN.Shared/DDEN.Shared.csproj" /></ItemGroup>
+  <ItemGroup><Compile Include="../../../DDEN.Shared/Core/StaticFlag.cs" Link="StaticFlag.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../ExText.cs" Link="ExText.cs" /></ItemGroup>
+</Project>

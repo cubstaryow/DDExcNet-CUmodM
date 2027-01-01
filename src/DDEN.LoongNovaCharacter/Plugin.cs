@@ -13,7 +13,7 @@ namespace DDEN.LoongNovaCharacter
     public sealed class LoongNovaCharacterPlugin : BaseUnityPlugin
     {
         public const string Guid = "com.dden.loongnovacharacter";
-        public const string Version = "0.1.26";
+        public const string Version = "0.1.27";
 
         internal static bool AutoUnlockRecipes = true;
         internal static bool UnchippedInSinglePlayer = true;
@@ -44,7 +44,7 @@ namespace DDEN.LoongNovaCharacter
             _creatureKillMoodEntry = Config.Bind("Rules", "CreatureKillMoodReward", 5f,
                 "龙裔在附近时击杀普通活体生物的完整心情奖励（长老另有 +40 专属奖励；0=关闭）。");
             _negativeMoodLossEntry = Config.Bind("Rules", "NegativeMoodLossFactor", 0.5f,
-                "龙裔负面心情损失倍率（默认 0.5，即只掉原版一半；0=不掉，1=原版）；心情下限固定为 50。");
+                "龙裔负面心情损失倍率（默认 0.5，即只掉原版一半；0=不掉，1=原版）；心情下限固定为 -50（原版范围为 -100~100）。");
             AutoUnlockRecipes = _autoUnlockRecipesEntry.Value;
             UnchippedInSinglePlayer = _unchippedEntry.Value;
             DragonTuning.OrdinaryMoodGainMultiplier = Mathf.Clamp(_ordinaryMoodGainEntry.Value, 0f, 1f);

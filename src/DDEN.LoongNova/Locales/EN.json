@@ -39,7 +39,7 @@
     "dden.loongnova.demolition-round": "DDArsenal-Pear Blossom Needle Round",
     "dden.loongnova.demolition-rounddsc": "Dedicated sniper-cannon ammunition, one shot per item. Fires 30 pellets, each dealing base structure damage 200 and creature damage 25; full charge deals 1000/125 per pellet. Spread is 20° to either side. Damage increases after 1 second, reaching ×5 at 3 seconds. Pierces multiple non-infinite-rock tiles (about 8 tiles of ordinary rock at full charge) with a small tip micro-burst, dropping copper ore, ilmenite and merged scrap metal.",
     "dden.loongnova.explosive-round": "DDArsenal-Explosive Round",
-    "dden.loongnova.explosive-rounddsc": "Impact-detonated sniper-cannon ammunition, one shot per item. Explodes immediately on impact with a 12-tile radius, dealing 400 damage to non-player creatures and 500 to structures and destroying ordinary tiles. Players suffer concussion without direct limb or brain damage. No safety fuse; charge does not increase blast damage or radius.",
+    "dden.loongnova.explosive-rounddsc": "High-explosive round for the Charge Sniper Cannon (1 per item). Detonates immediately on impact with Dynamite-grade 2000 base blast damage (+250 direct hit) across a 12-tile tiered radius: full damage in the core, tapering to 45% at the edge, and 35% through cover. Terrain is cleared precisely by block health (infinirock and indestructible alloy shield behind them). Respects multiplayer friendly-fire settings; close-range blasts deal controllable self-damage. Charging does not increase damage or radius.",
     "dden.loongnova.drill-round": "DDArsenal-Boring Round",
     "dden.loongnova.drill-rounddsc": "Dedicated sniper-cannon ammunition, one shot per item. Bores a 4×4-tile passage up to 150 tiles along the shot direction without mineral drops. Stops at infinite rock; other tiles can be destroyed. Does not directly damage creatures; charge does not increase its range.",
     "dden.loongnova.spatial-drain-round": "DDArsenal-Spatial Drain Round",
@@ -91,7 +91,7 @@
     "dden.loongnova.material-storage-crate-v2": "DDArsenal-Material Storage Crate v2",
     "dden.loongnova.material-storage-crate-v2dsc": "An upgraded dedicated material container rebuilt from a DDArsenal Supply Crate and Dual-Space Components, delivering battery-free stasis, infinite durability, expanded capacity, extreme weight reduction, and enhanced thigh protection.",
     "dden.loongnova.utility-drone": "DDArsenal-General Utility Drone",
-    "dden.loongnova.utility-dronedsc": "A forearm-mounted general utility companion drone that provides point lighting, pathfinds within 10 tiles to pick up ground items and auto-merge scrap (ignoring player-dropped items), scans 20 tiles and pursues enemies within 15-tile sight in Sentry mode, or follows the cursor up to 18 tiles with wide-range lighting in Illumination mode. Built-in 18u cargo bay (8u/item; 100% weight reduction when powered, 50% when unpowered).\nMode switch: click the worn slot badge or middle-click while hovering (Hover Follow / Item Pickup / Sentry / Illumination / Off)."
+    "dden.loongnova.utility-dronedsc": "A forearm-mounted general utility companion drone that provides point lighting, pathfinds within 10 tiles to pick up ground items and auto-merge scrap (ignoring player-dropped items), scans 20 tiles and pursues enemies within 15-tile sight in Sentry mode, or follows the cursor up to 36 tiles with wide-range lighting in Illumination mode. Built-in 18u cargo bay (8u/item; 100% weight reduction when powered, 50% when unpowered).\nMode switch: click the worn slot badge or middle-click while hovering (Hover Follow / Item Pickup / Sentry / Illumination / Off)."
   },
   "other": {
     "dden.loongnova.fluidSlots": "Slot {0}/{1} (max {2}) · {3} {4}mL / total {5}mL of {6}mL",
@@ -215,7 +215,7 @@
     "dden.loongnova.bioCard": "Dedicated round · 1/750\nOne projectile · Full charge ×4",
     "dden.loongnova.cannonEmpty": "Magazine: 0/1. Accepts dedicated DDArsenal ammunition.",
     "dden.loongnova.legacyCannonCell": "Legacy Dragonheart Energy Card awaiting removal. Eject it first; this weapon now uses dedicated ammunition.",
-    "dden.loongnova.explosiveCard": "Impact blast · Radius 12 tiles\nCreature damage 400 · Concussion",
+    "dden.loongnova.explosiveCard": "HE round · 12-tile radius\n2000 dmg (+250 direct) · Precision blast / Self-risk",
     "dden.loongnova.explosiveRecipe": "DDArsenal-Casing ×1, Dynamite ×1, Scrap Sheet ×1. Requires 100 Dragonization units. Produces one 0.5u round.",
     "dden.loongnova.drillCard": "Bores up to 150 tiles\n4×4 passage · Infinite rock blocks",
     "dden.loongnova.breachCard": "24-block radius-tile trap clearance\nRecovers traps · Opens hatches",
@@ -327,7 +327,7 @@
     "dden.loongnova.neural-resilience-fluiddsc": "Unknown medical plasma, indigo-violet in color. Drinking or injecting it directly may cause unknown consequences; special processing is advised before use.",
     "dden.loongnova.rawPlasmaBuffName": "Raw Dragon Plasma Aftereffect",
     "dden.loongnova.rawPlasmaBuffDescription": "Unprocessed foreign dragon plasma is spreading through your body. An indescribable, unsettling sensation is taking hold...",
-    "dden.loongnova.utilityDroneCard": "Forearm Companion · Hover/Pickup/20t Sentry/18t Light\n18u Bay (8u/item) · 100% Powered / 50% Unpowered Reduction",
+    "dden.loongnova.utilityDroneCard": "Forearm Companion · Hover/Pickup/20t Sentry/36t Light\n18u Bay (8u/item) · 100% Powered / 50% Unpowered Reduction",
     "dden.loongnova.utilityDroneRecipe": "INT 18\nLN-Compute Chip ×2, LN-Electromagnetic Drive Component ×2, LN-Energy Component ×1, LN-Quantum Data Register ×1, LN-Heavy Engineering Component ×2. Requires 100 Dragonization units. Produces 1.",
     "dden.loongnova.statusDroneActive": "Drone Status: Deployed",
     "dden.loongnova.statusDroneInactive": "Drone Status: Docked",

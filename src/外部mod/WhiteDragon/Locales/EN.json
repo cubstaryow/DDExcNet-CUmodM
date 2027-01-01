@@ -1,0 +1,22 @@
+{
+  "name": "White Dragon",
+  "description": "A dragon of pure white.",
+  "traits": [
+    "[Small and Nimble] Your small, agile frame increases movement and jump speed by 15%.",
+    "[Night Vision] Your eyes are more sensitive to light.",
+    "[Iron Will] Your mind is resilient.",
+    "[Pristine White] You never get dirty.",
+    "[Pursuit of Wisdom] Intelligence grows 40% faster up to level 22. Strength and Resilience grow 20% slower.",
+    "[Meat Lover] Meat restores Breath and improves mood. Other foods are 60% as filling. Chocolate grants extra mood.",
+    "[Draconic Metabolism] You gain half as much sickness, maintain a steadier weight, and need 20% less food and water.",
+    "[Weak Strength] You deal 25% less melee damage, use 10% less stamina and recover stamina 20% faster.",
+    "[Breath] Stores up to 100. Recover 0.1 per second while awake or 0.3 while asleep.",
+    "[Dragonfire] Press L by default to spend 30 Breath and summon dragonfire. Each level from 20 to 22 reduces the five-minute base cooldown by 10% of its original duration.",
+    "[Dragonfire Mastery] While held, dragonfire decays 10% slower at INT 12, costs 10% less durability per shot at INT 15 and shines 15% brighter at INT 18."
+  ],
+  "breath": "Breath",
+  "exhausted": "You need 30 Breath to summon dragonfire.",
+  "flameName": "Dragonfire",
+  "flameDescription": "Hold for warmth and cooking, or drop it on the ground. Left-click while holding it to breathe fire.\nEach shot deals 120 damage, travels up to 120 tiles and costs 1% durability, or 0.9% for a White Dragon with at least 15 INT. Decays 10 times faster when wet.",
+  "summary": "Dragonfire [{0}]   {1} s base cooldown"
+}

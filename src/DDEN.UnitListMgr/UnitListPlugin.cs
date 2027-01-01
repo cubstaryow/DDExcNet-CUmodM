@@ -7,9 +7,9 @@ using UnityEngine;
 
 namespace DDEN.UnitListMgr
 {
-    [BepInPlugin(Guid, "DDEN Unit List Manager", "1.0.0")]
+    [BepInPlugin(Guid, "DDEN Unit List Manager", "1.1.0")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.SoftDependency)]
-    public sealed class UnitListPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion, IDdenModuleActivity, IDdenConfigPolicy, IDdenConfigPresentation, IDdenConfigAvailability
+    public sealed partial class UnitListPlugin : BaseUnityPlugin, IDdenModule, IDdenModuleVersion, IDdenModuleActivity, IDdenConfigPolicy, IDdenConfigPresentation, IDdenConfigAvailability
     {
         public const string Guid = "com.dden.unitlistmgr";
         internal static LogChannel Log;
@@ -32,29 +32,31 @@ namespace DDEN.UnitListMgr
         internal static string QuickKeyLabel { get; private set; } = "F8";
         internal string ArmedEntityId { get; private set; }
         internal int ArmedEntityCount { get; private set; } = 1;
-        internal bool IsArmed => !string.IsNullOrWhiteSpace(ArmedEntityId);
+        internal bool IsArmed => _block != 0 || !string.IsNullOrWhiteSpace(ArmedEntityId);
         internal void ArmEntity(string id, int count)
         {
             if (string.IsNullOrWhiteSpace(id)) return;
+            _block = 0;
             ArmedEntityId = id.Trim();
             ArmedEntityCount = Math.Max(1, Math.Min(SpawnRules.MaxEntityCount, count));
         }
         internal void ClearArmed()
         {
+            _block = 0;
             ArmedEntityId = null;
             ArmedEntityCount = 1;
         }
 
         public string Id => "unitlistmgr";
         public string DisplayName => T("物品工具", "Item tools");
-        public string Version => "1.0.0-beta";
+        public string Version => "1.1.0-beta";
         public string Summary => T("物品/单位生成、属性与快捷轮盘 · 实验性", "Item & entity catalog, properties and quick wheel · Experimental");
         public bool Ready => true;
         public bool IsRunning => _radial || _service.Busy;
         public string MinimumManagerVersion => "2.0.0";
-        public string TestedManagerVersion => "2.1.4";
+        public string TestedManagerVersion => "2.2.0";
         public string MinimumSharedVersion => "2.0.1";
-        public string TestedSharedVersion => "2.0.1";
+        public string TestedSharedVersion => "2.1.0";
         public int RequiredSharedApiVersion => DdenApi.Version;
         public IEnumerable<ConfigEntryBase> ConfigEntries => Config.Entries();
         public bool CanEditConfig(ConfigEntryBase entry, bool normallyInteractive) => normallyInteractive && ConfigUnavailableReason(entry) == null;
@@ -123,12 +125,15 @@ namespace DDEN.UnitListMgr
             for (int i = 0; i < Math.Min(8, ids.Length); i++) _slots[i] = ids[i].Trim();
         }
         private void SaveSlots() => _favorites.Value = string.Join("|", _slots);
-        public void DrawPage(Rect area) => _view.Draw(area);
+        public void DrawPage(Rect area) => DrawCatalog(area);
         public bool DrawSettings(Rect area) => false;
 
         private void Update()
         {
             _service.Tick();
+            if (_block != 0 && (_catalogWorld != WorldGeneration.world ||
+                Input.GetKeyDown(KeyCode.Escape) && !DdenHub.AnyPanelVisible && !_panelWasVisible)) ClearArmed();
+            _panelWasVisible = DdenHub.AnyPanelVisible;
             if (IsArmed && (SpawnService.LocalBody == null || !SpawnService.LocalBody.alive)) ClearArmed();
             if (!Application.isFocused)
             {
@@ -149,10 +154,12 @@ namespace DDEN.UnitListMgr
                         if (camera != null && camera.orthographic)
                         {
                             Vector3 world = camera.ScreenToWorldPoint(Input.mousePosition);
+                            if (_block != 0 && (UIUtil.IsPointerOverUIElement() || PauseHandler.paused)) return;
                             _service.Submit(new SpawnRequest {
+                                Protocol = _block == 0 ? 1 : 2, BlockId = _block,
                                 RequestId = System.Guid.NewGuid().ToString("N"),
-                                ItemId = ArmedEntityId,
-                                IsEntity = true,
+                                ItemId = _block == 0 ? ArmedEntityId : "block:" + _block,
+                                IsEntity = _block == 0,
                                 AtCursor = true,
                                 DefaultOnly = true,
                                 Count = ArmedEntityCount,
@@ -267,6 +274,7 @@ namespace DDEN.UnitListMgr
             {
                 float scale = ToastScale();
                 GUI.matrix = Matrix4x4.identity;
+                if (_block != 0) { DrawBlockPreview(); return; }
                 var entry = Catalog.TryGetEntity(ArmedEntityId, out var e) ? e : null;
                 Color accent = entry != null ? EntityAccent(entry.Kind) : DdenUI.Accent;
                 string tag = entry != null ? KindLabel(entry.Kind) : T("单位", "Entity");

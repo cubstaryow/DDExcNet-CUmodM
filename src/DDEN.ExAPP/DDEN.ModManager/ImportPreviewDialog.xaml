@@ -109,11 +109,17 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock x:Name="PkgTitleText" Text="-" FontSize="15" FontWeight="SemiBold" />
-                            <Border x:Name="PkgKindBadge" Background="{DynamicResource BgSelectedBrush}" BorderBrush="{DynamicResource AccentCyanBrush}" BorderThickness="1" CornerRadius="3" Padding="8,2" Margin="10,0,0,0">
-                                <TextBlock x:Name="PkgKindText" Text="-" FontFamily="{StaticResource MonoFont}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" />
-                            </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock x:Name="PkgTitleText" Text="-" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="520" />
+                                <Border x:Name="PkgVersionDeltaBadge" Visibility="Collapsed" Background="{DynamicResource BgSelectedBrush}" BorderBrush="{DynamicResource AccentMintBrush}" BorderThickness="1" CornerRadius="3" Padding="7,2" Margin="9,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="PkgVersionDeltaText" Text="" FontFamily="{StaticResource MonoFont}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentMintBrush}" />
+                                </Border>
+                                <Border x:Name="PkgKindBadge" Background="{DynamicResource BgSelectedBrush}" BorderBrush="{DynamicResource AccentCyanBrush}" BorderThickness="1" CornerRadius="3" Padding="8,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="PkgKindText" Text="-" FontFamily="{StaticResource MonoFont}" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" />
+                                </Border>
+                            </StackPanel>
+                            <TextBlock x:Name="PkgSubtitleText" Text="" FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" Visibility="Collapsed" />
                         </StackPanel>
                         <TextBlock x:Name="PkgStatsText" Grid.Column="1" Text="0 文件" FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
                     </Grid>
@@ -132,7 +138,7 @@
             </Border>
 
             <!-- 3: Granular Deployment Options -->
-            <Border Grid.Row="3" Background="{DynamicResource BgNavBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="0,0,0,1" Padding="14,9">
+            <Border x:Name="OptionsBar" Grid.Row="3" Background="{DynamicResource BgNavBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="0,0,0,1" Padding="14,9">
                 <WrapPanel Orientation="Horizontal">
                     <CheckBox x:Name="OptCoreCheck" Content="部署 BepInEx 核心与 Doorstop 引导" Margin="0,2,18,2" Checked="OnOptionChanged" Unchecked="OnOptionChanged" />
                     <CheckBox x:Name="OptPluginsCheck" Content="部署 Plugins / Patchers 模组" Margin="0,2,18,2" Checked="OnOptionChanged" Unchecked="OnOptionChanged" />
@@ -155,7 +161,10 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="目标文件部署清单预览（可勾选/取消以忽略单个文件）" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="目标文件部署清单预览（可勾选/取消以忽略单个文件）" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="TargetPrefixText" Text="" FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,0" Visibility="Collapsed" />
+                        </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock x:Name="FileSelectionCountText" Text="0/0 已选" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{DynamicResource AccentCyanBrush}" Margin="0,0,10,0" VerticalAlignment="Center" />
                             <Button Style="{StaticResource SciFiButtonStyle}" Content="全选" Padding="7,2" FontSize="11" Margin="0,0,5,0" Click="OnSelectAllFilesClick" />
@@ -194,16 +203,16 @@
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="96" />
+                                            <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <CheckBox Grid.Column="0" IsChecked="{Binding IsIncluded, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,8,0" Click="OnMappingFileCheckClick" />
-                                        <Border Grid.Column="1" Background="{DynamicResource BgSelectedBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="2" Padding="5,1" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Category}" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="{DynamicResource AccentCyanBrush}" />
+                                        <Border Grid.Column="1" Width="88" Margin="0,0,8,0" Visibility="{Binding CategoryColVisibility}" Background="{DynamicResource BgSelectedBrush}" BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="2" Padding="5,1" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Category}" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="{DynamicResource AccentCyanBrush}" TextTrimming="CharacterEllipsis" />
                                         </Border>
-                                        <TextBlock Grid.Column="2" Text="{Binding TargetRelPath}" FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2" Text="{Binding DisplayPath}" FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="3" Text="{Binding SizeText}" FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" Margin="10,0" VerticalAlignment="Center" />
                                         <Border Grid.Column="4" Background="{Binding ActionBg}" BorderBrush="{Binding ActionBorder}" BorderThickness="1" CornerRadius="2" Padding="6,1" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding ActionLabel}" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="{Binding ActionFg}" />

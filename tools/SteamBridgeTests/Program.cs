@@ -199,12 +199,18 @@ finally { foreach (var client in clients) client.Stop(); server.Stop(); }
 }
 string game = args[0];
 using var mp = AssemblyDefinition.ReadAssembly(Path.Combine(game, "BepInEx/plugins/Together/CasualtiesMP.dll"));
-Check(MpAdapter.ReviewedBuild(mp.MainModule.Mvid.ToString("D")), "audited build");
-Check(MpAdapter.ReviewedBuild("b3b58466-cc0d-42b6-910c-d744dd135db2")
-    && MpAdapter.ReviewedBuild("bc7fb9ce-a635-410e-87b8-006459d9580a")
-    && MpAdapter.ReviewedBuild("a7ff0e26-0642-4ca2-92d6-660abe5130ce")
-    && MpAdapter.ReviewedBuild("d98d46bf-d556-4f1d-8163-0a97ad081a09")
-    && !MpAdapter.ReviewedBuild(System.Guid.NewGuid().ToString()), "only audited MP binaries accepted");
+string mpMvid = mp.MainModule.Mvid.ToString("D");
+string reviewed = TogetherContracts.ReviewedVersion(mpMvid);
+Check(reviewed != null && reviewed == mp.Name.Version.ToString(3),
+    $"Unreviewed or mismatched Together bridge build {mp.Name.Version} (MVID {mpMvid})");
+Check(TogetherContracts.ReviewedVersion("b3b58466-cc0d-42b6-910c-d744dd135db2") == "5.5.5"
+    && TogetherContracts.ReviewedVersion("bc7fb9ce-a635-410e-87b8-006459d9580a") == "5.5.6"
+    && TogetherContracts.ReviewedVersion("a7ff0e26-0642-4ca2-92d6-660abe5130ce") == "5.5.8"
+    && TogetherContracts.ReviewedVersion("d98d46bf-d556-4f1d-8163-0a97ad081a09") == "5.5.9"
+    && TogetherContracts.ReviewedVersion("471e82bf-11b1-410d-b252-0ec5f1c422ec") == "5.5.11"
+    && TogetherContracts.ReviewedVersion(System.Guid.NewGuid().ToString()) == null, "only audited MP binaries accepted");
+if (reviewed == "5.5.11") TogetherContracts.Check5511(mp.MainModule, Check);
+Console.WriteLine($"Together bridge contract checks: {reviewed} ({mpMvid})");
 TypeDefinition T(string name) => mp.MainModule.Types.Single(t => t.FullName == "Together." + name);
 foreach (var pair in new[] { ("BasePlayer","ServerCreatePlayer"), ("Net","ValidateNewClientHandshake"), ("Multiplayer","GetClientConnectIntroductionPacket"), ("Multiplayer","GetModGUIDs"), ("KSteam","CheckSteam"), ("KSteam","Server_UpdateLobbyData"), ("TransportLiteNetLib","OnWantToConnect"), ("TransportSteamworks","OnWantToHostLobby"), ("TransportSteamworks","OnWantToJoinLobby") })
     Check(T(pair.Item1).Methods.Count(m => m.Name == pair.Item2) == 1, "unique integration entry " + pair.Item2);
@@ -218,7 +224,7 @@ Check(T("ScavPlayer").Methods.Count(m => m.Name == "GetPersistentId") == 1, "uni
 Check(T("ScavPlayer").Fields.Single(f => f.Name == "SteamId").FieldType.FullName == "System.UInt64", "save identity field");
 Check(T("UIMainMenu").Fields.Single(f => f.Name == "_USE_STEAM_MENU").FieldType.FullName == "System.Boolean", "local menu toggle contract");
 Check(T("UIMainMenu").Methods.Single(m => m.Name == "_GUI__DirectConnect").Parameters.Single().ParameterType.FullName == "UnityEngine.Rect", "local menu drawing contract");
-using var plugin = AssemblyDefinition.ReadAssembly(Path.GetFullPath("src/DDEN.ExAPP/DDEN.SteamBridge/bin/Release/DDEN.SteamBridge.dll"));
+using var plugin = AssemblyDefinition.ReadAssembly(Path.GetFullPath("src/DDEN.ExAPP/DDEN.ServerManager/SteamBridge/bin/Release/DDEN.SteamBridge.dll"));
 Check(!plugin.MainModule.AssemblyReferences.Any(a => a.Name == "CasualtiesMP"), "no MP hard reference");
 string qolPath = Path.Combine(game, "BepInEx/plugins/QoL.Unknown.dll");
 if (!File.Exists(qolPath)) qolPath = Path.Combine(game, "BepInEx/plugins/QoL Unknown.dll");
@@ -252,7 +258,7 @@ Check(T("SaveSystem_LoadGame_MultiplayerPatch").Fields.Any(f => f.Name == "force
 Check(T("SaveSystem_LoadGame_MultiplayerPatch").Methods.Single(m => m.Name == "Prefix").Parameters.Single().ParameterType.FullName == "System.Boolean&", "root load state signature");
 Check(T("ServerMain").Methods.Count(m => m.Name == "FixedUpdate") == 1, "dedicated dummy cleanup entry");
 Check(T("ScavPlayer").Fields.Any(f => f.Name == "body") && T("ScavPlayer").Fields.Any(f => f.Name == "ClientIdToPlayerDict"), "dedicated save body lookup contract");
-using (var support = AssemblyDefinition.ReadAssembly(Path.GetFullPath("src/DDEN.ExAPP/DDEN.ServerManager.Support/bin/Release/DDEN.ServerManager.Support.dll")))
+using (var support = AssemblyDefinition.ReadAssembly(Path.GetFullPath("src/DDEN.ExAPP/DDEN.ServerManager/Support/bin/Release/DDEN.ServerManager.Support.dll")))
     Check(!support.MainModule.AssemblyReferences.Any(a => a.Name == "CasualtiesMP" || a.Name.Contains("QoL")), "dedicated adapter has no MP or QoL hard reference");
 Console.WriteLine($"PASS {count} bridge checks; loopback {(args.Contains("--skip-loopback") ? "SKIPPED (environment blocks UDP)" : "exercised")}; no Steam API/game started.");
 

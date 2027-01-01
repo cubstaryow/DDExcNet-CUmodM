@@ -192,7 +192,7 @@ internal static class RevivalChecks
         {
             using var stream=((EmbeddedResource)assembly.MainModule.Resources.Single(r=>r.Name.EndsWith("."+file))).GetResourceStream();
             using var memory=new MemoryStream();stream.CopyTo(memory);
-            check(memory.ToArray().SequenceEqual(File.ReadAllBytes(Path.Combine(root,"src/DDEN.LoongNova/images",file))),
+            check(memory.ToArray().SequenceEqual(File.ReadAllBytes(Path.Combine(root,"src/DDEN.LoongNova/Resources/images",file))),
                 "The build must embed the user's exact untouched artwork: "+file);
         }
         var fire=types.Single(t=>t.Name=="CannonRevival").Methods.Single(m=>m.Name=="Fire").Body.Instructions;

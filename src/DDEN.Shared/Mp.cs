@@ -18,28 +18,15 @@ namespace DDEN.Shared
         {
             try
             {
-                if (read == null)
-                {
-                    const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
-                    var type = Reflect.Type(typeName);
-                    var getter = type?.GetProperty(name, flags)?.GetGetMethod(true);
-                    if (getter != null)
-                        read = (Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>), getter);
-                    else
-                    {
-                        var field = type?.GetField(name, flags);
-                        if (field?.FieldType != typeof(bool)) return null;
-                        read = () => (bool)field.GetValue(null);
-                    }
-                }
-                return read();
+                read ??= StaticFlag.Bind(Reflect.Type(typeName), name);
+                return read?.Invoke();
             }
             catch { return null; }
         }
         public static bool TogetherReady => Compat.PluginLoaded("CasualtiesMP")
             && Flag(ref _initialized, "Together.Plugin", "SUCCESFULLY_INITIALIZED") == true
             && Flag(ref _forceDisabled, "Together.Plugin", "FORCE_DISABLE_MP_MOD") == false;
-        public static bool CoreReady => CoreAvailable && BridgeReady;
+        public static bool CoreReady => CoreAvailable && ReceiversInstalled;
 
         private static object Bridge(string method, Type[] types, params object[] args)
         {
@@ -56,7 +43,8 @@ namespace DDEN.Shared
             object result = call.Invoke(null, args);
             return call.ReturnType == typeof(void) ? (object)true : result;
         }
-        public static bool BridgeReady => TogetherReady && Compat.PluginLoaded("net.cucorelib") && Flag(ref _bridgeReady, "CUCoreLib.Networking.MultiplayerApi", "BridgeReceiversInstalled") == true;
+        private static bool ReceiversInstalled => Flag(ref _bridgeReady, "CUCoreLib.Networking.MultiplayerApi", "BridgeReceiversInstalled") == true;
+        public static bool BridgeReady => TogetherReady && Compat.PluginLoaded("net.cucorelib") && ReceiversInstalled;
         public static bool CoreAvailable
         {
             get
@@ -156,81 +144,6 @@ namespace DDEN.Shared
         {
             try { return Bridge("RequestServer", new[] { typeof(string), typeof(object), typeof(Action<JToken>), typeof(bool) }, channel, payload, onResponse, true) is bool sent && sent; }
             catch (Exception ex) { Log.Debug($"RequestServer('{channel}') 失败：{ex.Message}"); return false; }
-        }
-
-        /// <summary>主机的“无芯片”裁决源：世界中看世界，主菜单看 runSettings。</summary>
-        public static bool HostUnchipped()
-        {
-            WorldGeneration world = WorldGeneration.world;
-            if (world != null && world.worldExists)
-            {
-                return world.unchippedMode;
-            }
-            return RunSettingUnchipped();
-        }
-
-        public static bool RunSettingUnchipped()
-        {
-            try
-            {
-                var dict = WorldGeneration.runSettings;
-                if (dict != null && dict.TryGetValue("unchipped", out object v) && v is bool b) return b;
-
-                if (!TogetherReady) return false;
-                Type mpWorld = Reflect.Type("Together.WorldMP");
-                if (mpWorld != null)
-                {
-                    object settings = Reflect.GetStatic(mpWorld, "runSettings");
-                    if (settings is System.Collections.Generic.IDictionary<string, object> d
-                        && d.TryGetValue("unchipped", out object v2) && v2 is bool b2)
-                    {
-                        return b2;
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Log.Debug("Mp.RunSettingUnchipped: " + ex.Message);
-            }
-            return false;
-        }
-
-        /// <summary>Together 的规则里是否允许每个玩家各自决定芯片状态。</summary>
-        public static bool UnchippedIsIndividual
-        {
-            get
-            {
-                if (!TogetherReady) return false;
-                object rules = Reflect.GetStatic(Reflect.Type("Together.Multiplayer"), "rules");
-                if (rules == null) return false;
-                object v = Reflect.GetInstance(rules, "UnchippedIsIndividual");
-                return v is bool b && b;
-            }
-            set
-            {
-                if (!TogetherReady) return;
-                Type mp = Reflect.Type("Together.Multiplayer");
-                if (mp == null) return;
-                Reflect.MutateStructMember(mp.FullName, "rules", boxed =>
-                {
-                    Reflect.TrySetInstance(boxed, "UnchippedIsIndividual", value);
-                });
-            }
-        }
-
-        public static string PeerName()
-        {
-            try
-            {
-                if (!TogetherReady) return null;
-                object local = Reflect.GetStatic(Reflect.Type("Together.ScavPlayer"), "LocalPlayer");
-                object name = Reflect.GetInstance(local, "playerName");
-                return name as string;
-            }
-            catch
-            {
-                return null;
-            }
         }
     }
 }

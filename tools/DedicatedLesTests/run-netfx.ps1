@@ -13,7 +13,7 @@ foreach($n in @('netstandard','System.Runtime','System.Memory','System.Runtime.C
 $refs+="/reference:$core/0Harmony.dll"
 foreach($n in @('0Harmony','Mono.Cecil','MonoMod.Utils','MonoMod.RuntimeDetour')){Copy-Item "$core/$n.dll" $out -Force}
 $exe=Join-Path $out 'DedicatedLesTests.exe'
-& dotnet "$sdk/Roslyn/bincore/csc.dll" @refs /target:exe "/out:$exe" "$PSScriptRoot/Program.cs" "$root/src/DDEN.ExAPP/DDEN.ServerManager.Support/DedicatedLesOrder.cs"
+& dotnet "$sdk/Roslyn/bincore/csc.dll" @refs /target:exe "/out:$exe" "$PSScriptRoot/Program.cs" "$root/src/DDEN.ExAPP/DDEN.ServerManager/Support/DedicatedLesOrder.cs"
 if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
 [IO.File]::WriteAllText("$exe.config",'<configuration><startup><supportedRuntime version="v4.0" sku=".NETFramework,Version=v4.8" /></startup></configuration>')
 & $exe

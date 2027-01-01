@@ -8,6 +8,15 @@ using Mono.Cecil.Cil;
 using DLog = DDEN.Shared.Log;
 
 int checks = 0;
+var panelMouse = new PanelMouseState();
+Check(!panelMouse.Active, "closed panel leaves mouse alone");
+panelMouse.Observe(true, k => k == KeyCode.Mouse1);
+Check(panelMouse.Blocks(KeyCode.Mouse0) && panelMouse.Blocks(KeyCode.Mouse1)
+    && !panelMouse.Blocks(KeyCode.Space), "modal blocks mouse attack including rebound buttons only");
+panelMouse.Observe(false, k => true);
+Check(!panelMouse.Blocks(KeyCode.Mouse0) && panelMouse.Blocks(KeyCode.Mouse1), "closing only retains the held button");
+panelMouse.Observe(false, k => false);
+Check(!panelMouse.Active && !panelMouse.Blocks(KeyCode.Mouse1), "release restores attacks");
 void Check(bool value, string why) { checks++; if (!value) throw new Exception(why); }
 var busy = new HashSet<KeyCode>();
 KeyCode Choose(KeyCode key = KeyCode.F11, bool modified = false, bool auto = true) => ManagerHotkeyPolicy.Choose(key, modified, auto, busy.Contains);
@@ -106,6 +115,16 @@ string temp = Path.Combine(Path.GetTempPath(),"dden-policy-"+Guid.NewGuid().ToSt
 try
 {
     File.WriteAllText(temp,"[UI]\nStandaloneKey = F9\nScale = 1.75\n[Debug]\nVerbose = true\n");
+    string oldPath = temp + ".legacy";
+    try
+    {
+        File.WriteAllText(oldPath, "[UI]\nScale = 2\nLegacy = true\n[Other]\nLegacy = true\n");
+        var migrated = new ConfigFile(temp, false) { SaveOnConfigSet = false };
+        ConfigImport.ImportMissing(migrated, Path.GetFileName(oldPath), "UI");
+        Check(migrated.Bind("UI", "Legacy", false).Value && migrated.Bind("UI", "Scale", 1f).Value == 1.75f
+            && !migrated.Bind("Other", "Legacy", false).Value, "legacy import only supplies missing settings in approved sections");
+    }
+    finally { File.Delete(oldPath); }
     var config = new ConfigFile(temp,false); var keep = config.Bind("UI","Scale",1f);
     ConfigMigration.Retire(config,"UI/StandaloneKey","Debug/Verbose");
     var toggle = config.Bind("UI","ToggleKey",plainShortcut);
@@ -123,7 +142,7 @@ try
 finally { if(File.Exists(temp)) File.Delete(temp); }
 
 string root = Path.GetFullPath(".");
-var modules = new[] { ("DDExcNet.CUmodM","DDExcNet-CUmodM"), ("DDEN.MPfix","DDEN.MPfix"), ("DDEN.tools/DDEN.NetPerfTracker","DDEN.NetPerfTracker"), ("DDEN.tools/DDEN.NetPerfTracker.Enhanced","DDEN.NetPerfTracker.Enhanced"), ("DDEN.LoongNova","DDEN.LoongNova"), ("DDEN.SaveEditor","DDEN.SaveEditor"), ("DDEN.UnitListMgr","DDEN.UnitListMgr") };
+var modules = new[] { ("DDExcNet.CUmodM","DDExcNet-CUmodM"), ("DDEN.MPfix","DDEN.MPfix"), ("DDEN.tools/DDEN.NetPerfTracker","DDEN.NetPerfTracker"), ("DDEN.LoongNova","DDEN.LoongNova"), ("DDEN.tools/DDEN.SaveEditor","DDEN.SaveEditor"), ("DDEN.UnitListMgr","DDEN.UnitListMgr") };
 foreach(var (folder,binary) in modules)
 {
     using var assembly = AssemblyDefinition.ReadAssembly(Path.Combine(root,"src",folder,"bin/Release",binary+".dll"));
@@ -136,12 +155,13 @@ foreach(var (folder,binary) in modules)
         Check(!awake.Body.Instructions.Any(i=>i.Operand is MethodReference m && m.Name=="DrawStandalone"), "no standalone UI load: "+binary);
     Check(!plugin.Methods.Any(m=>m.HasBody && m.Body.Instructions.Any(i=>i.Operand is MethodReference call && call.Name=="DrawStandalone")), "all module windows route through manager: "+binary);
     if(binary=="DDEN.MPfix") Check(!assembly.MainModule.Types.Any(t=>t.Name.StartsWith("InventoryRetry")), "retired client sync patch removed from assembly");
-    if(binary is "DDEN.NetPerfTracker" or "DDEN.NetPerfTracker.Enhanced")
+    if(binary == "DDEN.NetPerfTracker")
     {
-        string key = binary=="DDEN.NetPerfTracker" ? "启用采样（Enabled）" : "启用深层计时";
+        const string key = "启用采样（Enabled）";
         var all = awake.Body.Instructions; int at=all.ToList().FindIndex(i=>i.Operand is string s && s==key);
         Check(at>=0 && all[at+1].OpCode==OpCodes.Ldc_I4_0, "performance master defaults off: "+folder);
-        if(binary=="DDEN.NetPerfTracker") { int cpu=all.ToList().FindIndex(i=>i.Operand is string s && s=="CPU与GPU阶段计时"); Check(cpu>=0 && all[cpu+1].OpCode==OpCodes.Ldc_I4_1,"CPU stage tracking defaults on"); }
+        int cpu=all.ToList().FindIndex(i=>i.Operand is string s && s=="CPU与GPU阶段计时");
+        Check(cpu>=0 && all[cpu+1].OpCode==OpCodes.Ldc_I4_1,"CPU stage tracking defaults on");
     }
 }
 Console.WriteLine("PASS "+checks+" manager policy/config/logging checks; no game started");

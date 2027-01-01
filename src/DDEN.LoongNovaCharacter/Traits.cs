@@ -196,7 +196,8 @@ namespace DDEN.LoongNovaCharacter
             return 1f / (BaseArmor * remaining);
         }
 
-        internal const float MoodFloor = 50f;
+        // Vanilla Body.happiness spans -100..+100 (spawn ~10); -50 prevents deep depression without jumping start mood to +50.
+        internal const float MoodFloor = -50f;
         internal const float StaminaDrainMultiplier = 0.2f;
         internal const float HungerRateMultiplier = 1.6f;
         internal const float ThirstRateMultiplier = 0.8f;

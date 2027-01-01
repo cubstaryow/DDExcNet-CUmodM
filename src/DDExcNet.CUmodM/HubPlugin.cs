@@ -16,7 +16,7 @@ namespace DDExcNet.CUmodM
     /// ① 一个窗口管全部功能界面与配置界面；② 兼容性总控（互斥检测、快捷键抢键、补丁栈、旧文件残留）；
     /// ③ 各模块功能页统一由管理器打开。
     /// </summary>
-    [BepInPlugin(Guid, "DDExcNet CUmod Manager", "2.1.6")]
+    [BepInPlugin(Guid, "DDExcNet CUmod Manager", "2.2.0")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("org.bepinex.plugins.qol_unknown", BepInDependency.DependencyFlags.SoftDependency)]
@@ -93,7 +93,7 @@ namespace DDExcNet.CUmodM
                 new ConfigDescription("挡点击时那层暗色的深浅（0 = 完全透明，只是挡住点击）。",
                     new AcceptableValueRange<float>(0f, 0.8f)));
             CfgIgnoreEnv = Config.Bind("兼容性", "忽略核对环境版本（IgnoreEnvVersion）", false,
-                "默认关闭。本次核对联机组件 5.5.9，保留 5.5.5／5.5.6／5.5.8 兼容；未知版本下相关模块会停手。各实验功能仍独立检查兼容性。");
+                "默认关闭。忽略版本提示不影响各功能自己的兼容性检查。");
             CfgVerbose = Config.Bind("调试", "详细日志（Verbose）", false, "输出更详细的日志。");
             CfgLanguage = Config.Bind("UI", "Language", ManagerLanguage.Chinese,
                 "界面语言 / UI language: Chinese, English. 管理器、MPfix、性能跟踪器共用；不改游戏语言、配置键或联机设置。");
@@ -125,6 +125,8 @@ namespace DDExcNet.CUmodM
             DdenHub.OpenRequested += OnOpenRequested;
             try { new Harmony(Guid).PatchAll(typeof(AdaptiveButton_ClickGuard)); }
             catch (Exception ex) { Log.Exception(ex, "菜单按钮拦截补丁失败"); }
+            try { new Harmony(Guid).PatchAll(typeof(PanelAttackGuard)); }
+            catch (Exception ex) { Log.Exception(ex, "面板攻击输入隔离失败"); }
             _rect = LoadRect();
 
             _effectiveKey = Compat.ResolveManagerHotkey(CfgToggleKey, Guid, CfgAutoFixHotkeys.Value);
@@ -322,6 +324,7 @@ namespace DDExcNet.CUmodM
         private void UpdateBlocker()
         {
             bool want = _visible && CfgModalBlocker.Value;
+            PanelAttackGuard.Update(want);
             DdenHub.SetPanelVisible("hub", _visible);
             if (want) DdenBlocker.Show(CfgBlockerDim.Value);
             else DdenBlocker.Hide();
@@ -691,10 +694,11 @@ namespace DDExcNet.CUmodM
             else
             {
                 var ok = new Rect(area.x, y, area.width, 30f);
-                DdenUI.Fill(ok, new Color(0.10f, 0.20f, 0.10f, 0.75f));
+                bool verified = DdenGate.VersionOk;
+                DdenUI.Fill(ok, verified ? new Color(0.10f, 0.20f, 0.10f, 0.75f) : DdenUI.Panel);
                 DdenUI.Frame(ok, DdenUI.Good);
                 DdenUI.Label(new Rect(ok.x + 10f, ok.y + 5f, ok.width - 260f, 20f),
-                    T("env.verified", DisplayVersion(DdenGate.GameVersion), DisplayVersion(DdenGate.MpVersion)), DdenUI.Row);
+                    T(verified ? "env.verified" : "env.unverified", DisplayVersion(DdenGate.GameVersion), DisplayVersion(DdenGate.MpVersion)), DdenUI.Row);
                 bool ignore = DdenUI.CheckBoxLabeled(new Rect(ok.xMax - 250f, ok.y + 6f, 240f, 18f),
                     CfgIgnoreEnv.Value, T("env.ignore"));
                 if (ignore != CfgIgnoreEnv.Value) CfgIgnoreEnv.Value = ignore;
@@ -1196,6 +1200,8 @@ namespace DDExcNet.CUmodM
 
         private void OnDisable()
         {
+            PanelAttackGuard.Reset();
+            DdenHub.SetPanelVisible("hub", false);
             try
             {
                 DdenBlocker.Hide();

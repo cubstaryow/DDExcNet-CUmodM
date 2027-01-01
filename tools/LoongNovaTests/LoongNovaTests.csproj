@@ -1,93 +1,96 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/DDEN.LoongNova/Structures/RelicPlan.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Structures/RelicPlan.Maintenance.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Structures/RelicMaintenanceArt.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Structures/RelicMaintenanceShellArt.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Structures/RelicMaintenanceShellIndex.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Structures/RelicSites.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Structures/RelicLayerSites.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Structures/RelicInteriorTemplate.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Structures/RelayMaterialRules.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/UI/EquipmentStatusText.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Supplies/DisposableSupplyRules.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/nova/JiahaoClaim.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/nova/JiahaoPrescripts.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/nova/JiahaoTerminal.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Content/SpritePixelScale.cs" Link="SpritePixelScale.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Equipment/SmelterRepair.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Equipment/SmelterRepairRules.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Equipment/SmelterComfortRules.cs" Link="SmelterComfortRules.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Equipment/Tactical/TacticalScreenGeometry.cs" Link="TacticalScreenGeometry.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Equipment/Tactical/TacticalTerrainContour.cs" Link="TacticalTerrainContour.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Equipment/Tactical/TacticalRules.cs" Link="TacticalRules.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Equipment/BeltActivitySession.cs" Link="BeltActivitySession.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Integration/StateDelta.cs" Link="StateDelta.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Integration/NetworkReadBudget.cs" Link="NetworkReadBudget.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Integration/MultiSlotSaveRules.cs" Link="MultiSlotSaveRules.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/UI/CannonHudRules.cs" Link="CannonHudRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/World/Structures/RelicPlan.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/World/Structures/RelicPlan.Maintenance.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/World/Structures/RelicMaintenanceArt.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/World/Structures/RelicMaintenanceShellArt.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/World/Structures/RelicMaintenanceShellIndex.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/World/Structures/RelicSites.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/World/Structures/RelicLayerSites.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/World/Structures/RelicInteriorTemplate.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/World/Structures/RelayMaterialRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/UI/Hud/EquipmentStatusText.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Logistics/Supplies/DisposableSupplyRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Experimental/magicbbj/JiahaoClaim.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Experimental/magicbbj/JiahaoPrescripts.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Experimental/magicbbj/JiahaoTerminal.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Content/Localization/SpritePixelScale.cs" Link="SpritePixelScale.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Equipment/Smelter/SmelterRepair.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Equipment/Smelter/SmelterRepairRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Equipment/Smelter/SmelterComfortRules.cs" Link="SmelterComfortRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Equipment/Tactical/TacticalScreenGeometry.cs" Link="TacticalScreenGeometry.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Equipment/Tactical/TacticalTerrainContour.cs" Link="TacticalTerrainContour.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Equipment/Tactical/TacticalRules.cs" Link="TacticalRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Equipment/Belt/BeltActivitySession.cs" Link="BeltActivitySession.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Multiplayer/Transport/StateDelta.cs" Link="StateDelta.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Multiplayer/Transport/NetworkReadBudget.cs" Link="NetworkReadBudget.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Multiplayer/Save/MultiSlotSaveRules.cs" Link="MultiSlotSaveRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Multiplayer/Together/TogetherSymbols.cs" Link="TogetherSymbols.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Multiplayer/Together/TogetherCompat.Core.cs" Link="TogetherCompat.Core.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/UI/Hud/CannonHudRules.cs" Link="CannonHudRules.cs" />
     <Reference Remove="@(Reference)" />
     <Reference Include="Newtonsoft.Json"><HintPath>$(ManagedDir)/Newtonsoft.Json.dll</HintPath><Private>true</Private></Reference>
     <Reference Include="Mono.Cecil"><HintPath>$(BepInExCoreDir)/Mono.Cecil.dll</HintPath><Private>true</Private></Reference>
-    <Compile Include="../../src/DDEN.LoongNova/Equipment/BeltInteractionPatches.cs" Link="BeltInteractionPatches.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Content/CellRefillMatching.cs" Link="CellRefillMatching.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Equipment/PickaxeWear.cs" Link="PickaxeWear.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Weapons/Charge/CannonRackControls.cs" Link="CannonRackControls.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Weapons/Effects/CannonBlast.cs" Link="CannonBlast.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Weapons/Effects/CannonCombatRules.cs" Link="CannonCombatRules.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Weapons/Effects/UtilityGeometry.cs" Link="UtilityGeometry.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Weapons/Charge/ChargeTone.cs" Link="ChargeTone.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Weapons/Charge/ChargeAudioLease.cs" Link="ChargeAudioLease.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Weapons/Ammo/CannonRoundRegistry.cs" Link="CannonRoundRegistry.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Progression/RecipeUnlockRules.cs" Link="RecipeUnlockRules.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Content/BalancedRecipes.cs" Link="BalancedRecipes.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Content/ArsenalRecipes.cs" Link="ArsenalRecipes.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Content/ContentResources.cs" Link="ContentResources.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Fluid/FluidCatalog.cs" Link="FluidCatalog.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Content/LoongTextCatalog.cs" Link="LoongTextCatalog.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Weapons/Ammo/CannonSpawnWeights.cs" Link="CannonSpawnWeights.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Medical/MedicalMarket.cs" Link="MedicalMarket.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Supplies/DrillExchange.cs" Link="DrillExchange.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Integration/PendingActions.cs" Link="PendingActions.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Integration/NetworkAccess.cs" Link="NetworkAccess.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Weapons/Ammo/CannonAmmoState.cs" Link="CannonAmmoState.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Weapons/Ammo/CannonSaveState.cs" Link="CannonSaveState.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Weapons/Charge/ChargeCycle.cs" Link="ChargeCycle.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Spatial/SpatialChargeRules.cs" Link="SpatialChargeRules.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Spatial/SpatialPowerState.cs" Link="SpatialPowerState.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Equipment/EnergyState.cs" Link="EnergyState.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Equipment/BeltPowerState.cs" Link="BeltPowerState.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/UI/ItemCardLayout.cs" Link="ItemCardLayout.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Equipment/LowEnergyNotice.cs" Link="LowEnergyNotice.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Supplies/LootRules.cs" Link="LootRules.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Supplies/ArsenalLootPool.cs" Link="ArsenalLootPool.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Supplies/SupplyCrateRules.cs" Link="SupplyCrateRules.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Equipment/BeltWingVisual.cs" Link="BeltWingVisual.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Equipment/WingFlightLease.cs" Link="WingFlightLease.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Equipment/DragonizationPatches.cs" Link="DragonizationPatches.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Equipment/DragonizationRules.cs" Link="DragonizationRules.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/UI/GunVisualState.cs" Link="GunVisualState.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Weapons/WorkReportBudget.cs" Link="WorkReportBudget.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Medical/AmpouleState.cs" Link="AmpouleState.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Medical/AmpouleFluidRules.cs" Link="AmpouleFluidRules.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Medical/RawDragonPlasmaEffects.cs" Link="RawDragonPlasmaEffects.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Medical/MedicalRules.cs" Link="MedicalRules.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Medical/SupportMedicalRules.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Medical/SupportMedicalEffects.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Medical/NeuralBoosterTolerance.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Medical/MedicalEffects.cs" Link="MedicalEffects.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Medical/DelayedRegrowth.cs" Link="DelayedRegrowth.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Medical/PartialRegrowth.cs" Link="PartialRegrowth.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Weapons/Effects/CannonRevival.cs" Link="CannonRevival.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Medical/RevivalEffects.cs" Link="RevivalEffects.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Medical/HealingFieldState.cs" Link="HealingFieldState.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Medical/HealingFieldEffects.cs" Link="HealingFieldEffects.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/UI/InventoryStateVisuals.cs" Link="InventoryStateVisuals.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Weapons/Effects/BreachTargets.cs" Link="BreachTargets.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Weapons/Effects/DemolitionRules.cs" Link="DemolitionRules.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Equipment/Drone/DroneState.cs" Link="DroneState.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Equipment/Drone/DronePathfinder.cs" Link="DronePathfinder.cs" />
-    <Compile Include="../../src/DDEN.LoongNova/Integration/InventoryActionGuard.cs" Link="InventoryActionGuard.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Equipment/Belt/BeltInteractionPatches.cs" Link="BeltInteractionPatches.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Content/Recipes/CellRefillMatching.cs" Link="CellRefillMatching.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Equipment/Tools/PickaxeWear.cs" Link="PickaxeWear.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Combat/Cannon/Charge/CannonRackControls.cs" Link="CannonRackControls.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Combat/Cannon/Effects/CannonBlast.cs" Link="CannonBlast.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Combat/Cannon/Effects/BlastTerrainRules.cs" Link="BlastTerrainRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Combat/Cannon/Effects/CannonCombatRules.cs" Link="CannonCombatRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Combat/Cannon/Effects/UtilityGeometry.cs" Link="UtilityGeometry.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Combat/Cannon/Charge/ChargeTone.cs" Link="ChargeTone.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Combat/Cannon/Charge/ChargeAudioLease.cs" Link="ChargeAudioLease.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Combat/Cannon/Ammo/CannonRoundRegistry.cs" Link="CannonRoundRegistry.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/World/Progression/RecipeUnlockRules.cs" Link="RecipeUnlockRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Content/Recipes/BalancedRecipes.cs" Link="BalancedRecipes.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Content/Recipes/ArsenalRecipes.cs" Link="ArsenalRecipes.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Content/Localization/ContentResources.cs" Link="ContentResources.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Survival/Fluid/FluidCatalog.cs" Link="FluidCatalog.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Content/Localization/LoongTextCatalog.cs" Link="LoongTextCatalog.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Combat/Cannon/Ammo/CannonSpawnWeights.cs" Link="CannonSpawnWeights.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Survival/Medical/MedicalMarket.cs" Link="MedicalMarket.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Logistics/Supplies/DrillExchange.cs" Link="DrillExchange.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Multiplayer/Transport/PendingActions.cs" Link="PendingActions.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Multiplayer/Transport/NetworkAccess.cs" Link="NetworkAccess.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Combat/Cannon/Ammo/CannonAmmoState.cs" Link="CannonAmmoState.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Combat/Cannon/Ammo/CannonSaveState.cs" Link="CannonSaveState.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Combat/Cannon/Charge/ChargeCycle.cs" Link="ChargeCycle.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Logistics/Spatial/SpatialChargeRules.cs" Link="SpatialChargeRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Logistics/Spatial/SpatialPowerState.cs" Link="SpatialPowerState.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Equipment/Common/EnergyState.cs" Link="EnergyState.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Equipment/Belt/BeltPowerState.cs" Link="BeltPowerState.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/UI/Catalog/ItemCardLayout.cs" Link="ItemCardLayout.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Equipment/Common/LowEnergyNotice.cs" Link="LowEnergyNotice.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Logistics/Supplies/LootRules.cs" Link="LootRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Logistics/Supplies/ArsenalLootPool.cs" Link="ArsenalLootPool.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Logistics/Supplies/SupplyCrateRules.cs" Link="SupplyCrateRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Equipment/Belt/BeltWingVisual.cs" Link="BeltWingVisual.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Equipment/Belt/WingFlightLease.cs" Link="WingFlightLease.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Equipment/Tools/DragonizationPatches.cs" Link="DragonizationPatches.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Equipment/Tools/DragonizationRules.cs" Link="DragonizationRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/UI/Effects/GunVisualState.cs" Link="GunVisualState.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Combat/Weapons/WorkReportBudget.cs" Link="WorkReportBudget.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Survival/Medical/AmpouleState.cs" Link="AmpouleState.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Survival/Medical/AmpouleFluidRules.cs" Link="AmpouleFluidRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Survival/Medical/RawDragonPlasmaEffects.cs" Link="RawDragonPlasmaEffects.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Survival/Medical/MedicalRules.cs" Link="MedicalRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Survival/Medical/SupportMedicalRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Survival/Medical/SupportMedicalEffects.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Survival/Medical/NeuralBoosterTolerance.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Survival/Medical/MedicalEffects.cs" Link="MedicalEffects.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Survival/Medical/DelayedRegrowth.cs" Link="DelayedRegrowth.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Survival/Medical/PartialRegrowth.cs" Link="PartialRegrowth.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Combat/Cannon/Effects/CannonRevival.cs" Link="CannonRevival.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Survival/Medical/RevivalEffects.cs" Link="RevivalEffects.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Survival/Medical/HealingFieldState.cs" Link="HealingFieldState.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Survival/Medical/HealingFieldEffects.cs" Link="HealingFieldEffects.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/UI/Effects/InventoryStateVisuals.cs" Link="InventoryStateVisuals.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Combat/Cannon/Effects/BreachTargets.cs" Link="BreachTargets.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Combat/Cannon/Effects/DemolitionRules.cs" Link="DemolitionRules.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Equipment/Drone/DroneState.cs" Link="DroneState.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Modules/Equipment/Drone/DronePathfinder.cs" Link="DronePathfinder.cs" />
+    <Compile Include="../../src/DDEN.LoongNova/Multiplayer/Transport/InventoryActionGuard.cs" Link="InventoryActionGuard.cs" />
   </ItemGroup>
 </Project>

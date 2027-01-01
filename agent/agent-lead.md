@@ -107,3 +107,24 @@
 - 环境无 pwsh：用 `dotnet tool install --tool-path E:\临时\临时文件\pwsh_tool PowerShell --version 7.5.2` 安装便携 pwsh 7.5.2，再在 Git Bash 运行 `PWSH=E:/临时/临时文件/pwsh_tool/pwsh.exe ./build.sh all 'E:/Steam/steamapps/common/Casualties Unknown'`。结果：24,744 项配方断言 PASS、65 项实际 HarmonyX 激活检查 PASS、标准版/单文件版均 0 警告 0 错误，Verify.ps1（含组件 material 标签与升级袋单件上限）/ VerifyDden.ps1 / VerifySingleFile.ps1 均 PASS。输出 dist/EnhancedTools.Rewrite/EnhancedTools.Rewrite（标准）与 dist/EnhancedTools.Rewrite-SingleFile。
 - 反编译 1.0.3 标准 DLL 核对：3 处 `TagRestriction = new string[2] { "material", "bullet" }`；`tags = "cangetwet,material"`；标准 DLL 214016 B hash 0BCC7C9549D4E35D7062BA69FB15D1C4B3C8B7849F130DC1441E3F3D13EA1670，单文件 288256 B hash B2A0BAC05734533E0A8012C0576064ED12A8155278405304E25C2D9CADA0600F。
 - 部署：游戏已退出；已备份旧 1.0.2 `E:\临时\临时文件\_backup_EnhancedTools.Rewrite_1.0.2.dll`，并把标准版 1.0.3 DLL 覆盖到客机 `BepInEx\plugins\EnhancedTools.Rewrite\EnhancedTools.Rewrite.dll` 与专服 `server\BepInEx\plugins\EnhancedTools.Rewrite\EnhancedTools.Rewrite.dll`（两边都原为标准版 214016 B；版本 1.0.3.0 / 同 hash）。未实机，未推送。
+
+## 2026-12-26 · EMI-CCL-Fix 1.0.2：软依赖守卫、开关后已打开界面重绘、固体产出条件边界
+
+- 代码审查（对照当前 EMI 1.2.0 反编译与 CCL 1.2.1 API）确认并修复：
+  - CCL 未安装但 EMI 存在时，旧版仍挂载引用 CCL 类型的两个 Postfix，JIT 抛 FileNotFoundException 打断 EMI 原生逻辑；新增 `CclAvailable()` 反射校验 `CustomItemInfo.Icon/ID/capacity` 与 `ItemRegistry.TryGetCustomInfo(string, out CustomItemInfo)`，不可用时不挂这两个 Postfix，只保留不引用 CCL 的目录重建；重试日志区分未检测到 EMI/CCL 与部分挂载。
+  - `Enabled` 切换与 `SetUpRecipes` 后只清缓存/重建索引，已打开的图鉴/合成树不重绘；新增 `RefreshEmiUi()` 反射调用 `EMI.CraftingTreeHud.Active.HandleRecipesRebuilt()`（新挂补丁后也调用）。
+  - `capacity<=0` 的固体 CCL 物品 `defaultContents` 非空时 EMI 算出 `+Infinity`，旧 `if (__result > 0f) return;` 漏判；现固体 CCL 一律用 `resultCondition`，液体容器（capacity>0）和普通 ItemInfo 不动。
+  - 图标 Postfix 跳过 `ResourceKey.IsLiquid` 的液体资源；Sprite 字段缺失时不再只改颜色；异常留痕不再依赖 DebugLog（每类首次无条件警告，DebugLog 才附堆栈）。
+  - 复用 Harmony 实例；部分挂载成功重置重试预算；仅状态变化时打印“已挂载”；DdenDocs 幂等且 DdenSummary 补登记；csproj 移除失效的 `$(BepInExPluginsDir)\CUCoreLib.dll` 重复引用，改用 Directory.Build.props 的 `$(CoreLibDll)`（CCL 1.2.1 现在 plugins/Together）。
+- 版本 1.0.2（1.0.2.0）；README/CHANGE/AGENTS、工作区 dist 简介/Nexus 文案同步。
+- 验证：清 bin/obj Release 重编 0 警告 0 错误；新 DLL 16384 B hash 0F6D1BDC994E947AAC12F2612629EA281996CC8CA86142E42CAFDFAE8DEA5C54；反编译确认改动；离线探针：1.0.1 无 CCL 调用 Postfix 抛 FileNotFoundException，1.0.2 CclAvailable=False 且不挂载；1.0.2 固体 ∞→0.5，液体 0.5→0.5，vanilla 0.25→0.25。
+- 部署：游戏与专服 plugins\EMI-CCL-Fix.dll、工作区 dist 均为 1.0.2.0 同 hash；旧 1.0.1 备份 `E:\临时\临时文件\_backup_EMI-CCL-Fix_1.0.1.dll`。未实机，未提交/未推送。
+
+## 2026-12-27 · ESO 1.0.2：修复拔片后碎片立刻消失、松手后音效不停
+
+- 梦角实机反馈（1.0.1）：碎片拔出来后直接消失，松手后拔片音效仍一直播放。服务端日志同一肢体反复 `WoundSpecialAction` / `session layout ready`（如 wanted=2 连续 6 次），像是小游戏被立刻关掉后重开。
+- 根因：1.0.0 布局同步修复里的 `HideMissingPieces` 在线分支每帧把布局内 `0xFF`（含已拔出片）以及布局外对象压到 `y=9000`，与 Together 每 0.065 秒写回的 `shrapnel_locations` 互搏。位置包每次有变化 → Together `last_packet_was_a_change` 保持真 → Postfix 在未手持时把拔片音效音量推向 1；迟到客机本地回退可见下标与主机存活下标不同时，活片可能被藏光，原版 Update 数到 0 直接 EndMinigame。
+- 修复：`HideMissingPieces` 改为 `HideOutsideLayout(pool, layout)`，只隐藏 `i >= layout.Length` 的多余克隆对象；布局内已拔出片不再写 9000，位置交给 Together。布局字节扩展（仍 TagLayout=3）：0..3 存活材质、4..7 已拔出保留材质、255 无槽位；`ExtractLayoutBook.TryKind` 统一解码，`HostBridges.RefreshLayouts` 对已拔出片写 `kind+4`，`ApplyLayoutSprites`/在线 `ExtractionTickHook` 对 4..7 只套贴图不计存活。版本 1.0.2（1.0.2.0），GUID/频道/配置/分布不变。
+- 验证：清 bin/obj Release 重编 0 警告 0 错误；最终 DLL 55296 B，SHA256 `CF8599522614C12598187B8884CE06D3E567158F3715086CF34D26FDDC137511`；反编译确认 `HideOutsideLayout` 从 layout.Length 起循环、DLL 内无 `HideMissingPieces`；Cecil 核对版本 1.0.2.0、三张内嵌 PNG 哈希不变、9 个类级钩子、只有 `TogetherGateway` 引用 Together/LiteNetLib。梦角日志显示 Together 5.5.9 下 `[ESO] 1.0.2 ready` 且桥接挂载正常。
+- 部署：客机、专服、工作区 dist 均已为 1.0.2 同 hash（专服原先进程锁定，关闭后更新并核对）。旧 1.0.1 备份 `E:\临时\临时文件\_backup_ESO_1.0.1.dll`。
+- 2026-12-28 梦角确认要测的都测完了；本轮按授权把工作区重写版同步入仓库 `src/外部mod/Embedded Shrapnel Overhaul/`（替换旧 1.2.6 的源码/工程/贴图/文档，`CUmod.slnx` 改指 `src/EmbeddedShrapnelOverhaul.csproj`；仓库版 csproj 改用 Directory.Build.props 路径变量并关闭 InformationalVersion 源码修订后缀）。仓库版重编 0 警告 0 错误；本地源码路径/引用版本不同会得到不同 hash，属正常构建元数据差异。

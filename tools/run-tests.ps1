@@ -8,6 +8,10 @@ pwsh -File tools/run-tests.ps1 -List
 pwsh -File tools/run-tests.ps1 -Filter 'LoongNova*' -Suite Core
 .EXAMPLE
 pwsh -File tools/run-tests.ps1 -NoBuild -SkipLoopback -Jobs 1
+.PARAMETER Full
+Include optional module regressions. An explicit -Filter also selects optional checks by name.
+.EXAMPLE
+pwsh -File tools/run-tests.ps1 -Full -Offline
 .PARAMETER NoBuild
 Reuse existing Release DLLs. NetFx scripts always compile their own fixtures.
 .PARAMETER Offline
@@ -22,7 +26,7 @@ param(
     [string]$QolPath,
     [ValidateRange(1,32)] [int]$Jobs = 4,
     [ValidateRange(1,86400)] [int]$TimeoutSeconds = 300,
-    [switch]$Offline, [switch]$List, [switch]$NoBuild, [switch]$SkipLoopback
+    [switch]$Full, [switch]$Offline, [switch]$List, [switch]$NoBuild, [switch]$SkipLoopback
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
@@ -36,17 +40,30 @@ if (!$QolPath) {
 $QolPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($QolPath)
 $nova = Join-Path $root 'src/DDEN.LoongNova/bin/Release'
 
+# Only run installed assembly, API and hook compatibility checks by default.
+$coreChecks = @(
+    'DualProcessTests', 'LoongNovaExoTests.Assembly', 'LoongNovaExoTests.NetFx',
+    'LoongNovaFluidCheck', 'ModInterceptionTests', 'MPfixSafetyTests',
+    'ThreadControlTests', 'ModInterceptionTests.NetFx', 'ModManagerTests', 'PerfTrackerTests', 'SaveCodecTests',
+    'QolContractCheck', 'RuntimeReadinessTests', 'SteamBridgeTests', 'ServerSupportTests.NetFx'
+)
+# The character library is an optional, separately versioned submodule.
+$cooldownTests = Join-Path $root 'CUCharacterLib/tests/CooldownTests/CooldownTests.csproj'
+if (Test-Path -LiteralPath $cooldownTests -PathType Leaf) { $coreChecks += 'CooldownTests' }
+$onlyCoreChecks = !$Full -and !$PSBoundParameters.ContainsKey('Filter')
 function New-Check($Name, $Runtime, $Project, [string[]]$Arguments) {
+    if ($onlyCoreChecks -and $Name -notin $coreChecks) { return }
     if (($Suite -eq 'All' -or $Suite -eq $Runtime) -and $Name -like $Filter) {
         [pscustomobject]@{ Name=$Name; Runtime=$Runtime; Project=$Project; Arguments=$Arguments }
     }
 }
 
 $checks = @(
-    foreach ($project in Get-ChildItem "$PSScriptRoot/*/*.csproj") {
+    $testProjects = @(Get-ChildItem "$PSScriptRoot/*/*.csproj")
+    if ('CooldownTests' -in $coreChecks) { $testProjects += Get-Item -LiteralPath $cooldownTests }
+    foreach ($project in $testProjects) {
         $name = $project.BaseName
-        # PerfEnhancerHookTests needs real Framework Harmony, even though it has a csproj.
-        if ($name -notmatch '(Tests|Check)$' -or $name -eq 'PerfEnhancerHookTests') { continue }
+        if ($name -notmatch '(Tests|Check)$') { continue }
         $dll = Join-Path $project.DirectoryName "bin/Release/$name.dll"
         $cli = @($dll)
         switch ($name) {
@@ -65,11 +82,13 @@ $checks = @(
         $name = $scriptFile.Directory.Name
         $cli = @('-NoProfile','-NonInteractive','-File',$scriptFile.FullName,'-GameDir',$GameDir)
         New-Check "$name.NetFx" NetFx $null $cli
-        if ($name -eq 'PerfEnhancerHookTests') {
-            New-Check "$name.NetFxLegacy" NetFx $null ($cli + '-LegacyTargets')
-        }
     }
 )
+if ($onlyCoreChecks -and $Suite -eq 'All') {
+    foreach ($required in $coreChecks) {
+        if ($required -notin $checks.Name) { throw "Missing compatibility check: $required" }
+    }
+}
 if (!$checks.Count) { throw "No tests matched $Suite / $Filter" }
 if ($List) { $checks | Select-Object Name,Runtime; return }
 
@@ -80,9 +99,12 @@ if ($projects.Count -and !$NoBuild) {
     # Build one graph so project references and shared dependencies are built once.
     $solution = Join-Path $logs 'Offline.slnx'
     $components = (Get-Content "$root/DDEN.Build.slnf" -Raw | ConvertFrom-Json).solution.projects
+    if (($components -match 'DDEN\.reducer') -or (Test-Path "$root/src/DDEN.tools/DDEN.reducer/DDEN.reducer.csproj")) {
+        throw 'Thread controls must be compiled into NetPerfTracker only.'
+    }
     $paths = @($components | ForEach-Object { Join-Path $root $_ }) + $projects
     @(
-        '<Solution>'
+        '<Solution><Configurations><BuildType Name="Release" /></Configurations>'
         foreach ($path in $paths) {
             $relative = [IO.Path]::GetRelativePath($logs,$path)
             '  <Project Path="' + [Security.SecurityElement]::Escape($relative) + '" />'
@@ -94,8 +116,21 @@ if ($projects.Count -and !$NoBuild) {
         # Avoid compiler server connections and online audit lookups on isolated hosts.
         $options += '-p:NuGetAudit=false','-p:UseSharedCompilation=false'
     }
-    & dotnet build $solution -c Release -m:1 -nodeReuse:false -p:DeployOnBuild=false "-p:GameDir=$GameDir" -v:q @options
-    if ($LASTEXITCODE) { throw "Release build failed ($LASTEXITCODE)" }
+    & dotnet build $solution -c Release -m:1 -nodeReuse:false -p:DeployOnBuild=false "-p:GameDir=$GameDir" -v:q @options *> "$logs/build.log"
+    if ($LASTEXITCODE) {
+        Get-Content "$logs/build.log" -Tail 12
+        throw "Release build failed. See $logs/build.log"
+    }
+    $server = 'src/DDEN.ExAPP/DDEN.ServerManager'
+    [xml]$app = Get-Content "$root/$server/App/DDEN.ServerManager.csproj" -Raw
+    $version = $app.SelectSingleNode("/Project/PropertyGroup/Version").InnerText
+    $output = Join-Path $root "dist/ServerManager-v$version"
+    foreach ($assembly in 'DDEN.ServerManager.exe','DDEN.ServerManager.dll','DDEN.ServerManager.Support.dll',
+        'DDEN.DualProcess.Isolation.dll','DDEN.SteamBridge.dll','DDEN.Shared.dll') {
+        if (!(Test-Path -LiteralPath (Join-Path $output $assembly) -PathType Leaf)) {
+            throw "Missing ServerManager output: $assembly"
+        }
+    }
 }
 
 Write-Host "Running $($checks.Count) checks. Logs in $logs"
@@ -128,9 +163,9 @@ $results = @($checks | ForEach-Object -ThrottleLimit $Jobs -Parallel {
     $output | Set-Content -LiteralPath $log -ErrorAction Stop
     $seconds = [math]::Round($watch.Elapsed.TotalSeconds,2)
     $notes = @($output -split '\r?\n' | Where-Object { $_ -match '\bSKIP(PED)?\b|QoL contract fallback|^跳过' })
-    Write-Host "[$status] $($test.Name) ($seconds s)"
+    if ($status -ne 'PASS' -or $notes.Count) { Write-Host "[$status] $($test.Name) ($seconds s)" }
     foreach ($note in $notes) { Write-Host "  $note" }
-    if ($status -ne 'PASS') { Write-Host $output }
+    if ($status -ne 'PASS') { Get-Content -LiteralPath $log -Tail 8 | ForEach-Object { Write-Host $_ } }
     [pscustomobject]@{ Name=$test.Name; Status=$status; Seconds=$seconds; Log=$log; Notes=$notes }
 })
 $results | Sort-Object Name | ConvertTo-Json -Depth 4 -AsArray | Set-Content "$logs/results.json"

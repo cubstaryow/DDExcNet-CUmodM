@@ -417,12 +417,38 @@ internal static class Program
         var mpfixPluginType = mpfix.MainModule.Types.Single(t => t.FullName == "DDEN.MPfix.MPfixPlugin");
         Check(mpfixPluginType.Fields.Any(f => f.Name == "CfgCustomBatteryCompat"),
             "MPfixPlugin defines CfgCustomBatteryCompat read-only switch");
+        Check(mpfixPluginType.Fields.Any(f => f.Name == "CfgCclMpSaveFix"),
+            "MPfixPlugin defines CfgCclMpSaveFix switch");
         var installRuntimeInstrs = mpfixPluginType
             .Methods.Single(m => m.Name == "InstallRuntimeSupport").Body.Instructions;
         Check(installRuntimeInstrs.Any(i => i.Operand is MethodReference m && m.DeclaringType.Name == "CustomBatterySyncFix" && m.Name == "Install"),
             "MPfix runtime installation wires CustomBatterySyncFix");
+        Check(installRuntimeInstrs.Any(i => i.Operand is MethodReference m && m.DeclaringType.Name == "TogetherCompat" && m.Name == "EnsureInstalled"),
+            "MPfix runtime installation wires TogetherCompat.EnsureInstalled");
+        Check(installRuntimeInstrs.Any(i => i.Operand is MethodReference m && m.DeclaringType.Name == "CclMpSaveFix" && m.Name == "Install"),
+            "MPfix runtime installation wires CclMpSaveFix.Install");
         Check(!installRuntimeInstrs.Any(i => i.Operand is MethodReference m && m.DeclaringType.Name == "TogetherMultiSlotSaveFix"),
-            "MPfix runtime installation does not touch TogetherMultiSlotSaveFix or SaveCoordinator");
+            "MPfix runtime installation does not touch TogetherMultiSlotSaveFix");
+
+        // CclMpSaveFix dependency check: requires CasualtiesMP + net.cucorelib, does not require CCL network bridge readiness.
+        var cclSaveCfg = new ConfigFile(Path.Combine(Path.GetTempPath(), "dden-cclsavefix-test.cfg"), false);
+        var cclSaveEntry = cclSaveCfg.Bind("联机修正", "CCL 联机存档兼容修复（CclMpSaveFix）", true);
+        var cclSaveDepEntries = new ConfigEntryBase[] { cclSaveEntry };
+        var depNoMp = new FeatureDependencies(cclSaveDepEntries, _ => false);
+        var depMpNoCcl = new FeatureDependencies(cclSaveDepEntries, g => g == "CasualtiesMP");
+        var depMpCclNoBridge = new FeatureDependencies(cclSaveDepEntries, _ => true, () => true, () => false);
+        Check(!depNoMp.Available(cclSaveEntry), "CclMpSaveFix disabled when CasualtiesMP missing");
+        Check(!depMpNoCcl.Available(cclSaveEntry) && depMpNoCcl.Reason(cclSaveEntry).Contains("缺少社区前置"),
+            "CclMpSaveFix disabled when CUCoreLib missing");
+        Check(depMpCclNoBridge.Available(cclSaveEntry),
+            "CclMpSaveFix remains available when CCL is loaded even if network bridge is not ready");
+
+        // Mono.Cecil contract checks against installed Together
+        var savesType = nativeTypes["Together.SavesystemPatch"];
+        bool hasWriteBody = savesType.Methods.Any(m => m.Name == "WriteSaveForBody" || m.Name == "WriteBodyFile");
+        bool hasLoadField = savesType.Fields.Any(f => f.Name == "ContextLoadingFile" || f.Name == "LastLoadedFile");
+        Check(hasWriteBody && hasLoadField,
+            "installed Together SavesystemPatch exposes supported write method and load context field");
 
         // Mono.Cecil contract checks against installed Together 5.5.9
         var syncInfoType = nativeTypes["Together.SyncInfo"];

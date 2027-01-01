@@ -1,6 +1,7 @@
 using static DDEN.MPfix.ModuleText;
 using System;
 using System.Collections.Generic;
+using Stopwatch = System.Diagnostics.Stopwatch;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
@@ -22,7 +23,7 @@ namespace DDEN.MPfix
     ///  ⑦ 娱乐：道生一 一生二（商人购买多给一份，只在主机生效）。
     /// 界面与配置统一交给 DDExcNet-CUmodM 显示（模块 id = mpfix）。
     /// </summary>
-    [BepInPlugin(Guid, "DDEN MP Fix", "1.9.5")]
+    [BepInPlugin(Guid, "DDEN MP Fix", "2.0.0")]
     [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("com.local.cpuoptimizationadv", BepInDependency.DependencyFlags.SoftDependency)]
@@ -62,6 +63,7 @@ namespace DDEN.MPfix
         internal static AuthoritySetting<bool> CfgSyncBodyDamage;
         internal static AuthoritySetting<bool> CfgQuietTraderUIModItems;
         internal static AuthoritySetting<bool> CfgCustomBatteryCompat;
+        internal static AuthoritySetting<bool> CfgCclMpSaveFix;
 
         // ===== 娱乐 =====
         internal static AuthoritySetting<bool> CfgDoublePurchase;
@@ -199,14 +201,15 @@ namespace DDEN.MPfix
             }
         }
 
-        private static bool _autoDisabledByGate;
+        private bool _autoDisabledByGate, _persistedGateFlag;
 
         /// <summary>“因闸门自动关掉总开关”的持久化标记：进程重启后仍能自动恢复（内存标志会丢）。</summary>
         private static string GateFlagPath =>
             System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "DDEN", "gate-autodisabled.flag");
 
-        private static void SetGateFlag(bool on)
+        private void SetGateFlag(bool on)
         {
+            _persistedGateFlag = on;
             try
             {
                 string path = GateFlagPath;
@@ -342,6 +345,12 @@ namespace DDEN.MPfix
                 "Together 原版仅认识 3 种原版电池，其他模组的自定义电池在联机同步时会报错并被卸载。",
                 "将任意模组的自定义电池映射到保留字节槽位并恢复电池信息；若检测到其他模组提供同类兼容则自动协同兼容，避免冲突。",
                 isExperimental: false, performanceImpact: DdenPerformanceImpact.None, performanceNote: "仅在电池同步时触发，固定开启");
+            DdenDocs.AddStructured("联机修正",
+                "CCL 联机存档兼容修复（CclMpSaveFix）",
+                "动态修复 Together 5.5.8+ / 5.5.11+ 下 CUCoreLib 存档路径解析失败的问题。",
+                "Together 5.5.11 移除旧字段后，CCL 原生联机存档通道无法写入/读取自定义角色和绑定物品。",
+                "修正 SaveCoordinator.TryGetSavePath 返回当前玩家 .sv 与 Player 作用域；与 CUCharacterLib 联动仅装一份补丁，若 CCL 原生已支持或存在外部补丁改写则自动降级让位。",
+                isExperimental: false, performanceImpact: DdenPerformanceImpact.None, performanceNote: "仅在存/读档瞬间触发");
 
             DdenDocs.AddStructured("娱乐",
                 "道生一 一生二（DoublePurchase）",
@@ -352,12 +361,13 @@ namespace DDEN.MPfix
         }
 
         public string DisplayName => L(Title);
+        public const string ReleaseVersion = "2.0-5511";
         public string MinimumManagerVersion => "2.0.0";
-        public string TestedManagerVersion => "2.1.5";
-        public string MinimumSharedVersion => "2.0.2";
-        public string TestedSharedVersion => "2.0.2";
+        public string TestedManagerVersion => "2.2.0";
+        public string MinimumSharedVersion => "2.1.0";
+        public string TestedSharedVersion => "2.1.0";
         public int RequiredSharedApiVersion => DdenApi.Version;
-        public string Version => Info.Metadata.Version.ToString();
+        public string Version => ReleaseVersion;
         public bool IsRunning => Active && Ready && Mp.IsRunning;
         public bool Ready => Mp.TogetherReady;
         public string Summary
@@ -377,6 +387,8 @@ namespace DDEN.MPfix
             Instance = this;
             LogSource = base.Logger;
             AuthoritySettings.All.Clear();
+            // Only this plugin writes the marker. Read it once per plugin lifetime, even if Together starts later.
+            _persistedGateFlag = HasGateFlag();
 
             CfgMasterEnabled = Config.Bind("总开关", "启用本模块（MasterEnabled）", true,
                 "整个多人修复的总开关；关掉后所有修复都不动手。");
@@ -417,6 +429,8 @@ namespace DDEN.MPfix
                 "商人界面自检不再对模组物品报错。");
             CfgCustomBatteryCompat = Config.Bind("联机修正", "MP自定义电池兼容（CustomBatteryCompat）", true,
                 "内置通用自定义电池联机同步兼容（固定开启，不可关闭）；若检测到其他模组提供同类兼容则自动协同兼容，避免冲突。");
+            CfgCclMpSaveFix = Config.Bind("联机修正", "CCL 联机存档兼容修复（CclMpSaveFix）", true,
+                "动态修复 Together 5.5.8+ / 5.5.11+ 下 CUCoreLib 联机存档路径解析失效；若 CCL 原生已支持或存在外部修改对应接口则自动降级让位。");
             CfgDoublePurchase = Config.Bind("娱乐", "道生一 一生二（DoublePurchase）", false,
                 "商人购买必定给两个；其它造物品行为有 20% 概率多一件。");
             Log = DDEN.Shared.Log.For(LogSource, "MPfix");
@@ -612,6 +626,7 @@ namespace DDEN.MPfix
                 (L("玩家名称显示"), StateOf(CfgFixPlayerNames.Value, true, "玩家名称"), null),
                 (L("物品网络登记"), StateOf(true, false), null),
                 (L("MP自定义电池兼容"), StateOf(true, true, CustomBatterySyncFix.PatchLabel), NoteOf(CustomBatterySyncFix.PatchLabel) ?? CustomBatterySyncFix.StatusNote),
+                (L("CCL 联机存档修复"), GetCclMpSaveFixUiState(), GetCclMpSaveFixUiNote()),
                 (L("物品物理保险"), StateOf(CfgPhysicsGuard.Value, false, "物品掉落物理保险（丢出）"), null),
                 (L("单人沙盒防误卸载"), StateOf(CfgFixCpuAdvSandbox.Value, false, CpuAdvSandboxFix.PatchLabel), NoteOf(CpuAdvSandboxFix.PatchLabel)),
                 (L("挖方块伤害重算"), StateOf(CfgBlockBreakSync.Value), null),
@@ -783,13 +798,13 @@ namespace DDEN.MPfix
             {
                 if (!Active || !CfgChipEnabled.Value || !Mp.IsRunning || !Mp.IsServer)
                     return new JObject { ["enabled"] = false };
-                bool value = Mp.IsServer ? Mp.HostUnchipped() : _lastHostValue;
+                bool value = Mp.IsServer ? MpRules.HostUnchipped() : _lastHostValue;
                 if (Mp.IsServer) OnHostValueSeen(value);
                 return JObject.FromObject(new
                 {
                     unchipped = value,
                     forced = CfgForceHost.Value,
-                    host = Mp.PeerName() ?? "host",
+                    host = MpRules.PeerName() ?? "host",
                     ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
                 });
             });
@@ -798,7 +813,7 @@ namespace DDEN.MPfix
         private JObject CaptureState()
         {
             if (!Active || !CfgChipEnabled.Value || !Mp.CoreReady || !Mp.IsRunning || !Mp.IsServer) return null;
-            bool value = Mp.HostUnchipped();
+            bool value = MpRules.HostUnchipped();
             OnHostValueSeen(value);
             return new JObject
             {
@@ -839,7 +854,7 @@ namespace DDEN.MPfix
         private void ApplyLocal(bool value, string reason)
         {
             if (!Active || !Mp.CoreReady || !Mp.IsRunning) return;
-            if (CfgOverrideIndividualRule.Value) Mp.UnchippedIsIndividual = false;
+            if (CfgOverrideIndividualRule.Value) MpRules.UnchippedIsIndividual = false;
 
             WorldGeneration world = WorldGeneration.world;
             if (world != null)
@@ -968,6 +983,11 @@ namespace DDEN.MPfix
                 if (ReferenceEquals(entry, CfgCustomBatteryCompat?.Local) && !CfgCustomBatteryCompat.Local.Value
                     && (Instance?._dependencies?.Available(entry) ?? true))
                     CfgCustomBatteryCompat.Local.Value = true;
+                if (ReferenceEquals(entry, CfgMasterEnabled) || ReferenceEquals(entry, CfgCclMpSaveFix?.Local))
+                {
+                    CclMpSaveFix.SetEnabledPolicy(() => Active && (CfgCclMpSaveFix?.Value ?? true));
+                    Log.Info($"CCL 联机存档兼容修复策略已更新：{(Active && (CfgCclMpSaveFix?.Value ?? true) ? "开" : "关")}（当前状态：{CclMpSaveFix.State}）。");
+                }
 
                 // 无芯片那组：立刻推一次，不用等 watchdog
                 if (entry.Definition != null && entry.Definition.Section == "无芯片同步")
@@ -993,6 +1013,10 @@ namespace DDEN.MPfix
             if (!_runtimeInstalled)
             {
                 Harmony harmony = new Harmony(Guid);
+                TogetherCompat.EnsureInstalled(harmony);
+                Log.Info("[TogetherCompat] " + TogetherCompat.GetStatusSummary());
+                if (Compat.PluginLoaded("net.cucorelib"))
+                    CclMpSaveFix.Install(() => Active && (CfgCclMpSaveFix?.Value ?? true));
                 if (!PlayerNameRepair.Install(harmony)) NotePatchError("玩家名称", "名称显示入口不可用");
                 TryPatch(harmony, typeof(ItemPhysicsGuard.Body_DropItem_GuardPatch), "物品掉落物理保险（丢出）");
                 TryPatch(harmony, typeof(ItemPhysicsGuard.Body_DropWearable_GuardPatch), "物品掉落物理保险（卸下）");
@@ -1006,9 +1030,10 @@ namespace DDEN.MPfix
                 DoublePurchase.Install(harmony);
                 _runtimeInstalled = true;
             }
-            if (Mp.CoreReady && !_coreSupportInstalled)
+            if (!_coreSupportInstalled && Mp.CoreReady)
             {
                 Harmony harmony = new Harmony(Guid);
+                CclMpSaveFix.Install(() => Active && (CfgCclMpSaveFix?.Value ?? true));
                 TryPatch(harmony, typeof(WorldGeneration_SetUnchipped_Patch), "无芯片变更广播");
                 TryPatch(harmony, typeof(Utils_Create_ModItemPatch), "联机合成/物品生成兜底");
                 if (!CraftSpawnScope.Install(harmony)) NotePatchError("联机合成/物品生成兜底", "合成入口不可用");
@@ -1024,37 +1049,35 @@ namespace DDEN.MPfix
 
         private void Update()
         {
+            long started = Stopwatch.GetTimestamp();
             try
             {
-                InstallRuntimeSupport();
+                if (!_runtimeInstalled || !_coreSupportInstalled) InstallRuntimeSupport();
                 _authority?.Tick(); // Must run even when the repair master switch or a repair branch is disabled.
                 PlayerNameRepair.UpdateLifecycle(); // Cleanup only; native MP callbacks drive name display.
                 // 闸门联动（用户口径 2026-11）：版本对不上 → 自动把总开关关掉；核对通过/被忽略 → 自动恢复。
                 if (Mp.TogetherReady && CfgMasterEnabled != null)
                 {
-                    if (DdenGate.Blocked && CfgMasterEnabled.Value && !_autoDisabledByGate)
+                    bool blocked = DdenGate.Blocked;
+                    if (blocked && CfgMasterEnabled.Value && !_autoDisabledByGate)
                     {
                         _autoDisabledByGate = true;
                         SetGateFlag(true);                 // 持久化：进程重启后也能自动恢复
                         CfgMasterEnabled.Value = false;
                         Log.Warn("[版本核对] 已自动关闭本模块总开关（版本不一致）；到「总览 → 忽略核对环境版本」可恢复。");
                     }
-                    else if (!DdenGate.Blocked && CfgMasterEnabled.Value && HasGateFlag())
-                    {
-                        _autoDisabledByGate = false;       // 陈旧标记：这次环境正常了，清掉
-                        SetGateFlag(false);
-                    }
-                    else if (!DdenGate.Blocked && !CfgMasterEnabled.Value && (HasGateFlag() || _autoDisabledByGate))
+                    else if (!blocked && (_persistedGateFlag || _autoDisabledByGate))
                     {
                         _autoDisabledByGate = false;
                         SetGateFlag(false);
-                        CfgMasterEnabled.Value = true;
-                        Log.Info("[版本核对] 已自动恢复本模块总开关。");
+                        if (!CfgMasterEnabled.Value)
+                        {
+                            CfgMasterEnabled.Value = true;
+                            Log.Info("[版本核对] 已自动恢复本模块总开关。");
+                        }
                     }
                 }
 
-                // 周期处理：这里只量"本模块每帧吃了多少"，
-                // 每 60 秒汇总一条日志 —— 让"巡检是不是卡顿源"有数据，而不是靠感觉。
                 bool coreSessionRunning = Mp.CoreReady && Mp.IsRunning;
                 if (_coreSessionRunning != coreSessionRunning)
                 {
@@ -1065,11 +1088,6 @@ namespace DDEN.MPfix
                     _forcePushNextTick = true;
                     _nextWatchdog = 0f;
                 }
-                float t0 = Time.realtimeSinceStartup;
-                float t2 = Time.realtimeSinceStartup;
-
-                ReportTickCost((t2 - t0) * 1000f);
-
                 if (!coreSessionRunning || !Active || !CfgChipEnabled.Value) return;
 
                 if (Mp.IsServer) { TickHost(); return; }
@@ -1081,6 +1099,10 @@ namespace DDEN.MPfix
             catch (Exception ex)
             {
                 Log.Exception(ex, "Update 异常");
+            }
+            finally
+            {
+                ReportTickCost((float)((Stopwatch.GetTimestamp() - started) * 1000d / Stopwatch.Frequency));
             }
         }
 
@@ -1132,13 +1154,13 @@ namespace DDEN.MPfix
         {
             _wasClient = false;
 
-            if (CfgOverrideIndividualRule.Value && Mp.UnchippedIsIndividual)
+            if (CfgOverrideIndividualRule.Value && MpRules.UnchippedIsIndividual)
             {
-                Mp.UnchippedIsIndividual = false;
+                MpRules.UnchippedIsIndividual = false;
                 Log.Info("已把 Together 规则 UnchippedIsIndividual 置为 false（全员跟随主机裁决）。");
             }
 
-            bool value = Mp.HostUnchipped();
+            bool value = MpRules.HostUnchipped();
             OnHostValueSeen(value);
 
             float now = Time.unscaledTime;
@@ -1184,9 +1206,29 @@ namespace DDEN.MPfix
 
 
 
+        private FixState GetCclMpSaveFixUiState()
+        {
+            if (!Mp.TogetherReady || !Compat.PluginLoaded("net.cucorelib") || !Active || !(CfgCclMpSaveFix?.Value ?? false))
+                return FixState.Off;
+            return CclMpSaveFix.State switch
+            {
+                CclMpSaveFixState.Active => FixState.Running,
+                CclMpSaveFixState.YieldedToNative => FixState.Watching,
+                CclMpSaveFixState.YieldedToExternal => FixState.Watching,
+                CclMpSaveFixState.Failed => FixState.Error,
+                _ => FixState.Off
+            };
+        }
+
+        private string GetCclMpSaveFixUiNote()
+        {
+            return CclMpSaveFix.StatusNote;
+        }
+
         private void OnDestroy()
         {
             DdenLocalization.Unregister(Config);
+            try { CclMpSaveFix.ClearEnabledPolicy(); CclMpSaveFix.Uninstall(); } catch { /* ignored */ }
             try { _authority?.Stop(); } catch (Exception ex) { Log.Debug("恢复本机配置失败：" + ex.Message); }
             PlayerNameRepair.Stop();
             try { new Harmony(Guid).UnpatchSelf(); }

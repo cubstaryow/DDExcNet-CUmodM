@@ -2,9 +2,10 @@
   <PropertyGroup>
     <AssemblyName>DDEN.UnitListMgr</AssemblyName>
     <RootNamespace>DDEN.UnitListMgr</RootNamespace>
-<Version>1.0.0-beta</Version>
+<Version>1.1.0-beta</Version>
   </PropertyGroup>
   <ItemGroup>
+    <Reference Include="UnityEngine.TilemapModule"><HintPath>$(ManagedDir)/UnityEngine.TilemapModule.dll</HintPath><Private>false</Private></Reference>
     <ProjectReference Include="..\DDEN.Shared\DDEN.Shared.csproj" />
   </ItemGroup>
 </Project>

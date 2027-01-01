@@ -6,7 +6,7 @@ internal static class RelicPlanPreview
 {
     internal static void Write(string path)
     {
-        var templates=JObject.Parse(File.ReadAllText("src/DDEN.LoongNova/Structures/relay-rooms.json"));
+        var templates=JObject.Parse(File.ReadAllText("src/DDEN.LoongNova/Modules/World/Structures/relay-rooms.json"));
         var plans=new[]{17,42,83}.Select(seed=>new RelicPlan(templates,seed)).ToArray();
         const int scale=8,panelWidth=420,margin=32,top=138;
         int width=margin*2+panelWidth*plans.Length,height=440;

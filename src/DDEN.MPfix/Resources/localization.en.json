@@ -177,5 +177,12 @@
   "仅在电池同步时触发，固定开启": "Only runs during battery sync; always on",
   "内置功能，不可关闭": "Built-in feature (cannot be disabled)",
   "已让位原生/外部电池同步": "Yielded to native/external battery sync",
-  "已协同同类兼容（{0}）": "Cooperating with compatible custom-battery sync mod ({0})"
+  "已协同同类兼容（{0}）": "Cooperating with compatible custom-battery sync mod ({0})",
+  "CCL 联机存档修复": "CCL MP save fix",
+  "CCL 联机存档兼容修复（CclMpSaveFix）": "CCL MP save compatibility fix (CclMpSaveFix)",
+  "动态修复 Together 5.5.8+ / 5.5.11+ 下 CUCoreLib 联机存档路径解析失效；若 CCL 原生已支持或存在外部修改对应接口则自动降级让位。": "Dynamically fixes CUCoreLib multiplayer save path resolution under Together 5.5.8+ / 5.5.11+; automatically yields if CCL natively supports it or an external mod patches the hook.",
+  "动态修复 Together 5.5.8+ / 5.5.11+ 下 CUCoreLib 存档路径解析失败的问题。": "Dynamically fixes CUCoreLib save path resolution failures under Together 5.5.8+ / 5.5.11+.",
+  "Together 5.5.11 移除旧字段后，CCL 原生联机存档通道无法写入/读取自定义角色和绑定物品。": "After Together 5.5.11 removed legacy fields, CCL's native multiplayer save pipeline can no longer persist or restore custom characters and bound items.",
+  "修正 SaveCoordinator.TryGetSavePath 返回当前玩家 .sv 与 Player 作用域；与 CUCharacterLib 联动仅装一份补丁，若 CCL 原生已支持或存在外部补丁改写则自动降级让位。": "Adjusts SaveCoordinator.TryGetSavePath to return the active player's .sv file with Player scope; coordinates with CUCharacterLib to install only one patch and yields when CCL natively supports it or an external patch is present.",
+  "仅在存/读档瞬间触发": "Only runs during save/load calls"
 }

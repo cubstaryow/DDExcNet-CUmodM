@@ -6,7 +6,7 @@ internal static class RelicPlanChecks
 {
     internal static void Run(Action<bool,string> check)
     {
-        var templates=JObject.Parse(File.ReadAllText("src/DDEN.LoongNova/Structures/relay-rooms.json"));
+        var templates=JObject.Parse(File.ReadAllText("src/DDEN.LoongNova/Modules/World/Structures/relay-rooms.json"));
         var variants=new HashSet<string>();
         var functions=new HashSet<string>();
         var sizes=new HashSet<(int,int)>();

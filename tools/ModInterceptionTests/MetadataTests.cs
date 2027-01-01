@@ -10,14 +10,15 @@ internal static class MetadataTests
     internal static void Run()
     {
         string game = Environment.GetEnvironmentVariable("CUMOD_GAME_DIR") ?? @"L:\SteamLibrary\steamapps\common\Casualties Unknown";
-        string installedBepMvid;
+        Version installedBepVersion;
         using (var bepin = AssemblyDefinition.ReadAssembly(Path.Combine(game, "BepInEx/core/BepInEx.dll")))
         {
-            installedBepMvid = bepin.MainModule.Mvid.ToString("D");
+            string installedBepMvid = bepin.MainModule.Mvid.ToString("D");
+            installedBepVersion = bepin.Name.Version;
             bool supportedBep = bepin.Name.Version == new Version(5, 4, 23, 5) && installedBepMvid == "d1b92069-86c2-41dc-ad96-bb21eee55a97"
                 || bepin.Name.Version == new Version(5, 4, 23, 6) && installedBepMvid == "83313e36-e388-498e-a597-9931cf0d08bb";
             Program.Check(supportedBep,
-                "loader adapter pins the actual installed BepInEx identity without executing it");
+                "unreviewed BepInEx binary " + installedBepVersion + " / " + installedBepMvid);
             var type = bepin.MainModule.Types.Single(candidate => candidate.FullName == "BepInEx.Bootstrap.Chainloader");
             var start = type.Methods.Single(method => method.Name == "Start");
             Program.Check(start.IsStatic && start.Parameters.Count == 0 && start.ReturnType.FullName == "System.Void"
@@ -45,7 +46,7 @@ internal static class MetadataTests
                     || reference.Name == "DDEN.reducer" || reference.Name == "CasualtiesMP"),
                 "preloader has no Shared, game or ordinary plugin assembly dependency");
             var bootstrap = patcher.MainModule.Types.Single(type => type.FullName == "DDEN.ModLoader.Bootstrap");
-            Program.Check(patcher.Name.Version == new Version(0, 1, 4, 0), "catalog coverage fix has independent bootstrap version 0.1.4");
+            Program.Check(patcher.Name.Version == new Version(0, 1, 5, 0), "catalog coverage fix has independent bootstrap version 0.1.5");
             var targets = bootstrap.Methods.Single(method => method.Name == "get_TargetDLLs");
             Program.Check(targets.IsPublic && targets.IsStatic && targets.Body.Instructions.Count(instruction => instruction.Operand is string) == 1
                 && targets.Body.Instructions.Any(instruction => Equals(instruction.Operand, "UnityEngine.CoreModule.dll")),
@@ -69,9 +70,14 @@ internal static class MetadataTests
                 "actual injector imports the callback from the canonical product assembly identity");
             var hooks = patcher.MainModule.Types.Single(type => type.FullName == "DDEN.ModLoader.RuntimeHooks");
             Program.Check(!hooks.IsBeforeFieldInit, "runtime hooks cannot initialize their Harmony/Unity metadata ahead of an explicit runtime call");
-            Program.Check(hooks.Methods.Where(method => method.HasBody).SelectMany(method => method.Body.Instructions)
-                    .Any(instruction => Equals(instruction.Operand, installedBepMvid)),
-                "compiled ModLoader accepts the installed BepInEx MVID");
+            // Verify the installed MVID above, then check what the compiled
+            // patcher actually targets. Unused string constants prove neither.
+            var install = hooks.Methods.Single(method => method.Name == "InstallBootstrap").Body.Instructions;
+            Program.Check(install.Any(i => i.Operand is TypeReference t && t.FullName == "BepInEx.Bootstrap.Chainloader"
+                    && t.Scope is AssemblyNameReference reference && reference.Name == "BepInEx" && reference.Version == installedBepVersion)
+                && install.Any(i => Equals(i.Operand, "Start"))
+                && install.Any(i => i.Operand is MethodReference call && call.Name == "Patch" && call.DeclaringType.FullName == "HarmonyLib.Harmony"),
+                "compiled preloader targets the reviewed BepInEx Chainloader.Start");
             var after = hooks.Methods.Single(method => method.Name == "After");
             Program.Check(after.ReturnType.FullName == "System.Void" && after.Parameters.Count == 2
                 && after.Parameters.All(parameter => !parameter.ParameterType.IsByReference)

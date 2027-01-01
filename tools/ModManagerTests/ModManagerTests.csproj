@@ -2,21 +2,15 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
-    <UseWPF>true</UseWPF>
+    <BuildInParallel>false</BuildInParallel>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>disable</Nullable>
+    <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
     <Reference Remove="@(Reference)" />
-    <Reference Include="Mono.Cecil">
-      <HintPath>$(BepInExCoreDir)\Mono.Cecil.dll</HintPath>
-      <Private>true</Private>
-    </Reference>
-  </ItemGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\..\src\DDEN.ExAPP\DDEN.ModManager\DDEN.ModManager.csproj" />
-    <Compile Include="..\..\src\DDEN.tools\DDEN.ModLoader\LoadingProgress.cs" Link="ModLoader\LoadingProgress.cs" />
-    <Compile Include="..\..\src\DDEN.tools\DDEN.ModLoader\LoaderTelemetry.cs" Link="ModLoader\LoaderTelemetry.cs" />
-    <Compile Include="..\ModInterceptionTests\LoadingUiStub.cs" Link="ModLoader\LoadingUiStub.cs" />
+    <ProjectReference Include="../../src/DDEN.ExAPP/DDEN.ModManager/DDEN.ModManager.csproj" />
+    <ProjectReference Include="../../src/DDExcNet.CUmodM/DDExcNet.CUmodM.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/DDEN.tools/DDEN.NetPerfTracker/DDEN.NetPerfTracker.csproj" ReferenceOutputAssembly="false" />
+    <Content Include="$(BepInExCoreDir)/BepInEx.dll" Link="fixtures/BepInEx.dll" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

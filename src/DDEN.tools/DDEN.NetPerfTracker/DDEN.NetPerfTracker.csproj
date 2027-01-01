@@ -3,13 +3,15 @@
   <PropertyGroup>
     <AssemblyName>DDEN.NetPerfTracker</AssemblyName>
     <RootNamespace>DDEN.NetPerfTracker</RootNamespace>
-<Version>2.3.3</Version>
+<Version>2.4.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
+    <Reference Remove="0Harmony" />
     <ProjectReference Include="..\..\DDEN.Shared\DDEN.Shared.csproj">
       <Private>true</Private>
     </ProjectReference>
+    <Compile Include="../../DDEN.Shared/Config/ConfigImport.cs" Link="ConfigImport.cs" />
   </ItemGroup>
 
   <Target Name="DeployPlugin" AfterTargets="Build" Condition="'$(DeployOnBuild)' == 'true'">
